@@ -54,7 +54,7 @@ export const telephoneGameSettingsSchema = z.object({
     })
     .default(45),
   drawDurationSeconds: z
-    .union([z.literal(60), z.literal(90), z.literal(120)], {
+    .union([z.literal(60), z.literal(90), z.literal(240)], {
       errorMap: () => ({ message: 'Çizim süresi 60, 90 veya 120 saniye olmalıdır.' }),
     })
     .default(90),
@@ -138,25 +138,25 @@ export type TelephoneStreamEvent = z.infer<typeof telephoneStreamEventSchema>;
 
 export type TelephoneStreamSnapshot =
   | {
-      mode: 'draft';
-      snapshotKey: string;
-      stepId: number;
-      strokes: DrawStroke[];
-    }
+    mode: 'draft';
+    snapshotKey: string;
+    stepId: number;
+    strokes: DrawStroke[];
+  }
   | {
-      mode: 'source';
-      snapshotKey: string;
-      stepId: number;
-      strokes: DrawStroke[];
-    }
+    mode: 'source';
+    snapshotKey: string;
+    stepId: number;
+    strokes: DrawStroke[];
+  }
   | {
-      mode: 'reveal';
-      snapshotKey: string;
-      stepId: number;
-      chainIndex: number;
-      itemIndex: number;
-      drawingsByItemIndex: Record<number, DrawStroke[]>;
-    };
+    mode: 'reveal';
+    snapshotKey: string;
+    stepId: number;
+    chainIndex: number;
+    itemIndex: number;
+    drawingsByItemIndex: Record<number, DrawStroke[]>;
+  };
 
 export type TelephoneGamePhase = 'WRITE_FIRST' | 'DRAW' | 'GUESS' | 'REVEAL' | 'GAME_OVER';
 
