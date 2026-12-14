@@ -5,7 +5,28 @@
 @layer base {
   html,
   body {
-    @apply bg-zinc-950 text-zinc-100 antialiased selection:bg-violet-500/30;
+    @apply bg-[#09071a] text-slate-100 antialiased selection:bg-amber-400/30;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family:
+      ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+  }
+}
+
+@layer utilities {
+  .party-card {
+    @apply rounded-3xl border border-indigo-400/20 bg-[#141033]/85 shadow-2xl shadow-indigo-950/60 backdrop-blur-md;
+  }
+
+  .party-glow-orange {
+    box-shadow: 0 12px 32px -8px rgba(251, 146, 60, 0.45);
+  }
+
+  .party-glow-purple {
+    box-shadow: 0 12px 32px -8px rgba(168, 85, 247, 0.45);
   }
 }

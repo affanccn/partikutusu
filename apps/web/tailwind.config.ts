@@ -4,11 +4,22 @@ const config: Config = {
   content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        display: [
+          'ui-rounded',
+          'Arial Rounded MT Bold',
+          'Trebuchet MS',
+          'Segoe UI',
+          'system-ui',
+          'sans-serif',
+        ],
+      },
       colors: {
         surface: {
-          DEFAULT: '#12131a',
-          elevated: '#1a1c26',
-          border: '#2a2d3d',
+          DEFAULT: '#12102b',
+          elevated: '#1b1742',
+          border: '#312b63',
         },
       },
     },

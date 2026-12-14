@@ -6,11 +6,22 @@ import {
   MIN_NICKNAME_LENGTH,
   type CreateOrJoinRoomAckData,
 } from '@parti/shared';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  Clock,
+  Gamepad2,
+  Play,
+  PlusCircle,
+  RefreshCw,
+  Sparkles,
+  Users,
+  X,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { JoinRoomCard } from '../components/JoinRoomCard';
 import { useConnectionState } from '../hooks/useRoom';
+import { HOME_FEATURED_GAMES, getGameVisualMeta } from '../lib/gameCatalog';
 import { saveRoomSession, withDevSlotQuery } from '../lib/sessionStorage';
 import { emitWithAck } from '../lib/socket';
 
@@ -20,12 +31,32 @@ export default function HomePage() {
     useConnectionState();
 
   const [createNickname, setCreateNickname] = useState('');
+  const [selectedPreGameId, setSelectedPreGameId] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
 
+  const roomSectionRef = useRef<HTMLElement | null>(null);
+  const gamesSectionRef = useRef<HTMLElement | null>(null);
+  const createInputRef = useRef<HTMLInputElement | null>(null);
+
   const isConnected = status === 'connected' && !configError;
+  const selectedPreGame = selectedPreGameId ? getGameVisualMeta(selectedPreGameId) : null;
+
+  const scrollToRoomsAndFocusCreate = (gameId?: string) => {
+    if (gameId) {
+      setSelectedPreGameId(gameId);
+    }
+    roomSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => {
+      createInputRef.current?.focus();
+    }, 280);
+  };
+
+  const scrollToGames = () => {
+    gamesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const handleCreateRoom = async (event: FormEvent) => {
     event.preventDefault();
@@ -41,6 +72,10 @@ export default function HomePage() {
       if (!res.ok) {
         setCreateError(res.error.message);
         return;
+      }
+
+      if (selectedPreGameId) {
+        await emitWithAck(CLIENT_EVENTS.LOBBY_SELECT_GAME, { gameId: selectedPreGameId });
       }
 
       saveRoomSession({
@@ -85,11 +120,13 @@ export default function HomePage() {
 
   if (configError) {
     return (
-      <div className="flex flex-col gap-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 text-center">
+      <div className="mx-auto max-w-lg rounded-3xl border border-rose-500/40 bg-rose-500/10 p-6 text-center">
         <AlertTriangle className="mx-auto h-10 w-10 text-rose-400" />
-        <h1 className="text-lg font-black text-rose-100">Uygulama Yapılandırma Hatası</h1>
-        <p className="text-sm text-rose-200">{configError}</p>
-        <p className="text-xs text-rose-300/80">
+        <h1 className="mt-3 font-display text-xl font-bold text-rose-100">
+          Uygulama Yapılandırma Hatası
+        </h1>
+        <p className="mt-2 text-sm text-rose-200">{configError}</p>
+        <p className="mt-2 text-xs text-rose-300/80">
           Üretim ortamında <code>NEXT_PUBLIC_SERVER_URL</code> ortam değişkeninin oyun sunucusunun{' '}
           <code>https://...</code> adresine ayarlanması gerekir.
         </p>
@@ -98,114 +135,291 @@ export default function HomePage() {
   }
 
   return (
-    <div className="flex flex-col gap-5 pb-8">
-      {mixedContentWarning ? (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-          <span>{mixedContentWarning}</span>
-        </div>
-      ) : null}
-
-      {!isConnected ? (
-        <div
-          role="status"
-          className="flex flex-col gap-2.5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-bold">
-              {hasTimedOut
-                ? 'Sunucuya ulaşılamadı.'
-                : isWakingUp
-                  ? 'Sunucu uyanıyor, 30-60 saniye sürebilir…'
-                  : 'Sunucuya bağlanılıyor…'}
-            </span>
-            <RefreshCw className={`h-4 w-4 shrink-0 ${hasTimedOut ? '' : 'animate-spin'}`} />
-          </div>
-          {!hasTimedOut ? (
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
-              <div className="h-full w-1/2 animate-pulse rounded-full bg-amber-400" />
+    <div className="flex flex-col gap-10 pb-12">
+      {/* Uyarılar ve Soğuk Başlatma Durumu */}
+      {mixedContentWarning || !isConnected ? (
+        <div className="flex flex-col gap-3">
+          {mixedContentWarning ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <span>{mixedContentWarning}</span>
             </div>
           ) : null}
-          {isWakingUp || hasTimedOut || status === 'disconnected' ? (
-            <button
-              type="button"
-              onClick={retryNow}
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/20 text-xs font-bold text-amber-100 transition hover:bg-amber-500/30"
+
+          {!isConnected ? (
+            <div
+              role="status"
+              className="flex flex-col gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-500/10 p-4 text-sm text-amber-100 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Tekrar Dene
-            </button>
+              <div className="flex flex-1 flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <RefreshCw
+                    className={`h-4 w-4 shrink-0 text-amber-300 ${hasTimedOut ? '' : 'animate-spin'}`}
+                  />
+                  <span className="font-bold">
+                    {hasTimedOut
+                      ? 'Sunucuya ulaşılamadı.'
+                      : isWakingUp
+                        ? 'Sunucu uyanıyor, 30-60 saniye sürebilir…'
+                        : 'Oyun sunucusuna bağlanılıyor…'}
+                  </span>
+                </div>
+                {!hasTimedOut ? (
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-indigo-950">
+                    <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-amber-400 to-pink-500" />
+                  </div>
+                ) : null}
+              </div>
+
+              {isWakingUp || hasTimedOut || status === 'disconnected' ? (
+                <button
+                  type="button"
+                  onClick={retryNow}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/20 px-4 text-xs font-bold text-amber-100 transition hover:bg-amber-500/30"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Tekrar Dene
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-zinc-800 bg-gradient-to-br from-violet-950/60 via-zinc-900 to-zinc-900 p-5">
-        <h1 className="text-2xl font-black tracking-tight text-white">
-          İndirmeden, tek linkle parti oyunu
-        </h1>
-        <p className="mt-1.5 text-sm text-zinc-300">
-          4 haneli oda kur, arkadaşlarına gönder ve herkesin telefonundan anında oyna.
-        </p>
+      {/* 1. HERO ALANI */}
+      <section className="relative overflow-hidden rounded-[2rem] border border-indigo-400/20 bg-gradient-to-br from-[#191247] via-[#130d35] to-[#1e1038] p-6 shadow-2xl shadow-indigo-950/70 sm:p-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-pink-500/20 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-16 left-10 h-56 w-56 rounded-full bg-amber-500/15 blur-3xl"
+        />
+
+        <div className="relative grid items-center gap-8 md:grid-cols-12">
+          <div className="flex flex-col gap-5 md:col-span-7">
+            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1.5 text-xs font-bold text-amber-200">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              İndirmeden • Kayıt Yok • Tek Linkle Oyna
+            </div>
+
+            <h1 className="font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl">
+              Arkadaşlarını topla,{' '}
+              <span className="bg-gradient-to-r from-amber-300 via-orange-400 to-pink-400 bg-clip-text text-transparent">
+                eğlenceyi başlat!
+              </span>
+            </h1>
+
+            <p className="max-w-xl text-sm leading-relaxed text-indigo-100/80 sm:text-base">
+              4 haneli oda kodunu paylaş, herkes kendi telefonundan bağlansın. Çizim, blöf, kelime
+              ve gizli rol oyunları tek masada!
+            </p>
+
+            <div className="flex flex-wrap gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => scrollToRoomsAndFocusCreate()}
+                className="party-glow-orange inline-flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 px-6 text-base font-extrabold text-slate-950 transition hover:brightness-110 active:scale-[0.98]"
+              >
+                <PlusCircle className="h-5 w-5" />
+                Oda Oluştur
+              </button>
+
+              <button
+                type="button"
+                onClick={scrollToGames}
+                className="inline-flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-indigo-300/30 bg-indigo-500/20 px-6 text-base font-bold text-white backdrop-blur transition hover:bg-indigo-500/30 active:scale-[0.98]"
+              >
+                <Play className="h-5 w-5 fill-current text-amber-300" />
+                Hemen Oyna
+              </button>
+            </div>
+          </div>
+
+          <div className="md:col-span-5">
+            <div className="relative mx-auto max-w-[340px] overflow-hidden rounded-3xl border border-white/15 bg-[#0c0824] shadow-2xl shadow-purple-950/80">
+              <img
+                src="/images/hero-party.jpg"
+                alt="Parti Kutusu 3D oyun zarları, kartlar ve oyun kumandası"
+                className="aspect-[4/3] w-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09071a]/55 via-transparent to-transparent" />
+            </div>
+          </div>
+        </div>
       </section>
 
-      {/* Oda Kur */}
-      <form
-        onSubmit={handleCreateRoom}
-        className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5 shadow-xl"
-      >
-        <div>
-          <h2 className="text-lg font-bold text-white">Oda Kur</h2>
-          <p className="mt-0.5 text-sm text-zinc-400">
-            Yeni bir 4 haneli oda oluştur ve host olarak oyunu yönet.
-          </p>
+      {/* 2. ODA SİSTEMİ (İKİ AYRI BÜYÜK KART) */}
+      <section ref={roomSectionRef} className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
+              Masaya Otur veya Kur
+            </h2>
+            <p className="text-xs text-indigo-200/70 sm:text-sm">
+              Yeni bir parti başlat ya da arkadaşının 4 haneli koduyla hemen katıl.
+            </p>
+          </div>
         </div>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-zinc-300">
-            Takma Ad ({MIN_NICKNAME_LENGTH}-{MAX_NICKNAME_LENGTH} karakter)
-          </span>
-          <input
-            type="text"
-            minLength={MIN_NICKNAME_LENGTH}
-            maxLength={MAX_NICKNAME_LENGTH}
-            required
-            value={createNickname}
-            onChange={(e) => setCreateNickname(e.target.value)}
-            placeholder="Örn. Ece"
-            className="h-14 rounded-xl border border-zinc-700 bg-zinc-950 px-4 text-base text-white placeholder:text-zinc-600 focus:border-violet-500 focus:outline-none"
-          />
-        </label>
-
-        {createError ? (
-          <div
-            role="alert"
-            className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+        <div className="grid gap-5 md:grid-cols-2">
+          {/* Oda Oluştur Kartı */}
+          <form
+            onSubmit={handleCreateRoom}
+            className="party-card relative flex flex-col justify-between gap-5 overflow-hidden p-6"
           >
-            {createError}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-10 -top-10 h-36 w-36 rounded-full bg-orange-500/20 blur-2xl"
+            />
+
+            <div className="relative flex flex-col gap-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-lg shadow-orange-500/30">
+                  <Gamepad2 className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-xl font-bold text-white">Oda Oluştur</h3>
+                  <p className="text-xs text-indigo-200/75">
+                    Benzersiz 4 haneli kod al, host olarak oyunları yönet.
+                  </p>
+                </div>
+              </div>
+
+              {selectedPreGame ? (
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2.5 text-xs font-bold text-amber-200">
+                  <span>Seçili başlangıç oyunu: {selectedPreGame.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPreGameId(null)}
+                    aria-label="Oyun seçimini temizle"
+                    className="rounded-lg p-1 text-amber-200/80 hover:bg-amber-400/20"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : null}
+
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-indigo-200/80">
+                  Takma Ad ({MIN_NICKNAME_LENGTH}-{MAX_NICKNAME_LENGTH} karakter)
+                </span>
+                <input
+                  ref={createInputRef}
+                  type="text"
+                  minLength={MIN_NICKNAME_LENGTH}
+                  maxLength={MAX_NICKNAME_LENGTH}
+                  required
+                  value={createNickname}
+                  onChange={(e) => setCreateNickname(e.target.value)}
+                  placeholder="Örn. Ece"
+                  className="h-14 rounded-2xl border border-indigo-400/25 bg-[#0b0820] px-4 text-base font-semibold text-white placeholder:text-indigo-300/35 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+                />
+              </label>
+
+              {createError ? (
+                <div
+                  role="alert"
+                  className="rounded-2xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm font-medium text-rose-200"
+                >
+                  {createError}
+                </div>
+              ) : null}
+            </div>
+
+            <button
+              type="submit"
+              disabled={
+                !isConnected || isCreating || createNickname.trim().length < MIN_NICKNAME_LENGTH
+              }
+              className="party-glow-orange inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 px-5 text-base font-extrabold text-slate-950 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <PlusCircle className="h-5 w-5" />
+              <span>{isCreating ? 'Oda Kuruluyor...' : 'Oda Oluştur'}</span>
+            </button>
+          </form>
+
+          {/* Odaya Katıl Kartı */}
+          <JoinRoomCard
+            isDisabled={!isConnected}
+            isSubmitting={isJoining}
+            errorMessage={joinError}
+            onSubmit={handleJoinRoom}
+          />
+        </div>
+      </section>
+
+      {/* 3. OYUN KEŞFETME ALANI */}
+      <section ref={gamesSectionRef} className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
+              Oyunları Keşfet
+            </h2>
+            <p className="text-xs text-indigo-200/70 sm:text-sm">
+              Her birinin kendine özel kuralları ve eğlencesi olan {HOME_FEATURED_GAMES.length}{' '}
+              parti oyunu.
+            </p>
           </div>
-        ) : null}
+        </div>
 
-        <button
-          type="submit"
-          disabled={
-            !isConnected || isCreating || createNickname.trim().length < MIN_NICKNAME_LENGTH
-          }
-          className="h-14 w-full rounded-xl bg-violet-600 px-5 text-base font-bold text-white transition hover:bg-violet-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isCreating ? 'Oda Kuruluyor...' : 'Oda Kur'}
-        </button>
-      </form>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {HOME_FEATURED_GAMES.map((game) => (
+            <article
+              key={game.id}
+              className={`group flex flex-col overflow-hidden rounded-3xl border border-indigo-400/20 bg-[#130f32]/90 shadow-xl transition duration-200 hover:-translate-y-1 hover:border-indigo-300/40 ${game.glowShadow}`}
+            >
+              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0a0720]">
+                <img
+                  src={game.coverImage}
+                  alt={game.name}
+                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#130f32] via-transparent to-transparent" />
+                <span
+                  className={`absolute left-3 top-3 rounded-full border px-2.5 py-1 text-[11px] font-bold backdrop-blur-md ${game.badgeClass}`}
+                >
+                  {game.category}
+                </span>
+              </div>
 
-      {/* Odaya Katıl */}
-      <JoinRoomCard
-        isDisabled={!isConnected}
-        isSubmitting={isJoining}
-        errorMessage={joinError}
-        onSubmit={handleJoinRoom}
-      />
+              <div className="flex flex-1 flex-col justify-between gap-4 p-5 pt-2">
+                <div className="flex flex-col gap-2">
+                  <h3 className="font-display text-xl font-bold text-white">{game.name}</h3>
+                  <p className="text-xs leading-relaxed text-indigo-100/75">{game.tagline}</p>
+                </div>
+
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center gap-3 text-xs font-semibold text-indigo-200/80">
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="h-3.5 w-3.5 text-amber-300" />
+                      {game.playersLabel}
+                    </span>
+                    <span className="text-indigo-400/50">•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-pink-300" />
+                      {game.estimatedDuration}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => scrollToRoomsAndFocusCreate(game.id)}
+                    className={`inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r ${game.accentGradient} text-sm font-extrabold text-slate-950 transition hover:brightness-110 active:scale-[0.98]`}
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                    Bu Oyunla Oda Kur
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

@@ -43,12 +43,12 @@ export default function RoomPage() {
 
   if (!isValidCode) {
     return (
-      <div className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900 p-6 text-center">
-        <h1 className="text-lg font-bold text-white">Geçersiz Oda Kodu</h1>
-        <p className="text-sm text-zinc-400">Oda kodları 4 haneli sayılardan oluşur.</p>
+      <div className="party-card mx-auto flex w-full max-w-md flex-col gap-4 p-6 text-center">
+        <h1 className="font-display text-xl font-bold text-white">Geçersiz Oda Kodu</h1>
+        <p className="text-sm text-indigo-200/75">Oda kodları 4 haneli sayılardan oluşur.</p>
         <Link
           href="/"
-          className="inline-flex h-12 items-center justify-center rounded-xl bg-violet-600 px-4 font-bold text-white"
+          className="party-glow-orange inline-flex h-12 items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 px-4 font-extrabold text-slate-950"
         >
           Ana Ekrana Dön
         </Link>
@@ -58,12 +58,12 @@ export default function RoomPage() {
 
   if (kickedReason) {
     return (
-      <div className="flex flex-col gap-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 text-center">
-        <h1 className="text-lg font-bold text-rose-200">Odadan Çıkarıldın</h1>
+      <div className="mx-auto flex w-full max-w-md flex-col gap-4 rounded-3xl border border-rose-500/40 bg-rose-500/10 p-6 text-center">
+        <h1 className="font-display text-xl font-bold text-rose-200">Odadan Çıkarıldın</h1>
         <p className="text-sm text-rose-200/90">{kickedReason}</p>
         <Link
           href="/"
-          className="inline-flex h-12 items-center justify-center rounded-xl bg-zinc-100 px-4 font-bold text-zinc-950"
+          className="inline-flex h-12 items-center justify-center rounded-2xl bg-white px-4 font-bold text-slate-950"
         >
           Ana Ekrana Dön
         </Link>
@@ -73,8 +73,8 @@ export default function RoomPage() {
 
   if (configError) {
     return (
-      <div className="flex flex-col gap-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 text-center">
-        <h1 className="text-lg font-bold text-rose-200">Yapılandırma Hatası</h1>
+      <div className="mx-auto flex w-full max-w-md flex-col gap-4 rounded-3xl border border-rose-500/40 bg-rose-500/10 p-6 text-center">
+        <h1 className="font-display text-xl font-bold text-rose-200">Yapılandırma Hatası</h1>
         <p className="text-sm text-rose-200/90">{configError}</p>
       </div>
     );
@@ -83,7 +83,7 @@ export default function RoomPage() {
   if (isRestoring) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <div className="flex w-full max-w-sm flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 px-6 py-5 text-center text-sm text-zinc-300">
+        <div className="party-card flex w-full max-w-sm flex-col gap-3 px-6 py-5 text-center text-sm text-indigo-100">
           <span>
             {isWakingUp ? 'Sunucu uyanıyor, 30-60 saniye sürebilir…' : 'Odaya bağlanılıyor...'}
           </span>
@@ -103,7 +103,7 @@ export default function RoomPage() {
 
   if (!room || !session) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-4">
         <JoinRoomCard
           initialRoomCode={roomCode}
           lockRoomCode
@@ -116,7 +116,7 @@ export default function RoomPage() {
         />
         <Link
           href="/"
-          className="inline-flex h-12 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-sm font-semibold text-zinc-300"
+          className="inline-flex h-12 items-center justify-center rounded-2xl border border-indigo-400/20 bg-[#120e2e] text-sm font-bold text-indigo-200 transition hover:bg-[#191440]"
         >
           Ana Ekrana Dön
         </Link>
@@ -125,7 +125,7 @@ export default function RoomPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       {noticeMessage ? (
         <div
           role="status"

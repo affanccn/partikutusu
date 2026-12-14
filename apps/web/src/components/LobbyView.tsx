@@ -26,8 +26,24 @@ import {
   type TelephoneGameSettings,
   type WordChainSettings,
 } from '@parti/shared';
-import { Check, Copy, Crown, LogOut, Play, Settings2, UserX, WifiOff } from 'lucide-react';
-import { useState } from 'react';
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Crown,
+  LogOut,
+  Play,
+  QrCode,
+  Settings2,
+  UserX,
+  Users,
+  WifiOff,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { getGameVisualMeta } from '../lib/gameCatalog';
+import { PlayerAvatar } from './PlayerAvatar';
+import { RoomQrCode } from './RoomQrCode';
 
 interface LobbyViewProps {
   room: PublicRoomState;
@@ -191,6 +207,15 @@ export function LobbyView({
   onLeaveRoom,
 }: LobbyViewProps) {
   const [copied, setCopied] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [showQrOnMobile, setShowQrOnMobile] = useState(false);
+  const [shareUrl, setShareUrl] = useState(`/oda/${room.code}`);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setShareUrl(`${window.location.origin}/oda/${room.code}`);
+    }
+  }, [room.code]);
 
   const currentPlayer = room.players.find((p) => p.id === currentPlayerId);
   const isHost = room.hostPlayerId === currentPlayerId;
@@ -226,11 +251,17 @@ export function LobbyView({
     startDisabledReason = '2 ajan seçeneği için en az 9 bağlı oyuncu gerekli.';
   }
 
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(room.code);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // Clipboard API kısıtlıysa sessiz geç
+    }
+  };
+
   const handleCopyLink = async () => {
-    const shareUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/oda/${room.code}`
-        : `/oda/${room.code}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
@@ -283,69 +314,238 @@ export function LobbyView({
   };
 
   return (
-    <div className="flex flex-col gap-5 pb-8">
-      {/* Oda Kodu Kartı */}
-      <section className="flex flex-col items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5 text-center shadow-xl">
-        <span className="text-xs font-semibold uppercase tracking-widest text-zinc-400">
-          Oda Kodu
-        </span>
-        <div className="font-mono text-5xl font-black tracking-[0.25em] text-white">
-          {room.code}
+    <div className="flex flex-col gap-5 pb-10">
+      {/* Oda Kodu, Davet Bağlantısı ve QR Kartı */}
+      <section className="party-card relative overflow-hidden p-5 sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-amber-500/15 blur-2xl"
+        />
+        <div className="relative flex flex-col items-center justify-between gap-5 sm:flex-row">
+          <div className="flex w-full flex-1 flex-col items-center gap-3 text-center sm:items-start sm:text-left">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-amber-200">
+              Oda Kodu
+            </span>
+            <div className="flex items-center gap-2">
+              {Array.from(room.code).map((digit, i) => (
+                <span
+                  key={i}
+                  className="flex h-14 w-12 items-center justify-center rounded-2xl border border-indigo-300/25 bg-[#0b0820] font-display text-3xl font-bold text-amber-300 shadow-inner shadow-purple-950/70 sm:h-16 sm:w-14 sm:text-4xl"
+                >
+                  {digit}
+                </span>
+              ))}
+            </div>
+
+            <div className="flex w-full flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => void handleCopyCode()}
+                className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-indigo-400/25 bg-[#0b0820]/90 px-3 text-xs font-bold text-slate-100 transition hover:border-amber-400/50 active:scale-[0.98]"
+              >
+                {copiedCode ? (
+                  <>
+                    <Check className="h-4 w-4 text-emerald-400" />
+                    Kod Kopyalandı
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4 text-amber-300" />
+                    Kodu Kopyala
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleCopyLink()}
+                className="inline-flex h-11 flex-[1.4] items-center justify-center gap-1.5 rounded-xl border border-purple-400/35 bg-purple-500/20 px-3 text-xs font-bold text-purple-100 transition hover:bg-purple-500/30 active:scale-[0.98]"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-emerald-400" />
+                    Link Kopyalandı!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4 text-pink-300" />
+                    Davet Linkini Kopyala
+                  </>
+                )}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowQrOnMobile((prev) => !prev)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-indigo-400/20 bg-indigo-950/60 px-3 text-xs font-semibold text-indigo-200 sm:hidden"
+            >
+              <QrCode className="h-3.5 w-3.5 text-amber-300" />
+              {showQrOnMobile ? 'QR Kodu Gizle' : 'QR Kodu Göster'}
+            </button>
+          </div>
+
+          <div className={`${showQrOnMobile ? 'flex' : 'hidden'} shrink-0 sm:flex`}>
+            <RoomQrCode url={shareUrl} size={116} />
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleCopyLink()}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800/80 px-4 text-sm font-semibold text-zinc-100 transition hover:bg-zinc-800 active:scale-[0.99]"
-        >
-          {copied ? (
-            <>
-              <Check className="h-4 w-4 text-emerald-400" />
-              Link Kopyalandı! (/oda/{room.code})
-            </>
-          ) : (
-            <>
-              <Copy className="h-4 w-4 text-violet-400" />
-              Davet Linkini Kopyala (/oda/{room.code})
-            </>
-          )}
-        </button>
       </section>
 
-      {/* Oyun Seçimi */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
+      {/* Oyuncu Listesi (Avatarlar + Hazır Durumu + Kapasite) */}
+      <section className="party-card flex flex-col gap-3.5 p-5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-amber-300" />
+            <h2 className="font-display text-lg font-bold text-white">Oyuncular</h2>
+          </div>
+          <span className="rounded-full border border-indigo-400/25 bg-[#0b0820] px-3 py-1 text-xs font-extrabold text-amber-300">
+            {room.players.length} / {room.maxPlayers} Oyuncu
+          </span>
+        </div>
+
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0b0820]">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 transition-all duration-300"
+            style={{ width: `${Math.min(100, (room.players.length / room.maxPlayers) * 100)}%` }}
+          />
+        </div>
+
+        <ul className="grid gap-2.5 sm:grid-cols-2">
+          {room.players.map((player) => {
+            const isSelf = player.id === currentPlayerId;
+            return (
+              <li
+                key={player.id}
+                className={`flex min-h-[64px] items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 transition ${
+                  isSelf
+                    ? 'border-amber-400/35 bg-[#19133d]/90'
+                    : 'border-indigo-400/15 bg-[#0d0a24]/80'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <PlayerAvatar
+                    id={player.id}
+                    nickname={player.nickname}
+                    size="md"
+                    isHost={player.isHost}
+                    isConnected={player.isConnected}
+                  />
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-sm font-bold text-white">
+                        {player.nickname}
+                      </span>
+                      {isSelf ? (
+                        <span className="rounded-md bg-indigo-500/25 px-1.5 py-0.5 text-[10px] font-bold text-indigo-200">
+                          Sen
+                        </span>
+                      ) : null}
+                      {player.isHost ? (
+                        <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                          <Crown className="h-2.5 w-2.5" />
+                          Host
+                        </span>
+                      ) : null}
+                    </div>
+                    {!player.isConnected ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-400">
+                        <WifiOff className="h-3 w-3" />
+                        Çevrimdışı
+                      </span>
+                    ) : !player.isHost ? (
+                      <span
+                        className={`inline-flex items-center gap-1 text-[11px] font-bold ${
+                          player.isReady ? 'text-emerald-300' : 'text-amber-300/80'
+                        }`}
+                      >
+                        <CheckCircle2 className="h-3 w-3" />
+                        {player.isReady ? 'Hazır' : 'Hazır Değil'}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-semibold text-indigo-200/70">
+                        Oda Kurucusu
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {isHost && !isSelf ? (
+                  <button
+                    type="button"
+                    disabled={isActionPending}
+                    onClick={() => void onKickPlayer(player.id)}
+                    title={`${player.nickname} oyuncusunu at`}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                  >
+                    <UserX className="h-4 w-4" />
+                  </button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {/* Oyun Seçimi (Kapak Görselli Kartlar) */}
+      <section className="party-card flex flex-col gap-3.5 p-5">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-white">Seçili Oyun</h2>
+          <h2 className="font-display text-lg font-bold text-white">Oyun Seçimi</h2>
           {selectedGame ? (
-            <span className="rounded-lg bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-300">
+            <span className="rounded-full border border-indigo-400/25 bg-[#0b0820] px-3 py-1 text-xs font-bold text-indigo-200">
               {selectedGame.minPlayers}-{selectedGame.maxPlayers} Oyuncu
             </span>
           ) : null}
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {room.availableGames.map((game) => {
             const isSelected = game.id === room.selectedGameId;
+            const visual = getGameVisualMeta(game.id);
             return (
               <button
                 key={game.id}
                 type="button"
                 disabled={!isHost || isActionPending}
                 onClick={() => void onSelectGame(game.id)}
-                className={`flex flex-col gap-1 rounded-xl border p-4 text-left transition ${
+                className={`group flex items-center gap-3.5 overflow-hidden rounded-2xl border p-2.5 text-left transition ${
                   isSelected
-                    ? 'border-violet-500 bg-violet-500/15 text-white'
-                    : 'border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:border-zinc-700'
+                    ? 'border-amber-400/70 bg-gradient-to-r from-[#241a56] to-[#1a1342] text-white shadow-lg shadow-purple-950/70'
+                    : 'border-indigo-400/15 bg-[#0c0822]/80 text-indigo-100/80 hover:border-indigo-300/35'
                 } disabled:cursor-default`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold">{game.name}</span>
-                  {isSelected ? (
-                    <span className="rounded-full bg-violet-500/20 px-2.5 py-0.5 text-xs font-semibold text-violet-300">
-                      Seçili
-                    </span>
-                  ) : null}
+                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#09071a]">
+                  <img
+                    src={visual.coverImage}
+                    alt={game.name}
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                  />
                 </div>
-                <p className="text-xs text-zinc-400">{game.description}</p>
+
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-display text-base font-bold text-white">
+                      {game.name}
+                    </span>
+                    {isSelected ? (
+                      <span className="shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-slate-950">
+                        Seçili
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="line-clamp-2 text-[11px] leading-snug text-indigo-200/75">
+                    {game.description}
+                  </p>
+                  <div className="flex items-center gap-2 pt-0.5 text-[10px] font-bold text-indigo-300/80">
+                    <span>
+                      {game.minPlayers}-{game.maxPlayers} kişi
+                    </span>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-0.5">
+                      <Clock className="h-2.5 w-2.5 text-amber-300" />
+                      {visual.estimatedDuration}
+                    </span>
+                  </div>
+                </div>
               </button>
             );
           })}
@@ -958,77 +1158,6 @@ export function LobbyView({
         </section>
       ) : null}
 
-      {/* Oyuncu Listesi */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-white">Oyuncular</h2>
-          <span className="text-xs font-medium text-zinc-400">
-            {room.players.length}/{room.maxPlayers}
-          </span>
-        </div>
-
-        <ul className="flex flex-col gap-2">
-          {room.players.map((player) => {
-            const isSelf = player.id === currentPlayerId;
-            return (
-              <li
-                key={player.id}
-                className="flex min-h-[56px] items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/70 px-4 py-2.5"
-              >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate font-semibold text-white">{player.nickname}</span>
-                    {isSelf ? (
-                      <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-zinc-300">
-                        Sen
-                      </span>
-                    ) : null}
-                    {player.isHost ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
-                        <Crown className="h-3 w-3" />
-                        Host
-                      </span>
-                    ) : null}
-                  </div>
-                  {!player.isConnected ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-rose-400">
-                      <WifiOff className="h-3 w-3" />
-                      Çevrimdışı (bekleniyor...)
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  {!player.isHost ? (
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        player.isReady
-                          ? 'bg-emerald-500/15 text-emerald-300'
-                          : 'bg-zinc-800 text-zinc-400'
-                      }`}
-                    >
-                      {player.isReady ? 'Hazır' : 'Bekliyor'}
-                    </span>
-                  ) : null}
-
-                  {isHost && !isSelf ? (
-                    <button
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => void onKickPlayer(player.id)}
-                      title={`${player.nickname} oyuncusunu at`}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
-                    >
-                      <UserX className="h-4 w-4" />
-                    </button>
-                  ) : null}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
       {/* Başparmak Erişimli Alt Kontroller */}
       <section className="flex flex-col gap-3">
         {!isHost && currentPlayer ? (
@@ -1036,10 +1165,10 @@ export function LobbyView({
             type="button"
             disabled={isActionPending}
             onClick={() => void onToggleReady(!currentPlayer.isReady)}
-            className={`h-14 w-full rounded-xl px-5 text-base font-bold transition active:scale-[0.99] disabled:opacity-50 ${
+            className={`h-14 w-full rounded-2xl px-5 text-base font-extrabold transition active:scale-[0.99] disabled:opacity-50 ${
               currentPlayer.isReady
-                ? 'border border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700'
-                : 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400'
+                ? 'border border-indigo-400/30 bg-[#18133c] text-slate-100 hover:bg-[#221b52]'
+                : 'bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/30 hover:brightness-110'
             }`}
           >
             {currentPlayer.isReady ? 'Hazır Değilim' : 'Hazırım!'}
@@ -1052,13 +1181,15 @@ export function LobbyView({
               type="button"
               disabled={isActionPending || startDisabledReason !== null}
               onClick={() => void onStartGame()}
-              className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 text-base font-bold text-white transition hover:bg-violet-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              className="party-glow-orange inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 px-5 text-base font-extrabold text-slate-950 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Play className="h-5 w-5" />
+              <Play className="h-5 w-5 fill-current" />
               Oyunu Başlat
             </button>
             {startDisabledReason ? (
-              <p className="text-center text-xs text-zinc-400">{startDisabledReason}</p>
+              <p className="text-center text-xs font-medium text-indigo-200/75">
+                {startDisabledReason}
+              </p>
             ) : null}
           </div>
         ) : null}
@@ -1067,7 +1198,7 @@ export function LobbyView({
           type="button"
           disabled={isActionPending}
           onClick={() => void onLeaveRoom()}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-4 text-sm font-semibold text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-50"
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-indigo-400/20 bg-[#120e2e] px-4 text-sm font-bold text-indigo-200 transition hover:border-rose-400/40 hover:text-rose-200 disabled:opacity-50"
         >
           <LogOut className="h-4 w-4" />
           Odadan Ayrıl
