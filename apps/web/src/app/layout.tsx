@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Sparkles } from 'lucide-react';
 import { ConnectionBadge } from '../components/ConnectionBadge';
+import { PartyBackdrop } from '../components/PartyBackdrop';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -20,19 +21,14 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#09071a',
+  themeColor: '#130e36',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="tr" className="dark">
-      <body className="relative min-h-dvh overflow-x-hidden bg-[#09071a] font-sans text-slate-100">
-        {/* Sabit koyu lacivert/mor ambient ışıklar */}
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-          <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-purple-600/20 blur-3xl" />
-          <div className="absolute -right-24 top-20 h-96 w-96 rounded-full bg-pink-500/15 blur-3xl" />
-          <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-amber-500/10 blur-3xl" />
-        </div>
+      <body className="relative min-h-dvh overflow-x-hidden bg-[#120d36] font-sans text-slate-100">
+        <PartyBackdrop />
 
         <div className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 py-4 sm:px-6 sm:py-6">
           <header className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-indigo-400/15 bg-[#120e2e]/80 px-4 py-3 shadow-lg backdrop-blur-md">
