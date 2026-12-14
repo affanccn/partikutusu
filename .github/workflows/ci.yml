@@ -26,6 +26,9 @@ jobs:
       - name: Bağımlılıkları yükle
         run: pnpm install --frozen-lockfile
 
+      - name: Ortak paketi derle
+        run: pnpm --filter @parti/shared build
+
       - name: Lint kontrolü
         run: pnpm lint
 
