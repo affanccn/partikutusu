@@ -22,7 +22,9 @@ export const TELEPHONE_CHAIN_LENGTH_MAP = {
 export type TelephoneChainLength = keyof typeof TELEPHONE_CHAIN_LENGTH_MAP;
 
 export const TELEPHONE_WRITE_DURATION_OPTIONS = [30, 45, 60] as const;
-export const TELEPHONE_DRAW_DURATION_OPTIONS = [60, 90, 120] as const;
+export const TELEPHONE_MIN_DRAW_DURATION_SECONDS = 30;
+export const TELEPHONE_MAX_DRAW_DURATION_SECONDS = 600;
+export const TELEPHONE_DRAW_DURATION_OPTIONS = [60, 90, 120, 180, 240, 300] as const;
 
 export const TELEPHONE_MIN_TEXT_LENGTH = 2;
 export const TELEPHONE_MAX_TEXT_LENGTH = 100;
@@ -54,9 +56,19 @@ export const telephoneGameSettingsSchema = z.object({
     })
     .default(45),
   drawDurationSeconds: z
-    .union([z.literal(60), z.literal(90), z.literal(240)], {
-      errorMap: () => ({ message: 'Çizim süresi 60, 90 veya 120 saniye olmalıdır.' }),
+    .number({
+      required_error: 'Çizim süresi zorunludur.',
+      invalid_type_error: 'Çizim süresi bir sayı olmalıdır.',
     })
+    .int('Çizim süresi tam sayı olmalıdır.')
+    .min(
+      TELEPHONE_MIN_DRAW_DURATION_SECONDS,
+      `Çizim süresi en az ${TELEPHONE_MIN_DRAW_DURATION_SECONDS} saniye olmalıdır.`,
+    )
+    .max(
+      TELEPHONE_MAX_DRAW_DURATION_SECONDS,
+      `Çizim süresi en fazla ${TELEPHONE_MAX_DRAW_DURATION_SECONDS} saniye olabilir.`,
+    )
     .default(90),
 });
 
@@ -138,25 +150,25 @@ export type TelephoneStreamEvent = z.infer<typeof telephoneStreamEventSchema>;
 
 export type TelephoneStreamSnapshot =
   | {
-    mode: 'draft';
-    snapshotKey: string;
-    stepId: number;
-    strokes: DrawStroke[];
-  }
+      mode: 'draft';
+      snapshotKey: string;
+      stepId: number;
+      strokes: DrawStroke[];
+    }
   | {
-    mode: 'source';
-    snapshotKey: string;
-    stepId: number;
-    strokes: DrawStroke[];
-  }
+      mode: 'source';
+      snapshotKey: string;
+      stepId: number;
+      strokes: DrawStroke[];
+    }
   | {
-    mode: 'reveal';
-    snapshotKey: string;
-    stepId: number;
-    chainIndex: number;
-    itemIndex: number;
-    drawingsByItemIndex: Record<number, DrawStroke[]>;
-  };
+      mode: 'reveal';
+      snapshotKey: string;
+      stepId: number;
+      chainIndex: number;
+      itemIndex: number;
+      drawingsByItemIndex: Record<number, DrawStroke[]>;
+    };
 
 export type TelephoneGamePhase = 'WRITE_FIRST' | 'DRAW' | 'GUESS' | 'REVEAL' | 'GAME_OVER';
 

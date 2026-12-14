@@ -3,8 +3,10 @@ import {
   DRAW_PALETTE,
   TELEPHONE_GAME_ID,
   TELEPHONE_LEFT_TEXT,
+  TELEPHONE_MAX_DRAW_DURATION_SECONDS,
   TELEPHONE_MAX_POINTS_ACTIVE,
   TELEPHONE_MAX_POINTS_CUMULATIVE,
+  TELEPHONE_MIN_DRAW_DURATION_SECONDS,
   TELEPHONE_PROMPTS,
   TELEPHONE_REVEAL_HOST_AUTO_MS,
   TELEPHONE_REVEAL_OFFLINE_AUTO_MS,
@@ -440,5 +442,71 @@ describe('telephoneGame birim testleri', () => {
     expect(
       (mod.getPrivateState(room.gameState, p1.playerId) as TelephoneGamePrivateState).taskKind,
     ).toBe('guess');
+  });
+
+  it('özel çizim süresi (30-600 sn) doğrulanır ve DRAW fazında uygulanır', () => {
+    const { game } = makeDeterministicTelephone(1_000_000);
+    const players = makePlayers(3);
+
+    expect(
+      game.validateSettings!(players, {
+        chainLength: 'short',
+        writeDurationSeconds: 45,
+        drawDurationSeconds: 240,
+      }),
+    ).toBeNull();
+    expect(
+      game.validateSettings!(players, {
+        chainLength: 'short',
+        writeDurationSeconds: 45,
+        drawDurationSeconds: TELEPHONE_MIN_DRAW_DURATION_SECONDS,
+      }),
+    ).toBeNull();
+    expect(
+      game.validateSettings!(players, {
+        chainLength: 'short',
+        writeDurationSeconds: 45,
+        drawDurationSeconds: TELEPHONE_MAX_DRAW_DURATION_SECONDS,
+      }),
+    ).toBeNull();
+
+    expect(
+      game.validateSettings!(players, {
+        chainLength: 'short',
+        writeDurationSeconds: 45,
+        drawDurationSeconds: TELEPHONE_MIN_DRAW_DURATION_SECONDS - 1,
+      }),
+    ).not.toBeNull();
+    expect(
+      game.validateSettings!(players, {
+        chainLength: 'short',
+        writeDurationSeconds: 45,
+        drawDurationSeconds: TELEPHONE_MAX_DRAW_DURATION_SECONDS + 1,
+      }),
+    ).not.toBeNull();
+    expect(
+      game.validateSettings!(players, {
+        chainLength: 'short',
+        writeDurationSeconds: 45,
+        drawDurationSeconds: 120.5,
+      }),
+    ).not.toBeNull();
+
+    let state = game.createInitialState(players, {
+      chainLength: 'short',
+      writeDurationSeconds: 30,
+      drawDurationSeconds: 240,
+    });
+    for (const p of players) {
+      state = (
+        game.handleAction(state, p.id, { type: 'SUBMIT_TEXT', text: `Cümle ${p.id}` }) as {
+          ok: true;
+          state: typeof state;
+        }
+      ).state;
+    }
+
+    expect(state.phase).toBe('DRAW');
+    expect(state.phaseEndsAt).toBe(1_000_000 + 240_000);
   });
 });

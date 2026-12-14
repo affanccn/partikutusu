@@ -13,6 +13,8 @@ import {
   SPY_GAME_ID,
   TELEPHONE_DRAW_DURATION_OPTIONS,
   TELEPHONE_GAME_ID,
+  TELEPHONE_MAX_DRAW_DURATION_SECONDS,
+  TELEPHONE_MIN_DRAW_DURATION_SECONDS,
   TELEPHONE_WRITE_DURATION_OPTIONS,
   WORD_CHAIN_GAME_ID,
   WORD_CHAIN_INITIAL_DURATION_OPTIONS,
@@ -181,12 +183,22 @@ function parseTelephoneSettings(raw: unknown): TelephoneGameSettings {
         ? obj.writeDurationSeconds
         : DEFAULT_TELEPHONE_GAME_SETTINGS.writeDurationSeconds,
     drawDurationSeconds:
-      obj.drawDurationSeconds === 60 ||
-      obj.drawDurationSeconds === 90 ||
-      obj.drawDurationSeconds === 120
+      typeof obj.drawDurationSeconds === 'number' &&
+      Number.isInteger(obj.drawDurationSeconds) &&
+      obj.drawDurationSeconds >= TELEPHONE_MIN_DRAW_DURATION_SECONDS &&
+      obj.drawDurationSeconds <= TELEPHONE_MAX_DRAW_DURATION_SECONDS
         ? obj.drawDurationSeconds
         : DEFAULT_TELEPHONE_GAME_SETTINGS.drawDurationSeconds,
   };
+}
+
+function formatDurationSummary(seconds: number): string {
+  if (seconds < 60) {
+    return `${seconds} sn`;
+  }
+  const mins = Math.floor(seconds / 60);
+  const rem = seconds % 60;
+  return rem === 0 ? `${seconds} sn (${mins} dk)` : `${seconds} sn (${mins} dk ${rem} sn)`;
 }
 
 const CHAIN_LENGTH_LABELS: Record<TelephoneChainLength, string> = {
@@ -239,6 +251,20 @@ export function LobbyView({
   const wordChainSettings = parseWordChainSettings(room.gameSettings);
   const isTelephoneGame = room.selectedGameId === TELEPHONE_GAME_ID;
   const telephoneSettings = parseTelephoneSettings(room.gameSettings);
+  const [customDrawInput, setCustomDrawInput] = useState(
+    String(telephoneSettings.drawDurationSeconds),
+  );
+
+  useEffect(() => {
+    setCustomDrawInput(String(telephoneSettings.drawDurationSeconds));
+  }, [telephoneSettings.drawDurationSeconds]);
+
+  const parsedCustomDraw = Number(customDrawInput.trim());
+  const isCustomDrawValid =
+    customDrawInput.trim().length > 0 &&
+    Number.isInteger(parsedCustomDraw) &&
+    parsedCustomDraw >= TELEPHONE_MIN_DRAW_DURATION_SECONDS &&
+    parsedCustomDraw <= TELEPHONE_MAX_DRAW_DURATION_SECONDS;
 
   let startDisabledReason: string | null = null;
   if (connectedPlayers.length < minPlayers) {
@@ -311,6 +337,23 @@ export function LobbyView({
       ...telephoneSettings,
       ...patch,
     });
+  };
+
+  const handleStepTelephoneDrawDuration = (delta: number) => {
+    const next = Math.min(
+      TELEPHONE_MAX_DRAW_DURATION_SECONDS,
+      Math.max(TELEPHONE_MIN_DRAW_DURATION_SECONDS, telephoneSettings.drawDurationSeconds + delta),
+    );
+    if (next !== telephoneSettings.drawDurationSeconds) {
+      updateTelephoneField({ drawDurationSeconds: next });
+    }
+  };
+
+  const handleApplyCustomDrawDuration = () => {
+    if (!isCustomDrawValid || parsedCustomDraw === telephoneSettings.drawDurationSeconds) {
+      return;
+    }
+    updateTelephoneField({ drawDurationSeconds: parsedCustomDraw });
   };
 
   return (
@@ -1112,8 +1155,13 @@ export function LobbyView({
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Çizim Süresi</span>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-zinc-400">Çizim Süresi</span>
+                  <span className="text-xs font-bold text-violet-300">
+                    {formatDurationSummary(telephoneSettings.drawDurationSeconds)}
+                  </span>
+                </div>
                 <div className="grid grid-cols-3 gap-2">
                   {TELEPHONE_DRAW_DURATION_OPTIONS.map((sec) => (
                     <button
@@ -1130,6 +1178,72 @@ export function LobbyView({
                       {sec} sn
                     </button>
                   ))}
+                </div>
+
+                <div className="mt-1 flex flex-col gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                  <span className="text-[11px] font-medium text-zinc-400">
+                    Özel Süre ({TELEPHONE_MIN_DRAW_DURATION_SECONDS}–
+                    {TELEPHONE_MAX_DRAW_DURATION_SECONDS} sn)
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={
+                        isActionPending ||
+                        telephoneSettings.drawDurationSeconds <= TELEPHONE_MIN_DRAW_DURATION_SECONDS
+                      }
+                      onClick={() => handleStepTelephoneDrawDuration(-15)}
+                      className="h-10 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-xs font-bold text-zinc-200 transition hover:border-zinc-500 disabled:opacity-40"
+                    >
+                      -15
+                    </button>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={TELEPHONE_MIN_DRAW_DURATION_SECONDS}
+                      max={TELEPHONE_MAX_DRAW_DURATION_SECONDS}
+                      value={customDrawInput}
+                      disabled={isActionPending}
+                      onChange={(e) => setCustomDrawInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleApplyCustomDrawDuration();
+                        }
+                      }}
+                      aria-label="Özel çizim süresi (saniye)"
+                      className="h-10 min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-center text-sm font-bold text-white outline-none focus:border-violet-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        isActionPending ||
+                        telephoneSettings.drawDurationSeconds >= TELEPHONE_MAX_DRAW_DURATION_SECONDS
+                      }
+                      onClick={() => handleStepTelephoneDrawDuration(15)}
+                      className="h-10 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-xs font-bold text-zinc-200 transition hover:border-zinc-500 disabled:opacity-40"
+                    >
+                      +15
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        isActionPending ||
+                        !isCustomDrawValid ||
+                        parsedCustomDraw === telephoneSettings.drawDurationSeconds
+                      }
+                      onClick={handleApplyCustomDrawDuration}
+                      className="h-10 rounded-lg bg-violet-600 px-3 text-xs font-bold text-white transition hover:bg-violet-500 disabled:opacity-40"
+                    >
+                      Uygula
+                    </button>
+                  </div>
+                  {customDrawInput.trim().length > 0 && !isCustomDrawValid ? (
+                    <span className="text-[11px] font-medium text-rose-400">
+                      Süre {TELEPHONE_MIN_DRAW_DURATION_SECONDS} ile{' '}
+                      {TELEPHONE_MAX_DRAW_DURATION_SECONDS} arasında tam sayı olmalıdır.
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -1150,7 +1264,7 @@ export function LobbyView({
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
                 <div className="text-[11px] text-zinc-400">Çizim</div>
                 <div className="mt-0.5 text-sm font-bold text-white">
-                  {telephoneSettings.drawDurationSeconds} sn
+                  {formatDurationSummary(telephoneSettings.drawDurationSeconds)}
                 </div>
               </div>
             </div>
