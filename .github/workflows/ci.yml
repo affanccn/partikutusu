@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: pnpm kur
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+
+      - name: Node.js 22 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Bağımlılıkları yükle
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint kontrolü
+        run: pnpm lint
+
+      - name: Format kontrolü
+        run: pnpm format:check
+
+      - name: Tip kontrolü
+        run: pnpm typecheck
+
+      - name: Testler
+        run: pnpm test
+
+      - name: Üretim derlemesi
+        run: pnpm build

@@ -1,0 +1,28 @@
+{
+  "name": "parti-platform",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "dev": "pnpm --filter @parti/shared build && concurrently -n shared,server,web -c cyan,green,magenta \"pnpm --filter @parti/shared dev\" \"pnpm --filter @parti/server dev\" \"pnpm --filter @parti/web dev\"",
+    "build": "pnpm --filter @parti/shared build && pnpm --filter @parti/server build && pnpm --filter @parti/web build",
+    "test": "pnpm --filter @parti/server test",
+    "smoke": "pnpm --filter @parti/server exec tsx ../../scripts/smoke.ts",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm --filter @parti/shared typecheck && pnpm --filter @parti/server typecheck && pnpm --filter @parti/web typecheck"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.22.0",
+    "eslint-config-prettier": "^10.1.1",
+    "globals": "^16.0.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1"
+  }
+}

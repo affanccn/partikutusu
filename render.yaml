@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: parti-kutusu-server
+    runtime: docker
+    dockerfilePath: ./apps/server/Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: free
+    numInstances: 1
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '4000'
+      - key: HOST
+        value: 0.0.0.0
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: ALLOW_VERCEL_PREVIEWS
+        value: 'false'
+      - key: VERCEL_PROJECT_PREFIX
+        value: ''
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      - key: RECONNECT_GRACE_MS
+        value: '60000'
+      - key: EMPTY_ROOM_TTL_MS
+        value: '300000'
+      - key: GAME_TICK_MS
+        value: '1000'
+      - key: SOCKET_PING_INTERVAL_MS
+        value: '25000'
+      - key: SOCKET_PING_TIMEOUT_MS
+        value: '30000'
+      - key: SOCKET_MAX_HTTP_BUFFER_BYTES
+        value: '524288'
+      - key: MAX_ROOMS
+        value: '2000'
+      - key: MAX_TOTAL_PLAYERS
+        value: '10000'
+      - key: MAX_CONNECTIONS_PER_IP
+        value: '20'
+      - key: IP_ROOM_CREATE_MAX
+        value: '10'
+      - key: IP_ROOM_CREATE_WINDOW_MS
+        value: '600000'
+      - key: IP_FAILED_JOIN_MAX
+        value: '30'
+      - key: IP_FAILED_JOIN_WINDOW_MS
+        value: '60000'

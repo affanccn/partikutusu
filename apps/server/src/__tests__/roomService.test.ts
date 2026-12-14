@@ -1,0 +1,337 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import {
+  DEFAULT_MAX_PLAYERS,
+  ERROR_CODES,
+  SECRET_COUNTER_GAME_ID,
+  type GameModule,
+} from '@parti/shared';
+import { loadConfig } from '../config';
+import { createDefaultGameRegistry } from '../games/registry';
+import { AppError, RoomService } from '../rooms/roomService';
+import { RoomStore } from '../rooms/roomStore';
+import type { RoomServiceHooks } from '../rooms/types';
+
+function createTestService(hooks: RoomServiceHooks = {}, registry = createDefaultGameRegistry()) {
+  const config = loadConfig({
+    reconnectGraceMs: 60_000,
+    emptyRoomTtlMs: 300_000,
+    gameTickMs: 1_000,
+  });
+  return new RoomService(registry, config, hooks);
+}
+
+describe('RoomService', () => {
+  const servicesToDestroy: RoomService[] = [];
+
+  afterEach(() => {
+    vi.useRealTimers();
+    while (servicesToDestroy.length > 0) {
+      servicesToDestroy.pop()?.destroy();
+    }
+  });
+
+  it('4 haneli benzersiz oda kodu üretir ve 10.000 oda dolunca anlamlı hata döner', () => {
+    const store = new RoomStore();
+    for (let i = 0; i < 10_000; i += 1) {
+      const code = i.toString().padStart(4, '0');
+      store.set({
+        code,
+        phase: 'lobby',
+        hostPlayerId: 'h',
+        maxPlayers: DEFAULT_MAX_PLAYERS,
+        selectedGameId: SECRET_COUNTER_GAME_ID,
+        gameSettings: null,
+        players: new Map(),
+        gameState: null,
+        lastEmittedSnapshotKey: null,
+        createdAt: 0,
+        emptyRoomTimer: null,
+        gameTickTimer: null,
+        lastTickAt: null,
+      });
+    }
+
+    const service = new RoomService(createDefaultGameRegistry(), loadConfig(), {}, store);
+    servicesToDestroy.push(service);
+
+    expect(() => service.createRoom('Ali', 's1')).toThrowError(AppError);
+    try {
+      service.createRoom('Ali', 's1');
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      expect((error as AppError).code).toBe(ERROR_CODES.ROOM_CAPACITY_EXHAUSTED);
+    }
+
+    const freshService = createTestService();
+    servicesToDestroy.push(freshService);
+    const created = freshService.createRoom('Ali', 's1');
+    expect(created.roomCode).toMatch(/^\d{4}$/);
+    expect(created.room.players).toHaveLength(1);
+    expect(created.room.players[0]?.isHost).toBe(true);
+  });
+
+  it('takma ad benzersizliğini Türkçe harflere göre korur ve oda limitini uygular', () => {
+    const service = createTestService();
+    servicesToDestroy.push(service);
+
+    const host = service.createRoom('İrem', 's1');
+    expect(() => service.joinRoom(host.roomCode, 'irem', 's2')).toThrowError(AppError);
+    try {
+      service.joinRoom(host.roomCode, 'irem', 's2');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.NICKNAME_TAKEN);
+    }
+
+    for (let i = 2; i <= DEFAULT_MAX_PLAYERS; i += 1) {
+      service.joinRoom(host.roomCode, `Oyuncu${i}`, `s${i}`);
+    }
+
+    expect(service.getPublicRoomState(host.roomCode)?.players).toHaveLength(DEFAULT_MAX_PLAYERS);
+    try {
+      service.joinRoom(host.roomCode, 'Fazla', 's99');
+      expect.unreachable('Oda dolu hatası bekleniyordu');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.ROOM_FULL);
+    }
+  });
+
+  it('host odadan ayrılınca hostluk anında sıradaki oyuncuya devredilir', () => {
+    const service = createTestService();
+    servicesToDestroy.push(service);
+
+    const p1 = service.createRoom('Ali', 's1');
+    const p2 = service.joinRoom(p1.roomCode, 'Veli', 's2');
+    service.joinRoom(p1.roomCode, 'Ayşe', 's3');
+
+    service.leaveRoom('s1');
+    const state = service.getPublicRoomState(p1.roomCode);
+    expect(state?.hostPlayerId).toBe(p2.playerId);
+    expect(state?.players.find((p) => p.id === p2.playerId)?.isHost).toBe(true);
+  });
+
+  it('host bağlantısı koptuğunda 60 sn içinde dönerse host kalır, dönmezse host devredilir', () => {
+    vi.useFakeTimers();
+    const service = createTestService();
+    servicesToDestroy.push(service);
+
+    const p1 = service.createRoom('Ali', 's1');
+    const p2 = service.joinRoom(p1.roomCode, 'Veli', 's2');
+
+    service.handleDisconnect('s1');
+    let state = service.getPublicRoomState(p1.roomCode);
+    expect(state?.hostPlayerId).toBe(p1.playerId);
+    expect(state?.players.find((p) => p.id === p1.playerId)?.isConnected).toBe(false);
+
+    // 30 sn sonra geri bağlanırsa hostluğunu korur
+    vi.advanceTimersByTime(30_000);
+    service.reconnectPlayer(p1.roomCode, p1.playerId, p1.sessionToken, 's1-new');
+    state = service.getPublicRoomState(p1.roomCode);
+    expect(state?.hostPlayerId).toBe(p1.playerId);
+    expect(state?.players.find((p) => p.id === p1.playerId)?.isConnected).toBe(true);
+
+    // Tekrar kopup 60 sn dönmezse düşer ve hostluk Veli'ye geçer
+    service.handleDisconnect('s1-new');
+    vi.advanceTimersByTime(60_000);
+    state = service.getPublicRoomState(p1.roomCode);
+    expect(state?.players).toHaveLength(1);
+    expect(state?.hostPlayerId).toBe(p2.playerId);
+  });
+
+  it('geçersiz sessionToken ile reconnect reddedilir ve atılan oyuncu geri dönemez', () => {
+    const kickedCalls: Array<{ socketId: string; reason: string }> = [];
+    const service = createTestService({
+      onPlayerKicked: (socketId, reason) => kickedCalls.push({ socketId, reason }),
+    });
+    servicesToDestroy.push(service);
+
+    const p1 = service.createRoom('Ali', 's1');
+    const p2 = service.joinRoom(p1.roomCode, 'Veli', 's2');
+
+    try {
+      service.reconnectPlayer(p1.roomCode, p2.playerId, 'yanlis-token', 's2-new');
+      expect.unreachable('Geçersiz oturum hatası bekleniyordu');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.INVALID_SESSION);
+    }
+
+    service.kickPlayer('s1', p2.playerId);
+    expect(kickedCalls).toHaveLength(1);
+    expect(kickedCalls[0]?.socketId).toBe('s2');
+
+    try {
+      service.reconnectPlayer(p1.roomCode, p2.playerId, p2.sessionToken, 's2-new');
+      expect.unreachable('Atılan oyuncu dönememeli');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.INVALID_SESSION);
+    }
+  });
+
+  it('boş kalan oda 5 dakika TTL sonrasında silinir', () => {
+    vi.useFakeTimers();
+    const deletedRooms: string[] = [];
+    const service = createTestService({
+      onRoomDeleted: (code) => deletedRooms.push(code),
+    });
+    servicesToDestroy.push(service);
+
+    const p1 = service.createRoom('Ali', 's1');
+    service.leaveRoom('s1');
+    expect(service.getRoomCount()).toBe(1);
+
+    vi.advanceTimersByTime(299_999);
+    expect(service.getRoomCount()).toBe(1);
+
+    vi.advanceTimersByTime(1);
+    expect(service.getRoomCount()).toBe(0);
+    expect(deletedRooms).toEqual([p1.roomCode]);
+  });
+
+  it('host dışı yetki kontrolleri ve oyun başlatma ön koşullarını denetler', () => {
+    const service = createTestService();
+    servicesToDestroy.push(service);
+
+    const p1 = service.createRoom('Ali', 's1');
+    expect(() => service.startGame('s1')).toThrowError(AppError);
+
+    service.joinRoom(p1.roomCode, 'Veli', 's2');
+    try {
+      service.startGame('s2');
+      expect.unreachable('Host olmayan oyuncu başlatamamalı');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.NOT_HOST);
+    }
+
+    try {
+      service.startGame('s1');
+      expect.unreachable('Hazır olmayan oyuncular varken başlamamalı');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.PLAYERS_NOT_READY);
+    }
+
+    service.setReady('s2', true);
+    service.startGame('s1');
+    expect(service.getPublicRoomState(p1.roomCode)?.phase).toBe('playing');
+  });
+
+  it('opsiyonel GameModule kancalarını (settingsSchema, onTick, onPlayerLeave, onPlayerReturn) doğru çalıştırır', () => {
+    vi.useFakeTimers();
+
+    const tickCalls: number[] = [];
+    const leaveCalls: string[] = [];
+    const returnCalls: string[] = [];
+
+    interface TimedState {
+      roundLimit: number;
+      elapsedMs: number;
+      ticks: number;
+      awayPlayers: string[];
+      finished: boolean;
+    }
+
+    const timedGame: GameModule<
+      TimedState,
+      TimedState,
+      null,
+      { type: 'FINISH' },
+      { roundLimit: number }
+    > = {
+      id: 'timed-test',
+      name: 'Zamanlı Test',
+      description: 'Opsiyonel kancaları test eder',
+      minPlayers: 2,
+      maxPlayers: 8,
+      actionSchema: z.object({ type: z.literal('FINISH') }),
+      settingsSchema: z.object({
+        roundLimit: z.number().int().min(1).max(10).default(3),
+      }),
+      createInitialState(_players, settings) {
+        return {
+          roundLimit: settings?.roundLimit ?? 3,
+          elapsedMs: 0,
+          ticks: 0,
+          awayPlayers: [],
+          finished: false,
+        };
+      },
+      handleAction(state) {
+        return { ok: true, state: { ...state, finished: true } };
+      },
+      getPublicState(state) {
+        return state;
+      },
+      getPrivateState() {
+        return null;
+      },
+      isFinished(state) {
+        return state.finished;
+      },
+      onTick(state, dtMs) {
+        tickCalls.push(dtMs);
+        return {
+          ...state,
+          elapsedMs: state.elapsedMs + dtMs,
+          ticks: state.ticks + 1,
+        };
+      },
+      onPlayerLeave(state, playerId) {
+        leaveCalls.push(playerId);
+        return {
+          ...state,
+          awayPlayers: [...state.awayPlayers, playerId],
+        };
+      },
+      onPlayerReturn(state, playerId) {
+        returnCalls.push(playerId);
+        return {
+          ...state,
+          awayPlayers: state.awayPlayers.filter((id) => id !== playerId),
+        };
+      },
+    };
+
+    const registry = createDefaultGameRegistry();
+    registry.register(timedGame);
+
+    const service = createTestService({}, registry);
+    servicesToDestroy.push(service);
+
+    const p1 = service.createRoom('Ali', 's1');
+    const p2 = service.joinRoom(p1.roomCode, 'Veli', 's2');
+    service.selectGame(p1.roomCode === '' ? '' : 's1', 'timed-test');
+    service.setReady('s2', true);
+
+    // Geçersiz ayar reddedilmeli
+    try {
+      service.startGame('s1', { roundLimit: 99 });
+      expect.unreachable('Geçersiz settings reddedilmeli');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.VALIDATION_ERROR);
+    }
+
+    // Lobby fazındayken tick çalışmamalı
+    vi.advanceTimersByTime(3_000);
+    expect(tickCalls).toHaveLength(0);
+
+    // Geçerli ayarla başlat
+    service.startGame('s1', { roundLimit: 5 });
+    const room = service.getRoom(p1.roomCode);
+    expect((room?.gameState as TimedState).roundLimit).toBe(5);
+
+    vi.advanceTimersByTime(2_500);
+    expect(tickCalls).toHaveLength(2);
+    expect((room?.gameState as TimedState).ticks).toBe(2);
+
+    // Oyuncu kopunca onPlayerLeave, dönünce onPlayerReturn çağrılmalı
+    service.handleDisconnect('s2');
+    expect(leaveCalls).toEqual([p2.playerId]);
+    service.reconnectPlayer(p1.roomCode, p2.playerId, p2.sessionToken, 's2-new');
+    expect(returnCalls).toEqual([p2.playerId]);
+
+    // Lobiye dönünce tick durmalı
+    service.returnToLobby('s1');
+    const ticksBeforeLobbyWait = tickCalls.length;
+    vi.advanceTimersByTime(3_000);
+    expect(tickCalls.length).toBe(ticksBeforeLobbyWait);
+  });
+});

@@ -1,0 +1,517 @@
+'use client';
+
+import {
+  CLIENT_EVENTS,
+  ERROR_CODES,
+  SERVER_EVENTS,
+  type CreateOrJoinRoomAckData,
+  type ErrorPayload,
+  type GamePrivateStatePayload,
+  type GamePublicStatePayload,
+  type GameStreamPayload,
+  type GameStreamSnapshotPayload,
+  type PublicRoomState,
+  type ReconnectRoomAckData,
+  type RoomKickedPayload,
+  type RoomNoticePayload,
+} from '@parti/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  clearRoomSession,
+  getRoomSession,
+  saveRoomSession,
+  type RoomSession,
+} from '../lib/sessionStorage';
+import { emitWithAck, forceReconnectNow, getServerUrlResolution, getSocket } from '../lib/socket';
+
+export type ConnectionStatus = 'connected' | 'reconnecting' | 'disconnected';
+
+export interface ConnectionState {
+  status: ConnectionStatus;
+  isWakingUp: boolean;
+  hasTimedOut: boolean;
+  configError: string | null;
+  mixedContentWarning: string | null;
+  retryNow: () => void;
+}
+
+const COLD_START_WAKE_NOTICE_MS = 4_000;
+const COLD_START_TIMEOUT_MS = 65_000;
+
+export function useConnectionState(): ConnectionState {
+  const resolution = getServerUrlResolution();
+  const configError = resolution.ok ? null : resolution.error;
+  const mixedContentWarning = resolution.ok ? resolution.mixedContentWarning : null;
+
+  const [status, setStatus] = useState<ConnectionStatus>(() => {
+    if (!resolution.ok) {
+      return 'disconnected';
+    }
+    return 'reconnecting';
+  });
+  const [isWakingUp, setIsWakingUp] = useState(false);
+  const [hasTimedOut, setHasTimedOut] = useState(false);
+  const wakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timeoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = useCallback(() => {
+    if (wakeTimerRef.current) {
+      clearTimeout(wakeTimerRef.current);
+      wakeTimerRef.current = null;
+    }
+    if (timeoutTimerRef.current) {
+      clearTimeout(timeoutTimerRef.current);
+      timeoutTimerRef.current = null;
+    }
+  }, []);
+
+  const armColdStartTimers = useCallback(() => {
+    clearTimers();
+    wakeTimerRef.current = setTimeout(() => {
+      setIsWakingUp(true);
+    }, COLD_START_WAKE_NOTICE_MS);
+    timeoutTimerRef.current = setTimeout(() => {
+      setHasTimedOut(true);
+    }, COLD_START_TIMEOUT_MS);
+  }, [clearTimers]);
+
+  const retryNow = useCallback(() => {
+    if (configError) {
+      return;
+    }
+    setHasTimedOut(false);
+    setStatus('reconnecting');
+    armColdStartTimers();
+    forceReconnectNow();
+  }, [armColdStartTimers, configError]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) {
+      setStatus('disconnected');
+      clearTimers();
+      return;
+    }
+
+    const updateConnected = () => {
+      setStatus('connected');
+      setIsWakingUp(false);
+      setHasTimedOut(false);
+      clearTimers();
+    };
+    const updateReconnecting = () => {
+      setStatus('reconnecting');
+    };
+    const updateDisconnected = () => {
+      setStatus(socket.active ? 'reconnecting' : 'disconnected');
+      if (!wakeTimerRef.current) {
+        armColdStartTimers();
+      }
+    };
+
+    if (socket.connected) {
+      updateConnected();
+    } else {
+      setStatus('reconnecting');
+      armColdStartTimers();
+    }
+
+    const onWakeSignal = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      if (!socket.connected) {
+        retryNow();
+      }
+    };
+
+    socket.on('connect', updateConnected);
+    socket.on('disconnect', updateDisconnected);
+    socket.io.on('reconnect_attempt', updateReconnecting);
+    socket.io.on('reconnect_failed', () => {
+      setStatus('disconnected');
+      setHasTimedOut(true);
+    });
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onWakeSignal);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', onWakeSignal);
+      window.addEventListener('online', onWakeSignal);
+    }
+
+    return () => {
+      clearTimers();
+      socket.off('connect', updateConnected);
+      socket.off('disconnect', updateDisconnected);
+      socket.io.off('reconnect_attempt', updateReconnecting);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onWakeSignal);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pageshow', onWakeSignal);
+        window.removeEventListener('online', onWakeSignal);
+      }
+    };
+  }, [armColdStartTimers, clearTimers, retryNow]);
+
+  return {
+    status,
+    isWakingUp,
+    hasTimedOut,
+    configError,
+    mixedContentWarning,
+    retryNow,
+  };
+}
+
+export function useConnectionStatus(): ConnectionStatus {
+  return useConnectionState().status;
+}
+
+export interface UseRoomResult {
+  room: PublicRoomState | null;
+  gamePublic: GamePublicStatePayload | null;
+  gamePrivate: GamePrivateStatePayload | null;
+  gameStreamSnapshot: GameStreamSnapshotPayload | null;
+  session: RoomSession | null;
+  isRestoring: boolean;
+  isActionPending: boolean;
+  errorMessage: string | null;
+  noticeMessage: string | null;
+  kickedReason: string | null;
+  clearError: () => void;
+  clearNotice: () => void;
+  joinWithNickname: (nickname: string) => Promise<boolean>;
+  leaveRoom: () => Promise<void>;
+  setReady: (isReady: boolean) => Promise<void>;
+  selectGame: (gameId: string) => Promise<void>;
+  updateGameSettings: (settings: unknown) => Promise<void>;
+  kickPlayer: (targetPlayerId: string) => Promise<void>;
+  startGame: (settings?: unknown) => Promise<void>;
+  sendGameAction: (action: unknown) => Promise<void>;
+  sendGameStream: (payload: unknown) => void;
+  subscribeGameStream: (listener: (payload: GameStreamPayload) => void) => () => void;
+  returnToLobby: () => Promise<void>;
+}
+
+export function useRoom(roomCode: string): UseRoomResult {
+  const [room, setRoom] = useState<PublicRoomState | null>(null);
+  const [gamePublic, setGamePublic] = useState<GamePublicStatePayload | null>(null);
+  const [gamePrivate, setGamePrivate] = useState<GamePrivateStatePayload | null>(null);
+  const [gameStreamSnapshot, setGameStreamSnapshot] = useState<GameStreamSnapshotPayload | null>(
+    null,
+  );
+  const streamListenersRef = useRef(new Set<(payload: GameStreamPayload) => void>());
+  const [session, setSession] = useState<RoomSession | null>(null);
+  const [isRestoring, setIsRestoring] = useState<boolean>(true);
+  const [isActionPending, setIsActionPending] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
+  const [kickedReason, setKickedReason] = useState<string | null>(null);
+
+  const clearError = useCallback(() => setErrorMessage(null), []);
+  const clearNotice = useCallback(() => setNoticeMessage(null), []);
+
+  const attemptReconnect = useCallback(async () => {
+    if (!roomCode) {
+      setSession(null);
+      setIsRestoring(false);
+      return;
+    }
+
+    const resolution = getServerUrlResolution();
+    if (!resolution.ok) {
+      setSession(null);
+      setIsRestoring(false);
+      setErrorMessage(resolution.error);
+      return;
+    }
+
+    const saved = getRoomSession(roomCode);
+    if (!saved) {
+      setSession(null);
+      setIsRestoring(false);
+      return;
+    }
+
+    setSession(saved);
+    const res = await emitWithAck<ReconnectRoomAckData>(CLIENT_EVENTS.ROOM_RECONNECT, {
+      roomCode: saved.roomCode,
+      playerId: saved.playerId,
+      sessionToken: saved.sessionToken,
+    });
+
+    if (res.ok) {
+      setRoom(res.data.room);
+      setGamePublic(res.data.gamePublic ?? null);
+      setGamePrivate(res.data.gamePrivate ?? null);
+      setGameStreamSnapshot(res.data.gameStreamSnapshot ?? null);
+      setErrorMessage(null);
+    } else {
+      clearRoomSession(roomCode);
+      setSession(null);
+      setRoom(null);
+      setGamePublic(null);
+      setGamePrivate(null);
+      setGameStreamSnapshot(null);
+      if (res.error.code === ERROR_CODES.ROOM_NOT_FOUND) {
+        setErrorMessage('Sunucu yenilendi, oda kapandı. Yeni oda kurun.');
+      } else {
+        setErrorMessage(res.error.message);
+      }
+    }
+    setIsRestoring(false);
+  }, [roomCode]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) {
+      return;
+    }
+
+    const onRoomState = (nextRoom: PublicRoomState) => {
+      if (nextRoom.code !== roomCode) {
+        return;
+      }
+      setRoom(nextRoom);
+      if (nextRoom.phase === 'lobby') {
+        setGamePublic(null);
+        setGamePrivate(null);
+        setGameStreamSnapshot(null);
+      }
+    };
+
+    const onGamePublicState = (payload: GamePublicStatePayload) => {
+      setGamePublic(payload);
+    };
+
+    const onGamePrivateState = (payload: GamePrivateStatePayload) => {
+      setGamePrivate(payload);
+    };
+
+    const onGameStream = (payload: GameStreamPayload) => {
+      for (const listener of streamListenersRef.current) {
+        listener(payload);
+      }
+    };
+
+    const onGameStreamSnapshot = (payload: GameStreamSnapshotPayload) => {
+      setGameStreamSnapshot(payload);
+    };
+
+    const onRoomKicked = (payload: RoomKickedPayload) => {
+      clearRoomSession(roomCode);
+      setSession(null);
+      setRoom(null);
+      setGamePublic(null);
+      setGamePrivate(null);
+      setGameStreamSnapshot(null);
+      setKickedReason(payload.reason);
+    };
+
+    const onServerError = (payload: ErrorPayload) => {
+      setErrorMessage(payload.message);
+    };
+
+    const onRoomNotice = (payload: RoomNoticePayload) => {
+      setNoticeMessage(payload.message);
+    };
+
+    const onSocketConnect = () => {
+      void attemptReconnect();
+    };
+
+    const onServerShuttingDown = (payload: { message?: string }) => {
+      setNoticeMessage(payload?.message ?? 'Sunucu yeniden başlatılıyor...');
+    };
+
+    const onWakeReconnect = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      if (!socket.connected) {
+        forceReconnectNow();
+      } else if (getRoomSession(roomCode)) {
+        void attemptReconnect();
+      }
+    };
+
+    socket.on(SERVER_EVENTS.ROOM_STATE, onRoomState);
+    socket.on(SERVER_EVENTS.GAME_PUBLIC_STATE, onGamePublicState);
+    socket.on(SERVER_EVENTS.GAME_PRIVATE_STATE, onGamePrivateState);
+    socket.on(SERVER_EVENTS.GAME_STREAM, onGameStream);
+    socket.on(SERVER_EVENTS.GAME_STREAM_SNAPSHOT, onGameStreamSnapshot);
+    socket.on(SERVER_EVENTS.ROOM_KICKED, onRoomKicked);
+    socket.on(SERVER_EVENTS.ROOM_NOTICE, onRoomNotice);
+    socket.on(SERVER_EVENTS.SERVER_SHUTTING_DOWN, onServerShuttingDown);
+    socket.on(SERVER_EVENTS.SERVER_ERROR, onServerError);
+    socket.on('connect', onSocketConnect);
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onWakeReconnect);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', onWakeReconnect);
+      window.addEventListener('online', onWakeReconnect);
+    }
+
+    void attemptReconnect();
+
+    return () => {
+      socket.off(SERVER_EVENTS.ROOM_STATE, onRoomState);
+      socket.off(SERVER_EVENTS.GAME_PUBLIC_STATE, onGamePublicState);
+      socket.off(SERVER_EVENTS.GAME_PRIVATE_STATE, onGamePrivateState);
+      socket.off(SERVER_EVENTS.GAME_STREAM, onGameStream);
+      socket.off(SERVER_EVENTS.GAME_STREAM_SNAPSHOT, onGameStreamSnapshot);
+      socket.off(SERVER_EVENTS.ROOM_KICKED, onRoomKicked);
+      socket.off(SERVER_EVENTS.ROOM_NOTICE, onRoomNotice);
+      socket.off(SERVER_EVENTS.SERVER_SHUTTING_DOWN, onServerShuttingDown);
+      socket.off(SERVER_EVENTS.SERVER_ERROR, onServerError);
+      socket.off('connect', onSocketConnect);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onWakeReconnect);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pageshow', onWakeReconnect);
+        window.removeEventListener('online', onWakeReconnect);
+      }
+    };
+  }, [attemptReconnect, roomCode]);
+
+  const runAck = useCallback(async <T>(event: string, payload?: unknown): Promise<T | null> => {
+    setIsActionPending(true);
+    setErrorMessage(null);
+    try {
+      const res = await emitWithAck<T>(event, payload);
+      if (!res.ok) {
+        setErrorMessage(res.error.message);
+        return null;
+      }
+      return res.data;
+    } finally {
+      setIsActionPending(false);
+    }
+  }, []);
+
+  const joinWithNickname = useCallback(
+    async (nickname: string): Promise<boolean> => {
+      const data = await runAck<CreateOrJoinRoomAckData>(CLIENT_EVENTS.ROOM_JOIN, {
+        roomCode,
+        nickname,
+      });
+      if (!data) {
+        return false;
+      }
+
+      const nextSession: RoomSession = {
+        roomCode: data.roomCode,
+        playerId: data.playerId,
+        sessionToken: data.sessionToken,
+        nickname: nickname.trim(),
+      };
+      saveRoomSession(nextSession);
+      setSession(nextSession);
+      setRoom(data.room);
+      setKickedReason(null);
+      return true;
+    },
+    [roomCode, runAck],
+  );
+
+  const leaveRoom = useCallback(async () => {
+    await runAck<undefined>(CLIENT_EVENTS.ROOM_LEAVE, {});
+    clearRoomSession(roomCode);
+    setSession(null);
+    setRoom(null);
+    setGamePublic(null);
+    setGamePrivate(null);
+  }, [roomCode, runAck]);
+
+  const setReady = useCallback(
+    async (isReady: boolean) => {
+      await runAck<undefined>(CLIENT_EVENTS.LOBBY_SET_READY, { isReady });
+    },
+    [runAck],
+  );
+
+  const selectGame = useCallback(
+    async (gameId: string) => {
+      await runAck<undefined>(CLIENT_EVENTS.LOBBY_SELECT_GAME, { gameId });
+    },
+    [runAck],
+  );
+
+  const updateGameSettings = useCallback(
+    async (settings: unknown) => {
+      await runAck<undefined>(CLIENT_EVENTS.LOBBY_UPDATE_SETTINGS, { settings });
+    },
+    [runAck],
+  );
+
+  const kickPlayer = useCallback(
+    async (targetPlayerId: string) => {
+      await runAck<undefined>(CLIENT_EVENTS.LOBBY_KICK, { targetPlayerId });
+    },
+    [runAck],
+  );
+
+  const startGame = useCallback(
+    async (settings?: unknown) => {
+      await runAck<undefined>(CLIENT_EVENTS.GAME_START, settings ? { settings } : {});
+    },
+    [runAck],
+  );
+
+  const sendGameAction = useCallback(
+    async (action: unknown) => {
+      await runAck<undefined>(CLIENT_EVENTS.GAME_ACTION, { action });
+    },
+    [runAck],
+  );
+
+  const sendGameStream = useCallback((payload: unknown) => {
+    const socket = getSocket();
+    if (socket?.connected) {
+      socket.emit(CLIENT_EVENTS.GAME_STREAM, { payload });
+    }
+  }, []);
+
+  const subscribeGameStream = useCallback((listener: (payload: GameStreamPayload) => void) => {
+    streamListenersRef.current.add(listener);
+    return () => {
+      streamListenersRef.current.delete(listener);
+    };
+  }, []);
+
+  const returnToLobby = useCallback(async () => {
+    await runAck<undefined>(CLIENT_EVENTS.GAME_RETURN_TO_LOBBY, {});
+  }, [runAck]);
+
+  return {
+    room,
+    gamePublic,
+    gamePrivate,
+    gameStreamSnapshot,
+    session,
+    isRestoring,
+    isActionPending,
+    errorMessage,
+    noticeMessage,
+    kickedReason,
+    clearError,
+    clearNotice,
+    joinWithNickname,
+    leaveRoom,
+    setReady,
+    selectGame,
+    updateGameSettings,
+    kickPlayer,
+    startGame,
+    sendGameAction,
+    sendGameStream,
+    subscribeGameStream,
+    returnToLobby,
+  };
+}
