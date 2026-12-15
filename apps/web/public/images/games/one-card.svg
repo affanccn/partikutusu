@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none">
+  <defs>
+    <linearGradient id="bg-ocard" x1="0" y1="0" x2="400" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#311042"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="260" rx="24" fill="url(#bg-ocard)"/>
+  <g transform="rotate(-12 145 140)">
+    <rect x="96" y="64" width="98" height="142" rx="16" fill="#ef4444" stroke="#ffffff" stroke-width="4"/>
+    <circle cx="145" cy="135" r="24" fill="#ffffff" fill-opacity="0.22"/>
+  </g>
+  <g transform="rotate(4 200 130)">
+    <rect x="151" y="54" width="98" height="142" rx="16" fill="#eab308" stroke="#ffffff" stroke-width="4"/>
+    <circle cx="200" cy="125" r="24" fill="#ffffff" fill-opacity="0.25"/>
+  </g>
+  <g transform="rotate(16 255 140)">
+    <rect x="206" y="64" width="98" height="142" rx="16" fill="#3b82f6" stroke="#ffffff" stroke-width="4"/>
+    <circle cx="255" cy="135" r="24" fill="#ffffff" fill-opacity="0.22"/>
+  </g>
+</svg>

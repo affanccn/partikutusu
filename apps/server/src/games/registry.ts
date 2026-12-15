@@ -1,10 +1,30 @@
 import type { GameModule, GameSummary } from '@parti/shared';
 import { bluffGame } from './bluffGame';
+import { bombGame } from './bombGame';
+import { closestGame } from './closestGame';
+import { delayGame } from './delayGame';
+import { dialGame } from './dialGame';
 import { drawGame } from './drawGame';
+import { emojiGuessGame } from './emojiGuessGame';
+import { faucetGame } from './faucetGame';
+import { herdGame } from './herdGame';
 import { mafiaGame } from './mafiaGame';
+import { nameCityGame } from './nameCityGame';
+import { oneCardGame } from './oneCardGame';
+import { oneClueGame } from './oneClueGame';
+import { oneTwoGame } from './oneTwoGame';
 import { secretCounterGame } from './secretCounter';
+import { sortGame } from './sortGame';
+import { spoonerismGame } from './spoonerismGame';
 import { spyGame } from './spyGame';
+import { storyChainGame } from './storyChainGame';
 import { telephoneGame } from './telephoneGame';
+import { thisOrThatGame } from './thisOrThatGame';
+import { timingGame } from './timingGame';
+import { twoTruthsGame } from './twoTruthsGame';
+import { waterFightGame } from './waterFightGame';
+import { whoMostGame } from './whoMostGame';
+import { whoSaidGame } from './whoSaidGame';
 import { wordChainGame } from './wordChain';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -52,5 +72,25 @@ export function createDefaultGameRegistry(): GameRegistry {
   registry.register(mafiaGame);
   registry.register(wordChainGame);
   registry.register(telephoneGame);
+  registry.register(herdGame);
+  registry.register(dialGame);
+  registry.register(twoTruthsGame);
+  registry.register(whoSaidGame);
+  registry.register(closestGame);
+  registry.register(sortGame);
+  registry.register(delayGame);
+  registry.register(spoonerismGame);
+  registry.register(nameCityGame);
+  registry.register(emojiGuessGame);
+  registry.register(oneClueGame);
+  registry.register(bombGame);
+  registry.register(storyChainGame);
+  registry.register(whoMostGame);
+  registry.register(thisOrThatGame);
+  registry.register(timingGame);
+  registry.register(faucetGame);
+  registry.register(oneTwoGame);
+  registry.register(waterFightGame);
+  registry.register(oneCardGame);
   return registry;
 }

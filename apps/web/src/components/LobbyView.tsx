@@ -5,11 +5,13 @@ import {
   DEFAULT_BLUFF_GAME_SETTINGS,
   DEFAULT_DRAW_GAME_SETTINGS,
   DEFAULT_MAFIA_GAME_SETTINGS,
+  DEFAULT_SPOONERISM_SETTINGS,
   DEFAULT_SPY_GAME_SETTINGS,
   DEFAULT_TELEPHONE_GAME_SETTINGS,
   DEFAULT_WORD_CHAIN_SETTINGS,
   DRAW_GAME_ID,
   MAFIA_GAME_ID,
+  SPOONERISM_GAME_ID,
   SPY_GAME_ID,
   TELEPHONE_DRAW_DURATION_OPTIONS,
   TELEPHONE_GAME_ID,
@@ -23,6 +25,7 @@ import {
   type DrawGameSettings,
   type MafiaGameSettings,
   type PublicRoomState,
+  type SpoonerismSettings,
   type SpyGameSettings,
   type TelephoneChainLength,
   type TelephoneGameSettings,
@@ -251,6 +254,10 @@ export function LobbyView({
   const wordChainSettings = parseWordChainSettings(room.gameSettings);
   const isTelephoneGame = room.selectedGameId === TELEPHONE_GAME_ID;
   const telephoneSettings = parseTelephoneSettings(room.gameSettings);
+  const isSpoonerismGame = room.selectedGameId === SPOONERISM_GAME_ID;
+  const rawSpoonerism = room.gameSettings as Partial<SpoonerismSettings> | undefined;
+  const spoonerismDifficulty =
+    rawSpoonerism?.difficulty === 'medium' ? 'medium' : DEFAULT_SPOONERISM_SETTINGS.difficulty;
   const [customDrawInput, setCustomDrawInput] = useState(
     String(telephoneSettings.drawDurationSeconds),
   );
@@ -1266,6 +1273,53 @@ export function LobbyView({
                 <div className="mt-0.5 text-sm font-bold text-white">
                   {formatDurationSummary(telephoneSettings.drawDurationSeconds)}
                 </div>
+              </div>
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {/* Doğrusu Neydi Oyun Ayarları */}
+      {isSpoonerismGame ? (
+        <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Settings2 className="h-4 w-4 text-rose-400" />
+              <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
+            </div>
+            {!isHost ? (
+              <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
+                Salt okunur
+              </span>
+            ) : null}
+          </div>
+
+          {isHost ? (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-zinc-400">Zorluk Seviyesi</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(['easy', 'medium'] as const).map((diff) => (
+                  <button
+                    key={diff}
+                    type="button"
+                    disabled={isActionPending}
+                    onClick={() => void onUpdateGameSettings({ difficulty: diff })}
+                    className={`h-11 rounded-xl border text-sm font-bold transition ${
+                      spoonerismDifficulty === diff
+                        ? 'border-rose-500 bg-rose-600 text-white'
+                        : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                    }`}
+                  >
+                    {diff === 'easy' ? 'Kolay' : 'Orta'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5 text-center">
+              <div className="text-[11px] text-zinc-400">Zorluk</div>
+              <div className="mt-0.5 text-sm font-bold text-white">
+                {spoonerismDifficulty === 'easy' ? 'Kolay' : 'Orta'}
               </div>
             </div>
           )}

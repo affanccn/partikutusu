@@ -2,38 +2,118 @@
 
 import {
   BLUFF_GAME_ID,
+  BOMB_GAME_ID,
+  CLOSEST_GAME_ID,
+  DELAY_GAME_ID,
+  DIAL_GAME_ID,
   DRAW_GAME_ID,
+  EMOJI_GUESS_GAME_ID,
+  FAUCET_GAME_ID,
+  HERD_GAME_ID,
   MAFIA_GAME_ID,
+  NAME_CITY_GAME_ID,
+  ONE_CARD_GAME_ID,
+  ONE_CLUE_GAME_ID,
+  ONE_TWO_GAME_ID,
   SECRET_COUNTER_GAME_ID,
+  SORT_GAME_ID,
+  SPOONERISM_GAME_ID,
   SPY_GAME_ID,
+  STORY_CHAIN_GAME_ID,
   TELEPHONE_GAME_ID,
+  THIS_OR_THAT_GAME_ID,
+  TIMING_GAME_ID,
+  TWO_TRUTHS_GAME_ID,
+  WATER_FIGHT_GAME_ID,
+  WHO_MOST_GAME_ID,
+  WHO_SAID_GAME_ID,
   WORD_CHAIN_GAME_ID,
   type BluffGamePrivateState,
   type BluffGamePublicState,
+  type BombGamePrivateState,
+  type BombGamePublicState,
+  type ClosestGamePrivateState,
+  type ClosestGamePublicState,
+  type DelayGamePrivateState,
+  type DelayGamePublicState,
+  type DialGamePrivateState,
+  type DialGamePublicState,
   type DrawGamePrivateState,
   type DrawGamePublicState,
+  type EmojiGuessGamePrivateState,
+  type EmojiGuessGamePublicState,
+  type FaucetGamePrivateState,
+  type FaucetGamePublicState,
   type GamePrivateStatePayload,
   type GamePublicStatePayload,
   type GameStreamPayload,
   type GameStreamSnapshotPayload,
+  type HerdGamePrivateState,
+  type HerdGamePublicState,
   type MafiaGamePrivateState,
   type MafiaGamePublicState,
+  type NameCityGamePrivateState,
+  type NameCityGamePublicState,
+  type OneCardGamePrivateState,
+  type OneCardGamePublicState,
+  type OneClueGamePrivateState,
+  type OneClueGamePublicState,
+  type OneTwoGamePrivateState,
+  type OneTwoGamePublicState,
   type SecretCounterPrivateState,
   type SecretCounterPublicState,
+  type SortGamePrivateState,
+  type SortGamePublicState,
+  type SpoonerismGamePrivateState,
+  type SpoonerismGamePublicState,
   type SpyGamePrivateState,
   type SpyGamePublicState,
+  type StoryChainGamePrivateState,
+  type StoryChainGamePublicState,
   type TelephoneGamePrivateState,
   type TelephoneGamePublicState,
+  type ThisOrThatGamePrivateState,
+  type ThisOrThatGamePublicState,
+  type TimingGamePrivateState,
+  type TimingGamePublicState,
+  type TwoTruthsGamePrivateState,
+  type TwoTruthsGamePublicState,
+  type WaterFightGamePrivateState,
+  type WaterFightGamePublicState,
+  type WhoMostGamePrivateState,
+  type WhoMostGamePublicState,
+  type WhoSaidGamePrivateState,
+  type WhoSaidGamePublicState,
   type WordChainPrivateState,
   type WordChainPublicState,
 } from '@parti/shared';
 import { getGameVisualMeta } from '../../lib/gameCatalog';
 import { BluffGameView } from './BluffGameView';
+import { BombGameView } from './BombGameView';
+import { ClosestGameView } from './ClosestGameView';
+import { DelayGameView } from './DelayGameView';
+import { DialGameView } from './DialGameView';
 import { DrawGameView } from './DrawGameView';
+import { EmojiGuessGameView } from './EmojiGuessGameView';
+import { FaucetGameView } from './FaucetGameView';
+import { HerdGameView } from './HerdGameView';
 import { MafiaGameView } from './MafiaGameView';
+import { NameCityGameView } from './NameCityGameView';
+import { OneCardGameView } from './OneCardGameView';
+import { OneClueGameView } from './OneClueGameView';
+import { OneTwoGameView } from './OneTwoGameView';
 import { SecretCounterView } from './SecretCounterView';
+import { SortGameView } from './SortGameView';
+import { SpoonerismGameView } from './SpoonerismGameView';
 import { SpyGameView } from './SpyGameView';
+import { StoryChainGameView } from './StoryChainGameView';
 import { TelephoneGameView } from './TelephoneGameView';
+import { ThisOrThatGameView } from './ThisOrThatGameView';
+import { TimingGameView } from './TimingGameView';
+import { TwoTruthsGameView } from './TwoTruthsGameView';
+import { WaterFightGameView } from './WaterFightGameView';
+import { WhoMostGameView } from './WhoMostGameView';
+import { WhoSaidGameView } from './WhoSaidGameView';
 import { WordChainView } from './WordChainView';
 
 interface GameHostProps {
@@ -171,6 +251,267 @@ export function GameHost({
             onClearError={onClearError}
             onAction={onAction}
             onSendStream={onSendStream}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case HERD_GAME_ID:
+        return (
+          <HerdGameView
+            publicState={gamePublic.state as HerdGamePublicState}
+            privateState={(gamePrivate?.state as HerdGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case DIAL_GAME_ID:
+        return (
+          <DialGameView
+            publicState={gamePublic.state as DialGamePublicState}
+            privateState={(gamePrivate?.state as DialGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case TWO_TRUTHS_GAME_ID:
+        return (
+          <TwoTruthsGameView
+            publicState={gamePublic.state as TwoTruthsGamePublicState}
+            privateState={(gamePrivate?.state as TwoTruthsGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case WHO_SAID_GAME_ID:
+        return (
+          <WhoSaidGameView
+            publicState={gamePublic.state as WhoSaidGamePublicState}
+            privateState={(gamePrivate?.state as WhoSaidGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case CLOSEST_GAME_ID:
+        return (
+          <ClosestGameView
+            publicState={gamePublic.state as ClosestGamePublicState}
+            privateState={(gamePrivate?.state as ClosestGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case SORT_GAME_ID:
+        return (
+          <SortGameView
+            publicState={gamePublic.state as SortGamePublicState}
+            privateState={(gamePrivate?.state as SortGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case DELAY_GAME_ID:
+        return (
+          <DelayGameView
+            publicState={gamePublic.state as DelayGamePublicState}
+            privateState={(gamePrivate?.state as DelayGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case SPOONERISM_GAME_ID:
+        return (
+          <SpoonerismGameView
+            publicState={gamePublic.state as SpoonerismGamePublicState}
+            privateState={(gamePrivate?.state as SpoonerismGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case NAME_CITY_GAME_ID:
+        return (
+          <NameCityGameView
+            publicState={gamePublic.state as NameCityGamePublicState}
+            privateState={(gamePrivate?.state as NameCityGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case EMOJI_GUESS_GAME_ID:
+        return (
+          <EmojiGuessGameView
+            publicState={gamePublic.state as EmojiGuessGamePublicState}
+            privateState={(gamePrivate?.state as EmojiGuessGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case ONE_CLUE_GAME_ID:
+        return (
+          <OneClueGameView
+            publicState={gamePublic.state as OneClueGamePublicState}
+            privateState={(gamePrivate?.state as OneClueGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case BOMB_GAME_ID:
+        return (
+          <BombGameView
+            publicState={gamePublic.state as BombGamePublicState}
+            privateState={(gamePrivate?.state as BombGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            actionError={actionError}
+            onClearError={onClearError}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case STORY_CHAIN_GAME_ID:
+        return (
+          <StoryChainGameView
+            publicState={gamePublic.state as StoryChainGamePublicState}
+            privateState={(gamePrivate?.state as StoryChainGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case WHO_MOST_GAME_ID:
+        return (
+          <WhoMostGameView
+            publicState={gamePublic.state as WhoMostGamePublicState}
+            privateState={(gamePrivate?.state as WhoMostGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case THIS_OR_THAT_GAME_ID:
+        return (
+          <ThisOrThatGameView
+            publicState={gamePublic.state as ThisOrThatGamePublicState}
+            privateState={(gamePrivate?.state as ThisOrThatGamePrivateState | null) ?? null}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case TIMING_GAME_ID:
+        return (
+          <TimingGameView
+            publicState={gamePublic.state as TimingGamePublicState}
+            privateState={(gamePrivate?.state as TimingGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case FAUCET_GAME_ID:
+        return (
+          <FaucetGameView
+            publicState={gamePublic.state as FaucetGamePublicState}
+            privateState={(gamePrivate?.state as FaucetGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case ONE_TWO_GAME_ID:
+        return (
+          <OneTwoGameView
+            publicState={gamePublic.state as OneTwoGamePublicState}
+            privateState={(gamePrivate?.state as OneTwoGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case WATER_FIGHT_GAME_ID:
+        return (
+          <WaterFightGameView
+            publicState={gamePublic.state as WaterFightGamePublicState}
+            privateState={(gamePrivate?.state as WaterFightGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case ONE_CARD_GAME_ID:
+        return (
+          <OneCardGameView
+            publicState={gamePublic.state as OneCardGamePublicState}
+            privateState={(gamePrivate?.state as OneCardGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
             onReturnToLobby={onReturnToLobby}
           />
         );
