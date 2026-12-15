@@ -400,6 +400,51 @@ export const HOME_FEATURED_GAMES: GameVisualMeta[] = Object.values(GAME_CATALOG)
   (g) => g.featuredOnHome,
 );
 
+export type GameFilterGroup = 'all' | 'bluff' | 'draw' | 'word' | 'social' | 'realtime';
+
+export const GAME_FILTER_TABS: ReadonlyArray<{ id: GameFilterGroup; label: string }> = [
+  { id: 'all', label: 'Tümü' },
+  { id: 'bluff', label: 'Blöf & Rol' },
+  { id: 'draw', label: 'Çizim' },
+  { id: 'word', label: 'Kelime & Bilgi' },
+  { id: 'social', label: 'Sosyal & Parti' },
+  { id: 'realtime', label: 'Refleks & Hız' },
+];
+
+const GAME_FILTER_GROUP_MAP: Record<string, Exclude<GameFilterGroup, 'all'>> = {
+  [SPY_GAME_ID]: 'bluff',
+  [BLUFF_GAME_ID]: 'bluff',
+  [MAFIA_GAME_ID]: 'bluff',
+  [TWO_TRUTHS_GAME_ID]: 'bluff',
+  [DRAW_GAME_ID]: 'draw',
+  [TELEPHONE_GAME_ID]: 'draw',
+  [WORD_CHAIN_GAME_ID]: 'word',
+  [SORT_GAME_ID]: 'word',
+  [DELAY_GAME_ID]: 'word',
+  [SPOONERISM_GAME_ID]: 'word',
+  [NAME_CITY_GAME_ID]: 'word',
+  [EMOJI_GUESS_GAME_ID]: 'word',
+  [ONE_CLUE_GAME_ID]: 'word',
+  [BOMB_GAME_ID]: 'word',
+  [CLOSEST_GAME_ID]: 'word',
+  [HERD_GAME_ID]: 'social',
+  [DIAL_GAME_ID]: 'social',
+  [WHO_SAID_GAME_ID]: 'social',
+  [STORY_CHAIN_GAME_ID]: 'social',
+  [WHO_MOST_GAME_ID]: 'social',
+  [THIS_OR_THAT_GAME_ID]: 'social',
+  [SECRET_COUNTER_GAME_ID]: 'social',
+  [TIMING_GAME_ID]: 'realtime',
+  [FAUCET_GAME_ID]: 'realtime',
+  [ONE_TWO_GAME_ID]: 'realtime',
+  [WATER_FIGHT_GAME_ID]: 'realtime',
+  [ONE_CARD_GAME_ID]: 'realtime',
+};
+
+export function getGameFilterGroup(gameId: string): Exclude<GameFilterGroup, 'all'> {
+  return GAME_FILTER_GROUP_MAP[gameId] ?? 'social';
+}
+
 export function getGameVisualMeta(gameId: string): GameVisualMeta {
   return (
     GAME_CATALOG[gameId] ?? {

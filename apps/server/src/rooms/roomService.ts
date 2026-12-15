@@ -3,11 +3,13 @@ import {
   DEFAULT_ERROR_MESSAGES,
   DEFAULT_MAX_PLAYERS,
   ERROR_CODES,
+  PLAYER_COLOR_IDS,
   type CreateOrJoinRoomAckData,
   type ErrorCode,
   type GamePrivateStatePayload,
   type GamePublicStatePayload,
   type GameStreamSnapshotPayload,
+  type PlayerColorId,
   type PublicPlayer,
   type PublicRoomState,
   type ReconnectRoomAckData,
@@ -200,7 +202,8 @@ export class RoomService {
 
     this.cancelEmptyRoomTimer(room);
 
-    const player = this.createPlayer(trimmedNickname, socketId);
+    const usedColors = new Set(Array.from(room.players.values()).map((p) => p.color));
+    const player = this.createPlayer(trimmedNickname, socketId, usedColors);
     if (room.players.size === 0 || !room.players.has(room.hostPlayerId)) {
       room.hostPlayerId = player.id;
     }
@@ -396,6 +399,47 @@ export class RoomService {
     }
 
     player.isReady = isReady;
+    this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+  }
+
+  setPlayerColor(socketId: string, color: PlayerColorId): void {
+    const { room, player } = this.requireContext(socketId);
+    if (room.phase !== 'lobby') {
+      throw new AppError(ERROR_CODES.GAME_ALREADY_STARTED);
+    }
+
+    player.color = color;
+    this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+  }
+
+  transferHost(socketId: string, targetPlayerId: string): void {
+    const { room, player: host } = this.requireHost(socketId);
+    if (room.phase !== 'lobby') {
+      throw new AppError(ERROR_CODES.GAME_ALREADY_STARTED);
+    }
+
+    if (targetPlayerId === host.id) {
+      throw new AppError(ERROR_CODES.INVALID_ACTION, 'Zaten oda kurucususun.');
+    }
+
+    const target = room.players.get(targetPlayerId);
+    if (!target) {
+      throw new AppError(ERROR_CODES.PLAYER_NOT_FOUND);
+    }
+
+    if (!target.isConnected) {
+      throw new AppError(
+        ERROR_CODES.INVALID_ACTION,
+        'Çevrimdışı bir oyuncuya hostluk devredilemez.',
+      );
+    }
+
+    room.hostPlayerId = target.id;
+    host.isReady = false;
+    this.hooks.onRoomNotice?.(
+      room.code,
+      `Oda kuruculuğu ${target.nickname} oyuncusuna devredildi.`,
+    );
     this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
   }
 
@@ -649,13 +693,23 @@ export class RoomService {
     this.socketIndex.clear();
   }
 
-  private createPlayer(nickname: string, socketId: string): ServerPlayer {
+  private createPlayer(
+    nickname: string,
+    socketId: string,
+    usedColors?: ReadonlySet<PlayerColorId>,
+  ): ServerPlayer {
     this.joinSequence += 1;
+    const availableColor = usedColors
+      ? PLAYER_COLOR_IDS.find((color) => !usedColors.has(color))
+      : PLAYER_COLOR_IDS[0];
+    const color =
+      availableColor ?? PLAYER_COLOR_IDS[(this.joinSequence - 1) % PLAYER_COLOR_IDS.length]!;
     return {
       id: crypto.randomUUID(),
       sessionToken: crypto.randomBytes(24).toString('hex'),
       nickname,
       normalizedNickname: normalizeNickname(nickname),
+      color,
       isReady: false,
       isConnected: true,
       socketId,
@@ -922,6 +976,7 @@ export class RoomService {
       .map((player) => ({
         id: player.id,
         nickname: player.nickname,
+        color: player.color,
         isHost: player.id === room.hostPlayerId,
         isReady: player.isReady,
         isConnected: player.isConnected,

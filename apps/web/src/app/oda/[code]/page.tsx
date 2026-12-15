@@ -31,9 +31,11 @@ export default function RoomPage() {
     joinWithNickname,
     leaveRoom,
     setReady,
+    setColor,
     selectGame,
     updateGameSettings,
     kickPlayer,
+    transferHost,
     startGame,
     sendGameAction,
     sendGameStream,
@@ -125,7 +127,11 @@ export default function RoomPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+    <div
+      className={`mx-auto flex w-full flex-col gap-4 ${
+        room.phase === 'lobby' ? 'w-full' : 'max-w-4xl'
+      }`}
+    >
       {noticeMessage ? (
         <div
           role="status"
@@ -164,9 +170,11 @@ export default function RoomPage() {
           currentPlayerId={session.playerId}
           isActionPending={isActionPending}
           onToggleReady={setReady}
+          onSelectColor={setColor}
           onSelectGame={selectGame}
           onUpdateGameSettings={updateGameSettings}
           onKickPlayer={kickPlayer}
+          onTransferHost={transferHost}
           onStartGame={async () => {
             await startGame();
           }}

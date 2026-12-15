@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_NICKNAME_LENGTH, MIN_NICKNAME_LENGTH } from './room';
+import { MAX_NICKNAME_LENGTH, MIN_NICKNAME_LENGTH, PLAYER_COLOR_IDS } from './room';
 
 export const nicknameSchema = z
   .string({ required_error: 'Takma ad zorunludur.' })
@@ -31,6 +31,14 @@ export const leaveRoomSchema = z.object({}).optional().default({});
 
 export const setReadySchema = z.object({
   isReady: z.boolean({ required_error: 'Hazır durumu belirtilmelidir.' }),
+});
+
+export const setColorSchema = z.object({
+  color: z.enum(PLAYER_COLOR_IDS, { message: 'Geçersiz oyuncu rengi.' }),
+});
+
+export const transferHostSchema = z.object({
+  targetPlayerId: z.string().trim().min(1, 'Hedef oyuncu kimliği geçersiz.'),
 });
 
 export const selectGameSchema = z.object({
@@ -66,6 +74,8 @@ export type CreateRoomInput = z.infer<typeof createRoomSchema>;
 export type JoinRoomInput = z.infer<typeof joinRoomSchema>;
 export type ReconnectRoomInput = z.infer<typeof reconnectRoomSchema>;
 export type SetReadyInput = z.infer<typeof setReadySchema>;
+export type SetColorInput = z.infer<typeof setColorSchema>;
+export type TransferHostInput = z.infer<typeof transferHostSchema>;
 export type SelectGameInput = z.infer<typeof selectGameSchema>;
 export type UpdateGameSettingsInput = z.infer<typeof updateGameSettingsSchema>;
 export type KickPlayerInput = z.infer<typeof kickPlayerSchema>;

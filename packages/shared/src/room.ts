@@ -4,11 +4,27 @@ export const DEFAULT_MAX_PLAYERS = 12;
 export const MIN_NICKNAME_LENGTH = 2;
 export const MAX_NICKNAME_LENGTH = 16;
 
+export const PLAYER_COLOR_IDS = [
+  'amber',
+  'rose',
+  'violet',
+  'emerald',
+  'cyan',
+  'fuchsia',
+  'orange',
+  'sky',
+  'lime',
+  'pink',
+] as const;
+
+export type PlayerColorId = (typeof PLAYER_COLOR_IDS)[number];
+
 export type RoomPhase = 'lobby' | 'playing';
 
 export interface PublicPlayer {
   id: string;
   nickname: string;
+  color: PlayerColorId;
   isHost: boolean;
   isReady: boolean;
   isConnected: boolean;

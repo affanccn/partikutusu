@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   DEFAULT_MAX_PLAYERS,
   ERROR_CODES,
+  PLAYER_COLOR_IDS,
   SECRET_COUNTER_GAME_ID,
   type GameModule,
 } from '@parti/shared';
@@ -333,5 +334,101 @@ describe('RoomService', () => {
     const ticksBeforeLobbyWait = tickCalls.length;
     vi.advanceTimersByTime(3_000);
     expect(tickCalls.length).toBe(ticksBeforeLobbyWait);
+  });
+
+  it('oyuncu rengi varsayılan olarak farklı atanır, değiştirilebilir ve reconnect sonrasında korunur', () => {
+    const service = createTestService();
+    servicesToDestroy.push(service);
+
+    const p1 = service.createRoom('Ali', 's1');
+    const p2 = service.joinRoom(p1.roomCode, 'Veli', 's2');
+
+    expect(PLAYER_COLOR_IDS).toContain(p1.room.players[0]?.color);
+    const p2Color = p2.room.players.find((p) => p.id === p2.playerId)?.color;
+    expect(p2Color).toBeDefined();
+    expect(p2Color).not.toBe(p1.room.players[0]?.color);
+
+    service.setPlayerColor('s2', 'fuchsia');
+    const updatedState = service.getPublicRoomState(p1.roomCode);
+    expect(updatedState?.players.find((p) => p.id === p2.playerId)?.color).toBe('fuchsia');
+
+    // Kopup geri bağlanınca seçili rengi korumalı
+    service.handleDisconnect('s2');
+    const reconnected = service.reconnectPlayer(
+      p1.roomCode,
+      p2.playerId,
+      p2.sessionToken,
+      's2-reconn',
+    );
+    expect(reconnected.room.players.find((p) => p.id === p2.playerId)?.color).toBe('fuchsia');
+
+    // Oyun başladıktan sonra renk değiştirilememeli
+    service.setReady('s2-reconn', true);
+    service.startGame('s1');
+    try {
+      service.setPlayerColor('s2-reconn', 'lime');
+      expect.unreachable('Oyun başladıktan sonra renk değiştirilememeli');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.GAME_ALREADY_STARTED);
+    }
+  });
+
+  it('hostluğu bağlı başka bir oyuncuya devredebilir ve kuralları uygular', () => {
+    const notices: Array<{ roomCode: string; message: string }> = [];
+    const service = createTestService({
+      onRoomNotice: (roomCode, message) => notices.push({ roomCode, message }),
+    });
+    servicesToDestroy.push(service);
+
+    const p1 = service.createRoom('Ali', 's1');
+    const p2 = service.joinRoom(p1.roomCode, 'Veli', 's2');
+    const p3 = service.joinRoom(p1.roomCode, 'Ayşe', 's3');
+
+    // Host olmayan devredemez
+    try {
+      service.transferHost('s2', p3.playerId);
+      expect.unreachable('Host olmayan devredememeli');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.NOT_HOST);
+    }
+
+    // Host kendine devredemez
+    try {
+      service.transferHost('s1', p1.playerId);
+      expect.unreachable('Host kendine devredememeli');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.INVALID_ACTION);
+    }
+
+    // Çevrimdışı oyuncuya devredilemez
+    service.handleDisconnect('s3');
+    try {
+      service.transferHost('s1', p3.playerId);
+      expect.unreachable('Çevrimdışı oyuncuya devredilememeli');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.INVALID_ACTION);
+    }
+
+    // Başarılı devir
+    service.setReady('s2', true);
+    service.transferHost('s1', p2.playerId);
+    const afterTransfer = service.getPublicRoomState(p1.roomCode);
+    expect(afterTransfer?.hostPlayerId).toBe(p2.playerId);
+    expect(afterTransfer?.players.find((p) => p.id === p2.playerId)?.isHost).toBe(true);
+    expect(afterTransfer?.players.find((p) => p.id === p1.playerId)?.isHost).toBe(false);
+    expect(afterTransfer?.players.find((p) => p.id === p1.playerId)?.isReady).toBe(false);
+    expect(notices.some((n) => n.message.includes('Veli'))).toBe(true);
+
+    // Oyun sırasında devredilemez
+    service.reconnectPlayer(p1.roomCode, p3.playerId, p3.sessionToken, 's3-new');
+    service.setReady('s1', true);
+    service.setReady('s3-new', true);
+    service.startGame('s2');
+    try {
+      service.transferHost('s2', p1.playerId);
+      expect.unreachable('Oyun sırasında host devredilememeli');
+    } catch (error) {
+      expect((error as AppError).code).toBe(ERROR_CODES.GAME_ALREADY_STARTED);
+    }
   });
 });

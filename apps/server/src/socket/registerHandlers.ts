@@ -11,8 +11,10 @@ import {
   reconnectRoomSchema,
   returnToLobbySchema,
   selectGameSchema,
+  setColorSchema,
   setReadySchema,
   startGameSchema,
+  transferHostSchema,
   updateGameSettingsSchema,
   type CreateOrJoinRoomAckData,
   type ReconnectRoomAckData,
@@ -156,6 +158,30 @@ export function registerSocketHandlers(deps: RegisterHandlersDeps): void {
     setReadySchema,
     (input) => {
       roomService.setReady(socket.id, input.isReady);
+      return undefined;
+    },
+    handlerHooks,
+  );
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.LOBBY_SET_COLOR,
+    setColorSchema,
+    (input) => {
+      roomService.setPlayerColor(socket.id, input.color);
+      return undefined;
+    },
+    handlerHooks,
+  );
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.LOBBY_TRANSFER_HOST,
+    transferHostSchema,
+    (input) => {
+      roomService.transferHost(socket.id, input.targetPlayerId);
       return undefined;
     },
     handlerHooks,

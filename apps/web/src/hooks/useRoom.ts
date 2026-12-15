@@ -10,6 +10,7 @@ import {
   type GamePublicStatePayload,
   type GameStreamPayload,
   type GameStreamSnapshotPayload,
+  type PlayerColorId,
   type PublicRoomState,
   type ReconnectRoomAckData,
   type RoomKickedPayload,
@@ -186,9 +187,11 @@ export interface UseRoomResult {
   joinWithNickname: (nickname: string) => Promise<boolean>;
   leaveRoom: () => Promise<void>;
   setReady: (isReady: boolean) => Promise<void>;
+  setColor: (color: PlayerColorId) => Promise<void>;
   selectGame: (gameId: string) => Promise<void>;
   updateGameSettings: (settings: unknown) => Promise<void>;
   kickPlayer: (targetPlayerId: string) => Promise<void>;
+  transferHost: (targetPlayerId: string) => Promise<void>;
   startGame: (settings?: unknown) => Promise<void>;
   sendGameAction: (action: unknown) => Promise<void>;
   sendGameStream: (payload: unknown) => void;
@@ -436,6 +439,13 @@ export function useRoom(roomCode: string): UseRoomResult {
     [runAck],
   );
 
+  const setColor = useCallback(
+    async (color: PlayerColorId) => {
+      await runAck<undefined>(CLIENT_EVENTS.LOBBY_SET_COLOR, { color });
+    },
+    [runAck],
+  );
+
   const selectGame = useCallback(
     async (gameId: string) => {
       await runAck<undefined>(CLIENT_EVENTS.LOBBY_SELECT_GAME, { gameId });
@@ -453,6 +463,13 @@ export function useRoom(roomCode: string): UseRoomResult {
   const kickPlayer = useCallback(
     async (targetPlayerId: string) => {
       await runAck<undefined>(CLIENT_EVENTS.LOBBY_KICK, { targetPlayerId });
+    },
+    [runAck],
+  );
+
+  const transferHost = useCallback(
+    async (targetPlayerId: string) => {
+      await runAck<undefined>(CLIENT_EVENTS.LOBBY_TRANSFER_HOST, { targetPlayerId });
     },
     [runAck],
   );
@@ -505,9 +522,11 @@ export function useRoom(roomCode: string): UseRoomResult {
     joinWithNickname,
     leaveRoom,
     setReady,
+    setColor,
     selectGame,
     updateGameSettings,
     kickPlayer,
+    transferHost,
     startGame,
     sendGameAction,
     sendGameStream,

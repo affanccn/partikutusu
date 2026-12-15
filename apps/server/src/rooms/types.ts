@@ -3,6 +3,7 @@ import type {
   GamePublicStatePayload,
   GameStreamPayload,
   GameStreamSnapshotPayload,
+  PlayerColorId,
   PublicRoomState,
   RoomPhase,
 } from '@parti/shared';
@@ -12,6 +13,7 @@ export interface ServerPlayer {
   sessionToken: string;
   nickname: string;
   normalizedNickname: string;
+  color: PlayerColorId;
   isReady: boolean;
   isConnected: boolean;
   socketId: string | null;
