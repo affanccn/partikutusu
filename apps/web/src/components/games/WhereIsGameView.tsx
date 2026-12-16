@@ -5,8 +5,18 @@ import {
   type WhereIsGamePrivateState,
   type WhereIsGamePublicState,
 } from '@parti/shared';
-import { ArrowRight, CheckCircle2, Clock, Compass, MapPin, Star } from 'lucide-react';
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Compass,
+  MapPin,
+  RotateCcw,
+  Star,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { formatClock, formatScore, PartyGameOverCard, useServerCountdown } from './partyGameUi';
 
 interface WhereIsGameViewProps {
@@ -183,12 +193,46 @@ export function WhereIsGameView({
   onReturnToLobby,
 }: WhereIsGameViewProps) {
   const [draftPin, setDraftPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartDistRef = useRef<number | null>(null);
+  const pinchStartZoomRef = useRef<number>(1);
+  const pointerDownPosRef = useRef<{
+    x: number;
+    y: number;
+    moved: boolean;
+    panX: number;
+    panY: number;
+  } | null>(null);
   const remainingMs = useServerCountdown(publicState.serverNow, publicState.phaseEndsAt);
 
   useEffect(() => {
     setDraftPin(null);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
   }, [publicState.roundIndex]);
+
+  const vbW = MAP_W / zoom;
+  const vbH = MAP_H / zoom;
+  const maxPanX = Math.max(0, MAP_W - vbW);
+  const maxPanY = Math.max(0, MAP_H - vbH);
+  const clampedPanX = Math.min(maxPanX, Math.max(0, pan.x));
+  const clampedPanY = Math.min(maxPanY, Math.max(0, pan.y));
+
+  const applyZoom = (nextZoomRaw: number) => {
+    const nextZoom = Math.min(3, Math.max(1, Number(nextZoomRaw.toFixed(2))));
+    const nextVbW = MAP_W / nextZoom;
+    const nextVbH = MAP_H / nextZoom;
+    const centerX = clampedPanX + vbW / 2;
+    const centerY = clampedPanY + vbH / 2;
+    setZoom(nextZoom);
+    setPan({
+      x: Math.min(Math.max(0, MAP_W - nextVbW), Math.max(0, centerX - nextVbW / 2)),
+      y: Math.min(Math.max(0, MAP_H - nextVbH), Math.max(0, centerY - nextVbH / 2)),
+    });
+  };
 
   if (publicState.phase === 'GAME_OVER') {
     return (
@@ -204,7 +248,7 @@ export function WhereIsGameView({
     );
   }
 
-  const updatePinFromPointer = (e: ReactPointerEvent<SVGSVGElement>) => {
+  const updatePinFromClientPoint = (clientX: number, clientY: number) => {
     if (publicState.phase !== 'PINNING' || privateState?.hasPlacedPin || isActionPending) {
       return;
     }
@@ -216,8 +260,10 @@ export function WhereIsGameView({
     if (rect.width <= 0 || rect.height <= 0) {
       return;
     }
-    const x = Math.min(MAP_W, Math.max(0, ((e.clientX - rect.left) / rect.width) * MAP_W));
-    const y = Math.min(MAP_H, Math.max(0, ((e.clientY - rect.top) / rect.height) * MAP_H));
+    const relX = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const relY = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+    const x = clampedPanX + relX * vbW;
+    const y = clampedPanY + relY * vbH;
     setDraftPin(svgToGeo(x, y));
   };
 
@@ -268,17 +314,115 @@ export function WhereIsGameView({
 
       {/* Etkileşimli Türkiye Haritası */}
       <section className="relative overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0d2a42] shadow-2xl">
+        <div className="absolute right-2.5 top-2.5 z-10 flex items-center gap-1 rounded-xl border border-white/15 bg-[#0b0917]/85 p-1">
+          <button
+            type="button"
+            onClick={() => applyZoom(zoom - 0.5)}
+            disabled={zoom <= 1}
+            aria-label="Haritayı uzaklaştır"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-35"
+          >
+            <ZoomOut className="h-4 w-4" />
+          </button>
+          <span className="min-w-[36px] text-center font-mono text-[11px] font-bold text-cyan-200">
+            {zoom.toFixed(1)}x
+          </span>
+          <button
+            type="button"
+            onClick={() => applyZoom(zoom + 0.5)}
+            disabled={zoom >= 3}
+            aria-label="Haritayı yakınlaştır"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-35"
+          >
+            <ZoomIn className="h-4 w-4" />
+          </button>
+          {zoom > 1 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setZoom(1);
+                setPan({ x: 0, y: 0 });
+              }}
+              aria-label="Yakınlaştırmayı sıfırla"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-amber-300 hover:bg-white/10"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
         <svg
           ref={svgRef}
-          viewBox={`0 0 ${MAP_W} ${MAP_H}`}
+          viewBox={`${clampedPanX} ${clampedPanY} ${vbW} ${vbH}`}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture?.(e.pointerId);
-            updatePinFromPointer(e);
+            activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (activePointersRef.current.size === 2) {
+              const pts = Array.from(activePointersRef.current.values());
+              const dx = pts[0]!.x - pts[1]!.x;
+              const dy = pts[0]!.y - pts[1]!.y;
+              pinchStartDistRef.current = Math.hypot(dx, dy);
+              pinchStartZoomRef.current = zoom;
+              pointerDownPosRef.current = null;
+            } else {
+              pointerDownPosRef.current = {
+                x: e.clientX,
+                y: e.clientY,
+                moved: false,
+                panX: clampedPanX,
+                panY: clampedPanY,
+              };
+            }
           }}
           onPointerMove={(e) => {
-            if (e.buttons > 0 || e.pressure > 0) {
-              updatePinFromPointer(e);
+            if (!activePointersRef.current.has(e.pointerId)) {
+              return;
             }
+            activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (activePointersRef.current.size === 2 && pinchStartDistRef.current) {
+              const pts = Array.from(activePointersRef.current.values());
+              const dist = Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
+              applyZoom(
+                pinchStartZoomRef.current * (dist / Math.max(1, pinchStartDistRef.current)),
+              );
+              return;
+            }
+            const down = pointerDownPosRef.current;
+            const svg = svgRef.current;
+            if (!down || !svg) {
+              return;
+            }
+            const dxPx = e.clientX - down.x;
+            const dyPx = e.clientY - down.y;
+            if (Math.hypot(dxPx, dyPx) > 6) {
+              down.moved = true;
+              if (zoom > 1) {
+                const rect = svg.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0) {
+                  const dxSvg = (dxPx / rect.width) * vbW;
+                  const dySvg = (dyPx / rect.height) * vbH;
+                  setPan({
+                    x: Math.min(maxPanX, Math.max(0, down.panX - dxSvg)),
+                    y: Math.min(maxPanY, Math.max(0, down.panY - dySvg)),
+                  });
+                }
+              }
+            }
+          }}
+          onPointerUp={(e) => {
+            activePointersRef.current.delete(e.pointerId);
+            if (activePointersRef.current.size < 2) {
+              pinchStartDistRef.current = null;
+            }
+            const down = pointerDownPosRef.current;
+            pointerDownPosRef.current = null;
+            if (down && (!down.moved || zoom === 1)) {
+              updatePinFromClientPoint(e.clientX, e.clientY);
+            }
+          }}
+          onPointerCancel={(e) => {
+            activePointersRef.current.delete(e.pointerId);
+            pinchStartDistRef.current = null;
+            pointerDownPosRef.current = null;
           }}
           style={{ touchAction: 'none' }}
           className={`block h-auto w-full select-none ${

@@ -6,7 +6,21 @@
   html,
   body {
     @apply bg-[#0b0917] text-slate-100 antialiased selection:bg-amber-300/35;
+    color-scheme: dark;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid #fbbf24;
+    outline-offset: 2px;
   }
 
   h1,

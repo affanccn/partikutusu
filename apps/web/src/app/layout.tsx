@@ -4,24 +4,72 @@ import type { ReactNode } from 'react';
 import { Gamepad2, Sparkles } from 'lucide-react';
 import { ConnectionBadge } from '../components/ConnectionBadge';
 import { PartyBackdrop } from '../components/PartyBackdrop';
+import { PwaRegister } from '../components/PwaRegister';
 import { HOME_FEATURED_GAMES } from '../lib/gameCatalog';
 import './globals.css';
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://partikutusu.vercel.app').replace(
+  /\/+$/,
+  '',
+);
+
+const WEB_APP_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Parti Kutusu',
+  applicationCategory: 'GameApplication',
+  operatingSystem: 'Web',
+  inLanguage: 'tr',
+  description: `4 haneli oda koduyla arkadaşlarınla tarayıcıdan anında ${HOME_FEATURED_GAMES.length} parti oyunu oyna.`,
+  url: SITE_URL,
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'TRY',
+  },
+};
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'Parti Kutusu — Gerçek Zamanlı Parti Oyunları',
   description: `4 haneli oda koduyla arkadaşlarınla tarayıcıdan anında ${HOME_FEATURED_GAMES.length} parti oyunu oyna.`,
+  alternates: {
+    canonical: '/',
+  },
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: '/icons/icon-192.png',
+    apple: '/apple-touch-icon.png',
+  },
   openGraph: {
     title: 'Parti Kutusu — Gerçek Zamanlı Parti Oyunları',
     description:
       'İndirme gerektirmeden, 4 haneli oda koduyla arkadaşlarınla tarayıcıdan hemen oyna.',
+    url: SITE_URL,
+    siteName: 'Parti Kutusu',
     type: 'website',
     locale: 'tr_TR',
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'Parti Kutusu — 30 Canlı Türkçe Parti Oyunu',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Parti Kutusu — Gerçek Zamanlı Parti Oyunları',
+    description: `İndirme gerektirmeden, 4 haneli oda koduyla arkadaşlarınla tarayıcıdan anında ${HOME_FEATURED_GAMES.length} parti oyunu oyna.`,
+    images: ['/og-image.png'],
   },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   themeColor: '#0b0917',
 };
 
@@ -29,9 +77,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="tr" className="dark">
       <body className="relative min-h-dvh overflow-x-hidden bg-[#0b0917] font-sans text-slate-100">
+        <script type="application/ld+json">{JSON.stringify(WEB_APP_JSON_LD)}</script>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-amber-300 focus:px-4 focus:py-2 focus:text-sm focus:font-extrabold focus:text-slate-950"
+        >
+          İçeriğe geç
+        </a>
+        <PwaRegister />
         <PartyBackdrop />
 
-        <div className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col px-4 py-4 sm:px-6 sm:py-6 lg:px-8 xl:px-10">
+        <div className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:px-8 xl:px-10">
           <header className="relative mb-6 flex items-center justify-between gap-3 overflow-hidden rounded-3xl border border-white/10 bg-[#141126]/95 px-4 py-3 shadow-lg shadow-black/45 sm:px-5">
             <div
               aria-hidden="true"
@@ -66,7 +122,30 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </div>
           </header>
 
-          <main className="flex flex-1 flex-col">{children}</main>
+          <main id="main-content" className="flex flex-1 flex-col">
+            {children}
+          </main>
+
+          <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs text-slate-400">
+            <div className="flex items-center gap-3">
+              <span className="font-bold text-slate-300">Parti Kutusu</span>
+              <span>•</span>
+              <span>v0.1.0</span>
+            </div>
+            <div className="flex items-center gap-4">
+              <Link href="/gizlilik" className="font-semibold text-slate-300 hover:text-amber-300">
+                Gizlilik &amp; Kullanım
+              </Link>
+              <a
+                href="https://github.com/affanccn/partikutusu/issues"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-slate-300 hover:text-amber-300"
+              >
+                Geri Bildirim
+              </a>
+            </div>
+          </footer>
         </div>
       </body>
     </html>

@@ -6,6 +6,7 @@ import { JoinRoomCard } from '../../../components/JoinRoomCard';
 import { LobbyView } from '../../../components/LobbyView';
 import { GameHost } from '../../../components/games/GameHost';
 import { useConnectionState, useRoom } from '../../../hooks/useRoom';
+import { useWakeLock } from '../../../hooks/useWakeLock';
 import { withDevSlotQuery } from '../../../lib/sessionStorage';
 
 export default function RoomPage() {
@@ -14,7 +15,7 @@ export default function RoomPage() {
   const roomCode = typeof params.code === 'string' ? params.code : '';
   const isValidCode = /^\d{4}$/.test(roomCode);
   const { status, isWakingUp, hasTimedOut, configError, retryNow } = useConnectionState();
-
+  const roomState = useRoom(isValidCode ? roomCode : '');
   const {
     room,
     gamePublic,
@@ -36,12 +37,17 @@ export default function RoomPage() {
     updateGameSettings,
     kickPlayer,
     transferHost,
+    setProfanityFilter,
+    addDevBot,
+    removeDevBots,
     startGame,
     sendGameAction,
     sendGameStream,
     subscribeGameStream,
     returnToLobby,
-  } = useRoom(isValidCode ? roomCode : '');
+  } = roomState;
+
+  useWakeLock(room?.phase === 'playing');
 
   if (!isValidCode) {
     return (
@@ -135,6 +141,7 @@ export default function RoomPage() {
       {noticeMessage ? (
         <div
           role="status"
+          aria-live="polite"
           className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
         >
           <span>{noticeMessage}</span>
@@ -151,6 +158,7 @@ export default function RoomPage() {
       {errorMessage ? (
         <div
           role="alert"
+          aria-live="assertive"
           className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
         >
           <span>{errorMessage}</span>
@@ -175,6 +183,9 @@ export default function RoomPage() {
           onUpdateGameSettings={updateGameSettings}
           onKickPlayer={kickPlayer}
           onTransferHost={transferHost}
+          onSetProfanityFilter={setProfanityFilter}
+          onAddDevBot={addDevBot}
+          onRemoveDevBots={removeDevBots}
           onStartGame={async () => {
             await startGame();
           }}

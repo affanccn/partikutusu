@@ -151,7 +151,7 @@ export function StoryChainGameView({
               disabled={isActionPending}
               onChange={(e) => setTextInput(e.target.value)}
               placeholder="1-2 cümleyle devam ettir..."
-              className="w-full rounded-xl border border-indigo-400/30 bg-[#09071a] p-3 text-sm font-semibold text-white outline-none focus:border-violet-400"
+              className="w-full rounded-xl border border-indigo-400/30 bg-[#09071a] p-3 text-base font-semibold text-white outline-none focus:border-violet-400"
             />
             <div className="flex items-center justify-between text-[11px] text-indigo-200/70">
               <span>

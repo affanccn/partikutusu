@@ -26,6 +26,7 @@ export * from './oneClueGame';
 export * from './oneClueWords';
 export * from './oneTwoGame';
 export * from './partyPackConstants';
+export * from './profanityFilter';
 export * from './room';
 export * from './schemas';
 export * from './serverUrl';

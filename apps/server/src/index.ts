@@ -1,5 +1,16 @@
 import { logger } from './logger';
+import { captureServerException, initServerMonitoring } from './monitoring';
 import { createAppServer, type AppServer } from './server';
+
+initServerMonitoring(process.env.SENTRY_DSN);
+
+process.on('uncaughtException', (error) => {
+  captureServerException('process.uncaughtException', error);
+});
+
+process.on('unhandledRejection', (reason) => {
+  captureServerException('process.unhandledRejection', reason);
+});
 
 let app: AppServer;
 try {

@@ -16,6 +16,7 @@ export interface ServerPlayer {
   color: PlayerColorId;
   isReady: boolean;
   isConnected: boolean;
+  isBot?: boolean;
   socketId: string | null;
   joinedAt: number;
   disconnectedAt: number | null;
@@ -29,6 +30,7 @@ export interface ServerRoom {
   maxPlayers: number;
   selectedGameId: string;
   gameSettings: unknown;
+  profanityFilterEnabled: boolean;
   players: Map<string, ServerPlayer>;
   gameState: unknown | null;
   lastEmittedSnapshotKey: string | null;

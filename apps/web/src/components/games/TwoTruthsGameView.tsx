@@ -144,7 +144,7 @@ export function TwoTruthsGameView({
                       setStatements(next);
                     }}
                     placeholder={isLie ? 'İnandırıcı bir yalan yaz...' : 'Gerçek bir bilgi yaz...'}
-                    className="h-11 w-full rounded-lg border border-indigo-400/25 bg-[#09071a] px-3 text-sm text-white outline-none focus:border-fuchsia-400"
+                    className="h-11 w-full rounded-lg border border-indigo-400/25 bg-[#09071a] px-3 text-base text-white outline-none focus:border-fuchsia-400"
                   />
                 </div>
               );

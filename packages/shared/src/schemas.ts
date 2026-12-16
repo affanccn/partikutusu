@@ -1,11 +1,20 @@
 import { z } from 'zod';
 import { MAX_NICKNAME_LENGTH, MIN_NICKNAME_LENGTH, PLAYER_COLOR_IDS } from './room';
+import { FORBIDDEN_TEXT_CHARS_RE } from './textUtils';
 
 export const nicknameSchema = z
   .string({ required_error: 'Takma ad zorunludur.' })
-  .trim()
-  .min(MIN_NICKNAME_LENGTH, `Takma ad en az ${MIN_NICKNAME_LENGTH} karakter olmalıdır.`)
-  .max(MAX_NICKNAME_LENGTH, `Takma ad en fazla ${MAX_NICKNAME_LENGTH} karakter olabilir.`);
+  .refine(
+    (value) => !FORBIDDEN_TEXT_CHARS_RE.test(value),
+    'Takma adda geçersiz veya görünmez karakter kullanılamaz.',
+  )
+  .transform((value) => value.trim().replace(/\s+/g, ' '))
+  .pipe(
+    z
+      .string()
+      .min(MIN_NICKNAME_LENGTH, `Takma ad en az ${MIN_NICKNAME_LENGTH} karakter olmalıdır.`)
+      .max(MAX_NICKNAME_LENGTH, `Takma ad en fazla ${MAX_NICKNAME_LENGTH} karakter olabilir.`),
+  );
 
 export const roomCodeSchema = z
   .string({ required_error: 'Oda kodu zorunludur.' })
@@ -40,6 +49,13 @@ export const setColorSchema = z.object({
 export const transferHostSchema = z.object({
   targetPlayerId: z.string().trim().min(1, 'Hedef oyuncu kimliği geçersiz.'),
 });
+
+export const setProfanityFilterSchema = z.object({
+  enabled: z.boolean({ required_error: 'Filtre durumu belirtilmelidir.' }),
+});
+
+export const devAddBotSchema = z.object({}).optional().default({});
+export const devRemoveBotsSchema = z.object({}).optional().default({});
 
 export const selectGameSchema = z.object({
   gameId: z.string().trim().min(1, 'Oyun kimliği geçersiz.'),

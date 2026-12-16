@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
+import { GameCoverImage } from '../components/GameCoverImage';
 import { GameHowToPlayCard } from '../components/GameHowToPlayCard';
 import { JoinRoomCard } from '../components/JoinRoomCard';
 import { useConnectionState } from '../hooks/useRoom';
@@ -154,8 +155,9 @@ export default function HomePage() {
 
   return (
     <div className="flex flex-col gap-10 pb-12">
-      {/* Uyarılar ve Soğuk Başlatma Durumu */}
-      {mixedContentWarning || !isConnected ? (
+      {/* Uyarılar ve Soğuk Başlatma Durumu (İlk bağlanmada gereksiz uyarı flash'ı yok) */}
+      {mixedContentWarning ||
+      (!isConnected && (isWakingUp || hasTimedOut || status === 'disconnected')) ? (
         <div className="flex flex-col gap-3">
           {mixedContentWarning ? (
             <div
@@ -167,9 +169,10 @@ export default function HomePage() {
             </div>
           ) : null}
 
-          {!isConnected ? (
+          {!isConnected && (isWakingUp || hasTimedOut || status === 'disconnected') ? (
             <div
               role="status"
+              aria-live="polite"
               className="flex flex-col gap-2.5 rounded-2xl border border-amber-400/35 bg-[#1b152a]/95 p-4 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex flex-1 flex-col gap-2">
@@ -181,8 +184,8 @@ export default function HomePage() {
                     {hasTimedOut
                       ? 'Sunucuya ulaşılamadı.'
                       : isWakingUp
-                        ? 'Sunucu uyanıyor, 30-60 saniye sürebilir…'
-                        : 'Oyun sunucusuna bağlanılıyor…'}
+                        ? 'Sunucu uyanıyor, birkaç saniye sürebilir…'
+                        : 'Bağlantı kesildi, yeniden bağlanılıyor…'}
                   </span>
                 </div>
                 {!hasTimedOut ? (
@@ -192,16 +195,14 @@ export default function HomePage() {
                 ) : null}
               </div>
 
-              {isWakingUp || hasTimedOut || status === 'disconnected' ? (
-                <button
-                  type="button"
-                  onClick={retryNow}
-                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/20 px-4 text-xs font-bold text-amber-100 transition hover:bg-amber-500/30"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Tekrar Dene
-                </button>
-              ) : null}
+              <button
+                type="button"
+                onClick={retryNow}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/20 px-4 text-xs font-bold text-amber-100 transition hover:bg-amber-500/30"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Tekrar Dene
+              </button>
             </div>
           ) : null}
         </div>
@@ -255,13 +256,15 @@ export default function HomePage() {
           </div>
 
           <div className="md:col-span-5">
-            <div className="relative mx-auto max-w-[400px] overflow-hidden rounded-3xl border border-white/15 bg-[#100d20] p-1.5 shadow-2xl shadow-black/50">
-              <img
-                src="/images/hero-party.jpg"
-                alt="Parti Kutusu 3D oyun zarları, kartlar ve oyun kumandası"
-                decoding="async"
-                className="aspect-[4/3] w-full rounded-2xl object-cover"
-              />
+            <div className="relative mx-auto aspect-[4/3] max-w-[400px] overflow-hidden rounded-3xl border border-white/15 bg-[#100d20] p-1.5 shadow-2xl shadow-black/50">
+              <div className="relative h-full w-full overflow-hidden rounded-2xl">
+                <GameCoverImage
+                  src="/images/hero-party.jpg"
+                  alt="Parti Kutusu 3D oyun zarları, kartlar ve oyun kumandası"
+                  sizes="(max-width: 768px) 100vw, 400px"
+                  priority
+                />
+              </div>
               <div className="pointer-events-none absolute inset-1.5 rounded-2xl bg-gradient-to-t from-[#0b0917]/55 via-transparent to-transparent" />
             </div>
           </div>
@@ -270,7 +273,7 @@ export default function HomePage() {
         {/* Canlı Kayar Oyun Kapakları Şeridi */}
         <div className="relative mt-7 overflow-hidden rounded-2xl border border-white/10 bg-[#0e0c1e]/90 py-2.5">
           <div className="party-marquee-track gap-3 px-3">
-            {[...HOME_FEATURED_GAMES.slice(0, 10), ...HOME_FEATURED_GAMES.slice(0, 10)].map(
+            {[...HOME_FEATURED_GAMES.slice(0, 8), ...HOME_FEATURED_GAMES.slice(0, 8)].map(
               (g, idx) => (
                 <button
                   key={`${g.id}-${idx}`}
@@ -278,12 +281,9 @@ export default function HomePage() {
                   onClick={() => scrollToRoomsAndFocusCreate(g.id)}
                   className="group flex shrink-0 items-center gap-2.5 rounded-xl border border-white/10 bg-[#17132e] pr-3 transition hover:border-amber-300/60 hover:bg-[#201b3d]"
                 >
-                  <img
-                    src={g.coverImage}
-                    alt={g.name}
-                    decoding="async"
-                    className="h-10 w-16 rounded-l-xl object-cover"
-                  />
+                  <div className="relative h-10 w-16 shrink-0 overflow-hidden rounded-l-xl bg-[#0e0c1d]">
+                    <GameCoverImage src={g.coverImage} alt={g.name} sizes="64px" />
+                  </div>
                   <span className="text-xs font-extrabold text-slate-100 group-hover:text-amber-200">
                     {g.name}
                   </span>
@@ -484,12 +484,11 @@ export default function HomePage() {
               className={`party-card-interactive group flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#151228]/95 shadow-lg shadow-black/40 ${game.glowShadow}`}
             >
               <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0e0c1d]">
-                <img
+                <GameCoverImage
                   src={game.coverImage}
                   alt={game.name}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                  className="object-cover transition duration-300 group-hover:scale-105"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#151228] via-transparent to-transparent" />
                 <span

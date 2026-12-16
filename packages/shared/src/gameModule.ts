@@ -55,6 +55,8 @@ export interface GameModule<
 }
 
 export const SECRET_COUNTER_GAME_ID = 'secret-counter';
+export const SECRET_COUNTER_MIN_PLAYERS = 2;
+export const SECRET_COUNTER_MAX_PLAYERS = 12;
 
 export const secretCounterSettingsSchema = z.object({
   targetCounter: z

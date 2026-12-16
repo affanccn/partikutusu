@@ -271,7 +271,7 @@ export function DrawGameView({
                     value={guessInput}
                     onChange={(e) => setGuessInput(e.target.value)}
                     placeholder="Tahminini yaz..."
-                    className="h-12 min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 text-sm text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+                    className="h-12 min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 text-base text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
                   />
                   <button
                     type="submit"

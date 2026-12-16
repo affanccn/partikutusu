@@ -192,7 +192,7 @@ export function WhoAmIGameView({
               disabled={isActionPending}
               onChange={(e) => setGuessInput(e.target.value)}
               placeholder="Ben kimim? (ör. Atatürk)"
-              className="h-12 min-w-0 flex-1 rounded-xl border border-amber-400/35 bg-[#09071a] px-3.5 text-sm font-bold text-white outline-none focus:border-amber-400"
+              className="h-12 min-w-0 flex-1 rounded-xl border border-amber-400/35 bg-[#09071a] px-3.5 text-base font-bold text-white outline-none focus:border-amber-400"
             />
             <button
               type="submit"

@@ -4,7 +4,9 @@ import {
   DEFAULT_MAX_PLAYERS,
   ERROR_CODES,
   PLAYER_COLOR_IDS,
+  MAFIA_GAME_ID,
   SECRET_COUNTER_GAME_ID,
+  nicknameSchema,
   type GameModule,
 } from '@parti/shared';
 import { loadConfig } from '../config';
@@ -43,6 +45,7 @@ describe('RoomService', () => {
         maxPlayers: DEFAULT_MAX_PLAYERS,
         selectedGameId: SECRET_COUNTER_GAME_ID,
         gameSettings: null,
+        profanityFilterEnabled: true,
         players: new Map(),
         gameState: null,
         lastEmittedSnapshotKey: null,
@@ -480,5 +483,87 @@ describe('RoomService', () => {
     expect(started?.selectedGameId).toBe('one-card');
 
     service.destroy();
+  });
+
+  it('oyun içi hata odayı çökertmez lobiye döndürür, reconnect onRoomCreated çağırmaz ve bot/küfür filtresi çalışır', () => {
+    const notices: string[] = [];
+    let createdHooks = 0;
+
+    const crashingGame: GameModule<{ step: number }, { step: number }, null, { type: 'BOOM' }> = {
+      id: 'crashing-test',
+      name: 'Hatalı Test',
+      description: 'Hata izolasyonunu test eder',
+      minPlayers: 2,
+      maxPlayers: 8,
+      actionSchema: z.object({ type: z.literal('BOOM') }),
+      createInitialState: () => ({ step: 0 }),
+      handleAction: () => {
+        throw new Error('Beklenmeyen oyun içi çökme');
+      },
+      getPublicState: (s) => s,
+      getPrivateState: () => null,
+      isFinished: () => false,
+    };
+
+    const registry = createDefaultGameRegistry();
+    registry.register(crashingGame);
+
+    const devService = new RoomService(registry, loadConfig({ isProduction: false }), {
+      onRoomCreated: () => {
+        createdHooks += 1;
+      },
+      onRoomNotice: (_code, msg) => notices.push(msg),
+    });
+    servicesToDestroy.push(devService);
+
+    // Görünmez karakterli takma ad reddedilir
+    expect(nicknameSchema.safeParse('Ali\u200BVeli').success).toBe(false);
+
+    // Küfür filtresi varsayılan açıkken küfürlü takma ad reddedilir
+    expect(() => devService.createRoom('salak değil amk', 's1')).toThrowError(AppError);
+
+    const p1 = devService.createRoom('Ali', 's1');
+    expect(createdHooks).toBe(1);
+
+    const p2 = devService.joinRoom(p1.roomCode, 'Veli', 's2');
+    // Normal kopma ve reconnect onRoomCreated hook'unu yeniden tetiklememeli
+    devService.handleDisconnect('s2');
+    devService.reconnectPlayer(p1.roomCode, p2.playerId, p2.sessionToken, 's2-new');
+    expect(createdHooks).toBe(1);
+
+    // Hatalı oyun hamlesi sunucuyu düşürmez, odayı lobiye döndürür
+    devService.selectGame('s1', 'crashing-test');
+    devService.setReady('s2-new', true);
+    devService.startGame('s1');
+    devService.handleGameAction('s1', { type: 'BOOM' });
+    expect(devService.getPublicRoomState(p1.roomCode)?.phase).toBe('lobby');
+    expect(notices.some((n) => n.includes('lobiye dönüldü'))).toBe(true);
+
+    // Küfür filtresi host tarafından kapatılıp açılabilir
+    devService.setProfanityFilter('s1', false);
+    expect(devService.getPublicRoomState(p1.roomCode)?.profanityFilterEnabled).toBe(false);
+
+    // Geliştirme ortamında test botları eklenip 5+ oyunculu Mafya başlatılabilir
+    devService.selectGame('s1', MAFIA_GAME_ID);
+    devService.addDevBot('s1');
+    devService.addDevBot('s1');
+    devService.addDevBot('s1');
+    expect(devService.getPublicRoomState(p1.roomCode)?.players).toHaveLength(5);
+    devService.setReady('s2-new', true);
+    devService.startGame('s1');
+    expect(devService.getPublicRoomState(p1.roomCode)?.phase).toBe('playing');
+
+    // Üretim ortamında bot ekleme reddedilir
+    const prodService = new RoomService(
+      registry,
+      loadConfig({
+        nodeEnv: 'production',
+        isProduction: true,
+        allowedOrigins: ['https://partikutusu.vercel.app'],
+      }),
+    );
+    servicesToDestroy.push(prodService);
+    prodService.createRoom('Zeynep', 'p1');
+    expect(() => prodService.addDevBot('p1')).toThrowError(AppError);
   });
 });

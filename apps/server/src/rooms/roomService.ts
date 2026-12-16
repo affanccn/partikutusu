@@ -4,6 +4,7 @@ import {
   DEFAULT_MAX_PLAYERS,
   ERROR_CODES,
   PLAYER_COLOR_IDS,
+  containsProfanity,
   type CreateOrJoinRoomAckData,
   type ErrorCode,
   type GamePrivateStatePayload,
@@ -16,6 +17,7 @@ import {
 } from '@parti/shared';
 import type { ServerConfig } from '../config';
 import type { AnyGameModule, GameRegistry } from '../games/registry';
+import { captureServerException } from '../monitoring';
 import { RoomCapacityError, RoomStore } from './roomStore';
 import type { RoomServiceHooks, ServerPlayer, ServerRoom } from './types';
 
@@ -37,6 +39,52 @@ function safeTokenCompare(expected: string, actual: string): boolean {
   const expectedHash = crypto.createHash('sha256').update(expected).digest();
   const actualHash = crypto.createHash('sha256').update(actual).digest();
   return crypto.timingSafeEqual(expectedHash, actualHash);
+}
+
+const NON_TEXT_PAYLOAD_KEYS = new Set([
+  'type',
+  'id',
+  'playerId',
+  'targetPlayerId',
+  'cardId',
+  'roomCode',
+  'sessionToken',
+  'gameId',
+  'strokeId',
+  'color',
+  'chosenColor',
+  'tool',
+  'size',
+  'turnId',
+  'stepId',
+  'optionId',
+  'answerId',
+  'storyId',
+  'locationName',
+  'direction',
+]);
+
+function payloadContainsProfanity(value: unknown, depth = 0): boolean {
+  if (depth > 4 || value === null || value === undefined) {
+    return false;
+  }
+  if (typeof value === 'string') {
+    return containsProfanity(value);
+  }
+  if (Array.isArray(value)) {
+    return value.some((item) => payloadContainsProfanity(item, depth + 1));
+  }
+  if (typeof value === 'object') {
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      if (NON_TEXT_PAYLOAD_KEYS.has(key) || key.endsWith('Id') || key.endsWith('Ids')) {
+        continue;
+      }
+      if (payloadContainsProfanity(entry, depth + 1)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export class RoomService {
@@ -130,7 +178,10 @@ export class RoomService {
       throw error;
     }
 
-    const trimmedNickname = nickname.trim();
+    const trimmedNickname = nickname.trim().replace(/\s+/g, ' ');
+    if (containsProfanity(trimmedNickname)) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Takma adda uygunsuz ifade kullanılamaz.');
+    }
     const player = this.createPlayer(trimmedNickname, socketId);
 
     const defaultGameId = this.registry.getDefaultGameId();
@@ -141,6 +192,7 @@ export class RoomService {
       maxPlayers: DEFAULT_MAX_PLAYERS,
       selectedGameId: defaultGameId,
       gameSettings: this.getDefaultGameSettings(defaultGameId),
+      profanityFilterEnabled: true,
       players: new Map([[player.id, player]]),
       gameState: null,
       lastEmittedSnapshotKey: null,
@@ -188,7 +240,10 @@ export class RoomService {
       throw new AppError(ERROR_CODES.SERVER_CAPACITY_EXHAUSTED);
     }
 
-    const trimmedNickname = nickname.trim();
+    const trimmedNickname = nickname.trim().replace(/\s+/g, ' ');
+    if (room.profanityFilterEnabled && containsProfanity(trimmedNickname)) {
+      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Takma adda uygunsuz ifade kullanılamaz.');
+    }
     const normalized = normalizeNickname(trimmedNickname);
     for (const existingPlayer of room.players.values()) {
       if (existingPlayer.normalizedNickname === normalized) {
@@ -271,33 +326,44 @@ export class RoomService {
     if (room.phase === 'playing' && room.gameState !== null) {
       const module = this.registry.get(room.selectedGameId);
       if (module) {
-        if (wasDisconnected && typeof module.onPlayerReturn === 'function') {
-          room.gameState = module.onPlayerReturn(room.gameState, player.id);
-          returnedHookMutatedState = true;
-        }
-        gamePublic = {
-          gameId: module.id,
-          state: module.getPublicState(room.gameState),
-          isFinished: module.isFinished(room.gameState),
-        };
-        gamePrivate = {
-          gameId: module.id,
-          state: module.getPrivateState(room.gameState, player.id),
-        };
-        if (typeof module.getStreamSnapshot === 'function') {
-          const snapshot = module.getStreamSnapshot(room.gameState, player.id);
-          if (snapshot !== null) {
-            gameStreamSnapshot = {
-              gameId: module.id,
-              snapshot,
-            };
+        try {
+          if (wasDisconnected && typeof module.onPlayerReturn === 'function') {
+            room.gameState = module.onPlayerReturn(room.gameState, player.id);
+            returnedHookMutatedState = true;
           }
+          gamePublic = {
+            gameId: module.id,
+            state: module.getPublicState(room.gameState),
+            isFinished: module.isFinished(room.gameState),
+          };
+          gamePrivate = {
+            gameId: module.id,
+            state: module.getPrivateState(room.gameState, player.id),
+          };
+          if (typeof module.getStreamSnapshot === 'function') {
+            const snapshot = module.getStreamSnapshot(room.gameState, player.id);
+            if (snapshot !== null) {
+              gameStreamSnapshot = {
+                gameId: module.id,
+                snapshot,
+              };
+            }
+          }
+        } catch (error) {
+          captureServerException('roomService.reconnectPlayer', error, {
+            roomCode: room.code,
+            gameId: module.id,
+          });
+          this.abortGameToLobby(
+            room,
+            'Oyun durumu geri yüklenirken beklenmeyen bir hata oluştu, lobiye dönüldü.',
+          );
+          returnedHookMutatedState = false;
         }
       }
     }
 
     const publicRoom = this.toPublicRoomState(room);
-    this.hooks.onRoomCreated?.(room.code, room.players.size);
     this.hooks.onRoomUpdated?.(room.code, publicRoom);
 
     if (returnedHookMutatedState) {
@@ -333,10 +399,21 @@ export class RoomService {
     if (room.phase === 'playing' && room.gameState !== null) {
       const module = this.registry.get(room.selectedGameId);
       if (module && typeof module.onPlayerLeave === 'function') {
-        const nextState = module.onPlayerLeave(room.gameState, player.id, false);
-        if (nextState !== room.gameState) {
-          room.gameState = nextState;
-          this.emitGameStates(room);
+        try {
+          const nextState = module.onPlayerLeave(room.gameState, player.id, false);
+          if (nextState !== room.gameState) {
+            room.gameState = nextState;
+            this.emitGameStates(room);
+          }
+        } catch (error) {
+          captureServerException('roomService.handleDisconnect', error, {
+            roomCode: room.code,
+            gameId: module.id,
+          });
+          this.abortGameToLobby(
+            room,
+            'Oyun sırasında beklenmeyen bir hata oluştu, lobiye dönüldü.',
+          );
         }
       }
     }
@@ -441,6 +518,73 @@ export class RoomService {
       `Oda kuruculuğu ${target.nickname} oyuncusuna devredildi.`,
     );
     this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+  }
+
+  setProfanityFilter(socketId: string, enabled: boolean): void {
+    const { room } = this.requireHost(socketId);
+    if (room.phase !== 'lobby') {
+      throw new AppError(ERROR_CODES.GAME_ALREADY_STARTED);
+    }
+    room.profanityFilterEnabled = enabled;
+    this.hooks.onRoomNotice?.(
+      room.code,
+      enabled ? 'Küfür ve uygunsuz içerik filtresi açıldı.' : 'Küfür filtresi kapatıldı.',
+    );
+    this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+  }
+
+  addDevBot(socketId: string): void {
+    if (this.config.isProduction) {
+      throw new AppError(
+        ERROR_CODES.UNAUTHORIZED,
+        'Test botu özelliği yalnızca geliştirme ortamında kullanılabilir.',
+      );
+    }
+    const { room } = this.requireHost(socketId);
+    if (room.phase !== 'lobby') {
+      throw new AppError(ERROR_CODES.GAME_ALREADY_STARTED);
+    }
+    if (room.players.size >= room.maxPlayers) {
+      throw new AppError(ERROR_CODES.ROOM_FULL);
+    }
+
+    let botIdx = 1;
+    while (
+      Array.from(room.players.values()).some(
+        (p) => p.normalizedNickname === normalizeNickname(`Bot ${botIdx}`),
+      )
+    ) {
+      botIdx += 1;
+    }
+
+    const usedColors = new Set(Array.from(room.players.values()).map((p) => p.color));
+    const bot = this.createPlayer(`Bot ${botIdx}`, null, usedColors, true);
+    room.players.set(bot.id, bot);
+    this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+  }
+
+  removeDevBots(socketId: string): void {
+    if (this.config.isProduction) {
+      throw new AppError(
+        ERROR_CODES.UNAUTHORIZED,
+        'Test botu özelliği yalnızca geliştirme ortamında kullanılabilir.',
+      );
+    }
+    const { room } = this.requireHost(socketId);
+    if (room.phase !== 'lobby') {
+      throw new AppError(ERROR_CODES.GAME_ALREADY_STARTED);
+    }
+
+    let removed = false;
+    for (const [id, player] of room.players.entries()) {
+      if (player.isBot) {
+        room.players.delete(id);
+        removed = true;
+      }
+    }
+    if (removed) {
+      this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+    }
   }
 
   selectGame(socketId: string, gameId: string): void {
@@ -582,7 +726,18 @@ export class RoomService {
       room.gameSettings = parsed.data;
     }
 
-    room.gameState = module.createInitialState(playerInfos, parsedSettings);
+    try {
+      room.gameState = module.createInitialState(playerInfos, parsedSettings);
+    } catch (error) {
+      captureServerException('roomService.startGame', error, {
+        roomCode: room.code,
+        gameId: module.id,
+      });
+      throw new AppError(
+        ERROR_CODES.INTERNAL_ERROR,
+        'Oyun başlatılırken beklenmeyen bir hata oluştu.',
+      );
+    }
     room.lastEmittedSnapshotKey = null;
     room.phase = 'playing';
 
@@ -613,9 +768,28 @@ export class RoomService {
       );
     }
 
-    const result = module.handleAction(room.gameState, player.id, parsedAction.data, {
-      hostPlayerId: room.hostPlayerId,
-    });
+    if (room.profanityFilterEnabled && payloadContainsProfanity(parsedAction.data)) {
+      throw new AppError(
+        ERROR_CODES.VALIDATION_ERROR,
+        'Metinde uygunsuz ifade tespit edildi. Host lobiden filtreyi kapatabilir.',
+      );
+    }
+
+    let result: ReturnType<typeof module.handleAction>;
+    try {
+      result = module.handleAction(room.gameState, player.id, parsedAction.data, {
+        hostPlayerId: room.hostPlayerId,
+      });
+    } catch (error) {
+      captureServerException('roomService.handleGameAction', error, {
+        roomCode: room.code,
+        gameId: module.id,
+      });
+      this.abortGameToLobby(room, 'Oyun sırasında beklenmeyen bir hata oluştu, lobiye dönüldü.');
+      this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+      return;
+    }
+
     if (!result.ok) {
       throw new AppError(result.code, result.message);
     }
@@ -653,20 +827,29 @@ export class RoomService {
       return false;
     }
 
-    const result = module.handleStream(room.gameState, player.id, parsed.data);
-    if (!result.ok) {
+    try {
+      const result = module.handleStream(room.gameState, player.id, parsed.data);
+      if (!result.ok) {
+        this.recordDroppedStream();
+        return false;
+      }
+
+      room.gameState = result.state;
+      if (result.broadcast !== undefined) {
+        this.hooks.onGameStream?.(room.code, socketId, {
+          gameId: module.id,
+          payload: result.broadcast,
+        });
+      }
+      return true;
+    } catch (error) {
+      captureServerException('roomService.handleGameStream', error, {
+        roomCode: room.code,
+        gameId: module.id,
+      });
       this.recordDroppedStream();
       return false;
     }
-
-    room.gameState = result.state;
-    if (result.broadcast !== undefined) {
-      this.hooks.onGameStream?.(room.code, socketId, {
-        gameId: module.id,
-        payload: result.broadcast,
-      });
-    }
-    return true;
   }
 
   returnToLobby(socketId: string): void {
@@ -695,8 +878,9 @@ export class RoomService {
 
   private createPlayer(
     nickname: string,
-    socketId: string,
+    socketId: string | null,
     usedColors?: ReadonlySet<PlayerColorId>,
+    isBot = false,
   ): ServerPlayer {
     this.joinSequence += 1;
     const availableColor = usedColors
@@ -710,8 +894,9 @@ export class RoomService {
       nickname,
       normalizedNickname: normalizeNickname(nickname),
       color,
-      isReady: false,
+      isReady: isBot,
       isConnected: true,
+      isBot,
       socketId,
       joinedAt: this.joinSequence,
       disconnectedAt: null,
@@ -793,13 +978,21 @@ export class RoomService {
     }
 
     if (typeof module.onPlayerLeave === 'function') {
-      const nextState = module.onPlayerLeave(room.gameState, playerId, true);
-      if (nextState !== room.gameState) {
-        room.gameState = nextState;
-        if (module.isFinished(nextState)) {
-          this.stopGameTickLoop(room);
+      try {
+        const nextState = module.onPlayerLeave(room.gameState, playerId, true);
+        if (nextState !== room.gameState) {
+          room.gameState = nextState;
+          if (module.isFinished(nextState)) {
+            this.stopGameTickLoop(room);
+          }
+          this.emitGameStates(room);
         }
-        this.emitGameStates(room);
+      } catch (error) {
+        captureServerException('roomService.handlePermanentPlayerRemoval', error, {
+          roomCode: room.code,
+          gameId: module.id,
+        });
+        this.abortGameToLobby(room, 'Oyun sırasında beklenmeyen bir hata oluştu, lobiye dönüldü.');
       }
     }
   }
@@ -810,7 +1003,7 @@ export class RoomService {
     room.lastEmittedSnapshotKey = null;
     room.phase = 'lobby';
     for (const player of room.players.values()) {
-      player.isReady = false;
+      player.isReady = Boolean(player.isBot);
     }
     if (room.players.size > 0) {
       this.hooks.onRoomNotice?.(room.code, noticeMessage);
@@ -818,7 +1011,9 @@ export class RoomService {
   }
 
   private selectNextHost(room: ServerRoom): string {
-    const players = Array.from(room.players.values()).sort((a, b) => a.joinedAt - b.joinedAt);
+    const players = Array.from(room.players.values())
+      .filter((p) => !p.isBot)
+      .sort((a, b) => a.joinedAt - b.joinedAt);
     const connected = players.find((p) => p.isConnected);
     return connected?.id ?? players[0]?.id ?? '';
   }
@@ -826,7 +1021,7 @@ export class RoomService {
   private countConnectedPlayers(room: ServerRoom): number {
     let count = 0;
     for (const player of room.players.values()) {
-      if (player.isConnected) {
+      if (player.isConnected && !player.isBot) {
         count += 1;
       }
     }
@@ -886,13 +1081,25 @@ export class RoomService {
       current.lastTickAt = now;
 
       const prevState = current.gameState;
-      const nextState = activeModule.onTick(prevState, dtMs);
-      if (nextState !== prevState) {
-        current.gameState = nextState;
-        this.emitGameStates(current);
-        if (activeModule.isFinished(nextState)) {
-          this.stopGameTickLoop(current);
+      try {
+        const nextState = activeModule.onTick(prevState, dtMs);
+        if (nextState !== prevState) {
+          current.gameState = nextState;
+          this.emitGameStates(current);
+          if (activeModule.isFinished(nextState)) {
+            this.stopGameTickLoop(current);
+          }
         }
+      } catch (error) {
+        captureServerException('roomService.onTick', error, {
+          roomCode: current.code,
+          gameId: activeModule.id,
+        });
+        this.abortGameToLobby(
+          current,
+          'Oyun zamanlayıcısında beklenmeyen bir hata oluştu, lobiye dönüldü.',
+        );
+        this.hooks.onRoomUpdated?.(current.code, this.toPublicRoomState(current));
       }
     }, this.config.gameTickMs);
   }
@@ -929,44 +1136,56 @@ export class RoomService {
       return;
     }
 
-    const publicPayload: GamePublicStatePayload = {
-      gameId: module.id,
-      state: module.getPublicState(room.gameState),
-      isFinished: module.isFinished(room.gameState),
-    };
+    try {
+      const publicPayload: GamePublicStatePayload = {
+        gameId: module.id,
+        state: module.getPublicState(room.gameState),
+        isFinished: module.isFinished(room.gameState),
+      };
 
-    const privatePayloadsBySocketId = new Map<string, GamePrivateStatePayload>();
-    for (const player of room.players.values()) {
-      if (player.isConnected && player.socketId) {
-        privatePayloadsBySocketId.set(player.socketId, {
-          gameId: module.id,
-          state: module.getPrivateState(room.gameState, player.id),
-        });
+      const privatePayloadsBySocketId = new Map<string, GamePrivateStatePayload>();
+      for (const player of room.players.values()) {
+        if (player.isConnected && player.socketId && !player.isBot) {
+          privatePayloadsBySocketId.set(player.socketId, {
+            gameId: module.id,
+            state: module.getPrivateState(room.gameState, player.id),
+          });
+        }
       }
-    }
 
-    this.hooks.onGameStateUpdated?.(room.code, publicPayload, privatePayloadsBySocketId);
+      this.hooks.onGameStateUpdated?.(room.code, publicPayload, privatePayloadsBySocketId);
 
-    if (
-      typeof module.getSnapshotKey === 'function' &&
-      typeof module.getStreamSnapshot === 'function'
-    ) {
-      const nextKey = module.getSnapshotKey(room.gameState);
-      if (nextKey !== null && nextKey !== room.lastEmittedSnapshotKey) {
-        room.lastEmittedSnapshotKey = nextKey;
-        for (const player of room.players.values()) {
-          if (!player.isConnected || !player.socketId) {
-            continue;
-          }
-          const snapshot = module.getStreamSnapshot(room.gameState, player.id);
-          if (snapshot !== null) {
-            this.hooks.onGameStreamSnapshot?.(player.socketId, {
-              gameId: module.id,
-              snapshot,
-            });
+      if (
+        typeof module.getSnapshotKey === 'function' &&
+        typeof module.getStreamSnapshot === 'function'
+      ) {
+        const nextKey = module.getSnapshotKey(room.gameState);
+        if (nextKey !== null && nextKey !== room.lastEmittedSnapshotKey) {
+          room.lastEmittedSnapshotKey = nextKey;
+          for (const player of room.players.values()) {
+            if (!player.isConnected || !player.socketId || player.isBot) {
+              continue;
+            }
+            const snapshot = module.getStreamSnapshot(room.gameState, player.id);
+            if (snapshot !== null) {
+              this.hooks.onGameStreamSnapshot?.(player.socketId, {
+                gameId: module.id,
+                snapshot,
+              });
+            }
           }
         }
       }
+    } catch (error) {
+      captureServerException('roomService.emitGameStates', error, {
+        roomCode: room.code,
+        gameId: module.id,
+      });
+      this.abortGameToLobby(
+        room,
+        'Oyun durumu hazırlanırken beklenmeyen bir hata oluştu, lobiye dönüldü.',
+      );
+      this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
     }
   }
 
@@ -980,6 +1199,7 @@ export class RoomService {
         isHost: player.id === room.hostPlayerId,
         isReady: player.isReady,
         isConnected: player.isConnected,
+        isBot: player.isBot,
       }));
 
     return {
@@ -989,6 +1209,7 @@ export class RoomService {
       maxPlayers: room.maxPlayers,
       selectedGameId: room.selectedGameId,
       gameSettings: room.gameSettings,
+      profanityFilterEnabled: room.profanityFilterEnabled,
       availableGames: this.registry.listSummaries(),
       players,
     };

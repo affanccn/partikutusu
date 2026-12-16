@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 export const SPY_GAME_ID = 'spy-game';
+export const SPY_MIN_PLAYERS = 3;
+export const SPY_MAX_PLAYERS = 12;
 
 export const SPY_ROLE_REVEAL_MS = 8_000;
 export const SPY_VOTE_DURATION_MS = 30_000;

@@ -128,7 +128,7 @@ export function NameCityGameView({
                   }))
                 }
                 placeholder={`${publicState.letter}...`}
-                className="h-11 w-full rounded-xl border border-indigo-400/25 bg-[#09071a] px-3.5 text-sm font-semibold text-white outline-none focus:border-teal-400"
+                className="h-11 w-full rounded-xl border border-indigo-400/25 bg-[#09071a] px-3.5 text-base font-semibold text-white outline-none focus:border-teal-400"
               />
             </div>
           ))}

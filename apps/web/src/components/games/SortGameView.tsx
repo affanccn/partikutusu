@@ -34,6 +34,7 @@ export function SortGameView({
 }: SortGameViewProps) {
   const [orderedIds, setOrderedIds] = useState<string[]>(() => publicState.items.map((i) => i.id));
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [selectedSwapIdx, setSelectedSwapIdx] = useState<number | null>(null);
   const remainingMs = useServerCountdown(publicState.serverNow, publicState.phaseEndsAt);
   const itemsRef = useRef(publicState.items);
   itemsRef.current = publicState.items;
@@ -46,6 +47,7 @@ export function SortGameView({
 
   useEffect(() => {
     setOrderedIds(itemsRef.current.map((i) => i.id));
+    setSelectedSwapIdx(null);
   }, [roundItemKey]);
 
   useEffect(() => {
@@ -84,6 +86,27 @@ export function SortGameView({
       next.splice(toIdx, 0, picked);
       return next;
     });
+  };
+
+  const handleTapSwap = (idx: number) => {
+    if (selectedSwapIdx === null) {
+      setSelectedSwapIdx(idx);
+      return;
+    }
+    if (selectedSwapIdx === idx) {
+      setSelectedSwapIdx(null);
+      return;
+    }
+    setOrderedIds((prev) => {
+      const next = [...prev];
+      const temp = next[selectedSwapIdx];
+      const target = next[idx];
+      if (!temp || !target) return prev;
+      next[selectedSwapIdx] = target;
+      next[idx] = temp;
+      return next;
+    });
+    setSelectedSwapIdx(null);
   };
 
   return (
@@ -129,6 +152,7 @@ export function SortGameView({
           {orderedIds.map((id, idx) => {
             const item = itemsById.get(id);
             if (!item) return null;
+            const isSwapSelected = selectedSwapIdx === idx;
             return (
               <div
                 key={id}
@@ -140,38 +164,52 @@ export function SortGameView({
                   if (dragIndex !== null) {
                     moveItem(dragIndex, idx);
                     setDragIndex(null);
+                    setSelectedSwapIdx(null);
                   }
                 }}
-                className={`flex min-h-[56px] items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 shadow transition-all ${
+                className={`flex min-h-[56px] items-center justify-between gap-2 rounded-2xl border px-3 py-2 shadow transition-all ${
                   dragIndex === idx
                     ? 'scale-[0.99] border-cyan-400 bg-cyan-500/15 opacity-80'
-                    : 'border-indigo-400/25 bg-[#120e2e]/95'
+                    : isSwapSelected
+                      ? 'border-amber-400 bg-amber-500/15 ring-2 ring-amber-400/50'
+                      : 'border-indigo-400/25 bg-[#120e2e]/95'
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleTapSwap(idx)}
+                  aria-pressed={isSwapSelected}
+                  className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 text-left"
+                >
                   <GripVertical className="h-4 w-4 shrink-0 text-indigo-300/60" />
                   <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-500/20 font-mono text-xs font-extrabold text-cyan-200">
                     {idx + 1}
                   </span>
                   <span className="truncate text-sm font-bold text-white">{item.label}</span>
-                </div>
+                </button>
 
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     disabled={idx === 0 || isActionPending}
-                    onClick={() => moveItem(idx, idx - 1)}
+                    onClick={() => {
+                      setSelectedSwapIdx(null);
+                      moveItem(idx, idx - 1);
+                    }}
                     aria-label="Yukarı taşı"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-400/25 bg-[#0b0820] text-indigo-200 transition hover:border-cyan-400 disabled:opacity-30"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-indigo-400/25 bg-[#0b0820] text-indigo-200 transition hover:border-cyan-400 disabled:opacity-30"
                   >
                     <ArrowUp className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     disabled={idx === orderedIds.length - 1 || isActionPending}
-                    onClick={() => moveItem(idx, idx + 1)}
+                    onClick={() => {
+                      setSelectedSwapIdx(null);
+                      moveItem(idx, idx + 1);
+                    }}
                     aria-label="Aşağı taşı"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-400/25 bg-[#0b0820] text-indigo-200 transition hover:border-cyan-400 disabled:opacity-30"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-indigo-400/25 bg-[#0b0820] text-indigo-200 transition hover:border-cyan-400 disabled:opacity-30"
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>

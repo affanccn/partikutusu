@@ -3,6 +3,8 @@ import {
   DEFAULT_ERROR_MESSAGES,
   ERROR_CODES,
   createRoomSchema,
+  devAddBotSchema,
+  devRemoveBotsSchema,
   gameActionSchema,
   gameStreamSchema,
   joinRoomSchema,
@@ -12,6 +14,7 @@ import {
   returnToLobbySchema,
   selectGameSchema,
   setColorSchema,
+  setProfanityFilterSchema,
   setReadySchema,
   startGameSchema,
   transferHostSchema,
@@ -182,6 +185,42 @@ export function registerSocketHandlers(deps: RegisterHandlersDeps): void {
     transferHostSchema,
     (input) => {
       roomService.transferHost(socket.id, input.targetPlayerId);
+      return undefined;
+    },
+    handlerHooks,
+  );
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.LOBBY_SET_PROFANITY_FILTER,
+    setProfanityFilterSchema,
+    (input) => {
+      roomService.setProfanityFilter(socket.id, input.enabled);
+      return undefined;
+    },
+    handlerHooks,
+  );
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.LOBBY_DEV_ADD_BOT,
+    devAddBotSchema,
+    () => {
+      roomService.addDevBot(socket.id);
+      return undefined;
+    },
+    handlerHooks,
+  );
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.LOBBY_DEV_REMOVE_BOTS,
+    devRemoveBotsSchema,
+    () => {
+      roomService.removeDevBots(socket.id);
       return undefined;
     },
     handlerHooks,

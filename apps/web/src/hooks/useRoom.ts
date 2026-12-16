@@ -25,7 +25,7 @@ import {
 } from '../lib/sessionStorage';
 import { emitWithAck, forceReconnectNow, getServerUrlResolution, getSocket } from '../lib/socket';
 
-export type ConnectionStatus = 'connected' | 'reconnecting' | 'disconnected';
+export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 export interface ConnectionState {
   status: ConnectionStatus;
@@ -48,7 +48,7 @@ export function useConnectionState(): ConnectionState {
     if (!resolution.ok) {
       return 'disconnected';
     }
-    return 'reconnecting';
+    return 'connecting';
   });
   const [isWakingUp, setIsWakingUp] = useState(false);
   const [hasTimedOut, setHasTimedOut] = useState(false);
@@ -113,7 +113,7 @@ export function useConnectionState(): ConnectionState {
     if (socket.connected) {
       updateConnected();
     } else {
-      setStatus('reconnecting');
+      setStatus('connecting');
       armColdStartTimers();
     }
 
@@ -126,13 +126,15 @@ export function useConnectionState(): ConnectionState {
       }
     };
 
+    const handleReconnectFailed = () => {
+      setStatus('disconnected');
+      setHasTimedOut(true);
+    };
+
     socket.on('connect', updateConnected);
     socket.on('disconnect', updateDisconnected);
     socket.io.on('reconnect_attempt', updateReconnecting);
-    socket.io.on('reconnect_failed', () => {
-      setStatus('disconnected');
-      setHasTimedOut(true);
-    });
+    socket.io.on('reconnect_failed', handleReconnectFailed);
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onWakeSignal);
@@ -147,6 +149,7 @@ export function useConnectionState(): ConnectionState {
       socket.off('connect', updateConnected);
       socket.off('disconnect', updateDisconnected);
       socket.io.off('reconnect_attempt', updateReconnecting);
+      socket.io.off('reconnect_failed', handleReconnectFailed);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onWakeSignal);
       }
@@ -192,6 +195,9 @@ export interface UseRoomResult {
   updateGameSettings: (settings: unknown) => Promise<void>;
   kickPlayer: (targetPlayerId: string) => Promise<void>;
   transferHost: (targetPlayerId: string) => Promise<void>;
+  setProfanityFilter: (enabled: boolean) => Promise<void>;
+  addDevBot: () => Promise<void>;
+  removeDevBots: () => Promise<void>;
   startGame: (settings?: unknown) => Promise<void>;
   sendGameAction: (action: unknown) => Promise<void>;
   sendGameStream: (payload: unknown) => void;
@@ -474,6 +480,21 @@ export function useRoom(roomCode: string): UseRoomResult {
     [runAck],
   );
 
+  const setProfanityFilter = useCallback(
+    async (enabled: boolean) => {
+      await runAck<undefined>(CLIENT_EVENTS.LOBBY_SET_PROFANITY_FILTER, { enabled });
+    },
+    [runAck],
+  );
+
+  const addDevBot = useCallback(async () => {
+    await runAck<undefined>(CLIENT_EVENTS.LOBBY_DEV_ADD_BOT, {});
+  }, [runAck]);
+
+  const removeDevBots = useCallback(async () => {
+    await runAck<undefined>(CLIENT_EVENTS.LOBBY_DEV_REMOVE_BOTS, {});
+  }, [runAck]);
+
   const startGame = useCallback(
     async (settings?: unknown) => {
       await runAck<undefined>(CLIENT_EVENTS.GAME_START, settings ? { settings } : {});
@@ -527,6 +548,9 @@ export function useRoom(roomCode: string): UseRoomResult {
     updateGameSettings,
     kickPlayer,
     transferHost,
+    setProfanityFilter,
+    addDevBot,
+    removeDevBots,
     startGame,
     sendGameAction,
     sendGameStream,
