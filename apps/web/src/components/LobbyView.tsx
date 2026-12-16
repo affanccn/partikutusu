@@ -1607,7 +1607,7 @@ export function LobbyView({
                         }
                       }}
                       aria-label="Özel çizim süresi (saniye)"
-                      className="h-10 min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-center text-sm font-bold text-white outline-none focus:border-violet-500"
+                      className="h-11 min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-center text-base font-bold text-white outline-none focus:border-violet-500"
                     />
                     <button
                       type="button"

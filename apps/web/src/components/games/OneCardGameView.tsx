@@ -265,7 +265,7 @@ export function OneCardGameView({
               <button
                 type="button"
                 onClick={() => setPendingWildCardId(null)}
-                className="text-xs text-indigo-200/75 underline"
+                className="h-11 text-xs font-semibold text-indigo-200/75 underline"
               >
                 Vazgeç
               </button>
@@ -278,7 +278,7 @@ export function OneCardGameView({
               Senin Elin ({privateState?.hand.length ?? 0} kart)
               {privateState?.isMyTurn ? ' — Sıra sende, oynanabilir kartlar parlak!' : ''}
             </span>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex snap-x gap-2.5 overflow-x-auto pb-2 pt-1 sm:flex-wrap sm:overflow-visible">
               {(privateState?.hand ?? []).map((card) => {
                 const isPlayable = Boolean(privateState?.isMyTurn && playableSet.has(card.id));
                 return (
@@ -287,7 +287,7 @@ export function OneCardGameView({
                     type="button"
                     disabled={!isPlayable || isActionPending}
                     onClick={() => handleCardClick(card)}
-                    className={`flex h-20 w-14 items-center justify-center rounded-xl border-2 text-sm font-black transition ${
+                    className={`flex h-24 w-16 shrink-0 snap-start items-center justify-center rounded-xl border-2 text-base font-black transition ${
                       SUIT_CLASSES[card.color]
                     } ${
                       isPlayable

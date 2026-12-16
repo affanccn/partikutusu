@@ -377,7 +377,7 @@ export function TelephoneGameView({
                   onClearError?.();
                 }}
                 placeholder="Gördüğün çizimi cümleyle anlat..."
-                className="h-12 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 text-sm font-medium text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
+                className="h-12 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 text-base font-medium text-white placeholder:text-zinc-500 focus:border-violet-500 focus:outline-none"
               />
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>

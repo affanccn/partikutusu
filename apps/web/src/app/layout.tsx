@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Gamepad2, Sparkles } from 'lucide-react';
 import { ConnectionBadge } from '../components/ConnectionBadge';
 import { PartyBackdrop } from '../components/PartyBackdrop';
+import { PwaRegister } from '../components/PwaRegister';
 import { HOME_FEATURED_GAMES } from '../lib/gameCatalog';
 import './globals.css';
 
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   themeColor: '#0b0917',
 };
 
@@ -29,9 +31,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="tr" className="dark">
       <body className="relative min-h-dvh overflow-x-hidden bg-[#0b0917] font-sans text-slate-100">
+        <PwaRegister />
         <PartyBackdrop />
 
-        <div className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col px-4 py-4 sm:px-6 sm:py-6 lg:px-8 xl:px-10">
+        <div className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:px-8 xl:px-10">
           <header className="relative mb-6 flex items-center justify-between gap-3 overflow-hidden rounded-3xl border border-white/10 bg-[#141126]/95 px-4 py-3 shadow-lg shadow-black/45 sm:px-5">
             <div
               aria-hidden="true"

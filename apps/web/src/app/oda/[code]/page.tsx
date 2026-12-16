@@ -6,6 +6,7 @@ import { JoinRoomCard } from '../../../components/JoinRoomCard';
 import { LobbyView } from '../../../components/LobbyView';
 import { GameHost } from '../../../components/games/GameHost';
 import { useConnectionState, useRoom } from '../../../hooks/useRoom';
+import { useWakeLock } from '../../../hooks/useWakeLock';
 import { withDevSlotQuery } from '../../../lib/sessionStorage';
 
 export default function RoomPage() {
@@ -14,7 +15,7 @@ export default function RoomPage() {
   const roomCode = typeof params.code === 'string' ? params.code : '';
   const isValidCode = /^\d{4}$/.test(roomCode);
   const { status, isWakingUp, hasTimedOut, configError, retryNow } = useConnectionState();
-
+  const roomState = useRoom(isValidCode ? roomCode : '');
   const {
     room,
     gamePublic,
@@ -44,7 +45,9 @@ export default function RoomPage() {
     sendGameStream,
     subscribeGameStream,
     returnToLobby,
-  } = useRoom(isValidCode ? roomCode : '');
+  } = roomState;
+
+  useWakeLock(room?.phase === 'playing');
 
   if (!isValidCode) {
     return (
