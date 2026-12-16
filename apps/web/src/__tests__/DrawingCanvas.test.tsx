@@ -253,9 +253,7 @@ describe('DrawingCanvas mobil dokunmatik ve olcekleme testleri', () => {
     // Toplam 3 nokta kabul edilmiş olmalı (1 start + 2 move), limit mesajı görünmeli
     expect(screen.getByRole('status').textContent).toContain('nokta sınırına');
     const startEvent = emitted.find((e) => e.type === 'STROKE_START');
-    expect(startEvent && startEvent.type === 'STROKE_START' ? startEvent.points.length : 0).toBe(
-      3,
-    );
+    expect(startEvent && startEvent.type === 'STROKE_START' ? startEvent.points.length : 0).toBe(3);
 
     // Geri Al sonrası limit kalkmalı
     fireEvent.click(screen.getByRole('button', { name: 'Geri Al' }));

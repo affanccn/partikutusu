@@ -324,11 +324,7 @@ export function GameHost({
     DAY_RESULT: 'Gündüz sonucu açıklandı',
     GAME_OVER: 'Oyun sona erdi',
   };
-  const liveAnnouncement = [
-    visual.name,
-    phaseAnnouncementMap[rawPhase] ?? '',
-    rawStatusMessage,
-  ]
+  const liveAnnouncement = [visual.name, phaseAnnouncementMap[rawPhase] ?? '', rawStatusMessage]
     .filter(Boolean)
     .join(' — ');
 
@@ -769,11 +765,7 @@ export function GameHost({
       </div>
       <div className="flex items-center gap-3 overflow-hidden rounded-2xl border border-indigo-400/20 bg-[#130f32]/95 p-2.5 shadow-lg">
         <div className="relative aspect-[4/3] w-14 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#0d0a24]">
-          <GameCoverImage
-            src={visual.coverImage}
-            alt={`${visual.name} oyun kapağı`}
-            sizes="56px"
-          />
+          <GameCoverImage src={visual.coverImage} alt={`${visual.name} oyun kapağı`} sizes="56px" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-2">

@@ -302,12 +302,7 @@ export default function HomePage() {
                   className="flex shrink-0 items-center gap-2.5 rounded-xl border border-white/10 bg-[#17132e] pr-3"
                 >
                   <div className="relative aspect-[4/3] w-14 shrink-0 overflow-hidden rounded-l-xl border-r border-white/10 bg-[#0d0a24]">
-                    <GameCoverImage
-                      src={g.coverImage}
-                      alt=""
-                      sizes="56px"
-                      loading="lazy"
-                    />
+                    <GameCoverImage src={g.coverImage} alt="" sizes="56px" loading="lazy" />
                   </div>
                   <span className="text-xs font-extrabold text-slate-100">{g.name}</span>
                 </div>

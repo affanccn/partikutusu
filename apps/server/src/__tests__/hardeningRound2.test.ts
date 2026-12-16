@@ -329,7 +329,7 @@ describe('Tur 2: Dayanıklılık, güvenlik, zamanlama ve küfür filtresi testl
       type: 'STOP',
       elapsedMs: 5_000, // İstemci sahte zaman gönderse bile
       clientTimestamp: 123,
-    });
+    } as never);
     expect(stopRes.ok).toBe(true);
     if (stopRes.ok) {
       expect(stopRes.state.elapsedByPlayerId.p1).toBe(2_750);
@@ -348,7 +348,7 @@ describe('Tur 2: Dayanıklılık, güvenlik, zamanlama ve küfür filtresi testl
     const pourStop = faucet.handleAction(faucetState, 'p1', {
       type: 'STOP_POUR',
       durationMs: 1,
-    });
+    } as never);
     expect(pourStop.ok).toBe(true);
     if (pourStop.ok) {
       const expectedFillPercent = Number(((1_450 / faucetState.fillDurationMs) * 100).toFixed(1));

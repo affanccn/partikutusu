@@ -131,7 +131,6 @@ describe('CSP ve Erişilebilirlik (axe-core + WCAG AA)', () => {
               {
                 id: 'p1',
                 nickname: 'Ali',
-                color: 'amber',
                 score: 0,
                 isConnected: true,
                 isRemoved: false,
@@ -139,7 +138,6 @@ describe('CSP ve Erişilebilirlik (axe-core + WCAG AA)', () => {
               {
                 id: 'p2',
                 nickname: 'Bora',
-                color: 'cyan',
                 score: 0,
                 isConnected: true,
                 isRemoved: false,
@@ -147,7 +145,6 @@ describe('CSP ve Erişilebilirlik (axe-core + WCAG AA)', () => {
               {
                 id: 'p3',
                 nickname: 'Cem',
-                color: 'pink',
                 score: 0,
                 isConnected: true,
                 isRemoved: false,
@@ -171,7 +168,7 @@ describe('CSP ve Erişilebilirlik (axe-core + WCAG AA)', () => {
           }}
           privateState={{
             hasSubmittedAnswer: true,
-            myAnswerText: 'Kahveye tuz koymak',
+            myAnswer: 'Kahveye tuz koymak',
             ownAnswerId: 'a0',
             hasSubmittedMatches: false,
             myMatches: null,
