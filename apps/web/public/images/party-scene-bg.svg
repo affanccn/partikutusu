@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480" fill="none">
+  <!-- İnce parlak noktalar ve konfetiler -->
+  <circle cx="48" cy="44" r="4" fill="#fde047" opacity="0.5"/>
+  <circle cx="194" cy="36" r="3" fill="#67e8f9" opacity="0.5"/>
+  <circle cx="330" cy="72" r="4.5" fill="#f9a8d4" opacity="0.45"/>
+  <circle cx="434" cy="48" r="3.5" fill="#a7f3d0" opacity="0.45"/>
+  <circle cx="116" cy="216" r="3.5" fill="#fda4af" opacity="0.45"/>
+  <circle cx="272" cy="240" r="4" fill="#fde047" opacity="0.4"/>
+  <circle cx="412" cy="296" r="4" fill="#67e8f9" opacity="0.45"/>
+  <circle cx="72" cy="410" r="4.5" fill="#c4b5fd" opacity="0.45"/>
+
+  <!-- Zar (Sol Üst) -->
+  <g transform="translate(52 72) rotate(-14)" opacity="0.24">
+    <rect x="0" y="0" width="52" height="52" rx="12" fill="#fbbf24" stroke="#ffffff" stroke-width="2.5"/>
+    <circle cx="15" cy="15" r="4.5" fill="#1e1b4b"/>
+    <circle cx="37" cy="15" r="4.5" fill="#1e1b4b"/>
+    <circle cx="26" cy="26" r="4.5" fill="#1e1b4b"/>
+    <circle cx="15" cy="37" r="4.5" fill="#1e1b4b"/>
+    <circle cx="37" cy="37" r="4.5" fill="#1e1b4b"/>
+  </g>
+
+  <!-- Oyun Kumandası (Orta Üst) -->
+  <g transform="translate(210 64) rotate(12)" opacity="0.22">
+    <rect x="0" y="10" width="76" height="44" rx="22" fill="#38bdf8" stroke="#ffffff" stroke-width="2.5"/>
+    <path d="M 20 26 V 38 M 14 32 H 26" stroke="#082f49" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="52" cy="27" r="3.5" fill="#fef08a"/>
+    <circle cx="60" cy="35" r="3.5" fill="#f43f5e"/>
+  </g>
+
+  <!-- Altın Taç (Sağ Üst) -->
+  <g transform="translate(360 76) rotate(-8)" opacity="0.24">
+    <polygon points="8,44 14,14 28,28 40,8 52,28 66,14 72,44" fill="#fde047" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="8" y="44" width="64" height="10" rx="4" fill="#f59e0b" stroke="#ffffff" stroke-width="2"/>
+  </g>
+
+  <!-- Konuşma Balonu (Sol Orta) -->
+  <g transform="translate(28 214) rotate(8)" opacity="0.22">
+    <rect x="0" y="0" width="66" height="44" rx="14" fill="#f472b6" stroke="#ffffff" stroke-width="2.5"/>
+    <polygon points="16,44 28,44 14,58" fill="#f472b6" stroke="#ffffff" stroke-width="2"/>
+    <circle cx="20" cy="22" r="3.5" fill="#ffffff"/>
+    <circle cx="33" cy="22" r="3.5" fill="#ffffff"/>
+    <circle cx="46" cy="22" r="3.5" fill="#ffffff"/>
+  </g>
+
+  <!-- İki Oyun Kartı (Orta) -->
+  <g transform="translate(182 178) rotate(-10)" opacity="0.22">
+    <rect x="0" y="8" width="42" height="58" rx="9" fill="#c084fc" stroke="#ffffff" stroke-width="2.5"/>
+    <rect x="20" y="0" width="42" height="58" rx="9" fill="#34d399" stroke="#ffffff" stroke-width="2.5" transform="rotate(14 41 29)"/>
+    <polygon points="41,16 45,24 54,25 47,31 49,40 41,35 33,40 35,31 28,25 37,24" fill="#fef08a" transform="rotate(14 41 29)"/>
+  </g>
+
+  <!-- Ampul / Fikir (Sağ Orta) -->
+  <g transform="translate(348 192) rotate(14)" opacity="0.22">
+    <circle cx="28" cy="26" r="22" fill="#facc15" stroke="#ffffff" stroke-width="2.5"/>
+    <rect x="20" y="46" width="16" height="12" rx="4" fill="#e2e8f0" stroke="#ffffff" stroke-width="2"/>
+  </g>
+
+  <!-- Boya Paleti ve Fırça (Sol Alt) -->
+  <g transform="translate(46 340) rotate(-16)" opacity="0.23">
+    <ellipse cx="32" cy="30" rx="30" ry="24" fill="#fb923c" stroke="#ffffff" stroke-width="2.5"/>
+    <circle cx="18" cy="24" r="4.5" fill="#f43f5e"/>
+    <circle cx="32" cy="18" r="4.5" fill="#fde047"/>
+    <circle cx="46" cy="26" r="4.5" fill="#38bdf8"/>
+    <circle cx="38" cy="40" r="5" fill="#1e1b4b"/>
+  </g>
+
+  <!-- Konum İğnesi & Yıldız (Orta Alt) -->
+  <g transform="translate(214 334) rotate(9)" opacity="0.24">
+    <circle cx="26" cy="24" r="20" fill="#fb7185" stroke="#ffffff" stroke-width="2.5"/>
+    <polygon points="26,14 29,21 37,22 31,27 32,35 26,31 20,35 21,27 15,22 23,21" fill="#fef08a"/>
+    <line x1="26" y1="44" x2="26" y2="64" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Kupa / Rozet (Sağ Alt) -->
+  <g transform="translate(362 346) rotate(-10)" opacity="0.22">
+    <path d="M 12 8 H 52 V 28 C 52 42, 42 50, 32 50 C 22 50, 12 42, 12 28 Z" fill="#22d3ee" stroke="#ffffff" stroke-width="2.5"/>
+    <rect x="28" y="50" width="8" height="12" fill="#e2e8f0"/>
+    <rect x="18" y="62" width="28" height="8" rx="4" fill="#fbbf24" stroke="#ffffff" stroke-width="2"/>
+  </g>
+
+  <!-- Kıvrımlı konfeti şeritleri -->
+  <path d="M 134 128 Q 148 112 162 128 T 190 128" stroke="#67e8f9" stroke-width="3.5" stroke-linecap="round" opacity="0.35"/>
+  <path d="M 294 316 Q 308 300 322 316 T 350 316" stroke="#fde047" stroke-width="3.5" stroke-linecap="round" opacity="0.35"/>
+  <path d="M 128 310 Q 142 294 156 310" stroke="#f9a8d4" stroke-width="3.5" stroke-linecap="round" opacity="0.35"/>
+  <path d="M 420 156 Q 434 140 448 156" stroke="#a7f3d0" stroke-width="3.5" stroke-linecap="round" opacity="0.35"/>
+</svg>

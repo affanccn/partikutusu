@@ -432,7 +432,7 @@ export function LobbyView({
                   {Array.from(room.code).map((digit, i) => (
                     <span
                       key={i}
-                      className="flex h-13 w-11 items-center justify-center rounded-2xl border border-indigo-300/25 bg-[#0b0820] font-display text-2xl font-bold text-amber-300 shadow-inner shadow-purple-950/70 transition duration-300 hover:scale-105 hover:border-amber-400/50 sm:h-14 sm:w-12 sm:text-3xl"
+                      className="flex h-13 w-11 items-center justify-center rounded-2xl border border-white/35 bg-white/15 font-display text-2xl font-bold text-amber-200 shadow-inner shadow-indigo-950/30 transition duration-300 hover:scale-105 hover:border-amber-300/70 sm:h-14 sm:w-12 sm:text-3xl"
                     >
                       {digit}
                     </span>
@@ -697,71 +697,74 @@ export function LobbyView({
         </section>
       </div>
 
-      {/* Seçili Oyun ve Başlatma Kontrol Şeridi */}
-      <section className="party-card flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
-        <div className="flex items-center gap-3.5">
-          <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#09071a]">
-            <img
-              src={selectedVisual.coverImage}
-              alt={selectedGame?.name ?? selectedVisual.name}
-              className="h-full w-full object-cover"
-            />
-          </div>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
-                <Gamepad2 className="h-3 w-3" />
-                Seçili Oyun
-              </span>
-              {selectedGame ? (
-                <span className="text-xs font-bold text-indigo-200/80">
-                  {selectedGame.minPlayers}-{selectedGame.maxPlayers} Oyuncu
+      {/* Seçili Oyun Kontrol Şeridi + Nasıl Oynanır (Yan Yana Komut Paneli) */}
+      <div className="grid items-stretch gap-5 xl:grid-cols-12">
+        <section className="party-card flex flex-col justify-between gap-4 border-white/30 bg-gradient-to-br from-amber-500/15 via-[#1e1a5a]/80 to-indigo-500/20 p-4 sm:flex-row sm:items-center sm:p-5 xl:col-span-6">
+          <div className="flex items-center gap-3.5">
+            <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-2xl border border-white/25 bg-indigo-950/60 shadow-md">
+              <img
+                src={selectedVisual.coverImage}
+                alt={selectedGame?.name ?? selectedVisual.name}
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-300/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-200">
+                  <Gamepad2 className="h-3 w-3" />
+                  Seçili Oyun
                 </span>
+                {selectedGame ? (
+                  <span className="text-xs font-bold text-white/80">
+                    {selectedGame.minPlayers}-{selectedGame.maxPlayers} Oyuncu
+                  </span>
+                ) : null}
+              </div>
+              <h3 className="truncate font-display text-lg font-bold text-white sm:text-xl">
+                {selectedGame?.name ?? selectedVisual.name}
+              </h3>
+              <p className="line-clamp-2 text-xs text-white/80">
+                {selectedGame?.description ?? selectedVisual.tagline}
+              </p>
+            </div>
+          </div>
+
+          {isHost ? (
+            <div className="flex shrink-0 flex-col items-stretch gap-1.5 sm:items-end">
+              <button
+                type="button"
+                disabled={isActionPending || startDisabledReason !== null}
+                onClick={() => void onStartGame()}
+                className="party-btn-3d party-shimmer party-glow-orange inline-flex h-12 min-w-[180px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-5 text-sm font-extrabold text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                Oyunu Başlat
+              </button>
+              {startDisabledReason ? (
+                <p className="text-center text-xs font-bold text-amber-200 sm:text-right">
+                  {startDisabledReason}
+                </p>
               ) : null}
             </div>
-            <h3 className="truncate font-display text-lg font-bold text-white sm:text-xl">
-              {selectedGame?.name ?? selectedVisual.name}
-            </h3>
-            <p className="line-clamp-1 text-xs text-indigo-200/75">
-              {selectedGame?.description ?? selectedVisual.tagline}
-            </p>
-          </div>
+          ) : (
+            <div className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              <span>
+                {currentPlayer?.isReady
+                  ? 'Hazırsın! Host bekleniyor.'
+                  : 'Kartından "Hazırım!"a bas.'}
+              </span>
+            </div>
+          )}
+        </section>
+
+        <div className="xl:col-span-6">
+          <GameHowToPlayCard
+            gameId={room.selectedGameId}
+            gameName={selectedGame?.name ?? selectedVisual.name}
+          />
         </div>
-
-        {isHost ? (
-          <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
-            <button
-              type="button"
-              disabled={isActionPending || startDisabledReason !== null}
-              onClick={() => void onStartGame()}
-              className="party-shimmer party-glow-orange inline-flex h-12 min-w-[200px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 px-6 text-sm font-extrabold text-slate-950 transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              Oyunu Başlat
-            </button>
-            {startDisabledReason ? (
-              <p className="text-center text-xs font-medium text-amber-200/85 sm:text-right">
-                {startDisabledReason}
-              </p>
-            ) : null}
-          </div>
-        ) : (
-          <div className="inline-flex items-center justify-center gap-2 rounded-2xl border border-indigo-400/20 bg-[#0b0820]/80 px-4 py-2.5 text-xs font-semibold text-indigo-200/85">
-            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-            <span>
-              {currentPlayer?.isReady
-                ? 'Hazırsın! Hostun başlatması bekleniyor.'
-                : 'Başlamak için kartından "Hazırım!"a bas.'}
-            </span>
-          </div>
-        )}
-      </section>
-
-      {/* Seçili Oyun İçin Animasyonlu Nasıl Oynanır Kartı */}
-      <GameHowToPlayCard
-        gameId={room.selectedGameId}
-        gameName={selectedGame?.name ?? selectedVisual.name}
-      />
+      </div>
 
       {/* Ajan Kim? Oyun Ayarları */}
       {isSpyGame ? (
@@ -1599,7 +1602,7 @@ export function LobbyView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <h2 className="font-display text-xl font-bold text-white">Oyun Seçimi</h2>
-            <span className="rounded-full border border-indigo-400/25 bg-[#0b0820] px-2.5 py-0.5 text-xs font-bold text-amber-300">
+            <span className="rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-xs font-extrabold text-amber-200">
               {filteredGames.length} Oyun
             </span>
           </div>
@@ -1612,10 +1615,10 @@ export function LobbyView({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveFilter(tab.id)}
-                  className={`rounded-full border px-3 py-1 text-xs font-bold transition-all ${
+                  className={`rounded-full border px-3 py-1 text-xs font-extrabold transition-all ${
                     isTabSelected
-                      ? 'border-amber-300/70 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm shadow-amber-500/25'
-                      : 'border-indigo-400/20 bg-[#0b0820]/80 text-indigo-200/80 hover:border-indigo-300/40 hover:text-white'
+                      ? 'border-amber-200 bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950 shadow-sm shadow-amber-400/30'
+                      : 'border-white/25 bg-white/10 text-white/90 hover:border-white/45 hover:bg-white/20'
                   }`}
                 >
                   {tab.label}
@@ -1637,17 +1640,17 @@ export function LobbyView({
                   onClick={() => void onSelectGame(game.id)}
                   className={`group flex flex-1 flex-col overflow-hidden rounded-2xl border text-left transition-all duration-300 ${
                     isSelected
-                      ? 'border-amber-400/85 bg-gradient-to-b from-[#281c5e] to-[#17113b] text-white shadow-xl shadow-amber-500/15 ring-1 ring-amber-400/40'
-                      : 'party-card-interactive border-indigo-400/15 bg-[#0c0822]/85 text-indigo-100/85 hover:border-indigo-300/40'
+                      ? 'border-amber-300 bg-gradient-to-b from-indigo-500/50 to-[#221c66] text-white shadow-xl shadow-amber-400/20 ring-2 ring-amber-300/60'
+                      : 'party-card-interactive border-white/25 bg-[#1e1a58]/80 text-white/90 hover:border-amber-300/55'
                   } disabled:cursor-default`}
                 >
-                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#09071a]">
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-indigo-950/60">
                     <img
                       src={visual.coverImage}
                       alt={game.name}
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                     />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#120d30] via-transparent to-transparent" />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1e1a58]/90 via-transparent to-transparent" />
                     <span
                       className={`absolute left-2.5 top-2.5 rounded-full border px-2 py-0.5 text-[10px] font-bold backdrop-blur-md ${visual.badgeClass}`}
                     >

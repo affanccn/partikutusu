@@ -5,7 +5,7 @@
 @layer base {
   html,
   body {
-    @apply bg-[#120d36] text-slate-100 antialiased selection:bg-amber-400/30;
+    @apply bg-[#2563eb] text-white antialiased selection:bg-amber-300/40;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -18,13 +18,13 @@
 }
 
 .party-bg-mesh {
-  background-color: #120d36;
+  background-color: #2563eb;
   background-image:
-    radial-gradient(circle at 14% 18%, rgba(124, 58, 237, 0.42) 0%, transparent 45%),
-    radial-gradient(circle at 86% 14%, rgba(236, 72, 153, 0.34) 0%, transparent 42%),
-    radial-gradient(circle at 78% 84%, rgba(249, 115, 22, 0.24) 0%, transparent 46%),
-    radial-gradient(circle at 18% 82%, rgba(56, 189, 248, 0.2) 0%, transparent 42%),
-    linear-gradient(150deg, #100c36 0%, #1d1452 48%, #26134a 100%);
+    radial-gradient(circle at 12% 14%, rgba(34, 211, 238, 0.42) 0%, transparent 45%),
+    radial-gradient(circle at 86% 12%, rgba(244, 114, 182, 0.44) 0%, transparent 44%),
+    radial-gradient(circle at 76% 84%, rgba(251, 191, 36, 0.34) 0%, transparent 46%),
+    radial-gradient(circle at 18% 82%, rgba(52, 211, 153, 0.28) 0%, transparent 44%),
+    linear-gradient(135deg, #1d4ed8 0%, #4f46e5 38%, #7c3aed 72%, #db2777 100%);
 }
 
 .party-pattern {
@@ -259,6 +259,55 @@
   pointer-events: none;
 }
 
+@keyframes party-bg-drift {
+  0% {
+    background-position: 0px 0px;
+  }
+  100% {
+    background-position: 420px 420px;
+  }
+}
+
+@keyframes party-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes party-spotlight {
+  0%,
+  100% {
+    transform: rotate(-14deg) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: rotate(10deg) scale(1.08);
+    opacity: 0.9;
+  }
+}
+
+.party-bg-drift {
+  animation: party-bg-drift 38s linear infinite;
+}
+
+.party-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: party-marquee 42s linear infinite;
+}
+
+.party-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+.party-spotlight {
+  animation: party-spotlight 9s ease-in-out infinite;
+  transform-origin: top center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .party-float,
   .party-float-slow,
@@ -267,6 +316,9 @@
   .party-fade-up,
   .party-glow-pulse,
   .party-twinkle,
+  .party-bg-drift,
+  .party-marquee-track,
+  .party-spotlight,
   .party-shimmer::after {
     animation: none;
   }
@@ -274,18 +326,22 @@
 
 @layer utilities {
   .party-card {
-    @apply rounded-3xl border border-indigo-200/20 bg-[#141038]/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_20px_50px_-12px_rgba(7,4,26,0.75)] backdrop-blur-md;
+    @apply rounded-3xl border border-white/25 bg-[#1e1a5a]/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_22px_50px_-14px_rgba(12,8,48,0.45)] backdrop-blur-xl;
   }
 
   .party-card-interactive {
-    @apply transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-amber-300/45 hover:shadow-[0_18px_40px_-12px_rgba(168,85,247,0.4)];
+    @apply transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-amber-300/65 hover:shadow-[0_20px_42px_-12px_rgba(251,191,36,0.38)];
+  }
+
+  .party-btn-3d {
+    @apply shadow-[0_5px_0_rgba(15,23,42,0.38)] active:translate-y-[2px] active:shadow-[0_2px_0_rgba(15,23,42,0.38)];
   }
 
   .party-glow-orange {
-    box-shadow: 0 12px 32px -8px rgba(251, 146, 60, 0.5);
+    box-shadow: 0 12px 32px -8px rgba(251, 146, 60, 0.55);
   }
 
   .party-glow-purple {
-    box-shadow: 0 12px 32px -8px rgba(168, 85, 247, 0.5);
+    box-shadow: 0 12px 32px -8px rgba(56, 189, 248, 0.5);
   }
 }

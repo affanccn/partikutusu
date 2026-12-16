@@ -208,14 +208,14 @@ export function GameHowToPlayCard({ gameId, gameName, compact = false }: GameHow
   const guide = getGameGuide(gameId);
 
   return (
-    <section className="party-card flex flex-col gap-3 p-4 sm:p-5">
+    <section className="party-card flex flex-col gap-3 border-white/30 bg-gradient-to-br from-indigo-500/20 via-[#1f1b5e]/85 to-fuchsia-500/15 p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-amber-300/35 bg-amber-400/15 text-amber-300">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/60 bg-amber-300/20 text-amber-200 shadow-sm">
             <BookOpen className="h-4 w-4" />
           </span>
           <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-300/85">
+            <span className="block text-[10px] font-extrabold uppercase tracking-wider text-amber-200">
               Nasıl Oynanır?
             </span>
             <h3 className="font-display text-sm font-bold text-white sm:text-base">{gameName}</h3>
@@ -226,7 +226,7 @@ export function GameHowToPlayCard({ gameId, gameName, compact = false }: GameHow
           <button
             type="button"
             onClick={() => setIsExpanded((prev) => !prev)}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-indigo-300/20 bg-white/5 px-2.5 text-xs font-bold text-indigo-100 hover:bg-white/10"
+            className="inline-flex h-8 items-center gap-1 rounded-xl border border-white/25 bg-white/10 px-2.5 text-xs font-bold text-white transition hover:bg-white/20"
           >
             {isExpanded ? (
               <>

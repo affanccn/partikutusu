@@ -700,14 +700,14 @@ export function PartyGameSettingsPanel({
   ) as Record<string, string | number>;
 
   return (
-    <section className="party-card flex flex-col gap-4 p-5">
+    <section className="party-card flex flex-col gap-4 border-white/25 p-5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Settings2 className="h-4 w-4 text-amber-300" />
+          <Settings2 className="h-4 w-4 text-amber-200" />
           <h2 className="font-display text-base font-bold text-white">Oyun Ayarları</h2>
         </div>
         {!isHost ? (
-          <span className="rounded-md bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-200/80">
+          <span className="rounded-md bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-white/90">
             Salt okunur
           </span>
         ) : null}
@@ -734,10 +734,10 @@ export function PartyGameSettingsPanel({
                             [field.key]: opt.value,
                           })
                         }
-                        className={`h-10 flex-1 min-w-[78px] rounded-xl border px-3 text-xs font-bold transition ${
+                        className={`h-10 flex-1 min-w-[78px] rounded-xl border px-3 text-xs font-extrabold transition ${
                           isSelected
-                            ? 'border-amber-300/80 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-md shadow-amber-500/20'
-                            : 'border-indigo-400/20 bg-[#0b0820]/85 text-indigo-100/80 hover:border-indigo-300/45 hover:text-white'
+                            ? 'border-amber-200 bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950 shadow-md shadow-amber-400/25'
+                            : 'border-white/25 bg-white/10 text-white/90 hover:border-white/45 hover:bg-white/20'
                         }`}
                       >
                         {opt.label}

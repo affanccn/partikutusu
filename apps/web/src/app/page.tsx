@@ -11,12 +11,16 @@ import {
   Clock,
   Gamepad2,
   HelpCircle,
+  Palette,
   Play,
   PlusCircle,
   RefreshCw,
+  ShieldAlert,
   Sparkles,
+  Type,
   Users,
   X,
+  Zap,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
@@ -204,40 +208,45 @@ export default function HomePage() {
       ) : null}
 
       {/* 1. HERO ALANI */}
-      <section className="party-fade-up relative overflow-hidden rounded-[2rem] border border-indigo-300/25 bg-gradient-to-br from-[#1b134d] via-[#130d35] to-[#231144] p-6 shadow-2xl shadow-indigo-950/70 sm:p-10">
+      <section className="party-fade-up relative overflow-hidden rounded-[2rem] border border-white/35 bg-gradient-to-br from-indigo-500/45 via-fuchsia-500/35 to-amber-400/30 p-6 shadow-2xl shadow-indigo-950/35 backdrop-blur-xl sm:p-10">
         <div
           aria-hidden="true"
-          className="party-aurora pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-pink-500/25 blur-3xl"
+          className="party-aurora pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-amber-300/35 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="party-aurora-delayed pointer-events-none absolute -bottom-16 left-10 h-56 w-56 rounded-full bg-amber-500/20 blur-3xl"
+          className="party-aurora-delayed pointer-events-none absolute -bottom-16 left-10 h-64 w-64 rounded-full bg-cyan-300/30 blur-3xl"
         />
 
         <div className="relative grid items-center gap-8 md:grid-cols-12">
           <div className="flex flex-col gap-5 md:col-span-7">
-            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-400/35 bg-amber-400/10 px-3.5 py-1.5 text-xs font-bold text-amber-200">
-              <Sparkles className="h-3.5 w-3.5 animate-pulse text-amber-300" />
-              {HOME_FEATURED_GAMES.length} Parti Oyunu • Kayıt Yok • Tek Linkle Oyna
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-300/60 bg-amber-300/20 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm">
+                <Sparkles className="h-3.5 w-3.5 animate-pulse text-amber-200" />
+                {HOME_FEATURED_GAMES.length} Parti Oyunu
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-cyan-300/45 bg-cyan-400/20 px-3 py-1.5 text-xs font-bold text-white">
+                ⚡ 5 Saniyede Başla • Kayıt Yok
+              </span>
             </div>
 
-            <h1 className="font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl xl:text-6xl">
+            <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight text-white drop-shadow-sm sm:text-5xl xl:text-6xl">
               Arkadaşlarını topla,{' '}
-              <span className="bg-gradient-to-r from-amber-300 via-orange-400 to-pink-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-amber-200 via-yellow-300 to-pink-200 bg-clip-text text-transparent">
                 eğlenceyi başlat!
               </span>
             </h1>
 
-            <p className="max-w-2xl text-sm leading-relaxed text-indigo-100/80 sm:text-base">
-              4 haneli oda kodunu paylaş, herkes kendi telefonundan bağlansın. Çizim, blöf, kelime,
-              refleks ve gizli rol oyunları tek masada!
+            <p className="max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
+              4 haneli oda kodunu paylaş, herkes kendi telefonundan bağlansın. Çizim, harita, göz
+              kararı, blöf, kelime ve gizli rol oyunları tek canlı masada!
             </p>
 
             <div className="flex flex-wrap gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => scrollToRoomsAndFocusCreate()}
-                className="party-shimmer party-glow-orange inline-flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 px-6 text-base font-extrabold text-slate-950 transition hover:brightness-110 active:scale-[0.98]"
+                className="party-btn-3d party-shimmer party-glow-orange inline-flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-6 text-base font-extrabold text-slate-950 transition hover:brightness-110"
               >
                 <PlusCircle className="h-5 w-5" />
                 Oda Oluştur
@@ -246,72 +255,97 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={scrollToGames}
-                className="inline-flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-indigo-300/30 bg-indigo-500/20 px-6 text-base font-bold text-white backdrop-blur transition hover:border-amber-300/40 hover:bg-indigo-500/30 active:scale-[0.98]"
+                className="party-btn-3d inline-flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-white/40 bg-white/20 px-6 text-base font-extrabold text-white backdrop-blur transition hover:bg-white/30"
               >
-                <Play className="h-5 w-5 fill-current text-amber-300" />
-                Hemen Oyna
+                <Play className="h-5 w-5 fill-current text-amber-200" />
+                30 Oyunu Keşfet
               </button>
             </div>
           </div>
 
           <div className="md:col-span-5">
-            <div className="party-float relative mx-auto max-w-[380px] overflow-hidden rounded-3xl border border-white/15 bg-[#0c0824] shadow-2xl shadow-purple-950/80">
+            <div className="party-float relative mx-auto max-w-[400px] overflow-hidden rounded-3xl border-2 border-white/35 bg-white/10 p-1.5 shadow-2xl backdrop-blur-md">
               <img
                 src="/images/hero-party.jpg"
                 alt="Parti Kutusu 3D oyun zarları, kartlar ve oyun kumandası"
-                className="aspect-[4/3] w-full object-cover"
+                className="aspect-[4/3] w-full rounded-2xl object-cover"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09071a]/55 via-transparent to-transparent" />
+              <div className="pointer-events-none absolute inset-1.5 rounded-2xl bg-gradient-to-t from-indigo-950/45 via-transparent to-transparent" />
             </div>
+          </div>
+        </div>
+
+        {/* Canlı Kayar Oyun Kapakları Şeridi */}
+        <div className="relative mt-7 overflow-hidden rounded-2xl border border-white/25 bg-black/15 py-2.5 backdrop-blur-md">
+          <div className="party-marquee-track gap-3 px-3">
+            {[...HOME_FEATURED_GAMES.slice(0, 12), ...HOME_FEATURED_GAMES.slice(0, 12)].map(
+              (g, idx) => (
+                <button
+                  key={`${g.id}-${idx}`}
+                  type="button"
+                  onClick={() => scrollToRoomsAndFocusCreate(g.id)}
+                  className="group flex shrink-0 items-center gap-2.5 rounded-xl border border-white/25 bg-white/10 pr-3 transition hover:border-amber-300/70 hover:bg-white/20"
+                >
+                  <img
+                    src={g.coverImage}
+                    alt={g.name}
+                    className="h-10 w-16 rounded-l-xl object-cover"
+                  />
+                  <span className="text-xs font-extrabold text-white group-hover:text-amber-200">
+                    {g.name}
+                  </span>
+                </button>
+              ),
+            )}
           </div>
         </div>
       </section>
 
-      {/* 2. ODA SİSTEMİ (İKİ AYRI BÜYÜK KART) */}
+      {/* 2. ODA SİSTEMİ (İKİ AYRI CANLI KART) */}
       <section ref={roomSectionRef} className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
+            <h2 className="font-display text-2xl font-bold text-white drop-shadow-sm sm:text-3xl">
               Masaya Otur veya Kur
             </h2>
-            <p className="text-xs text-indigo-200/70 sm:text-sm">
+            <p className="text-xs text-white/80 sm:text-sm">
               Yeni bir parti başlat ya da arkadaşının 4 haneli koduyla hemen katıl.
             </p>
           </div>
         </div>
 
         <div className="grid gap-5 md:grid-cols-2">
-          {/* Oda Oluştur Kartı */}
+          {/* Oda Oluştur Kartı (Sıcak Turuncu / Amber Vurgulu) */}
           <form
             onSubmit={handleCreateRoom}
-            className="party-card relative flex flex-col justify-between gap-5 overflow-hidden p-6"
+            className="relative flex flex-col justify-between gap-5 overflow-hidden rounded-3xl border border-amber-300/45 bg-gradient-to-br from-amber-500/20 via-[#221c5e]/80 to-pink-500/25 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_22px_50px_-14px_rgba(12,8,48,0.45)] backdrop-blur-xl"
           >
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -left-10 -top-10 h-36 w-36 rounded-full bg-orange-500/20 blur-2xl"
+              className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-amber-400/30 blur-2xl"
             />
 
             <div className="relative flex flex-col gap-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-lg shadow-orange-500/30">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-300 via-orange-400 to-pink-500 text-slate-950 shadow-lg shadow-orange-500/35 ring-2 ring-white/30">
                   <Gamepad2 className="h-5 w-5" />
                 </div>
                 <div>
                   <h3 className="font-display text-xl font-bold text-white">Oda Oluştur</h3>
-                  <p className="text-xs text-indigo-200/75">
+                  <p className="text-xs text-amber-100/85">
                     Benzersiz 4 haneli kod al, host olarak oyunları yönet.
                   </p>
                 </div>
               </div>
 
               {selectedPreGame ? (
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2.5 text-xs font-bold text-amber-200">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-300/60 bg-amber-300/20 px-3.5 py-2.5 text-xs font-extrabold text-white">
                   <span>Seçili başlangıç oyunu: {selectedPreGame.name}</span>
                   <button
                     type="button"
                     onClick={() => setSelectedPreGameId(null)}
                     aria-label="Oyun seçimini temizle"
-                    className="rounded-lg p-1 text-amber-200/80 hover:bg-amber-400/20"
+                    className="rounded-lg p-1 text-white/85 hover:bg-white/20"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -319,7 +353,7 @@ export default function HomePage() {
               ) : null}
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-indigo-200/80">
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-100/85">
                   Takma Ad ({MIN_NICKNAME_LENGTH}-{MAX_NICKNAME_LENGTH} karakter)
                 </span>
                 <input
@@ -331,14 +365,14 @@ export default function HomePage() {
                   value={createNickname}
                   onChange={(e) => setCreateNickname(e.target.value)}
                   placeholder="Örn. Ece"
-                  className="h-14 rounded-2xl border border-indigo-400/25 bg-[#0b0820] px-4 text-base font-semibold text-white placeholder:text-indigo-300/35 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+                  className="h-14 rounded-2xl border border-white/25 bg-white/15 px-4 text-base font-semibold text-white placeholder:text-white/50 focus:border-amber-300 focus:bg-white/20 focus:outline-none focus:ring-2 focus:ring-amber-300/35"
                 />
               </label>
 
               {createError ? (
                 <div
                   role="alert"
-                  className="rounded-2xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm font-medium text-rose-200"
+                  className="rounded-2xl border border-rose-400/50 bg-rose-500/25 px-4 py-3 text-sm font-medium text-white"
                 >
                   {createError}
                 </div>
@@ -350,7 +384,7 @@ export default function HomePage() {
               disabled={
                 !isConnected || isCreating || createNickname.trim().length < MIN_NICKNAME_LENGTH
               }
-              className="party-glow-orange inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 px-5 text-base font-extrabold text-slate-950 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              className="party-btn-3d party-glow-orange inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-5 text-base font-extrabold text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <PlusCircle className="h-5 w-5" />
               <span>{isCreating ? 'Oda Kuruluyor...' : 'Oda Oluştur'}</span>
@@ -367,14 +401,68 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Kategori Hızlı Vitrin Şeridi */}
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {(
+          [
+            {
+              group: 'bluff' as const,
+              title: 'Blöf & Gizli Rol',
+              subtitle: 'Ajan Kim?, Mafya, Kimim Ben?',
+              gradient: 'from-rose-500/30 to-orange-500/30 border-rose-300/40',
+              icon: <ShieldAlert className="h-5 w-5 text-rose-200" />,
+            },
+            {
+              group: 'draw' as const,
+              title: 'Çizim & Telefon',
+              subtitle: 'Çiz & Tahmin, Çizim Telefonu',
+              gradient: 'from-pink-500/30 to-fuchsia-500/30 border-pink-300/40',
+              icon: <Palette className="h-5 w-5 text-pink-200" />,
+            },
+            {
+              group: 'word' as const,
+              title: 'Kelime, Harita & Bilgi',
+              subtitle: 'Nerede?, Emojice, Bomba, Sırala',
+              gradient: 'from-emerald-400/25 to-cyan-500/30 border-emerald-300/40',
+              icon: <Type className="h-5 w-5 text-emerald-200" />,
+            },
+            {
+              group: 'realtime' as const,
+              title: 'Refleks & Göz Kararı',
+              subtitle: 'Göz Kararı, Dakik, Tek Kart',
+              gradient: 'from-sky-400/30 to-indigo-500/30 border-cyan-300/40',
+              icon: <Zap className="h-5 w-5 text-cyan-200" />,
+            },
+          ] as const
+        ).map((tile) => (
+          <button
+            key={tile.group}
+            type="button"
+            onClick={() => {
+              setActiveFilter(tile.group);
+              scrollToGames();
+            }}
+            className={`group flex items-center gap-3 rounded-2xl border bg-gradient-to-br p-3.5 text-left shadow-lg backdrop-blur-md transition duration-200 hover:-translate-y-1 hover:brightness-110 ${tile.gradient}`}
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+              {tile.icon}
+            </div>
+            <div className="min-w-0">
+              <div className="truncate font-display text-sm font-bold text-white">{tile.title}</div>
+              <div className="truncate text-[11px] font-medium text-white/80">{tile.subtitle}</div>
+            </div>
+          </button>
+        ))}
+      </section>
+
       {/* 3. OYUN KEŞFETME ALANI (4'LÜ SIRA + KATEGORİ FİLTRELERİ) */}
-      <section ref={gamesSectionRef} className="flex flex-col gap-5">
+      <section id="oyunlar" ref={gamesSectionRef} className="flex flex-col gap-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
+            <h2 className="font-display text-2xl font-bold text-white drop-shadow-sm sm:text-3xl">
               Oyunları Keşfet
             </h2>
-            <p className="text-xs text-indigo-200/70 sm:text-sm">
+            <p className="text-xs text-white/80 sm:text-sm">
               Her birinin kendine özel kuralları ve eğlencesi olan {HOME_FEATURED_GAMES.length}{' '}
               parti oyunu.
             </p>
@@ -388,10 +476,10 @@ export default function HomePage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveFilter(tab.id)}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all duration-200 ${
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200 ${
                     isSelected
-                      ? 'border-amber-300/70 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-md shadow-amber-500/25'
-                      : 'border-indigo-400/20 bg-[#120e2e]/85 text-indigo-200/80 hover:border-indigo-300/40 hover:text-white'
+                      ? 'border-amber-200 bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950 shadow-md shadow-amber-400/30'
+                      : 'border-white/25 bg-white/15 text-white/90 backdrop-blur-md hover:border-white/45 hover:bg-white/20'
                   }`}
                 >
                   {tab.label}
@@ -405,15 +493,15 @@ export default function HomePage() {
           {filteredGames.map((game) => (
             <article
               key={game.id}
-              className={`party-card-interactive group flex flex-col overflow-hidden rounded-3xl border border-indigo-400/20 bg-[#130f32]/90 shadow-xl ${game.glowShadow}`}
+              className={`party-card-interactive group flex flex-col overflow-hidden rounded-3xl border border-white/25 bg-[#1e1a58]/80 shadow-xl backdrop-blur-xl ${game.glowShadow}`}
             >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0a0720]">
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-indigo-950/60">
                 <img
                   src={game.coverImage}
                   alt={game.name}
                   className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#130f32] via-transparent to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1e1a58]/90 via-transparent to-transparent" />
                 <span
                   className={`absolute left-3 top-3 rounded-full border px-2.5 py-1 text-[11px] font-bold backdrop-blur-md ${game.badgeClass}`}
                 >
@@ -424,7 +512,7 @@ export default function HomePage() {
                   onClick={() => setGuideModalGameId(game.id)}
                   title={`${game.name} nasıl oynanır?`}
                   aria-label={`${game.name} nasıl oynanır?`}
-                  className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/60 bg-[#0b0820]/85 text-amber-300 shadow-lg backdrop-blur-md transition hover:scale-110 hover:bg-amber-400 hover:text-slate-950"
+                  className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/70 bg-indigo-950/75 text-amber-200 shadow-lg backdrop-blur-md transition hover:scale-110 hover:bg-amber-300 hover:text-slate-950"
                 >
                   <HelpCircle className="h-4 w-4" />
                 </button>
@@ -433,18 +521,18 @@ export default function HomePage() {
               <div className="flex flex-1 flex-col justify-between gap-3.5 p-4 pt-2">
                 <div className="flex flex-col gap-1.5">
                   <h3 className="font-display text-lg font-bold text-white">{game.name}</h3>
-                  <p className="line-clamp-2 text-xs leading-relaxed text-indigo-100/75">
+                  <p className="line-clamp-2 text-xs leading-relaxed text-indigo-100/85">
                     {game.tagline}
                   </p>
                 </div>
 
                 <div className="flex flex-col gap-2.5">
-                  <div className="flex items-center gap-2.5 text-[11px] font-semibold text-indigo-200/80">
+                  <div className="flex items-center gap-2.5 text-[11px] font-bold text-indigo-100/85">
                     <span className="inline-flex items-center gap-1">
                       <Users className="h-3.5 w-3.5 text-amber-300" />
                       {game.playersLabel}
                     </span>
-                    <span className="text-indigo-400/50">•</span>
+                    <span className="text-white/40">•</span>
                     <span className="inline-flex items-center gap-1">
                       <Clock className="h-3.5 w-3.5 text-pink-300" />
                       {game.estimatedDuration}
@@ -454,7 +542,7 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => scrollToRoomsAndFocusCreate(game.id)}
-                    className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r ${game.accentGradient} text-xs font-extrabold text-slate-950 transition hover:brightness-110 active:scale-[0.98]`}
+                    className={`party-btn-3d inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r ${game.accentGradient} text-xs font-extrabold text-slate-950 transition hover:brightness-110`}
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     Bu Oyunla Oda Kur
