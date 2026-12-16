@@ -242,28 +242,22 @@ Doğrulanmayan istemci olayı: **0**.
 
 ---
 
-### 4. Tur 2 Son Doğrulama Sonuçları
+### 4. Tur 2 + Canlı Botlar & Playwright Doğrulama Sonuçları
 
+- **Canlı Lobi Botları (`bef8f6a`):** Host canlı sitede lobiden **Botlarla Doldur (+N)** / **+ Bot Ekle** / **Botları Çıkar** kontrolleriyle tek başına tüm oyunları deneyebilir; sunucu Bot AI motoru (`apps/server/src/bots/botAI.ts`) 30/30 oyunda geçerli hamleler üretir ve tüm insanlar çıkınca botlar otomatik temizlenir.
+- **Playwright Gerçek Tarayıcı Doğrulaması (Chromium, `390x844`, `hasTouch: true`, `NODE_ENV=production`):**
+  - Ana sayfa yükleme → WebSocket `Bağlı` → oda kurma → lobide bot ekleme (`Bot Ada`) → oyun başlatma → sayfa yenileme (`reconnectedOk: true`) → misafir bağlamında `/oda/9999` kod doldurma akışı uçtan uca geçti.
+  - Gerçek tarayıcı konsolu: `cspViolations: []`, `consoleErrors: []`, `pageErrors: []`.
 - `pnpm format:check`: **Geçti** (Tüm dosyalar Prettier stiline uygun)
 - `pnpm lint`: **Geçti** (`0` hata, `0` uyarı)
 - `pnpm typecheck`: **Geçti** (`@parti/shared`, `@parti/server`, `@parti/web`)
-- `pnpm test`: **Geçti** (`@parti/server`: `42` dosya / `154` test + `@parti/web`: `2` dosya / `10` test = toplam **`44` dosya, `164` test geçti, `0` hata**)
-- `pnpm build`: **Geçti** (`@parti/shared`, `@parti/server` `521.12 KB`, `@parti/web` `7/7` sayfa)
+- `pnpm test`: **Geçti** (`@parti/server`: `43` dosya / `158` test + `@parti/web`: `2` dosya / `10` test = toplam **`45` dosya, `168` test geçti, `0` hata**)
+- `pnpm build`: **Geçti** (`@parti/shared`, `@parti/server` `576.60 KB`, `@parti/web` `7/7` sayfa; `/` `6.18 kB` / `166 kB`, `/oda/[code]` `27.4 kB` / `191 kB`)
 - `pnpm smoke`: **Geçti** (`30/30` oyun yerel Socket.io üzerinde başlatma, state ve lobiye dönüş doğrulamasından geçti)
 
 ---
 
-### 5. Tur 2 Kapsamında Yapılamayanlar ve Senin Yapman Gereken Elle Adımlar
+### 5. Kalan Elle Doğrulama Adımları
 
-1. **Gerçek Tarayıcı Runtime CSP Konsolu & Lighthouse CI:**
-   - **Neden:** Bu ortamda Playwright ve Lighthouse CLI kurulu değildir; headless Chrome Windows sandbox içinde (`0x80000003`) başlatılamamaktadır. Bunun yerine `next start` üzerinden canlı HTTP `Content-Security-Policy` başlığı, `axe-core` bileşen taramaları ve `@next/bundle-analyzer` çıktısı doğrulandı.
-   - **Ne yapmalısın:** Değişiklikleri `main`'e birleştirip deploy ettikten sonra Chrome DevTools → Console (CSP ihlali olmadığını görmek için) ve DevTools → Lighthouse Mobile çalıştır.
-2. **Fiziksel Telefonda Çizim / Avuç İçi ve Yeniden Bağlanma Testi:**
-   - **Neden:** Gerçek iOS/Android cihaza erişim yoktur.
-   - **Ne yapmalısın:** Canlı adreste `Çiz & Tahmin Et` ve `Çizim Telefonu` oyunlarında parmakla çizim, iki parmak temasının engellenmesi, ekran kilitleyip açma sonrası odaya dönüş ve `/oda/1234` davet linkini doğrula.
-3. **Birleştirme ve Deploy:**
-   ```bash
-   git checkout main
-   git merge chore/hardening-round-2
-   git push origin main
-   ```
+1. **Lighthouse Mobile:** Deploy sonrası canlı URL (`https://partikutusu.vercel.app`) üzerinde Chrome DevTools → Lighthouse Mobile skorlarını kontrol et.
+2. **Fiziksel Telefon Testi:** Gerçek iOS/Android cihazda `Çiz & Tahmin Et` ve `Çizim Telefonu` parmak çizimi, iki parmak/avuç içi engeli, ekran kilitleyip açma sonrası odaya dönüş ve `/oda/1234` davet linkini doğrula.
