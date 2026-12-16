@@ -10,6 +10,7 @@ import {
 } from '@parti/shared';
 import { AlertCircle, ArrowRight, Clock, Layers, Megaphone, Plus, SkipForward } from 'lucide-react';
 import { useState } from 'react';
+import { PlayerBadge } from '../PlayerBadge';
 import { formatClock, PartyGameOverCard, useServerCountdown } from './partyGameUi';
 
 interface OneCardGameViewProps {
@@ -128,10 +129,15 @@ export function OneCardGameView({
                 isTurn ? 'border-amber-400 bg-amber-500/15' : 'border-indigo-400/15 bg-[#0b0820]/85'
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="truncate font-bold text-white">{p.nickname}</span>
-                <span className="font-mono font-extrabold text-amber-300">{p.score}p</span>
-              </div>
+              <PlayerBadge
+                playerId={p.id}
+                nickname={p.nickname}
+                isSelf={p.id === currentPlayerId}
+                size="xs"
+                trailing={
+                  <span className="font-mono font-extrabold text-amber-300">{p.score}p</span>
+                }
+              />
               <div className="flex items-center justify-between text-[11px] text-indigo-200/80">
                 <span className="inline-flex items-center gap-1">
                   <Layers className="h-3 w-3" />

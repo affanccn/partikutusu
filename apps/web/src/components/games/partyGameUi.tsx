@@ -2,6 +2,7 @@
 
 import { Medal, RotateCcw, Trophy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { PlayerBadge } from '../PlayerBadge';
 
 export function useServerCountdown(serverNow: number, phaseEndsAt: number | null): number | null {
   const [localNowMs, setLocalNowMs] = useState<number>(() => Date.now());
@@ -105,16 +106,18 @@ export function PartyGameOverCard({
                       : 'border-indigo-400/15 bg-[#0b0820]/80'
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-xs font-extrabold text-amber-200">
                     {idx === 0 ? <Medal className="h-4 w-4 text-amber-300" /> : `${idx + 1}.`}
                   </span>
-                  <span className="truncate text-sm font-bold text-white">{player.nickname}</span>
-                  {isSelf ? (
-                    <span className="rounded bg-violet-500/25 px-1.5 py-0.5 text-[10px] font-bold text-violet-200">
-                      Sen
-                    </span>
-                  ) : null}
+                  <PlayerBadge
+                    playerId={player.id}
+                    nickname={player.nickname}
+                    size="xs"
+                    isSelf={isSelf}
+                    isEliminated={Boolean(player.isRemoved)}
+                    className="min-w-0 flex-1"
+                  />
                 </div>
                 <span className="shrink-0 font-mono text-base font-extrabold text-amber-300">
                   {formatScore(player.score)} puan

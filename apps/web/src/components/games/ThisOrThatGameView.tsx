@@ -2,6 +2,7 @@
 
 import type { ThisOrThatGamePrivateState, ThisOrThatGamePublicState } from '@parti/shared';
 import { ArrowRight, CheckCircle2, Clock, HeartHandshake, RotateCcw } from 'lucide-react';
+import { PlayerBadge } from '../PlayerBadge';
 import { formatClock, useServerCountdown } from './partyGameUi';
 
 interface ThisOrThatGameViewProps {
@@ -55,12 +56,22 @@ export function ThisOrThatGameView({
               {publicState.allPairs.map((pair) => (
                 <li
                   key={`${pair.playerAId}-${pair.playerBId}`}
-                  className="flex items-center justify-between rounded-xl bg-[#0b0820]/85 px-3.5 py-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#0b0820]/85 px-3.5 py-2.5 text-xs"
                 >
-                  <span className="font-bold text-white">
-                    {pair.playerANickname} & {pair.playerBNickname}
-                  </span>
-                  <span className="rounded-md bg-pink-500/20 px-2.5 py-0.5 font-extrabold text-pink-200">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <PlayerBadge
+                      playerId={pair.playerAId}
+                      nickname={pair.playerANickname}
+                      size="xs"
+                    />
+                    <span className="font-bold text-indigo-300">&amp;</span>
+                    <PlayerBadge
+                      playerId={pair.playerBId}
+                      nickname={pair.playerBNickname}
+                      size="xs"
+                    />
+                  </div>
+                  <span className="shrink-0 rounded-md bg-pink-500/20 px-2.5 py-0.5 font-extrabold text-pink-200">
                     %{pair.percent} ({pair.matchCount}/{pair.comparedRounds})
                   </span>
                 </li>
@@ -158,15 +169,27 @@ export function ThisOrThatGameView({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-sky-400/40 bg-sky-500/15 p-3">
               <span className="text-xs font-extrabold text-sky-200">{publicState.optionA}</span>
-              <p className="mt-1 text-sm font-bold text-white">
-                {publicState.reveal.sideAPlayers.map((p) => p.nickname).join(', ') || 'Kimse'}
-              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {publicState.reveal.sideAPlayers.length > 0 ? (
+                  publicState.reveal.sideAPlayers.map((p) => (
+                    <PlayerBadge key={p.id} playerId={p.id} nickname={p.nickname} size="xs" />
+                  ))
+                ) : (
+                  <span className="text-xs font-semibold text-slate-300">Kimse</span>
+                )}
+              </div>
             </div>
             <div className="rounded-xl border border-pink-400/40 bg-pink-500/15 p-3">
               <span className="text-xs font-extrabold text-pink-200">{publicState.optionB}</span>
-              <p className="mt-1 text-sm font-bold text-white">
-                {publicState.reveal.sideBPlayers.map((p) => p.nickname).join(', ') || 'Kimse'}
-              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {publicState.reveal.sideBPlayers.length > 0 ? (
+                  publicState.reveal.sideBPlayers.map((p) => (
+                    <PlayerBadge key={p.id} playerId={p.id} nickname={p.nickname} size="xs" />
+                  ))
+                ) : (
+                  <span className="text-xs font-semibold text-slate-300">Kimse</span>
+                )}
+              </div>
             </div>
           </div>
 

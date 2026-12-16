@@ -3,6 +3,7 @@
 import type { SecretCounterPrivateState, SecretCounterPublicState } from '@parti/shared';
 import { Eye, EyeOff, Minus, Plus, RefreshCw, RotateCcw, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
+import { PlayerBadge } from '../PlayerBadge';
 
 interface SecretCounterViewProps {
   publicState: SecretCounterPublicState;
@@ -53,10 +54,14 @@ export function SecretCounterView({
         </div>
 
         {publicState.lastAction ? (
-          <p className="rounded-xl bg-zinc-950/80 px-3.5 py-2.5 text-center text-sm text-zinc-300">
-            <strong className="text-white">{publicState.lastAction.nickname}</strong>:{' '}
-            {publicState.lastAction.label}
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl bg-zinc-950/80 px-3.5 py-2.5 text-sm text-zinc-300">
+            <PlayerBadge
+              playerId={publicState.lastAction.playerId}
+              nickname={publicState.lastAction.nickname}
+              size="xs"
+            />
+            <span>{publicState.lastAction.label}</span>
+          </div>
         ) : (
           <p className="text-center text-sm text-zinc-500">Henüz hamle yapılmadı.</p>
         )}

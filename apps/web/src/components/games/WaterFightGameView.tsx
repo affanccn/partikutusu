@@ -19,6 +19,7 @@ import {
   Shield,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { PlayerBadge } from '../PlayerBadge';
 import { formatClock, PartyGameOverCard, useServerCountdown } from './partyGameUi';
 
 interface WaterFightGameViewProps {
@@ -153,7 +154,13 @@ export function WaterFightGameView({
                   : 'border-indigo-400/20 bg-[#0b0820]'
               }`}
             >
-              <span className="font-bold text-white">{p.nickname}</span>
+              <PlayerBadge
+                playerId={p.id}
+                nickname={p.nickname}
+                isSelf={p.id === currentPlayerId}
+                isEliminated={!p.isAlive}
+                size="xs"
+              />
               <span className="inline-flex items-center gap-0.5 text-sky-300">
                 <Droplets className="h-3 w-3" />
                 {p.wetCount}/{publicState.maxWet}

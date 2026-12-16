@@ -23,6 +23,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { PlayerBadge } from '../PlayerBadge';
 
 interface WordChainViewProps {
   publicState: WordChainPublicState;
@@ -272,14 +273,17 @@ export function WordChainView({
                 key={entry.playerId}
                 className="flex min-h-[48px] items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/70 px-4 py-2"
               >
-                <div className="flex items-center gap-2.5">
-                  <span className="font-mono text-xs font-bold text-zinc-400">#{idx + 1}</span>
-                  <span className="font-semibold text-white">{entry.nickname}</span>
-                  {entry.playerId === currentPlayerId ? (
-                    <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-300">
-                      Sen
-                    </span>
-                  ) : null}
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="shrink-0 font-mono text-xs font-bold text-zinc-400">
+                    #{idx + 1}
+                  </span>
+                  <PlayerBadge
+                    playerId={entry.playerId}
+                    nickname={entry.nickname}
+                    isSelf={entry.playerId === currentPlayerId}
+                    size="sm"
+                    className="min-w-0 flex-1"
+                  />
                 </div>
                 <span className="font-mono text-sm font-black text-violet-300">
                   {entry.totalScore} puan
@@ -346,16 +350,23 @@ export function WordChainView({
                 key={row.playerId}
                 className="flex min-h-[52px] items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/70 px-4 py-2"
               >
-                <div className="flex min-w-0 flex-col">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-amber-300">#{row.rank}</span>
-                    <span className="truncate font-bold text-white">{row.nickname}</span>
-                  </div>
-                  <span className="text-[11px] text-zinc-400">
-                    {row.eliminationReason
-                      ? ELIMINATION_REASON_LABELS[row.eliminationReason]
-                      : 'Tur birincisi'}
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="shrink-0 font-mono text-xs font-bold text-amber-300">
+                    #{row.rank}
                   </span>
+                  <PlayerBadge
+                    playerId={row.playerId}
+                    nickname={row.nickname}
+                    isSelf={row.playerId === currentPlayerId}
+                    isEliminated={Boolean(row.eliminationReason)}
+                    size="sm"
+                    subtitle={
+                      row.eliminationReason
+                        ? ELIMINATION_REASON_LABELS[row.eliminationReason]
+                        : 'Tur birincisi'
+                    }
+                    className="min-w-0 flex-1"
+                  />
                 </div>
                 <div className="flex flex-col items-end">
                   <span className="font-mono text-sm font-black text-emerald-300">
@@ -654,32 +665,24 @@ export function WordChainView({
                       : 'border-zinc-800 bg-zinc-950/80 text-zinc-200'
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      p.isAlive
-                        ? p.isConnected
-                          ? 'bg-emerald-400'
-                          : 'bg-amber-400'
-                        : 'bg-zinc-600'
-                    }`}
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <PlayerBadge
+                    playerId={p.id}
+                    nickname={p.nickname}
+                    isSelf={p.id === currentPlayerId}
+                    isConnected={p.isConnected}
+                    isEliminated={!p.isAlive}
+                    size="xs"
+                    subtitle={
+                      !p.isAlive && p.eliminationReason
+                        ? ELIMINATION_REASON_LABELS[p.eliminationReason]
+                        : undefined
+                    }
+                    className="min-w-0 flex-1"
                   />
-                  <span className={`truncate font-bold ${!p.isAlive ? 'line-through' : ''}`}>
-                    {p.nickname}
-                  </span>
-                  {p.id === currentPlayerId ? (
-                    <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-300">
-                      Sen
-                    </span>
-                  ) : null}
                   {isTurn ? (
-                    <span className="rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    <span className="shrink-0 rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
                       Sırada
-                    </span>
-                  ) : null}
-                  {!p.isAlive && p.eliminationReason ? (
-                    <span className="text-[10px] text-rose-400">
-                      ({ELIMINATION_REASON_LABELS[p.eliminationReason]})
                     </span>
                   ) : null}
                 </div>

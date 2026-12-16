@@ -2,6 +2,7 @@
 
 import type { OneTwoGamePrivateState, OneTwoGamePublicState } from '@parti/shared';
 import { ArrowRight, CheckCircle2, Clock, Zap } from 'lucide-react';
+import { PlayerBadge } from '../PlayerBadge';
 import { formatClock, PartyGameOverCard, useServerCountdown } from './partyGameUi';
 
 interface OneTwoGameViewProps {
@@ -121,7 +122,14 @@ export function OneTwoGameView({
                     : 'bg-[#0b0820]/85'
                 }`}
               >
-                <span className="font-bold text-white">{rec.nickname}</span>
+                <PlayerBadge
+                  playerId={rec.playerId}
+                  nickname={rec.nickname}
+                  isSelf={rec.playerId === currentPlayerId}
+                  isEliminated={rec.eliminatedThisWave}
+                  size="xs"
+                  className="min-w-0 flex-1"
+                />
                 <span className="font-mono text-indigo-200">
                   {rec.pressedOffsetMs !== null ? `${rec.pressedOffsetMs} ms` : 'Basmadı'}
                   {rec.eliminatedThisWave ? ' (Elendi)' : ''}

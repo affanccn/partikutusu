@@ -3,6 +3,7 @@
 import type { BombGamePrivateState, BombGamePublicState } from '@parti/shared';
 import { Flame, Heart, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { PlayerBadge } from '../PlayerBadge';
 import { PartyGameOverCard } from './partyGameUi';
 
 interface BombGameViewProps {
@@ -139,7 +140,14 @@ export function BombGameView({
                     : 'border-indigo-400/15 bg-[#0b0820]/80'
               }`}
             >
-              <span className="truncate text-xs font-bold text-white">{p.nickname}</span>
+              <PlayerBadge
+                playerId={p.id}
+                nickname={p.nickname}
+                isSelf={p.id === currentPlayerId}
+                isEliminated={!p.isAlive}
+                size="xs"
+                className="min-w-0 flex-1"
+              />
               <div className="flex shrink-0 items-center gap-0.5">
                 {Array.from({ length: publicState.maxLives }).map((_, idx) => (
                   <Heart

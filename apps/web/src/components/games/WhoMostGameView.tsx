@@ -3,6 +3,7 @@
 import type { WhoMostGamePrivateState, WhoMostGamePublicState } from '@parti/shared';
 import { ArrowRight, Award, CheckCircle2, Clock, Crown } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { PlayerBadge } from '../PlayerBadge';
 import { formatClock, PartyGameOverCard, useServerCountdown } from './partyGameUi';
 
 interface WhoMostGameViewProps {
@@ -113,13 +114,18 @@ export function WhoMostGameView({
                   type="button"
                   disabled={isActionPending}
                   onClick={() => setVoteTargetId(p.id)}
-                  className={`h-11 rounded-xl border px-3 text-sm font-bold transition ${
+                  className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-sm font-bold transition ${
                     voteTargetId === p.id
                       ? 'border-purple-400 bg-purple-500/25 text-white'
                       : 'border-indigo-400/20 bg-[#0b0820] text-indigo-100 hover:border-purple-400/50'
                   }`}
                 >
-                  {p.nickname}
+                  <PlayerBadge
+                    playerId={p.id}
+                    nickname={p.nickname}
+                    isSelf={p.id === currentPlayerId}
+                    size="xs"
+                  />
                 </button>
               ))}
             </div>
@@ -136,13 +142,18 @@ export function WhoMostGameView({
                   type="button"
                   disabled={isActionPending}
                   onClick={() => setPredictedWinnerId(p.id)}
-                  className={`h-11 rounded-xl border px-3 text-sm font-bold transition ${
+                  className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-sm font-bold transition ${
                     predictedWinnerId === p.id
                       ? 'border-amber-400 bg-amber-500/25 text-white'
                       : 'border-indigo-400/20 bg-[#0b0820] text-indigo-100 hover:border-amber-400/50'
                   }`}
                 >
-                  {p.nickname}
+                  <PlayerBadge
+                    playerId={p.id}
+                    nickname={p.nickname}
+                    isSelf={p.id === currentPlayerId}
+                    size="xs"
+                  />
                 </button>
               ))}
             </div>

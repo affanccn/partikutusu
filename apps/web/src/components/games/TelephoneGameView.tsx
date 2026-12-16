@@ -24,6 +24,7 @@ import {
   Type,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { PlayerBadge } from '../PlayerBadge';
 import { DrawingCanvas, type CanvasStrokePayload } from './DrawingCanvas';
 
 interface TelephoneGameViewProps {
@@ -435,11 +436,15 @@ export function TelephoneGameView({
                   key={`${publicState.reveal?.chainIndex}-${item.itemIndex}`}
                   className="flex flex-col gap-2 rounded-xl border border-zinc-800 bg-zinc-950/85 p-3.5 transition-all"
                 >
-                  <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
                     <span className="font-bold text-violet-300">
                       {item.itemIndex === 0 ? 'İlk Cümle' : isDrawing ? 'Çizim' : 'Tahmin'}
                     </span>
-                    <span className="font-semibold text-zinc-300">{item.authorNickname}</span>
+                    <PlayerBadge
+                      playerId={item.authorId}
+                      nickname={item.authorNickname}
+                      size="xs"
+                    />
                   </div>
 
                   {isDrawing ? (

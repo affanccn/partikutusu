@@ -23,6 +23,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { PlayerBadge } from '../PlayerBadge';
 import { DrawingCanvas, type CanvasStrokePayload } from './DrawingCanvas';
 
 interface DrawGameViewProps {
@@ -361,13 +362,19 @@ export function DrawGameView({
                 return (
                   <li
                     key={player.id}
-                    className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm"
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-zinc-500">#{index + 1}</span>
-                      <span className="font-semibold text-white">{player.nickname}</span>
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <span className="shrink-0 font-mono text-xs text-zinc-500">#{index + 1}</span>
+                      <PlayerBadge
+                        playerId={player.id}
+                        nickname={player.nickname}
+                        isSelf={player.id === currentPlayerId}
+                        size="xs"
+                        className="min-w-0 flex-1"
+                      />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2">
                       {turnPts > 0 ? (
                         <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">
                           +{turnPts}
@@ -431,9 +438,15 @@ export function DrawGameView({
                     : 'border-zinc-800 bg-zinc-950'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-zinc-500">#{index + 1}</span>
-                  <span className="font-semibold text-white">{player.nickname}</span>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="shrink-0 font-mono text-xs text-zinc-500">#{index + 1}</span>
+                  <PlayerBadge
+                    playerId={player.id}
+                    nickname={player.nickname}
+                    isSelf={player.id === currentPlayerId}
+                    size="sm"
+                    className="min-w-0 flex-1"
+                  />
                 </div>
                 <span className="font-mono font-bold text-amber-300">{player.score} p</span>
               </li>

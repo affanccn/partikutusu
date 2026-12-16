@@ -21,6 +21,7 @@ import {
   Vote,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { PlayerBadge } from '../PlayerBadge';
 
 interface MafiaGameViewProps {
   publicState: MafiaGamePublicState;
@@ -324,7 +325,13 @@ export function MafiaGameView({
                           : 'border-zinc-800 bg-zinc-950 text-zinc-200 hover:border-zinc-700'
                       } disabled:cursor-not-allowed disabled:opacity-40`}
                     >
-                      <span>{player.nickname}</span>
+                      <PlayerBadge
+                        playerId={player.id}
+                        nickname={player.nickname}
+                        isSelf={player.id === currentPlayerId}
+                        size="xs"
+                        className="min-w-0 flex-1"
+                      />
                       <div className="flex items-center gap-2">
                         {mafiaSupporters && mafiaSupporters.length > 0 ? (
                           <span className="rounded-md bg-rose-500/20 px-2 py-0.5 text-[11px] font-medium text-rose-200">
@@ -419,9 +426,14 @@ export function MafiaGameView({
                     : 'border-zinc-900 bg-zinc-950/40 text-zinc-500'
                 }`}
               >
-                <span className={!player.isAlive ? 'line-through' : 'font-semibold'}>
-                  {player.nickname}
-                </span>
+                <PlayerBadge
+                  playerId={player.id}
+                  nickname={player.nickname}
+                  isSelf={player.id === currentPlayerId}
+                  isEliminated={!player.isAlive}
+                  size="sm"
+                  className="min-w-0 flex-1"
+                />
                 <div className="flex items-center gap-2 text-xs">
                   {!player.isAlive ? (
                     <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-zinc-400">
@@ -485,7 +497,13 @@ export function MafiaGameView({
                           : 'border-zinc-800 bg-zinc-950 text-zinc-200 hover:border-zinc-700'
                       }`}
                     >
-                      <span>{player.nickname}</span>
+                      <PlayerBadge
+                        playerId={player.id}
+                        nickname={player.nickname}
+                        isSelf={player.id === currentPlayerId}
+                        size="xs"
+                        className="min-w-0 flex-1"
+                      />
                       {isMyVote ? (
                         <span className="rounded-full bg-violet-500 px-2.5 py-0.5 text-xs font-bold text-white">
                           Seçili Oyun
@@ -568,15 +586,14 @@ export function MafiaGameView({
                       key={player.id}
                       className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm"
                     >
-                      <span
-                        className={
-                          !player.isAlive
-                            ? 'text-zinc-400 line-through'
-                            : 'font-semibold text-white'
-                        }
-                      >
-                        {player.nickname}
-                      </span>
+                      <PlayerBadge
+                        playerId={player.id}
+                        nickname={player.nickname}
+                        isSelf={player.id === currentPlayerId}
+                        isEliminated={!player.isAlive}
+                        size="sm"
+                        className="min-w-0 flex-1"
+                      />
                       <span
                         className={`rounded-md px-2.5 py-0.5 text-xs font-bold ${
                           pRole === 'mafia'

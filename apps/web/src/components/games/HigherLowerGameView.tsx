@@ -19,6 +19,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { PlayerBadge } from '../PlayerBadge';
 import { formatClock, useServerCountdown } from './partyGameUi';
 
 interface HigherLowerGameViewProps {
@@ -94,27 +95,29 @@ export function HigherLowerGameView({
                       : 'border-white/10 bg-[#0d0a1f]/80'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
                     <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-xl text-sm font-black ${
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm font-black ${
                         isWinner ? 'bg-amber-300 text-slate-950' : 'bg-white/10 text-slate-200'
                       }`}
                     >
                       {idx + 1}
                     </span>
-                    <div>
-                      <p className="text-sm font-extrabold text-white">
-                        {player.nickname}
-                        {isMe ? (
-                          <span className="ml-1.5 text-xs font-bold text-amber-300">(Sen)</span>
-                        ) : null}
-                        {isWinner ? (
-                          <span className="ml-2 rounded-full bg-amber-300/25 px-2 py-0.5 text-[10px] font-black text-amber-200">
-                            Kazanan
-                          </span>
-                        ) : null}
-                      </p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-300">
+                    <div className="min-w-0 flex-1">
+                      <PlayerBadge
+                        playerId={player.id}
+                        nickname={player.nickname}
+                        isSelf={isMe}
+                        size="sm"
+                        trailing={
+                          isWinner ? (
+                            <span className="rounded-full bg-amber-300/25 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                              Kazanan
+                            </span>
+                          ) : undefined
+                        }
+                      />
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-300">
                         <span className="inline-flex items-center gap-1">
                           <Heart className="h-3 w-3 text-pink-400" aria-hidden="true" />
                           {player.lives}/{player.maxLives} can
@@ -209,13 +212,16 @@ export function HigherLowerGameView({
                     : 'border-white/10 bg-[#141128]/90'
               }`}
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="truncate font-extrabold text-white">
-                  {player.nickname}
-                  {isMe ? ' (Sen)' : ''}
-                </span>
-                <span className="shrink-0 font-black text-emerald-300">{player.score}p</span>
-              </div>
+              <PlayerBadge
+                playerId={player.id}
+                nickname={player.nickname}
+                isSelf={isMe}
+                isEliminated={!player.isAlive}
+                size="xs"
+                trailing={
+                  <span className="shrink-0 font-black text-emerald-300">{player.score}p</span>
+                }
+              />
               <div className="flex items-center justify-between gap-1">
                 <span className="inline-flex items-center gap-0.5">
                   <span className="sr-only">
