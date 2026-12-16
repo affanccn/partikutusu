@@ -242,10 +242,4 @@ export const CLOSEST_QUESTIONS: readonly ClosestQuestion[] = [
     answer: 32,
     unit: 'panel',
   },
-  {
-    id: 'cq-42',
-    question: 'Resmi bir beyzbol topunun üzerinde toplam kaç çift kırmızı dikiş bulunur?',
-    answer: 108,
-    unit: 'dikiş',
-  },
 ];

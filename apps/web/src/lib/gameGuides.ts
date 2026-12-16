@@ -353,13 +353,14 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
   },
   [ONE_TWO_GAME_ID]: {
     id: ONE_TWO_GAME_ID,
-    summary: 'Herkes aynı anda 1 ya da 2 seçer; yalnızca tek başına seçen hamlesi kadar ilerler!',
+    summary:
+      '3-2-1 sonrası her elde yalnızca bir kez bas! 300ms yakın basanlar çarpışıp elenir; çakışma olmazsa en son basan elenir.',
     steps: [
-      'Her elde gizlice "1" veya "2" sayılarından birini seç.',
-      'Başka bir oyuncu da aynı sayıyı seçerse ikiniz de yerinizde kalırsınız.',
-      'Yalnız başına seçenler sayısı kadar basamak atlar; hedefe ilk ulaşan kazanır.',
+      '3-2-1 geri sayımı bitip düğme açıldığında stratejik bir anda yalnızca bir kez bas.',
+      'Başka bir oyuncuyla 300ms aralığı içinde basarsanız ikiniz birden çarpışıp o elden elenirsiniz.',
+      'Çakışma olmazsa en son basan elenir; elenen her rakip için hayatta kalanlar puan kazanır.',
     ],
-    winTip: '2 daha cazip ama herkes 2 seçerse 1 seçen tek başına fırlar!',
+    winTip: 'Herkes ilk milisaniyede basarsa çarpışma kaçınılmaz olur; ritmi şaşırt!',
     animationKind: 'herd-vote',
   },
   [WATER_FIGHT_GAME_ID]: {
