@@ -8,15 +8,61 @@ import { PwaRegister } from '../components/PwaRegister';
 import { HOME_FEATURED_GAMES } from '../lib/gameCatalog';
 import './globals.css';
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://partikutusu.vercel.app').replace(
+  /\/+$/,
+  '',
+);
+
+const WEB_APP_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Parti Kutusu',
+  applicationCategory: 'GameApplication',
+  operatingSystem: 'Web',
+  inLanguage: 'tr',
+  description: `4 haneli oda koduyla arkadaşlarınla tarayıcıdan anında ${HOME_FEATURED_GAMES.length} parti oyunu oyna.`,
+  url: SITE_URL,
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'TRY',
+  },
+};
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'Parti Kutusu — Gerçek Zamanlı Parti Oyunları',
   description: `4 haneli oda koduyla arkadaşlarınla tarayıcıdan anında ${HOME_FEATURED_GAMES.length} parti oyunu oyna.`,
+  alternates: {
+    canonical: '/',
+  },
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: '/icons/icon-192.png',
+    apple: '/apple-touch-icon.png',
+  },
   openGraph: {
     title: 'Parti Kutusu — Gerçek Zamanlı Parti Oyunları',
     description:
       'İndirme gerektirmeden, 4 haneli oda koduyla arkadaşlarınla tarayıcıdan hemen oyna.',
+    url: SITE_URL,
+    siteName: 'Parti Kutusu',
     type: 'website',
     locale: 'tr_TR',
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'Parti Kutusu — 30 Canlı Türkçe Parti Oyunu',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Parti Kutusu — Gerçek Zamanlı Parti Oyunları',
+    description: `İndirme gerektirmeden, 4 haneli oda koduyla arkadaşlarınla tarayıcıdan anında ${HOME_FEATURED_GAMES.length} parti oyunu oyna.`,
+    images: ['/og-image.png'],
   },
 };
 
@@ -31,6 +77,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="tr" className="dark">
       <body className="relative min-h-dvh overflow-x-hidden bg-[#0b0917] font-sans text-slate-100">
+        <script type="application/ld+json">{JSON.stringify(WEB_APP_JSON_LD)}</script>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-amber-300 focus:px-4 focus:py-2 focus:text-sm focus:font-extrabold focus:text-slate-950"
+        >
+          İçeriğe geç
+        </a>
         <PwaRegister />
         <PartyBackdrop />
 
