@@ -22,6 +22,7 @@ import {
   HIGHER_LOWER_MIXED_CATEGORY_ID,
   MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
+  OKEY101_GAME_ID,
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
   ONE_TWO_GAME_ID,
@@ -52,6 +53,7 @@ import {
   higherLowerSettingsSchema,
   mangalaSettingsSchema,
   nameCitySettingsSchema,
+  okey101SettingsSchema,
   oneCardSettingsSchema,
   oneClueSettingsSchema,
   oneTwoSettingsSchema,
@@ -829,6 +831,29 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
   [TURKISH_CHECKERS_GAME_ID]: {
     schema: turkishCheckersSettingsSchema,
     fields: [
+      {
+        key: 'turnDurationSeconds',
+        label: 'Hamle Süresi',
+        options: [
+          { value: 30, label: '30 sn' },
+          { value: 45, label: '45 sn' },
+          { value: 60, label: '60 sn' },
+        ],
+      },
+    ],
+  },
+  [OKEY101_GAME_ID]: {
+    schema: okey101SettingsSchema,
+    fields: [
+      {
+        key: 'handCount',
+        label: 'El Sayısı',
+        options: [
+          { value: 1, label: '1 El' },
+          { value: 3, label: '3 El' },
+          { value: 5, label: '5 El' },
+        ],
+      },
       {
         key: 'turnDurationSeconds',
         label: 'Hamle Süresi',

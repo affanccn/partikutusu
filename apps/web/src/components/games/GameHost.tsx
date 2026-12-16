@@ -16,6 +16,7 @@ import {
   MAFIA_GAME_ID,
   MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
+  OKEY101_GAME_ID,
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
   ONE_TWO_GAME_ID,
@@ -70,6 +71,8 @@ import {
   type MangalaPublicState,
   type NameCityGamePrivateState,
   type NameCityGamePublicState,
+  type Okey101PrivateState,
+  type Okey101PublicState,
   type OneCardGamePrivateState,
   type OneCardGamePublicState,
   type OneClueGamePrivateState,
@@ -210,6 +213,10 @@ const FlagCapitalGameView = dynamic(
 );
 const TurkishCheckersGameView = dynamic(
   () => import('./TurkishCheckersGameView').then((m) => m.TurkishCheckersGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const Okey101GameView = dynamic(
+  () => import('./Okey101GameView').then((m) => m.Okey101GameView),
   { ssr: false, loading: GameLoadingSkeleton },
 );
 const MangalaGameView = dynamic(
@@ -833,6 +840,21 @@ export function GameHost({
             currentPlayerId={currentPlayerId}
             isHost={isHost}
             isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case OKEY101_GAME_ID:
+        return (
+          <Okey101GameView
+            publicState={gamePublic.state as Okey101PublicState}
+            privateState={(gamePrivate?.state as Okey101PrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            actionError={actionError}
+            onClearError={onClearError}
             onAction={onAction}
             onReturnToLobby={onReturnToLobby}
           />

@@ -14,6 +14,7 @@ import { higherLowerGame } from './higherLowerGame';
 import { mafiaGame } from './mafiaGame';
 import { mangalaGame } from './mangalaGame';
 import { nameCityGame } from './nameCityGame';
+import { okey101Game } from './okey101Game';
 import { oneCardGame } from './oneCardGame';
 import { oneClueGame } from './oneClueGame';
 import { oneTwoGame } from './oneTwoGame';
@@ -114,5 +115,6 @@ export function createDefaultGameRegistry(): GameRegistry {
   registry.register(pistiGame);
   registry.register(mangalaGame);
   registry.register(turkishCheckersGame);
+  registry.register(okey101Game);
   return registry;
 }

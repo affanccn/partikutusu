@@ -64,6 +64,7 @@ export * from './whoSaidQuestions';
 export * from './flagCapital/types';
 export * from './flagCapital/flagUtils';
 export * from './mangalaGame';
+export * from './okey101Game';
 export * from './pistiGame';
 export * from './turkishCheckersGame';
 export * from './wordChain';

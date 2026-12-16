@@ -14,6 +14,7 @@ import {
   MAFIA_GAME_ID,
   MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
+  OKEY101_GAME_ID,
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
   ONE_TWO_GAME_ID,
@@ -446,6 +447,17 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     ],
     winTip: '3–4 kişilik odalarda tek oyunda host 2 oyuncu seçer, turnuvada sırayla eşleşmeler oynanır!',
     animationKind: 'water-grid',
+  },
+  [OKEY101_GAME_ID]: {
+    id: OKEY101_GAME_ID,
+    summary: '106 taşlı geleneksel 101 Okey: elini 101+ seri ya da 5 çiftle aç, taşlarını işle ve en az ceza puanıyla bitir!',
+    steps: [
+      'Her elde 21 (başlayan 22) taş dağıtılır; Gösterge taşının bir üst sayısı o elin Joker Okey’idir (13’ün üstü 1). Sahte Okey, Okey’in gerçek değerini temsil eder.',
+      'Sıranda ortadan veya solundakinin attığı taştan çek. Toplamı en az 101 olan geçerli perlerle (3–4’lü grup veya 3+ ardışık seri; 12-13-1 geçerli, 13-1-2 geçersiz) ya da 5 çiftle el açabilir, açtıktan sonra masadaki perlere taş işleyebilirsin.',
+      'El açamayana 202 ceza puanı, açana elinde kalan taşların toplamı (kullanılmayan Okey 101 ceza) yazılır. Okey atarak bitiren diğer herkesin o elki cezasını 2’ye katlar; en düşük toplam ceza kazanır.',
+    ],
+    winTip: 'Istakada taş taşımak için önce taşa sonra hedef yuvaya dokun; renkler şekillerle (● ■ ▲ ◆) de ayrılır.',
+    animationKind: 'card-match',
   },
   [SECRET_COUNTER_GAME_ID]: {
     id: SECRET_COUNTER_GAME_ID,

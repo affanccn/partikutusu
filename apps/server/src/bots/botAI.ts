@@ -17,6 +17,7 @@ import {
   MAFIA_GAME_ID,
   MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
+  OKEY101_GAME_ID,
   ONE_CARD_COLORS,
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
@@ -43,6 +44,7 @@ import {
   WHO_MOST_GAME_ID,
   WHO_SAID_GAME_ID,
   WORD_CHAIN_GAME_ID,
+  isRealOkeyTile,
   type BluffGamePrivateState,
   type BluffGamePublicState,
   type BombGamePrivateState,
@@ -73,6 +75,8 @@ import {
   type MangalaPublicState,
   type NameCityGamePrivateState,
   type NameCityGamePublicState,
+  type Okey101PrivateState,
+  type Okey101PublicState,
   type OneCardColor,
   type OneCardGamePrivateState,
   type OneCardGamePublicState,
@@ -1109,6 +1113,22 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       if (!isReadyForKey(ctx, key, 800, 1_800)) return null;
       const step = pick(pub.legalSteps, ctx.rng) ?? pub.legalSteps[0]!;
       return { kind: 'action', action: { type: 'MOVE_STEP', from: step.from, to: step.to } };
+    }
+
+    case OKEY101_GAME_ID: {
+      const pub = ctx.publicState as Okey101PublicState;
+      const priv = ctx.privateState as Okey101PrivateState | null;
+      if (!priv || pub.phase !== 'PLAYING' || !priv.isMyTurn) return null;
+      const key = `okey101:${pub.handIndex}:${pub.turnStage}:${pub.deckRemaining}:${priv.hand.length}`;
+      if (!isReadyForKey(ctx, key, 800, 1_900)) return null;
+      if (pub.turnStage === 'DRAW') {
+        return { kind: 'action', action: { type: 'DRAW_DECK' } };
+      }
+      if (priv.hand.length === 0) return null;
+      const nonOkey = priv.hand.filter((t) => !isRealOkeyTile(t, pub.okeySpec));
+      const pool = nonOkey.length > 0 ? nonOkey : priv.hand;
+      const discardTile = pick(pool, ctx.rng) ?? pool[0]!;
+      return { kind: 'action', action: { type: 'DISCARD', tileId: discardTile.id } };
     }
 
     default:
