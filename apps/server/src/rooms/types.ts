@@ -3,9 +3,16 @@ import type {
   GamePublicStatePayload,
   GameStreamPayload,
   GameStreamSnapshotPayload,
+  LobbyRandomPickPayload,
+  PlayerAvatarId,
   PlayerColorId,
   PublicRoomState,
   RoomPhase,
+  RoomReactionPayload,
+  TournamentGameEntry,
+  TournamentParticipantState,
+  TournamentPhase,
+  TournamentSubMatchSummary,
 } from '@parti/shared';
 
 export interface ServerPlayer {
@@ -13,6 +20,7 @@ export interface ServerPlayer {
   sessionToken: string;
   nickname: string;
   normalizedNickname: string;
+  avatar: PlayerAvatarId;
   color: PlayerColorId;
   isReady: boolean;
   isConnected: boolean;
@@ -23,12 +31,30 @@ export interface ServerPlayer {
   reconnectTimer: NodeJS.Timeout | null;
 }
 
+export interface ServerTournamentState {
+  phase: TournamentPhase;
+  currentGameIndex: number;
+  games: TournamentGameEntry[];
+  participants: TournamentParticipantState[];
+  subMatchSchedule: TournamentSubMatchSummary[];
+  activeSubMatchIndex: number;
+  subMatchPoints: Record<string, number>;
+  activePlayerIds: string[] | null;
+  winnerIds: string[];
+  phaseEndsAt: number | null;
+  phaseTimer: NodeJS.Timeout | null;
+  statusMessage: string | null;
+  introDurationMs: number;
+  betweenDurationMs: number;
+}
+
 export interface ServerRoom {
   code: string;
   phase: RoomPhase;
   hostPlayerId: string;
   maxPlayers: number;
   selectedGameId: string;
+  lastPlayedGameId: string | null;
   gameSettings: unknown;
   profanityFilterEnabled: boolean;
   players: Map<string, ServerPlayer>;
@@ -37,6 +63,7 @@ export interface ServerRoom {
   kickedNormalizedNicknames: Set<string>;
   gameState: unknown | null;
   lastEmittedSnapshotKey: string | null;
+  tournament: ServerTournamentState | null;
   createdAt: number;
   emptyRoomTimer: NodeJS.Timeout | null;
   gameTickTimer: NodeJS.Timeout | null;
@@ -56,6 +83,8 @@ export interface RoomServiceHooks {
   onGameStreamSnapshot?: (targetSocketId: string, payload: GameStreamSnapshotPayload) => void;
   onPlayerKicked?: (socketId: string, reason: string) => void;
   onRoomNotice?: (roomCode: string, message: string) => void;
+  onRoomReaction?: (roomCode: string, payload: RoomReactionPayload) => void;
+  onLobbyRandomPick?: (roomCode: string, payload: LobbyRandomPickPayload) => void;
   onRoomCreated?: (roomCode: string, playerCount: number) => void;
   onRoomDeleted?: (roomCode: string, reason?: string) => void;
 }

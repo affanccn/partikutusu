@@ -130,6 +130,12 @@ export function createAppServer(
     onRoomNotice: (roomCode, message) => {
       io.to(roomCode).emit(SERVER_EVENTS.ROOM_NOTICE, { message });
     },
+    onRoomReaction: (roomCode, payload) => {
+      io.to(roomCode).emit(SERVER_EVENTS.ROOM_REACTION, payload);
+    },
+    onLobbyRandomPick: (roomCode, payload) => {
+      io.to(roomCode).emit(SERVER_EVENTS.LOBBY_RANDOM_PICK, payload);
+    },
     onRoomDeleted: (roomCode, reason) => {
       logger.info('room_deleted', {
         roomCode,

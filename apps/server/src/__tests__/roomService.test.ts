@@ -44,6 +44,7 @@ describe('RoomService', () => {
         hostPlayerId: 'h',
         maxPlayers: DEFAULT_MAX_PLAYERS,
         selectedGameId: SECRET_COUNTER_GAME_ID,
+        lastPlayedGameId: null,
         gameSettings: null,
         profanityFilterEnabled: true,
         players: new Map(),
@@ -52,6 +53,7 @@ describe('RoomService', () => {
         kickedNormalizedNicknames: new Set(),
         gameState: null,
         lastEmittedSnapshotKey: null,
+        tournament: null,
         createdAt: 0,
         emptyRoomTimer: null,
         gameTickTimer: null,
@@ -274,6 +276,9 @@ describe('RoomService', () => {
       },
       isFinished(state) {
         return state.finished;
+      },
+      getFinalStandings() {
+        return [];
       },
       onTick(state, dtMs) {
         tickCalls.push(dtMs);
@@ -512,6 +517,7 @@ describe('RoomService', () => {
       getPublicState: (s) => s,
       getPrivateState: () => null,
       isFinished: () => false,
+      getFinalStandings: () => [],
     };
 
     const registry = createDefaultGameRegistry();

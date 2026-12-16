@@ -10,16 +10,24 @@ import {
   joinRoomSchema,
   kickPlayerSchema,
   leaveRoomSchema,
+  randomPickSchema,
   reconnectRoomSchema,
   returnToLobbySchema,
   selectGameSchema,
+  sendReactionSchema,
+  setAppearanceSchema,
   setColorSchema,
   setProfanityFilterSchema,
   setReadySchema,
   startGameSchema,
+  tournamentContinueSchema,
+  tournamentEndEarlySchema,
+  tournamentRematchSchema,
+  tournamentStartSchema,
   transferHostSchema,
   updateGameSettingsSchema,
   type CreateOrJoinRoomAckData,
+  type LobbyRandomPickPayload,
   type ReconnectRoomAckData,
 } from '@parti/shared';
 import type { Server, Socket } from 'socket.io';
@@ -86,7 +94,10 @@ export function registerSocketHandlers(deps: RegisterHandlersDeps): void {
           DEFAULT_ERROR_MESSAGES.ROOM_CREATE_RATE_LIMITED,
         );
       }
-      const result = roomService.createRoom(input.nickname, socket.id);
+      const result = roomService.createRoom(input.nickname, socket.id, {
+        avatar: input.avatar,
+        color: input.color,
+      });
       syncSocketRoomMembership(result.roomCode);
       return result;
     },
@@ -107,7 +118,10 @@ export function registerSocketHandlers(deps: RegisterHandlersDeps): void {
         );
       }
       try {
-        const result = roomService.joinRoom(input.roomCode, input.nickname, socket.id);
+        const result = roomService.joinRoom(input.roomCode, input.nickname, socket.id, {
+          avatar: input.avatar,
+          color: input.color,
+        });
         syncSocketRoomMembership(result.roomCode);
         return result;
       } catch (error) {
@@ -190,6 +204,83 @@ export function registerSocketHandlers(deps: RegisterHandlersDeps): void {
     setColorSchema,
     (input) => {
       roomService.setPlayerColor(socket.id, input.color);
+      return undefined;
+    },
+    handlerHooks,
+  );
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.LOBBY_SET_APPEARANCE,
+    setAppearanceSchema,
+    (input) => {
+      roomService.setPlayerAppearance(socket.id, input);
+      return undefined;
+    },
+    handlerHooks,
+  );
+
+  socket.on(CLIENT_EVENTS.ROOM_REACTION_SEND, (rawPayload: unknown) => {
+    const parsed = sendReactionSchema.safeParse(rawPayload);
+    if (!parsed.success) {
+      return;
+    }
+    roomService.sendReaction(socket.id, parsed.data.emoji);
+  });
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.LOBBY_RANDOM_PICK,
+    randomPickSchema,
+    (input): LobbyRandomPickPayload => roomService.pickRandomGame(socket.id, input),
+    handlerHooks,
+  );
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.TOURNAMENT_START,
+    tournamentStartSchema,
+    (input) => {
+      roomService.startTournament(socket.id, input.gameIds);
+      return undefined;
+    },
+    handlerHooks,
+  );
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.TOURNAMENT_CONTINUE,
+    tournamentContinueSchema,
+    () => {
+      roomService.continueTournament(socket.id);
+      return undefined;
+    },
+    handlerHooks,
+  );
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.TOURNAMENT_END_EARLY,
+    tournamentEndEarlySchema,
+    () => {
+      roomService.endTournamentEarly(socket.id);
+      return undefined;
+    },
+    handlerHooks,
+  );
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.TOURNAMENT_REMATCH,
+    tournamentRematchSchema,
+    () => {
+      roomService.rematchTournament(socket.id);
       return undefined;
     },
     handlerHooks,

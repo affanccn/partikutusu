@@ -2,26 +2,52 @@ import crypto from 'node:crypto';
 import {
   DEFAULT_ERROR_MESSAGES,
   DEFAULT_MAX_PLAYERS,
+  DEFAULT_PLAYER_AVATAR,
   ERROR_CODES,
+  PLAYER_AVATARS,
   PLAYER_COLOR_IDS,
+  ROOM_REACTION_EMOJIS,
+  TOURNAMENT_BETWEEN_DURATION_MS,
+  TOURNAMENT_INTRO_DURATION_MS,
+  TOURNAMENT_MAX_GAMES,
+  TOURNAMENT_MIN_GAMES,
+  buildStandingsFromScores,
+  buildTwoPlayerMatchSchedule,
+  calculateTournamentRoundPoints,
+  computeTournamentWinnerIds,
   containsProfanity,
+  isValidPlayerAvatar,
+  isValidPlayerColor,
+  matchesDurationFilter,
+  sortTournamentParticipants,
   type CreateOrJoinRoomAckData,
   type ErrorCode,
+  type GameDurationFilter,
+  type GameFinalStanding,
   type GamePrivateStatePayload,
   type GamePublicStatePayload,
   type GameStreamSnapshotPayload,
+  type GameTag,
+  type LobbyRandomPickPayload,
+  type PlayerAvatarId,
   type PlayerColorId,
   type PublicPlayer,
   type PublicRoomState,
+  type PublicTournamentState,
   type ReconnectRoomAckData,
+  type RoomReactionEmoji,
+  type TournamentGameEntry,
+  type TournamentParticipantState,
+  type TournamentSubMatchSummary,
 } from '@parti/shared';
 import { decideBotDecision } from '../bots/botAI';
 import { BOT_DISPLAY_NAMES } from '../bots/botContent';
 import type { ServerConfig } from '../config';
 import type { AnyGameModule, GameRegistry } from '../games/registry';
 import { captureServerException } from '../monitoring';
+import { ReactionRateLimiter } from '../socket/reactionRateLimiter';
 import { RoomCapacityError, RoomStore } from './roomStore';
-import type { RoomServiceHooks, ServerPlayer, ServerRoom } from './types';
+import type { RoomServiceHooks, ServerPlayer, ServerRoom, ServerTournamentState } from './types';
 
 export class AppError extends Error {
   readonly code: ErrorCode;
@@ -95,6 +121,7 @@ export class RoomService {
   private readonly config: ServerConfig;
   private readonly hooks: RoomServiceHooks;
   private readonly socketIndex = new Map<string, { roomCode: string; playerId: string }>();
+  private readonly reactionRateLimiter = new ReactionRateLimiter();
   private joinSequence = 0;
   private droppedStreamCount = 0;
 
@@ -157,7 +184,11 @@ export class RoomService {
     return { room, player };
   }
 
-  createRoom(nickname: string, socketId: string): CreateOrJoinRoomAckData {
+  createRoom(
+    nickname: string,
+    socketId: string,
+    appearance?: { avatar?: string; color?: string },
+  ): CreateOrJoinRoomAckData {
     if (this.socketIndex.has(socketId)) {
       this.leaveRoom(socketId);
     }
@@ -184,7 +215,7 @@ export class RoomService {
     if (containsProfanity(trimmedNickname)) {
       throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Takma adda uygunsuz ifade kullanılamaz.');
     }
-    const player = this.createPlayer(trimmedNickname, socketId);
+    const player = this.createPlayer(trimmedNickname, socketId, undefined, false, appearance);
 
     const defaultGameId = this.registry.getDefaultGameId();
     const room: ServerRoom = {
@@ -193,6 +224,7 @@ export class RoomService {
       hostPlayerId: player.id,
       maxPlayers: DEFAULT_MAX_PLAYERS,
       selectedGameId: defaultGameId,
+      lastPlayedGameId: null,
       gameSettings: this.getDefaultGameSettings(defaultGameId),
       profanityFilterEnabled: true,
       players: new Map([[player.id, player]]),
@@ -201,6 +233,7 @@ export class RoomService {
       kickedNormalizedNicknames: new Set(),
       gameState: null,
       lastEmittedSnapshotKey: null,
+      tournament: null,
       createdAt: Date.now(),
       emptyRoomTimer: null,
       gameTickTimer: null,
@@ -224,7 +257,12 @@ export class RoomService {
     };
   }
 
-  joinRoom(roomCode: string, nickname: string, socketId: string): CreateOrJoinRoomAckData {
+  joinRoom(
+    roomCode: string,
+    nickname: string,
+    socketId: string,
+    appearance?: { avatar?: string; color?: string },
+  ): CreateOrJoinRoomAckData {
     const existingContext = this.socketIndex.get(socketId);
     if (existingContext && existingContext.roomCode !== roomCode) {
       this.leaveRoom(socketId);
@@ -268,7 +306,15 @@ export class RoomService {
     this.cancelEmptyRoomTimer(room);
 
     const usedColors = new Set(Array.from(room.players.values()).map((p) => p.color));
-    const player = this.createPlayer(trimmedNickname, socketId, usedColors);
+    const usedAvatars = new Set(Array.from(room.players.values()).map((p) => p.avatar));
+    const player = this.createPlayer(
+      trimmedNickname,
+      socketId,
+      usedColors,
+      false,
+      appearance,
+      usedAvatars,
+    );
     if (room.players.size === 0 || !room.players.has(room.hostPlayerId)) {
       room.hostPlayerId = player.id;
     }
@@ -330,6 +376,12 @@ export class RoomService {
     player.isConnected = true;
     player.socketId = socketId;
     player.disconnectedAt = null;
+    if (!isValidPlayerAvatar(player.avatar)) {
+      player.avatar = DEFAULT_PLAYER_AVATAR;
+    }
+    if (!isValidPlayerColor(player.color)) {
+      player.color = PLAYER_COLOR_IDS[0];
+    }
     this.socketIndex.set(socketId, { roomCode: room.code, playerId: player.id });
 
     let returnedHookMutatedState = false;
@@ -337,11 +389,18 @@ export class RoomService {
     let gamePrivate: GamePrivateStatePayload | undefined;
     let gameStreamSnapshot: GameStreamSnapshotPayload | undefined;
 
-    if (room.phase === 'playing' && room.gameState !== null) {
+    const isGameRunning =
+      room.phase === 'playing' &&
+      room.gameState !== null &&
+      (!room.tournament || room.tournament.phase === 'PLAYING_GAME');
+
+    if (isGameRunning) {
       const module = this.registry.get(room.selectedGameId);
       if (module) {
+        const activeIds = room.tournament?.activePlayerIds ?? null;
+        const isSpectator = activeIds !== null && !activeIds.includes(player.id);
         try {
-          if (wasDisconnected && typeof module.onPlayerReturn === 'function') {
+          if (wasDisconnected && !isSpectator && typeof module.onPlayerReturn === 'function') {
             room.gameState = module.onPlayerReturn(room.gameState, player.id);
             returnedHookMutatedState = true;
           }
@@ -349,12 +408,19 @@ export class RoomService {
             gameId: module.id,
             state: module.getPublicState(room.gameState),
             isFinished: module.isFinished(room.gameState),
+            ...(activeIds ? { activePlayerIds: [...activeIds] } : {}),
           };
-          gamePrivate = {
-            gameId: module.id,
-            state: module.getPrivateState(room.gameState, player.id),
-          };
-          if (typeof module.getStreamSnapshot === 'function') {
+          gamePrivate = isSpectator
+            ? {
+                gameId: module.id,
+                state: null,
+                isSpectator: true,
+              }
+            : {
+                gameId: module.id,
+                state: module.getPrivateState(room.gameState, player.id),
+              };
+          if (!isSpectator && typeof module.getStreamSnapshot === 'function') {
             const snapshot = module.getStreamSnapshot(room.gameState, player.id);
             if (snapshot !== null) {
               gameStreamSnapshot = {
@@ -471,6 +537,8 @@ export class RoomService {
     if (this.countHumanPlayers(room) === 0) {
       this.stopGameTickLoop(room);
       this.stopBotLoop(room);
+      this.clearTournamentTimer(room);
+      room.tournament = null;
       room.botMemory.clear();
       room.gameState = null;
       room.phase = 'lobby';
@@ -501,13 +569,282 @@ export class RoomService {
   }
 
   setPlayerColor(socketId: string, color: PlayerColorId): void {
+    this.setPlayerAppearance(socketId, { color });
+  }
+
+  setPlayerAppearance(
+    socketId: string,
+    input: { avatar?: PlayerAvatarId; color?: PlayerColorId },
+  ): void {
     const { room, player } = this.requireContext(socketId);
+    const canEditInTournament =
+      room.tournament !== null &&
+      (room.tournament.phase === 'INTRO' || room.tournament.phase === 'BETWEEN_GAMES');
+
+    if (room.phase !== 'lobby' && !canEditInTournament) {
+      throw new AppError(
+        ERROR_CODES.GAME_ALREADY_STARTED,
+        'Avatar ve renk yalnızca lobide veya oyunlar arasında değiştirilebilir.',
+      );
+    }
+
+    if (input.color !== undefined && input.color !== player.color) {
+      for (const other of room.players.values()) {
+        if (other.id !== player.id && other.color === input.color) {
+          throw new AppError(ERROR_CODES.COLOR_TAKEN);
+        }
+      }
+      player.color = input.color;
+    }
+
+    if (input.avatar !== undefined) {
+      player.avatar = input.avatar;
+    }
+
+    this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+  }
+
+  sendReaction(socketId: string, emoji: RoomReactionEmoji, now: number = Date.now()): boolean {
+    const context = this.getSocketContext(socketId);
+    if (!context) {
+      return false;
+    }
+    if (!ROOM_REACTION_EMOJIS.includes(emoji)) {
+      return false;
+    }
+    const { room, player } = context;
+    if (!this.reactionRateLimiter.consume(player.id, now)) {
+      return false;
+    }
+    this.hooks.onRoomReaction?.(room.code, {
+      playerId: player.id,
+      emoji,
+      ts: now,
+    });
+    return true;
+  }
+
+  pickRandomGame(
+    socketId: string,
+    filter: { duration?: GameDurationFilter; tag?: GameTag | 'any' } = {},
+    rng: () => number = Math.random,
+  ): LobbyRandomPickPayload {
+    const { room } = this.requireHost(socketId);
     if (room.phase !== 'lobby') {
       throw new AppError(ERROR_CODES.GAME_ALREADY_STARTED);
     }
 
-    player.color = color;
+    const duration = filter.duration ?? 'any';
+    const tag = filter.tag ?? 'any';
+    const connectedCount = Array.from(room.players.values()).filter((p) => p.isConnected).length;
+    if (connectedCount < 2) {
+      throw new AppError(
+        ERROR_CODES.NOT_ENOUGH_PLAYERS,
+        'Rastgele oyun seçimi için odada en az 2 bağlı oyuncu gerekiyor.',
+      );
+    }
+
+    const candidates = this.registry.listSummaries().filter((g) => {
+      if (g.maxPlayers < 2) return false;
+      if (connectedCount < g.minPlayers || connectedCount > g.maxPlayers) return false;
+      if (room.lastPlayedGameId && g.id === room.lastPlayedGameId) return false;
+      if (!matchesDurationFilter(g.estimatedMinutes, duration)) return false;
+      if (tag !== 'any' && !g.tags.includes(tag)) return false;
+      return true;
+    });
+
+    if (candidates.length === 0) {
+      throw new AppError(
+        ERROR_CODES.INVALID_ACTION,
+        `Seçili filtre ve ${connectedCount} oyuncu için uygun başka oyun bulunamadı.`,
+      );
+    }
+
+    const idx = Math.min(candidates.length - 1, Math.floor(rng() * candidates.length));
+    const picked = candidates[idx]!;
+    const payload: LobbyRandomPickPayload = {
+      pickedGameId: picked.id,
+      candidates: candidates.map((c) => c.id),
+      pickedAt: Date.now(),
+      filter: { duration, tag },
+    };
+
+    this.hooks.onLobbyRandomPick?.(room.code, payload);
+    return payload;
+  }
+
+  startTournament(
+    socketId: string,
+    gameIds: readonly string[],
+    options: { introDurationMs?: number; betweenDurationMs?: number } = {},
+  ): void {
+    const { room } = this.requireHost(socketId);
+    if (room.phase !== 'lobby') {
+      throw new AppError(ERROR_CODES.GAME_ALREADY_STARTED);
+    }
+    if (gameIds.length < TOURNAMENT_MIN_GAMES || gameIds.length > TOURNAMENT_MAX_GAMES) {
+      throw new AppError(
+        ERROR_CODES.VALIDATION_ERROR,
+        `Turnuva için ${TOURNAMENT_MIN_GAMES} ile ${TOURNAMENT_MAX_GAMES} arasında oyun seçilmelidir.`,
+      );
+    }
+
+    const connectedPlayers = Array.from(room.players.values()).filter((p) => p.isConnected);
+    if (connectedPlayers.length < 2) {
+      throw new AppError(
+        ERROR_CODES.NOT_ENOUGH_PLAYERS,
+        'Turnuva başlatmak için en az 2 bağlı oyuncu gerekiyor.',
+      );
+    }
+
+    const unreadyPlayer = connectedPlayers.find((p) => p.id !== room.hostPlayerId && !p.isReady);
+    if (unreadyPlayer) {
+      throw new AppError(ERROR_CODES.PLAYERS_NOT_READY);
+    }
+
+    const entries: TournamentGameEntry[] = [];
+    for (let i = 0; i < gameIds.length; i += 1) {
+      const gid = gameIds[i]!;
+      const mod = this.registry.get(gid);
+      if (!mod) {
+        throw new AppError(ERROR_CODES.GAME_NOT_FOUND, `Seçilen oyun bulunamadı: ${gid}`);
+      }
+      const format = mod.matchFormat ?? 'all-players';
+      if (format === 'two-player-match') {
+        if (connectedPlayers.length < 2 || mod.minPlayers > 2 || mod.maxPlayers < 2) {
+          throw new AppError(
+            ERROR_CODES.NOT_ENOUGH_PLAYERS,
+            `${mod.name} mevcut oyuncu sayısıyla başlatılamaz.`,
+          );
+        }
+      } else {
+        if (connectedPlayers.length < mod.minPlayers) {
+          throw new AppError(
+            ERROR_CODES.NOT_ENOUGH_PLAYERS,
+            `${mod.name} en az ${mod.minPlayers} kişi ister.`,
+          );
+        }
+        if (connectedPlayers.length > mod.maxPlayers) {
+          throw new AppError(
+            ERROR_CODES.TOO_MANY_PLAYERS,
+            `${mod.name} en fazla ${mod.maxPlayers} kişi destekler.`,
+          );
+        }
+      }
+      entries.push({
+        index: i,
+        gameId: mod.id,
+        gameName: mod.name,
+        matchFormat: format,
+        status: 'pending',
+      });
+    }
+
+    const introDurationMs = options.introDurationMs ?? TOURNAMENT_INTRO_DURATION_MS;
+    const betweenDurationMs = options.betweenDurationMs ?? TOURNAMENT_BETWEEN_DURATION_MS;
+    const now = Date.now();
+
+    const participants: TournamentParticipantState[] = connectedPlayers.map((p) => ({
+      playerId: p.id,
+      nickname: p.nickname,
+      totalPoints: 0,
+      gameWins: 0,
+      lastGameRank: null,
+      hasLeft: false,
+    }));
+
+    room.tournament = {
+      phase: 'INTRO',
+      currentGameIndex: 0,
+      games: entries,
+      participants,
+      subMatchSchedule: [],
+      activeSubMatchIndex: 0,
+      subMatchPoints: {},
+      activePlayerIds: null,
+      winnerIds: [],
+      phaseEndsAt: now + introDurationMs,
+      phaseTimer: null,
+      statusMessage: `${entries.length} oyunluk turnuva başlıyor!`,
+      introDurationMs,
+      betweenDurationMs,
+    };
+
+    room.gameState = null;
+    room.lastEmittedSnapshotKey = null;
+    room.botMemory.clear();
+    room.phase = 'playing';
+
+    this.scheduleTournamentAdvance(room, introDurationMs);
     this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+  }
+
+  continueTournament(socketId: string): void {
+    const { room } = this.requireHost(socketId);
+    if (!room.tournament) {
+      throw new AppError(ERROR_CODES.INVALID_ACTION, 'Aktif bir turnuva bulunmuyor.');
+    }
+    if (room.tournament.phase !== 'INTRO' && room.tournament.phase !== 'BETWEEN_GAMES') {
+      throw new AppError(ERROR_CODES.INVALID_ACTION, 'Turnuva şu anda bekleme ekranında değil.');
+    }
+    this.clearTournamentTimer(room);
+    this.launchNextTournamentGame(room);
+  }
+
+  endTournamentEarly(socketId: string): void {
+    const { room } = this.requireHost(socketId);
+    if (!room.tournament) {
+      throw new AppError(ERROR_CODES.INVALID_ACTION, 'Aktif bir turnuva bulunmuyor.');
+    }
+    if (room.tournament.phase === 'FINAL') {
+      return;
+    }
+
+    this.stopGameTickLoop(room);
+    this.stopBotLoop(room);
+    this.clearTournamentTimer(room);
+    room.botMemory.clear();
+    room.gameState = null;
+    room.lastEmittedSnapshotKey = null;
+
+    const t = room.tournament;
+    for (const g of t.games) {
+      if (g.status === 'playing' || g.status === 'pending') {
+        g.status = 'skipped';
+        g.skipReason = 'Turnuva erken sonlandırıldı.';
+      }
+    }
+    t.activePlayerIds = null;
+    t.phase = 'FINAL';
+    t.phaseEndsAt = null;
+    t.winnerIds = computeTournamentWinnerIds(t.participants);
+    t.statusMessage = 'Turnuva oda kurucusu tarafından erken sonlandırıldı.';
+
+    this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+  }
+
+  rematchTournament(socketId: string): void {
+    const { room } = this.requireHost(socketId);
+    if (!room.tournament || room.tournament.phase !== 'FINAL') {
+      throw new AppError(
+        ERROR_CODES.INVALID_ACTION,
+        'Rövanş yalnızca turnuva tamamlandığında başlatılabilir.',
+      );
+    }
+
+    const previousGameIds = room.tournament.games.map((g) => g.gameId);
+    const introDurationMs = room.tournament.introDurationMs;
+    const betweenDurationMs = room.tournament.betweenDurationMs;
+
+    this.clearTournamentTimer(room);
+    room.tournament = null;
+    room.gameState = null;
+    room.phase = 'lobby';
+    for (const p of room.players.values()) {
+      p.isReady = true;
+    }
+
+    this.startTournament(socketId, previousGameIds, { introDurationMs, betweenDurationMs });
   }
 
   transferHost(socketId: string, targetPlayerId: string): void {
@@ -588,7 +925,8 @@ export class RoomService {
       }
 
       const usedColors = new Set(Array.from(room.players.values()).map((p) => p.color));
-      const bot = this.createPlayer(botName, null, usedColors, true);
+      const usedAvatars = new Set(Array.from(room.players.values()).map((p) => p.avatar));
+      const bot = this.createPlayer(botName, null, usedColors, true, undefined, usedAvatars);
       room.players.set(bot.id, bot);
       added += 1;
     }
@@ -694,6 +1032,8 @@ export class RoomService {
     if (room.players.size === 0) {
       this.stopGameTickLoop(room);
       this.stopBotLoop(room);
+      this.clearTournamentTimer(room);
+      room.tournament = null;
       room.botMemory.clear();
       room.gameState = null;
       room.phase = 'lobby';
@@ -743,7 +1083,12 @@ export class RoomService {
       throw new AppError(ERROR_CODES.PLAYERS_NOT_READY);
     }
 
-    const playerInfos = connectedPlayers.map((p) => ({ id: p.id, nickname: p.nickname }));
+    const playerInfos = connectedPlayers.map((p) => ({
+      id: p.id,
+      nickname: p.nickname,
+      avatar: p.avatar,
+      color: p.color,
+    }));
     let parsedSettings: unknown = undefined;
     if (module.settingsSchema) {
       const settingsInput = rawSettings !== undefined ? rawSettings : (room.gameSettings ?? {});
@@ -776,6 +1121,7 @@ export class RoomService {
         'Oyun başlatılırken beklenmeyen bir hata oluştu.',
       );
     }
+    room.lastPlayedGameId = module.id;
     room.lastEmittedSnapshotKey = null;
     room.botMemory.clear();
     room.phase = 'playing';
@@ -795,6 +1141,13 @@ export class RoomService {
     const { room, player } = this.requireContext(socketId);
     if (room.phase !== 'playing' || room.gameState === null) {
       throw new AppError(ERROR_CODES.INVALID_ACTION, 'Şu anda aktif bir oyun yok.');
+    }
+
+    if (
+      room.tournament?.activePlayerIds &&
+      !room.tournament.activePlayerIds.includes(player.id)
+    ) {
+      throw new AppError(ERROR_CODES.INVALID_ACTION, 'Bu eşleşmede izleyici modundasın.');
     }
 
     const module = this.registry.get(room.selectedGameId);
@@ -840,6 +1193,11 @@ export class RoomService {
     if (module.isFinished(room.gameState)) {
       this.stopGameTickLoop(room);
       this.stopBotLoop(room);
+      if (room.tournament && room.tournament.phase === 'PLAYING_GAME') {
+        this.emitGameStates(room);
+        this.onActiveGameFinishedInTournament(room, module);
+        return;
+      }
     }
 
     this.emitGameStates(room);
@@ -854,6 +1212,13 @@ export class RoomService {
 
     const { room, player } = context;
     if (room.phase !== 'playing' || room.gameState === null) {
+      this.recordDroppedStream();
+      return false;
+    }
+    if (
+      room.tournament?.activePlayerIds &&
+      !room.tournament.activePlayerIds.includes(player.id)
+    ) {
       this.recordDroppedStream();
       return false;
     }
@@ -903,6 +1268,8 @@ export class RoomService {
 
     this.stopGameTickLoop(room);
     this.stopBotLoop(room);
+    this.clearTournamentTimer(room);
+    room.tournament = null;
     room.botMemory.clear();
     room.gameState = null;
     room.lastEmittedSnapshotKey = null;
@@ -926,18 +1293,42 @@ export class RoomService {
     socketId: string | null,
     usedColors?: ReadonlySet<PlayerColorId>,
     isBot = false,
+    requested?: { avatar?: string; color?: string },
+    usedAvatars?: ReadonlySet<PlayerAvatarId>,
   ): ServerPlayer {
     this.joinSequence += 1;
-    const availableColor = usedColors
-      ? PLAYER_COLOR_IDS.find((color) => !usedColors.has(color))
-      : PLAYER_COLOR_IDS[0];
-    const color =
-      availableColor ?? PLAYER_COLOR_IDS[(this.joinSequence - 1) % PLAYER_COLOR_IDS.length]!;
+
+    let color: PlayerColorId;
+    if (
+      requested?.color &&
+      isValidPlayerColor(requested.color) &&
+      (!usedColors || !usedColors.has(requested.color))
+    ) {
+      color = requested.color;
+    } else {
+      const availableColor = usedColors
+        ? PLAYER_COLOR_IDS.find((c) => !usedColors.has(c))
+        : PLAYER_COLOR_IDS[0];
+      color =
+        availableColor ?? PLAYER_COLOR_IDS[(this.joinSequence - 1) % PLAYER_COLOR_IDS.length]!;
+    }
+
+    let avatar: PlayerAvatarId;
+    if (requested?.avatar && isValidPlayerAvatar(requested.avatar)) {
+      avatar = requested.avatar;
+    } else {
+      const availableAvatar = usedAvatars
+        ? PLAYER_AVATARS.find((a) => !usedAvatars.has(a))
+        : PLAYER_AVATARS[(this.joinSequence - 1) % PLAYER_AVATARS.length];
+      avatar = availableAvatar ?? PLAYER_AVATARS[(this.joinSequence - 1) % PLAYER_AVATARS.length]!;
+    }
+
     return {
       id: crypto.randomUUID(),
       sessionToken: crypto.randomBytes(24).toString('hex'),
       nickname,
       normalizedNickname: normalizeNickname(nickname),
+      avatar,
       color,
       isReady: isBot,
       isConnected: true,
@@ -986,6 +1377,8 @@ export class RoomService {
     if (this.countHumanPlayers(room) === 0) {
       this.stopGameTickLoop(room);
       this.stopBotLoop(room);
+      this.clearTournamentTimer(room);
+      room.tournament = null;
       room.botMemory.clear();
       room.gameState = null;
       room.phase = 'lobby';
@@ -1011,6 +1404,91 @@ export class RoomService {
   }
 
   private handlePermanentPlayerRemoval(room: ServerRoom, playerId: string): void {
+    this.reactionRateLimiter.remove(playerId);
+
+    if (room.tournament) {
+      const participant = room.tournament.participants.find((p) => p.playerId === playerId);
+      if (participant) {
+        participant.hasLeft = true;
+      }
+
+      if (room.tournament.phase === 'PLAYING_GAME' && room.gameState !== null) {
+        const t = room.tournament;
+        const activeIds = t.activePlayerIds;
+        if (activeIds && activeIds.includes(playerId)) {
+          // two-player-match sırasında eşleşmedeki oyuncu ayrıldı -> diğer oyuncuya hükmen galibiyet
+          const winnerId = activeIds.find((id) => id !== playerId);
+          this.stopGameTickLoop(room);
+          this.stopBotLoop(room);
+          room.gameState = null;
+          const standings: GameFinalStanding[] = [];
+          if (winnerId) {
+            standings.push({ playerId: winnerId, rank: 1 });
+          }
+          standings.push({ playerId, rank: 2 });
+          this.resolveTournamentSubMatch(room, standings);
+          return;
+        }
+
+        const module = this.registry.get(room.selectedGameId);
+        if (module) {
+          const minToContinue = module.minPlayersToContinue ?? module.minPlayers;
+          if (!module.isFinished(room.gameState) && room.players.size < minToContinue) {
+            this.stopGameTickLoop(room);
+            this.stopBotLoop(room);
+            room.gameState = null;
+            const entry = t.games[t.currentGameIndex];
+            if (entry) {
+              entry.status = 'skipped';
+              entry.skipReason = `Oyuncu sayısı ${minToContinue}'ün altına düştüğü için atlandı.`;
+            }
+            this.hooks.onRoomNotice?.(
+              room.code,
+              `${module.name} aktif oyuncu sayısı yetersiz kaldığı için atlandı.`,
+            );
+            t.currentGameIndex += 1;
+            t.activePlayerIds = null;
+            if (room.players.size < 2 || t.currentGameIndex >= t.games.length) {
+              this.finishTournament(room);
+            } else {
+              this.enterTournamentBetweenGames(room);
+            }
+            return;
+          }
+
+          if (typeof module.onPlayerLeave === 'function') {
+            try {
+              const nextState = module.onPlayerLeave(room.gameState, playerId, true);
+              if (nextState !== room.gameState) {
+                room.gameState = nextState;
+                this.emitGameStates(room);
+                if (module.isFinished(nextState)) {
+                  this.stopGameTickLoop(room);
+                  this.stopBotLoop(room);
+                  this.onActiveGameFinishedInTournament(room, module);
+                }
+              }
+            } catch (error) {
+              captureServerException('roomService.handlePermanentPlayerRemoval', error, {
+                roomCode: room.code,
+                gameId: module.id,
+              });
+              this.abortGameToLobby(
+                room,
+                'Oyun sırasında beklenmeyen bir hata oluştu, lobiye dönüldü.',
+              );
+            }
+          }
+        }
+        return;
+      }
+
+      if (room.players.size < 2 && room.tournament.phase !== 'FINAL') {
+        this.finishTournament(room, 'Yeterli oyuncu kalmadığı için turnuva sona erdi.');
+      }
+      return;
+    }
+
     if (room.phase !== 'playing' || room.gameState === null) {
       return;
     }
@@ -1053,6 +1531,8 @@ export class RoomService {
   private abortGameToLobby(room: ServerRoom, noticeMessage: string): void {
     this.stopGameTickLoop(room);
     this.stopBotLoop(room);
+    this.clearTournamentTimer(room);
+    room.tournament = null;
     room.botMemory.clear();
     room.gameState = null;
     room.lastEmittedSnapshotKey = null;
@@ -1063,6 +1543,348 @@ export class RoomService {
     if (room.players.size > 0) {
       this.hooks.onRoomNotice?.(room.code, noticeMessage);
     }
+  }
+
+  private scheduleTournamentAdvance(room: ServerRoom, delayMs: number): void {
+    this.clearTournamentTimer(room);
+    const t = room.tournament;
+    if (!t) return;
+    t.phaseTimer = setTimeout(() => {
+      const current = this.store.get(room.code);
+      if (!current || !current.tournament) return;
+      current.tournament.phaseTimer = null;
+      if (current.tournament.phase === 'INTRO' || current.tournament.phase === 'BETWEEN_GAMES') {
+        this.launchNextTournamentGame(current);
+      }
+    }, delayMs);
+  }
+
+  private clearTournamentTimer(room: ServerRoom): void {
+    if (room.tournament?.phaseTimer) {
+      clearTimeout(room.tournament.phaseTimer);
+      room.tournament.phaseTimer = null;
+    }
+  }
+
+  private launchNextTournamentGame(room: ServerRoom): void {
+    const t = room.tournament;
+    if (!t) return;
+    this.clearTournamentTimer(room);
+
+    while (t.currentGameIndex < t.games.length) {
+      const entry = t.games[t.currentGameIndex]!;
+      const mod = this.registry.get(entry.gameId);
+      const activePlayers = Array.from(room.players.values()).filter((p) =>
+        t.participants.some((tp) => tp.playerId === p.id && !tp.hasLeft),
+      );
+
+      if (!mod) {
+        entry.status = 'skipped';
+        entry.skipReason = 'Oyun modülü bulunamadı.';
+        t.currentGameIndex += 1;
+        continue;
+      }
+
+      const format = mod.matchFormat ?? 'all-players';
+      const canPlay =
+        format === 'two-player-match'
+          ? activePlayers.length >= 2 && mod.minPlayers <= 2 && mod.maxPlayers >= 2
+          : activePlayers.length >= mod.minPlayers && activePlayers.length <= mod.maxPlayers;
+
+      if (!canPlay) {
+        entry.status = 'skipped';
+        entry.skipReason =
+          activePlayers.length < mod.minPlayers
+            ? `En az ${mod.minPlayers} oyuncu gerektiği için atlandı (kalan: ${activePlayers.length}).`
+            : `En fazla ${mod.maxPlayers} oyuncu desteklediği için atlandı.`;
+        this.hooks.onRoomNotice?.(
+          room.code,
+          `${mod.name} mevcut oyuncu sayısı (${activePlayers.length}) nedeniyle atlandı.`,
+        );
+        t.currentGameIndex += 1;
+        continue;
+      }
+
+      entry.status = 'playing';
+      room.selectedGameId = mod.id;
+      room.lastPlayedGameId = mod.id;
+      room.gameSettings = this.getDefaultGameSettings(mod.id);
+      room.lastEmittedSnapshotKey = null;
+      room.botMemory.clear();
+
+      if (format === 'two-player-match') {
+        const pairs = buildTwoPlayerMatchSchedule(activePlayers.map((p) => p.id));
+        t.subMatchSchedule = pairs.map((pair, idx) => ({
+          index: idx,
+          totalMatches: pairs.length,
+          playerIds: pair,
+          status: 'pending',
+          winnerIds: [],
+          isDraw: false,
+        }));
+        t.activeSubMatchIndex = 0;
+        t.subMatchPoints = {};
+        for (const p of activePlayers) {
+          t.subMatchPoints[p.id] = 0;
+        }
+        this.launchCurrentTournamentSubMatch(room, mod);
+        return;
+      }
+
+      t.subMatchSchedule = [];
+      t.activeSubMatchIndex = 0;
+      t.subMatchPoints = {};
+      t.activePlayerIds = null;
+      t.phase = 'PLAYING_GAME';
+      t.phaseEndsAt = null;
+      t.statusMessage = null;
+
+      const playerInfos = activePlayers.map((p) => ({
+        id: p.id,
+        nickname: p.nickname,
+        avatar: p.avatar,
+        color: p.color,
+      }));
+      const parsedSettings = this.getDefaultGameSettings(mod.id);
+
+      try {
+        room.gameState = mod.createInitialState(
+          playerInfos,
+          parsedSettings !== null ? parsedSettings : undefined,
+        );
+      } catch (error) {
+        captureServerException('roomService.launchNextTournamentGame', error, {
+          roomCode: room.code,
+          gameId: mod.id,
+        });
+        entry.status = 'skipped';
+        entry.skipReason = 'Oyun başlatılamadığı için atlandı.';
+        t.currentGameIndex += 1;
+        continue;
+      }
+
+      this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+      this.emitGameStates(room);
+
+      if (typeof mod.onTick === 'function' && !mod.isFinished(room.gameState)) {
+        this.startGameTickLoop(room, mod);
+      }
+      if (this.hasBots(room) && !mod.isFinished(room.gameState)) {
+        this.startBotLoop(room);
+      }
+      return;
+    }
+
+    this.finishTournament(room);
+  }
+
+  private launchCurrentTournamentSubMatch(room: ServerRoom, mod: AnyGameModule): void {
+    const t = room.tournament;
+    if (!t) return;
+
+    while (t.activeSubMatchIndex < t.subMatchSchedule.length) {
+      const match = t.subMatchSchedule[t.activeSubMatchIndex]!;
+      const pA = room.players.get(match.playerIds[0]);
+      const pB = room.players.get(match.playerIds[1]);
+
+      if (!pA && !pB) {
+        match.status = 'completed';
+        match.isDraw = true;
+        t.activeSubMatchIndex += 1;
+        continue;
+      }
+      if (!pA || !pB) {
+        const winner = pA ?? pB!;
+        match.status = 'completed';
+        match.winnerIds = [winner.id];
+        match.isDraw = false;
+        t.subMatchPoints[winner.id] = (t.subMatchPoints[winner.id] ?? 0) + 1;
+        t.activeSubMatchIndex += 1;
+        continue;
+      }
+
+      match.status = 'playing';
+      t.activePlayerIds = [pA.id, pB.id];
+      t.phase = 'PLAYING_GAME';
+      t.phaseEndsAt = null;
+      t.statusMessage = `Eşleşme ${match.index + 1}/${match.totalMatches}: ${pA.nickname} vs ${pB.nickname}`;
+      room.lastEmittedSnapshotKey = null;
+      room.botMemory.clear();
+
+      const playerInfos = [pA, pB].map((p) => ({
+        id: p.id,
+        nickname: p.nickname,
+        avatar: p.avatar,
+        color: p.color,
+      }));
+      const parsedSettings = this.getDefaultGameSettings(mod.id);
+      room.gameState = mod.createInitialState(
+        playerInfos,
+        parsedSettings !== null ? parsedSettings : undefined,
+      );
+
+      this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+      this.emitGameStates(room);
+
+      if (typeof mod.onTick === 'function' && !mod.isFinished(room.gameState)) {
+        this.startGameTickLoop(room, mod);
+      }
+      if (this.hasBots(room) && !mod.isFinished(room.gameState)) {
+        this.startBotLoop(room);
+      }
+      return;
+    }
+
+    // Tüm 2 kişilik eşleşmeler bitti -> toplam maç puanlarından genel oyun sıralaması çıkar
+    const entries = Object.entries(t.subMatchPoints).map(([playerId, score]) => ({
+      playerId,
+      score,
+    }));
+    const overallStandings = buildStandingsFromScores(entries);
+    this.completeTournamentGameWithStandings(room, overallStandings);
+  }
+
+  private resolveTournamentSubMatch(room: ServerRoom, standings: GameFinalStanding[]): void {
+    const t = room.tournament;
+    if (!t) return;
+    const match = t.subMatchSchedule[t.activeSubMatchIndex];
+    if (!match) return;
+
+    const topRank = standings.reduce((min, s) => Math.min(min, s.rank), Number.POSITIVE_INFINITY);
+    const winners = standings.filter((s) => s.rank === topRank).map((s) => s.playerId);
+    const isDraw = winners.length > 1 || winners.length === 0;
+
+    match.status = 'completed';
+    match.winnerIds = winners;
+    match.isDraw = isDraw;
+
+    if (isDraw) {
+      for (const pid of match.playerIds) {
+        if (t.subMatchPoints[pid] !== undefined) {
+          t.subMatchPoints[pid] = (t.subMatchPoints[pid] ?? 0) + 0.5;
+        }
+      }
+    } else {
+      const winnerId = winners[0]!;
+      t.subMatchPoints[winnerId] = (t.subMatchPoints[winnerId] ?? 0) + 1;
+    }
+
+    t.activeSubMatchIndex += 1;
+    const mod = this.registry.get(room.selectedGameId);
+    if (mod && t.activeSubMatchIndex < t.subMatchSchedule.length) {
+      this.launchCurrentTournamentSubMatch(room, mod);
+      return;
+    }
+
+    const entries = Object.entries(t.subMatchPoints).map(([playerId, score]) => ({
+      playerId,
+      score,
+    }));
+    const overallStandings = buildStandingsFromScores(entries);
+    this.completeTournamentGameWithStandings(room, overallStandings);
+  }
+
+  private onActiveGameFinishedInTournament(room: ServerRoom, mod: AnyGameModule): void {
+    const t = room.tournament;
+    if (!t || t.phase !== 'PLAYING_GAME' || room.gameState === null) {
+      return;
+    }
+
+    const standings = mod.getFinalStandings(room.gameState);
+    room.gameState = null;
+    room.lastEmittedSnapshotKey = null;
+
+    if ((mod.matchFormat ?? 'all-players') === 'two-player-match' && t.subMatchSchedule.length > 0) {
+      this.resolveTournamentSubMatch(room, standings);
+      return;
+    }
+
+    this.completeTournamentGameWithStandings(room, standings);
+  }
+
+  private completeTournamentGameWithStandings(
+    room: ServerRoom,
+    standings: GameFinalStanding[],
+  ): void {
+    const t = room.tournament;
+    if (!t) return;
+
+    const entry = t.games[t.currentGameIndex];
+    const activeStandings = standings.filter((s) =>
+      t.participants.some((p) => p.playerId === s.playerId && !p.hasLeft),
+    );
+    const totalCount = t.participants.length;
+    const pointsMap = calculateTournamentRoundPoints(activeStandings, totalCount);
+    const rankMap = new Map(activeStandings.map((s) => [s.playerId, s.rank]));
+
+    const roundResults = t.participants.map((participant) => {
+      if (participant.hasLeft || !pointsMap.has(participant.playerId)) {
+        return {
+          playerId: participant.playerId,
+          rank: null,
+          pointsEarned: 0,
+        };
+      }
+      const rank = rankMap.get(participant.playerId) ?? null;
+      const earned = pointsMap.get(participant.playerId) ?? 0;
+      participant.totalPoints = Math.round((participant.totalPoints + earned) * 10) / 10;
+      if (rank === 1) {
+        participant.gameWins += 1;
+      }
+      if (rank !== null) {
+        participant.lastGameRank = rank;
+      }
+      return {
+        playerId: participant.playerId,
+        rank,
+        pointsEarned: earned,
+      };
+    });
+
+    if (entry) {
+      entry.status = 'completed';
+      entry.results = roundResults;
+    }
+
+    t.activePlayerIds = null;
+    t.subMatchSchedule = [];
+    t.activeSubMatchIndex = 0;
+    t.subMatchPoints = {};
+    t.currentGameIndex += 1;
+
+    if (t.currentGameIndex >= t.games.length) {
+      this.finishTournament(room);
+    } else {
+      this.enterTournamentBetweenGames(room);
+    }
+  }
+
+  private enterTournamentBetweenGames(room: ServerRoom): void {
+    const t = room.tournament;
+    if (!t) return;
+    t.phase = 'BETWEEN_GAMES';
+    t.phaseEndsAt = Date.now() + t.betweenDurationMs;
+    const nextGame = t.games[t.currentGameIndex];
+    t.statusMessage = nextGame
+      ? `Sıradaki oyun: ${nextGame.gameName}`
+      : 'Turnuva sonuçları hazırlanıyor...';
+    this.scheduleTournamentAdvance(room, t.betweenDurationMs);
+    this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+  }
+
+  private finishTournament(room: ServerRoom, customMessage?: string): void {
+    const t = room.tournament;
+    if (!t) return;
+    this.stopGameTickLoop(room);
+    this.stopBotLoop(room);
+    this.clearTournamentTimer(room);
+    room.gameState = null;
+    t.activePlayerIds = null;
+    t.phase = 'FINAL';
+    t.phaseEndsAt = null;
+    t.winnerIds = computeTournamentWinnerIds(t.participants);
+    t.statusMessage = customMessage ?? 'Turnuva tamamlandı! İşte final podyumu.';
+    this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
   }
 
   private selectNextHost(room: ServerRoom): string {
@@ -1127,6 +1949,12 @@ export class RoomService {
         continue;
       }
       if (
+        room.tournament?.activePlayerIds &&
+        !room.tournament.activePlayerIds.includes(player.id)
+      ) {
+        continue;
+      }
+      if (
         room.phase !== 'playing' ||
         room.gameState === null ||
         module.isFinished(room.gameState)
@@ -1187,6 +2015,9 @@ export class RoomService {
     if (room.gameState !== null && module.isFinished(room.gameState)) {
       this.stopGameTickLoop(room);
       this.stopBotLoop(room);
+      if (room.tournament && room.tournament.phase === 'PLAYING_GAME') {
+        this.onActiveGameFinishedInTournament(room, module);
+      }
     }
 
     return executed;
@@ -1303,6 +2134,9 @@ export class RoomService {
           if (activeModule.isFinished(nextState)) {
             this.stopGameTickLoop(current);
             this.stopBotLoop(current);
+            if (current.tournament && current.tournament.phase === 'PLAYING_GAME') {
+              this.onActiveGameFinishedInTournament(current, activeModule);
+            }
           }
         }
       } catch (error) {
@@ -1331,8 +2165,10 @@ export class RoomService {
     this.cancelEmptyRoomTimer(room);
     this.stopGameTickLoop(room);
     this.stopBotLoop(room);
+    this.clearTournamentTimer(room);
     room.botMemory.clear();
     for (const player of room.players.values()) {
+      this.reactionRateLimiter.remove(player.id);
       if (player.reconnectTimer) {
         clearTimeout(player.reconnectTimer);
         player.reconnectTimer = null;
@@ -1354,19 +2190,31 @@ export class RoomService {
     }
 
     try {
+      const activeIds = room.tournament?.activePlayerIds ?? null;
       const publicPayload: GamePublicStatePayload = {
         gameId: module.id,
         state: module.getPublicState(room.gameState),
         isFinished: module.isFinished(room.gameState),
+        ...(activeIds ? { activePlayerIds: [...activeIds] } : {}),
       };
 
       const privatePayloadsBySocketId = new Map<string, GamePrivateStatePayload>();
       for (const player of room.players.values()) {
         if (player.isConnected && player.socketId && !player.isBot) {
-          privatePayloadsBySocketId.set(player.socketId, {
-            gameId: module.id,
-            state: module.getPrivateState(room.gameState, player.id),
-          });
+          const isSpectator = activeIds !== null && !activeIds.includes(player.id);
+          privatePayloadsBySocketId.set(
+            player.socketId,
+            isSpectator
+              ? {
+                  gameId: module.id,
+                  state: null,
+                  isSpectator: true,
+                }
+              : {
+                  gameId: module.id,
+                  state: module.getPrivateState(room.gameState, player.id),
+                },
+          );
         }
       }
 
@@ -1406,12 +2254,41 @@ export class RoomService {
     }
   }
 
+  private toPublicTournamentState(t: ServerTournamentState | null): PublicTournamentState | null {
+    if (!t) {
+      return null;
+    }
+    const activeSubMatch =
+      t.subMatchSchedule.length > 0 && t.activeSubMatchIndex < t.subMatchSchedule.length
+        ? t.subMatchSchedule[t.activeSubMatchIndex]!
+        : null;
+
+    return {
+      phase: t.phase,
+      currentGameIndex: t.currentGameIndex,
+      totalGames: t.games.length,
+      games: t.games.map((g) => ({
+        ...g,
+        results: g.results ? [...g.results] : undefined,
+      })),
+      participants: sortTournamentParticipants(t.participants),
+      activeSubMatch: activeSubMatch ? { ...activeSubMatch } : null,
+      subMatchSchedule: t.subMatchSchedule.map((m) => ({ ...m })),
+      subMatchPoints: { ...t.subMatchPoints },
+      winnerIds: [...t.winnerIds],
+      phaseEndsAt: t.phaseEndsAt,
+      serverNow: Date.now(),
+      statusMessage: t.statusMessage,
+    };
+  }
+
   private toPublicRoomState(room: ServerRoom): PublicRoomState {
     const players: PublicPlayer[] = Array.from(room.players.values())
       .sort((a, b) => a.joinedAt - b.joinedAt)
       .map((player) => ({
         id: player.id,
         nickname: player.nickname,
+        avatar: player.avatar,
         color: player.color,
         isHost: player.id === room.hostPlayerId,
         isReady: player.isReady,
@@ -1425,10 +2302,12 @@ export class RoomService {
       hostPlayerId: room.hostPlayerId,
       maxPlayers: room.maxPlayers,
       selectedGameId: room.selectedGameId,
+      lastPlayedGameId: room.lastPlayedGameId,
       gameSettings: room.gameSettings,
       profanityFilterEnabled: room.profanityFilterEnabled,
       availableGames: this.registry.listSummaries(),
       players,
+      tournament: this.toPublicTournamentState(room.tournament),
     };
   }
 }
