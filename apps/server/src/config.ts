@@ -30,6 +30,7 @@ export interface ServerConfig {
   ipRoomCreateWindowMs: number;
   ipFailedJoinMax: number;
   ipFailedJoinWindowMs: number;
+  sentryDsn?: string;
   version: string;
 }
 
@@ -88,6 +89,7 @@ const serverEnvSchema = z.object({
   IP_FAILED_JOIN_WINDOW_MS: intEnv(60_000, 1_000, 86_400_000),
   GIT_SHA: z.string().trim().optional(),
   RENDER_GIT_COMMIT: z.string().trim().optional(),
+  SENTRY_DSN: z.string().trim().optional(),
 });
 
 function parseOriginList(raw: string): string[] {
@@ -172,6 +174,7 @@ export function parseServerEnv(env: NodeJS.ProcessEnv = process.env): ServerConf
     ipRoomCreateWindowMs: data.IP_ROOM_CREATE_WINDOW_MS,
     ipFailedJoinMax: data.IP_FAILED_JOIN_MAX,
     ipFailedJoinWindowMs: data.IP_FAILED_JOIN_WINDOW_MS,
+    sentryDsn: data.SENTRY_DSN || undefined,
     version,
   };
 }

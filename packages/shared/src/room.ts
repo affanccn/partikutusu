@@ -28,6 +28,7 @@ export interface PublicPlayer {
   isHost: boolean;
   isReady: boolean;
   isConnected: boolean;
+  isBot?: boolean;
 }
 
 export interface GameSummary {
@@ -45,6 +46,7 @@ export interface PublicRoomState {
   maxPlayers: number;
   selectedGameId: string;
   gameSettings: unknown;
+  profanityFilterEnabled?: boolean;
   availableGames: GameSummary[];
   players: PublicPlayer[];
 }

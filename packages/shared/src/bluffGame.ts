@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { FORBIDDEN_TEXT_CHARS_RE, normalizeTurkishText } from './textUtils';
 
 export const BLUFF_GAME_ID = 'bluff-game';
+export const BLUFF_MIN_PLAYERS = 3;
+export const BLUFF_MAX_PLAYERS = 12;
 
 export const BLUFF_INTRO_MS = 4_000;
 export const BLUFF_SELECT_DURATION_MS = 30_000;

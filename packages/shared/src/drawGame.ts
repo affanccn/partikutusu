@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { FORBIDDEN_TEXT_CHARS_RE } from './textUtils';
 
 export const DRAW_GAME_ID = 'draw-game';
+export const DRAW_MIN_PLAYERS = 2;
+export const DRAW_MAX_PLAYERS = 12;
 
 export const DRAW_WORD_PICK_MS = 10_000;
 export const DRAW_TURN_RESULT_MS = 6_000;

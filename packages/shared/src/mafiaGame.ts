@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 export const MAFIA_GAME_ID = 'mafia-game';
+export const MAFIA_MIN_PLAYERS = 5;
+export const MAFIA_MAX_PLAYERS = 12;
 
 export const MAFIA_ROLE_REVEAL_MS = 10_000;
 export const MAFIA_MORNING_MS = 8_000;
