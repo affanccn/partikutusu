@@ -27,11 +27,15 @@ export function ConnectionBadge() {
     );
   }
 
-  if (status === 'reconnecting') {
+  if (status === 'connecting' || status === 'reconnecting') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-[#141126]/95 px-3.5 py-1.5 text-xs font-bold text-amber-200 shadow-sm">
         <RefreshCw className="h-3.5 w-3.5 animate-spin text-amber-300" />
-        {isWakingUp ? 'Sunucu uyanıyor...' : 'Yeniden bağlanıyor...'}
+        {isWakingUp
+          ? 'Sunucu uyanıyor...'
+          : status === 'connecting'
+            ? 'Bağlanılıyor...'
+            : 'Yeniden bağlanıyor...'}
       </span>
     );
   }

@@ -31,6 +31,7 @@ import {
   type WordChainSettings,
 } from '@parti/shared';
 import {
+  Bot,
   Check,
   CheckCircle2,
   Clock,
@@ -43,7 +44,10 @@ import {
   Play,
   QrCode,
   Settings2,
+  Share2,
+  ShieldCheck,
   Sparkles,
+  Trash2,
   UserX,
   Users,
   WifiOff,
@@ -56,6 +60,7 @@ import {
   getGameVisualMeta,
   type GameFilterGroup,
 } from '../lib/gameCatalog';
+import { GameCoverImage } from './GameCoverImage';
 import { GameHowToPlayCard } from './GameHowToPlayCard';
 import { PartyGameSettingsPanel } from './PartyGameSettingsPanel';
 import { PLAYER_COLOR_THEMES, PlayerAvatar } from './PlayerAvatar';
@@ -71,6 +76,9 @@ interface LobbyViewProps {
   onUpdateGameSettings: (settings: unknown) => Promise<void>;
   onKickPlayer: (targetPlayerId: string) => Promise<void>;
   onTransferHost: (targetPlayerId: string) => Promise<void>;
+  onSetProfanityFilter?: (enabled: boolean) => Promise<void>;
+  onAddDevBot?: () => Promise<void>;
+  onRemoveDevBots?: () => Promise<void>;
   onStartGame: () => Promise<void>;
   onLeaveRoom: () => Promise<void>;
 }
@@ -253,6 +261,9 @@ export function LobbyView({
   onUpdateGameSettings,
   onKickPlayer,
   onTransferHost,
+  onSetProfanityFilter,
+  onAddDevBot,
+  onRemoveDevBots,
   onStartGame,
   onLeaveRoom,
 }: LobbyViewProps) {
@@ -351,6 +362,22 @@ export function LobbyView({
     } catch {
       // Clipboard API kısıtlıysa sessiz geç
     }
+  };
+
+  const handleShareLink = async () => {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `Parti Kutusu — Oda ${room.code}`,
+          text: `${room.code} kodlu Parti Kutusu odasına katıl!`,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // Kullanıcı paylaşımı iptal ettiyse veya başarısızsa panoya kopyala
+      }
+    }
+    await handleCopyLink();
   };
 
   const updateSpyField = (patch: Partial<SpyGameSettings>) => {
@@ -463,19 +490,29 @@ export function LobbyView({
               <button
                 type="button"
                 onClick={() => void handleCopyLink()}
-                className="inline-flex h-10 flex-[1.3] items-center justify-center gap-1.5 rounded-xl border border-purple-400/35 bg-purple-500/20 px-3 text-xs font-bold text-purple-100 transition hover:bg-purple-500/30 active:scale-[0.98]"
+                className="inline-flex h-10 flex-[1.1] items-center justify-center gap-1.5 rounded-xl border border-purple-400/35 bg-purple-500/20 px-3 text-xs font-bold text-purple-100 transition hover:bg-purple-500/30 active:scale-[0.98]"
               >
                 {copied ? (
                   <>
                     <Check className="h-4 w-4 text-emerald-400" />
-                    Link Kopyalandı!
+                    Kopyalandı!
                   </>
                 ) : (
                   <>
                     <Copy className="h-4 w-4 text-pink-300" />
-                    Davet Linki
+                    Linki Kopyala
                   </>
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleShareLink()}
+                aria-label="Oda davetini paylaş"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25 active:scale-[0.98]"
+              >
+                <Share2 className="h-4 w-4" />
+                Paylaş
               </button>
             </div>
 
@@ -510,9 +547,34 @@ export function LobbyView({
                 {currentPlayer ? '• Rengini kartından seçebilirsin' : ''}
               </span>
             </div>
-            <span className="rounded-full border border-indigo-400/25 bg-[#0b0820] px-3 py-1 text-xs font-extrabold text-amber-300">
-              {room.players.length} / {room.maxPlayers} Oyuncu
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {process.env.NODE_ENV !== 'production' && isHost && onAddDevBot ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={isActionPending || room.players.length >= room.maxPlayers}
+                    onClick={() => void onAddDevBot()}
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2.5 text-[11px] font-bold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-40"
+                  >
+                    <Bot className="h-3.5 w-3.5" />+ Test Botu
+                  </button>
+                  {onRemoveDevBots && room.players.some((p) => p.isBot) ? (
+                    <button
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() => void onRemoveDevBots()}
+                      className="inline-flex h-8 items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-2.5 text-[11px] font-bold text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-40"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Botları Sil
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+              <span className="rounded-full border border-indigo-400/25 bg-[#0b0820] px-3 py-1 text-xs font-extrabold text-amber-300">
+                {room.players.length} / {room.maxPlayers} Oyuncu
+              </span>
+            </div>
           </div>
 
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0b0820]">
@@ -555,6 +617,12 @@ export function LobbyView({
                           {isSelf ? (
                             <span className="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-bold text-white">
                               Sen
+                            </span>
+                          ) : null}
+                          {player.isBot ? (
+                            <span className="inline-flex items-center gap-0.5 rounded-md bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
+                              <Bot className="h-2.5 w-2.5" />
+                              Bot
                             </span>
                           ) : null}
                           {player.isHost ? (
@@ -698,11 +766,10 @@ export function LobbyView({
         <section className="party-card flex flex-col justify-between gap-4 border-white/15 bg-gradient-to-br from-[#221a33]/95 via-[#151228]/95 to-[#181430]/95 p-4 sm:flex-row sm:items-center sm:p-5 xl:col-span-6">
           <div className="flex items-center gap-3.5">
             <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0e0b1e] shadow-md">
-              <img
+              <GameCoverImage
                 src={selectedVisual.coverImage}
                 alt={selectedGame?.name ?? selectedVisual.name}
-                decoding="async"
-                className="h-full w-full object-cover"
+                sizes="96px"
               />
             </div>
             <div className="flex min-w-0 flex-col gap-0.5">
@@ -737,6 +804,21 @@ export function LobbyView({
                 <Play className="h-4 w-4 fill-current" />
                 Oyunu Başlat
               </button>
+              {isHost && onSetProfanityFilter ? (
+                <button
+                  type="button"
+                  disabled={isActionPending}
+                  onClick={() => void onSetProfanityFilter(!(room.profanityFilterEnabled ?? true))}
+                  className={`inline-flex h-8 w-fit items-center gap-1.5 rounded-xl border px-3 text-[11px] font-bold transition ${
+                    (room.profanityFilterEnabled ?? true)
+                      ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                      : 'border-white/15 bg-white/5 text-slate-300'
+                  }`}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Küfür Filtresi: {(room.profanityFilterEnabled ?? true) ? 'Açık' : 'Kapalı'}
+                </button>
+              ) : null}
               {startDisabledReason ? (
                 <p className="text-center text-xs font-bold text-amber-200 sm:text-right">
                   {startDisabledReason}
@@ -1642,12 +1724,11 @@ export function LobbyView({
                   } disabled:cursor-default`}
                 >
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0e0c1d]">
-                    <img
+                    <GameCoverImage
                       src={visual.coverImage}
                       alt={game.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      className="object-cover transition duration-300 group-hover:scale-105"
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#151228] via-transparent to-transparent" />
                     <span

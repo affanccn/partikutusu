@@ -96,7 +96,12 @@ import {
   type WordChainPrivateState,
   type WordChainPublicState,
 } from '@parti/shared';
+import { HelpCircle, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { getGameVisualMeta } from '../../lib/gameCatalog';
+import { isFeedbackEnabled, setFeedbackEnabled, triggerActionFeedback } from '../../lib/feedback';
+import { GameCoverImage } from '../GameCoverImage';
+import { GameHowToPlayCard } from '../GameHowToPlayCard';
 import { BluffGameView } from './BluffGameView';
 import { BombGameView } from './BombGameView';
 import { ClosestGameView } from './ClosestGameView';
@@ -157,6 +162,32 @@ export function GameHost({
   onSubscribeStream,
   onReturnToLobby,
 }: GameHostProps) {
+  const [showGuide, setShowGuide] = useState(false);
+  const [feedbackOn, setFeedbackOn] = useState(false);
+
+  const activeGameId = gamePublic?.gameId ?? '';
+
+  useEffect(() => {
+    setFeedbackOn(isFeedbackEnabled());
+  }, []);
+
+  useEffect(() => {
+    if (!activeGameId || typeof window === 'undefined') {
+      return;
+    }
+    const key = `parti:seen-guide:${activeGameId}`;
+    try {
+      if (!window.sessionStorage.getItem(key)) {
+        window.sessionStorage.setItem(key, '1');
+        setShowGuide(true);
+      } else {
+        setShowGuide(false);
+      }
+    } catch {
+      setShowGuide(false);
+    }
+  }, [activeGameId]);
+
   if (!gamePublic) {
     return (
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-6 text-center text-sm text-zinc-400">
@@ -166,6 +197,15 @@ export function GameHost({
   }
 
   const visual = getGameVisualMeta(gamePublic.gameId);
+
+  const toggleFeedback = () => {
+    const next = !feedbackOn;
+    setFeedbackOn(next);
+    setFeedbackEnabled(next);
+    if (next) {
+      triggerActionFeedback('tap');
+    }
+  };
 
   const renderGameBody = () => {
     switch (gamePublic.gameId) {
@@ -590,9 +630,9 @@ export function GameHost({
 
   return (
     <div className="flex flex-col gap-3.5">
-      <div className="flex items-center gap-3 overflow-hidden rounded-2xl border border-indigo-400/20 bg-[#130f32]/90 p-2.5 shadow-lg">
-        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#09071a]">
-          <img src={visual.coverImage} alt={visual.name} className="h-full w-full object-cover" />
+      <div className="flex items-center gap-3 overflow-hidden rounded-2xl border border-indigo-400/20 bg-[#130f32]/95 p-2.5 shadow-lg">
+        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#09071a]">
+          <GameCoverImage src={visual.coverImage} alt={visual.name} sizes="48px" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-2">
@@ -607,10 +647,43 @@ export function GameHost({
           </div>
           <span className="truncate text-[11px] text-indigo-200/70">{visual.tagline}</span>
         </div>
-        <div
-          className={`h-8 w-1.5 shrink-0 rounded-full bg-gradient-to-b ${visual.accentGradient}`}
-        />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleFeedback}
+            aria-label={feedbackOn ? 'Ses ve titreşimi kapat' : 'Ses ve titreşimi aç'}
+            title={feedbackOn ? 'Ses/Titreşim Açık' : 'Ses/Titreşim Kapalı'}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border text-xs transition ${
+              feedbackOn
+                ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
+                : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            {feedbackOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowGuide((prev) => !prev)}
+            aria-expanded={showGuide}
+            aria-label="Nasıl oynanır rehberini aç veya kapat"
+            title="Nasıl Oynanır?"
+            className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+              showGuide
+                ? 'border-amber-400/60 bg-amber-400/20 text-amber-200'
+                : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+            }`}
+          >
+            <HelpCircle className="h-4 w-4 text-amber-300" />
+            <span className="hidden sm:inline">Nasıl Oynanır?</span>
+          </button>
+        </div>
       </div>
+
+      {showGuide ? (
+        <div className="relative">
+          <GameHowToPlayCard gameId={gamePublic.gameId} gameName={visual.name} compact />
+        </div>
+      ) : null}
 
       {renderGameBody()}
     </div>

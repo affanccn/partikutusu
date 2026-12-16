@@ -36,6 +36,9 @@ export default function RoomPage() {
     updateGameSettings,
     kickPlayer,
     transferHost,
+    setProfanityFilter,
+    addDevBot,
+    removeDevBots,
     startGame,
     sendGameAction,
     sendGameStream,
@@ -135,6 +138,7 @@ export default function RoomPage() {
       {noticeMessage ? (
         <div
           role="status"
+          aria-live="polite"
           className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
         >
           <span>{noticeMessage}</span>
@@ -151,6 +155,7 @@ export default function RoomPage() {
       {errorMessage ? (
         <div
           role="alert"
+          aria-live="assertive"
           className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
         >
           <span>{errorMessage}</span>
@@ -175,6 +180,9 @@ export default function RoomPage() {
           onUpdateGameSettings={updateGameSettings}
           onKickPlayer={kickPlayer}
           onTransferHost={transferHost}
+          onSetProfanityFilter={setProfanityFilter}
+          onAddDevBot={addDevBot}
+          onRemoveDevBots={removeDevBots}
           onStartGame={async () => {
             await startGame();
           }}

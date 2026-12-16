@@ -66,7 +66,30 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </div>
           </header>
 
-          <main className="flex flex-1 flex-col">{children}</main>
+          <main id="main-content" className="flex flex-1 flex-col">
+            {children}
+          </main>
+
+          <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs text-slate-400">
+            <div className="flex items-center gap-3">
+              <span className="font-bold text-slate-300">Parti Kutusu</span>
+              <span>•</span>
+              <span>v0.1.0</span>
+            </div>
+            <div className="flex items-center gap-4">
+              <Link href="/gizlilik" className="font-semibold text-slate-300 hover:text-amber-300">
+                Gizlilik &amp; Kullanım
+              </Link>
+              <a
+                href="https://github.com/affanccn/partikutusu/issues"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-slate-300 hover:text-amber-300"
+              >
+                Geri Bildirim
+              </a>
+            </div>
+          </footer>
         </div>
       </body>
     </html>
