@@ -22,13 +22,7 @@ const SUIT_SYMBOLS: Record<PistiSuit, { symbol: string; colorClass: string; labe
   diamonds: { symbol: '♦', colorClass: 'text-rose-600', label: 'Karo' },
 };
 
-function PlayingCardVisual({
-  card,
-  size = 'md',
-}: {
-  card: PistiCard;
-  size?: 'sm' | 'md' | 'lg';
-}) {
+function PlayingCardVisual({ card, size = 'md' }: { card: PistiCard; size?: 'sm' | 'md' | 'lg' }) {
   const meta = SUIT_SYMBOLS[card.suit];
   const dims =
     size === 'sm'
@@ -108,14 +102,13 @@ export function PistiGameView({
       {/* Oyuncular & Alınan Kart Sayıları */}
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {publicState.players.map((p) => {
-          const isTurn = p.id === publicState.currentTurnPlayerId && publicState.phase === 'PLAYING';
+          const isTurn =
+            p.id === publicState.currentTurnPlayerId && publicState.phase === 'PLAYING';
           return (
             <div
               key={p.id}
               className={`flex flex-col gap-1.5 rounded-xl border p-2.5 text-xs ${
-                isTurn
-                  ? 'border-amber-300 bg-amber-400/15'
-                  : 'border-white/10 bg-[#0e0b22]/90'
+                isTurn ? 'border-amber-300 bg-amber-400/15' : 'border-white/10 bg-[#0e0b22]/90'
               }`}
             >
               <PlayerBadge
@@ -243,9 +236,7 @@ export function PistiGameView({
               <span className="font-extrabold text-white">
                 {isMyTurn ? 'Sıra Sende! Bir Kart Seç' : 'Elin'}
               </span>
-              <span className="text-slate-400">
-                Aynı değer veya Vale (J) yığını alır
-              </span>
+              <span className="text-slate-400">Aynı değer veya Vale (J) yığını alır</span>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-2.5">

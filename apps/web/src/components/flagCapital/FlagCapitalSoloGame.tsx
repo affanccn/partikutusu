@@ -1,5 +1,6 @@
 'use client';
 
+import type * as FlagCapitalEngine from '@parti/shared/flag-capital';
 import {
   FLAG_CAPITAL_DIFFICULTIES,
   FLAG_CAPITAL_DIFFICULTY_LABELS,
@@ -38,7 +39,7 @@ interface FlagCapitalSoloGameProps {
   initialRegion?: string;
 }
 
-type EngineModule = typeof import('@parti/shared/flag-capital');
+type EngineModule = typeof FlagCapitalEngine;
 
 const SIXTY_SECOND_DURATION_MS = 60_000;
 
@@ -291,7 +292,7 @@ export function FlagCapitalSoloGame({
             {Math.ceil(remainingMs / 1000)} sn
           </div>
         ) : (
-          <div className="flex items-center gap-1" aria-label={`Kalan can: ${lives}`}>
+          <div role="img" className="flex items-center gap-1" aria-label={`Kalan can: ${lives}`}>
             {Array.from({ length: mode === 'uc-can' ? 3 : 1 }).map((_, idx) => (
               <Heart
                 key={idx}
@@ -403,7 +404,10 @@ export function FlagCapitalSoloGame({
                     <span>{opt.label}</span>
                   </span>
                   {selectedOptionId !== null && isRight ? (
-                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" aria-hidden="true" />
+                    <CheckCircle2
+                      className="h-5 w-5 shrink-0 text-emerald-300"
+                      aria-hidden="true"
+                    />
                   ) : null}
                   {selectedOptionId !== null && isSelected && !isRight ? (
                     <XCircle className="h-5 w-5 shrink-0 text-rose-300" aria-hidden="true" />

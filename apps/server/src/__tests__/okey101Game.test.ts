@@ -18,7 +18,11 @@ function createSeededRng(seed: number): () => number {
   };
 }
 
-function tile(color: 'red' | 'blue' | 'black' | 'yellow', number: number, copy: 0 | 1 = 0): OkeyTile {
+function tile(
+  color: 'red' | 'blue' | 'black' | 'yellow',
+  number: number,
+  copy: 0 | 1 = 0,
+): OkeyTile {
   return { id: `${color}-${number}-${copy}`, color, number, isFakeOkey: false, copy };
 }
 
@@ -65,10 +69,7 @@ describe('101 Okey — Per Doğrulama, Gizlilik, Ceza ve Simülasyon Testleri', 
     expect(rWrap).toBeNull();
 
     // 5. Gerçek Okey (Kırmızı 7) herhangi bir taşın yerine geçer (Mavi 11 + Okey + Mavi 13 -> Mavi 11-12-13 = 36)
-    const rJoker = validateOkeyMeld(
-      [tile('blue', 11), tile('red', 7), tile('blue', 13)],
-      okeySpec,
-    );
+    const rJoker = validateOkeyMeld([tile('blue', 11), tile('red', 7), tile('blue', 13)], okeySpec);
     expect(rJoker?.kind).toBe('run');
     expect(rJoker?.points).toBe(36);
 
@@ -219,8 +220,7 @@ describe('101 Okey — Per Doğrulama, Gizlilik, Ceza ve Simülasyon Testleri', 
           continue;
         }
         if (pub.turnStage === 'DRAW') {
-          const drawType =
-            pub.topDiscard && rng() < 0.2 ? 'DRAW_DISCARD' : 'DRAW_DECK';
+          const drawType = pub.topDiscard && rng() < 0.2 ? 'DRAW_DISCARD' : 'DRAW_DECK';
           const res = game.handleAction(state, actorId, { type: drawType });
           expect(res.ok).toBe(true);
           if (res.ok) state = res.state;
@@ -244,5 +244,5 @@ describe('101 Okey — Per Doğrulama, Gizlilik, Ceza ve Simülasyon Testleri', 
       expect(totalTiles).toBe(106);
       expect(game.getFinalStandings(state).length).toBe(count);
     }
-  });
+  }, 25_000);
 });

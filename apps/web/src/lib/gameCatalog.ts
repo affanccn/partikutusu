@@ -608,7 +608,8 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
   [PISTI_GAME_ID]: {
     id: PISTI_GAME_ID,
     name: 'Pişti',
-    tagline: 'Klasik 52 kartlık Türk Pişti! Aynı kartla veya Vale ile yığını kap, 10–20 puanlık pişti yap.',
+    tagline:
+      'Klasik 52 kartlık Türk Pişti! Aynı kartla veya Vale ile yığını kap, 10–20 puanlık pişti yap.',
     category: 'Klasik Kart',
     minPlayers: PISTI_MIN_PLAYERS,
     maxPlayers: PISTI_MAX_PLAYERS,
@@ -623,7 +624,8 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
   [MANGALA_GAME_ID]: {
     id: MANGALA_GAME_ID,
     name: 'Mangala',
-    tagline: 'Geleneksel Türk Mangalası! Taşları dağıt, çiftle veya karşı kuyuyu yakala, hazineni doldur.',
+    tagline:
+      'Geleneksel Türk Mangalası! Taşları dağıt, çiftle veya karşı kuyuyu yakala, hazineni doldur.',
     category: 'Strateji',
     minPlayers: MANGALA_MIN_PLAYERS,
     maxPlayers: MANGALA_MAX_PLAYERS,
@@ -653,7 +655,8 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
   [OKEY101_GAME_ID]: {
     id: OKEY101_GAME_ID,
     name: '101 Okey',
-    tagline: '106 taşlı klasik 101 Okey! 101+ seri veya 5 çiftle el aç, işleme yap, en düşük ceza puanıyla kazan.',
+    tagline:
+      '106 taşlı klasik 101 Okey! 101+ seri veya 5 çiftle el aç, işleme yap, en düşük ceza puanıyla kazan.',
     category: 'Klasik Masa',
     minPlayers: OKEY101_MIN_PLAYERS,
     maxPlayers: OKEY101_MAX_PLAYERS,

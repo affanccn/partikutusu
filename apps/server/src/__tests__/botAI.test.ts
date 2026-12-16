@@ -52,7 +52,7 @@ function normalizeTr(v: string): string {
     .replace(/û/g, 'u');
 }
 
-describe('Canlı Botlarla Oyna & 31 Oyun Bot AI Motoru', () => {
+describe('Canlı Botlarla Oyna & 36 Oyun Bot AI Motoru', () => {
   const servicesToDestroy: RoomService[] = [];
   const appsToClose: AppServer[] = [];
   const socketsToDisconnect: Socket[] = [];
@@ -95,10 +95,10 @@ describe('Canlı Botlarla Oyna & 31 Oyun Bot AI Motoru', () => {
     }
   });
 
-  it('31 oyunun tamamı 1 insan + botlarla canlı (production) modda başlatılır ve botlar geçerli hamle yapar', () => {
+  it('36 oyunun tamamı 1 insan + botlarla canlı (production) modda başlatılır ve botlar geçerli hamle yapar', () => {
     const registry = createDefaultGameRegistry();
     const games = registry.listSummaries();
-    expect(games).toHaveLength(31);
+    expect(games).toHaveLength(36);
 
     for (const game of games) {
       let abortedNotice: string | null = null;
@@ -167,6 +167,10 @@ describe('Canlı Botlarla Oyna & 31 Oyun Bot AI Motoru', () => {
         'one-card',
         'who-am-i',
         'dial',
+        'pisti',
+        'mangala',
+        'turkish-checkers',
+        'okey-101',
       ]);
       if (!turnBasedFirstPlayerGames.has(game.id)) {
         expect(
@@ -248,7 +252,7 @@ describe('Canlı Botlarla Oyna & 31 Oyun Bot AI Motoru', () => {
     expect(app.roomService.getPublicRoomState(roomCode)?.phase).toBe('playing');
   });
 
-  it('sıralı 7 oyunda (spy, draw, word-chain, bomb, one-card, who-am-i, dial) sıra bottayken geçerli hamle üretilir', () => {
+  it('sıralı 11 oyunda (spy, draw, word-chain, bomb, one-card, who-am-i, dial, pisti, mangala, turkish-checkers, okey-101) sıra bottayken geçerli hamle üretilir', () => {
     const registry = createDefaultGameRegistry();
     const turnBasedIds = [
       'spy-game',
@@ -258,15 +262,20 @@ describe('Canlı Botlarla Oyna & 31 Oyun Bot AI Motoru', () => {
       'one-card',
       'who-am-i',
       'dial',
+      'pisti',
+      'mangala',
+      'turkish-checkers',
+      'okey-101',
     ] as const;
 
     for (const gameId of turnBasedIds) {
       const module = registry.get(gameId)!;
-      const players = [
+      const allBots = [
         { id: 'bot-1', nickname: 'Bot Ada', color: 'amber' as const, isConnected: true },
         { id: 'bot-2', nickname: 'Bot Mert', color: 'cyan' as const, isConnected: true },
         { id: 'bot-3', nickname: 'Bot Ece', color: 'pink' as const, isConnected: true },
       ];
+      const players = allBots.slice(0, Math.min(allBots.length, module.maxPlayers));
       let state = module.createInitialState(players);
       if (typeof module.onTick === 'function') {
         // ROLE_REVEAL (8 sn) gibi açılış fazını geç

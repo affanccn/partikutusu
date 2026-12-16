@@ -455,3 +455,46 @@ Dal: `feat/social-tournament` (taban: `main` / `5448adf`)
 
 - `feat/social-tournament` dalını gözden geçirip `main`'e merge et ve push'la.
 - Canlı ortamda mobil (320–412 px) görünümde avatar/renk seçici, emoji tepki baloncukları, rastgele çark ve turnuva podyumu üzerinde son göz kontrolü ve mobil Lighthouse ölçümü yap.
+
+---
+
+## Yeni oyunlar
+
+Dal: `feat/turkish-games-flags` (31 → **36** kayıtlı çok oyunculu oyun + 2 tek kişilik odasız deneyim).
+
+### 1. Eklenen 5 Oyun Özeti
+
+| #   | Oyun ID            | Ad                | Oyuncu | Format                                  | Etiketler         | Tahmini Süre |
+| --- | ------------------ | ----------------- | ------ | --------------------------------------- | ----------------- | ------------ |
+| 32  | `flag-capital`     | Bayrak ve Başkent | 2–4    | `all-players` (+ tek kişilik odasız)    | `bilgi`, `harita` | 5 dk         |
+| 33  | `pisti`            | Pişti             | 2–4    | `all-players`                           | `kart`            | 6 dk         |
+| 34  | `mangala`          | Mangala           | 2      | `two-player-match` (3–4 kişide sırayla) | `bilgi`           | 8 dk         |
+| 35  | `turkish-checkers` | Türk Daması       | 2      | `two-player-match` (3–4 kişide sırayla) | `bilgi`           | 10 dk        |
+| 36  | `okey-101`         | 101 Okey          | 2–4    | `all-players`                           | `kart`, `bilgi`   | 12 dk        |
+
+### 2. Bayraklar, Veri Doğrulama ve Kural Kararları
+
+- **Self-hosted MIT SVG Bayraklar:** Windows tarayıcılarında harf olarak görünen bayrak emojisi sorununu çözmek için `flag-icons` (MIT) paketinden yalnızca gereken **156** adet 4:3 SVG dosyası `apps/web/public/flags/` altına kopyalandı, `next.config.ts` üzerinden `/flags/:path*` için 1 yıl `immutable` cache başlığı eklendi ve MIT lisans atfı `/gizlilik` sayfasına işlendi.
+- **Site Genelinde `FlagImage` / `FlagOrEmoji`:** Soru modunda (`hideCountryName`) `alt="Bir ülkenin bayrağı"` kullanılarak ülke adı hiçbir şekilde sızdırılmıyor; açık `width`/`height` ile CLS önleniyor. Ana sayfa ve "Yüksek mi Düşük mü?" ekranlarındaki tüm bayrak emojileri self-hosted SVG'ye geçirildi (**71** bayrak `pnpm data:check` ile doğrulandı).
+- **Bayrak ve Başkent (`flag-capital`):** **154** BM üyesi ülke (**144** başkentli; kıtalar: Avrupa 44, Asya 41, Afrika 34, Amerika 26, Okyanusya 9) ayrı `@parti/shared/flag-capital` alt paketinde tutularak ihtiyaç anında dinamik yüklenir. Çok başkentli veya belirsiz ülkeler (`nl, za, bo, lk, sz, my, tz, ci, bj, ye`) başkent sorularında hariç (`capital: null`) bırakıldı; egemenliği tartışmalı bölgeler bankaya alınmadı. Tek kişilik `/bayrak-baskent` ve `/bayrak-baskent/[mod]` (`seri`, `uc-can`, `altmis-saniye`) sayfaları SSG + sitemap ile eklendi, 1–4 klavye kısayolları ve `aria-live` geri bildirimi sağlandı.
+- **Pişti (`pisti`):** Standart 52 kartlık deste; 3 kapalı + 1 açık başlangıç. Tek karta aynı değerle Pişti (+10), tek Vale'ye Vale ile Vale Pişti (+20); Vale'nin tek normal kartı alması normal alma sayılır. Puanlama: A=1, J=1, 2♣=2, 10♦=3; kart çoğunluğu (+3) yalnızca tek başına en çok kartı toplayana verilir (eşitlikte +3 verilmez).
+- **Mangala (`mangala`) + 2 Kişilik Tek Oyun Lobisi:** 12 kuyu × 4 taş = 48 taş + 2 hazine; tek taşta sonraki kuyuya geçiş, çok taşta ilk taşın kendi kuyusunda kalması, kendi hazinesinde ekstra tur, rakip kuyuda çift yakalama ve kendi boş kuyusunda karşı kuyu yakalama. Bitiş kuralı olarak kalan taşların bulunduğu kuyunun sahibinin hazinesine gitmesi uygulandı (TMF kuralındaki rakibin taşlarını alma varyantıyla farkı rehberde belirtildi). 3–4 kişilik odalarda tek oyun için host 2 oyuncu seçebilir veya rastgele bırakabilir; diğerleri `"İzliyor"` rozetiyle izleyip tepki gönderebilir (`matchPlayerIds` + `activeMatchPlayerIds`).
+- **Türk Daması (`turkish-checkers`):** 8×8 tahtada 16'şar taş, dik ileri/yana hareket, zorunlu maksimum taş alma (çoğunluk kuralı) ve adım adım zincirleme atlama. Atlanan taşlar aynı hamlede tekrar atlanamamak üzere hamle bittikten sonra tahtadan kalkar; terfi hamle sonunda gerçekleşir; taçlı uçan Dama, 1v1 Dama yetersiz taş beraberliği ve 50 hamle (100 sessiz yarı-hamle) beraberliği uygulandı.
+- **101 Okey (`okey-101`):** Tam sürüm yayınlandı (feature flag gerektirmedi). 106 taş, Gösterge→Okey (+1, 13→1), 21/22 taş dağıtımı, 3–4'lü grup ve ≥3 seri doğrulaması (`1-2-3` ve `12-13-1` geçerli, `13-1-2` geçersiz), gerçek Okey joker, Sahte Okey sabit okey değeri. 101+ seri (`12-13-1` içinde `1` yüz değeri `1` sayılır) veya 5 çiftle el açma, yeni per ekleme ve masadaki perlere işleme desteklenir. Ceza: açamayana 202, açana elde kalan taş toplamı (elde kalan gerçek Okey 101 ceza), Okey ile bitirme diğerlerinin o elki cezasını ×2 yapar; en düşük toplam ceza kazanır. Mobilde 2×13 dokun-taşı ıstaka, renk/sayı sıralama ve renk+şekil ayrımı (`● ■ ▲ ◆`) mevcuttur.
+
+### 3. Doğrulama ve Ölçüm Sonuçları
+
+- `pnpm format:check`: **Başarılı** (0 hata).
+- `pnpm lint`: **Başarılı** (0 hata, 0 uyarı).
+- `pnpm typecheck`: **Başarılı** (`@parti/shared`, `@parti/server`, `@parti/web`).
+- `pnpm data:check`: **Başarılı** — 44 Higher/Lower kategorisi (1.569 öğe, 24.010 çift) + **154** BM ülkesi (**144** başkentli) + **71** Higher/Lower bayrak SVG doğrulandı.
+- `pnpm test`: **56/56 test dosyası, 243/243 test geçti** (`apps/server`: 51 dosya / 214 test; `apps/web`: 5 dosya / 29 test).
+  - Kural simülasyonları: 600 Bayrak/Başkent sorusu, **2.000** Pişti eli (52 kart korunumu), **2.000** Mangala oyunu (48 taş korunumu), **400** Türk Daması oyunu (0 kilitlenme), **500** 101 Okey eli (106 taş korunumu).
+  - Erişilebilirlik: 5 yeni oyun + `FlagImage` + tek kişilik `/bayrak-baskent` bileşenleri `axe-core` testlerinden **0 ihlal** ile geçti (test sırasında yakalanan `FlagCapitalSoloGame` `aria-prohibited-attr`, `MangalaGameView` grup rolleri ve `TurkishCheckersGameView` `role="grid"`→`role="group"` sorunları düzeltildi).
+- `pnpm build`: **Başarılı** — Paylaşılan çekirdek `104 kB` (değişmedi), `/` `7.93 kB` (First Load `189 kB`), `/bayrak-baskent` `3.35 kB` (First Load `142 kB`), `/bayrak-baskent/[mod]` `4.75 kB` (First Load `143 kB`), `/oda/[code]` `30.5 kB` (First Load `211 kB`).
+- `pnpm smoke`: **Başarılı** — **36/36** oyun (5 yeni oyunun tamamında gerçek hamle dahil) + sosyal özellikler ve 3 oyunluk mini turnuva uçtan uca geçti.
+
+### 4. Elle Yapılacak Son Adımlar
+
+- `feat/turkish-games-flags` dalını inceleyip `main`'e merge et ve push'la.
+- Canlı deploy sonrası mobil tarayıcıda `/`, `/bayrak-baskent`, `/bayrak-baskent/uc-can` ve oda içinde 5 yeni oyun (özellikle 101 Okey 2 sıralı ıstaka ve 3–4 kişilik Mangala/Dama seyirci geçişi) üzerinde son göz kontrolü ve mobil Lighthouse ölçümü yap.

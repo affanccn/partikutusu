@@ -80,8 +80,20 @@ export interface MangalaPrivateState {
 
 export function createInitialMangalaBoard(): number[] {
   return [
-    4, 4, 4, 4, 4, 4, 0, // Seat 0 kuyuları (0..5) + hazine (6)
-    4, 4, 4, 4, 4, 4, 0, // Seat 1 kuyuları (7..12) + hazine (13)
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    0, // Seat 0 kuyuları (0..5) + hazine (6)
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    0, // Seat 1 kuyuları (7..12) + hazine (13)
   ];
 }
 
@@ -222,10 +234,8 @@ export function applyMangalaMove(
   }
 
   // Bir tarafın tüm kuyuları boşaldıysa oyun biter; kalan taşlar bulunduğu tarafın sahibinin hazinesine gider
-  const seat0SideSum =
-    board[0]! + board[1]! + board[2]! + board[3]! + board[4]! + board[5]!;
-  const seat1SideSum =
-    board[7]! + board[8]! + board[9]! + board[10]! + board[11]! + board[12]!;
+  const seat0SideSum = board[0]! + board[1]! + board[2]! + board[3]! + board[4]! + board[5]!;
+  const seat1SideSum = board[7]! + board[8]! + board[9]! + board[10]! + board[11]! + board[12]!;
 
   let isGameOver = false;
   if (seat0SideSum === 0 || seat1SideSum === 0) {

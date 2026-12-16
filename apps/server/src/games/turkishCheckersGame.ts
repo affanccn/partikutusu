@@ -131,7 +131,9 @@ export function createTurkishCheckersGame(
       lastMoveFrom: fromSq,
       lastMoveTo: toSq,
       quietPlies: res.quietPlies,
-      phaseEndsAt: res.turnEnded ? now + state.settings.turnDurationSeconds * 1_000 : state.phaseEndsAt,
+      phaseEndsAt: res.turnEnded
+        ? now + state.settings.turnDurationSeconds * 1_000
+        : state.phaseEndsAt,
       statusMessage: msg,
     };
   }

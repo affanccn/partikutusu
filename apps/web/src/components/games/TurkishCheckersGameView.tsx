@@ -113,9 +113,7 @@ export function TurkishCheckersGameView({
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`rounded-lg px-2.5 py-1 text-xs font-extrabold ${
-              isMyTurn
-                ? 'bg-emerald-500/25 text-emerald-200'
-                : 'bg-amber-400/15 text-amber-200'
+              isMyTurn ? 'bg-emerald-500/25 text-emerald-200' : 'bg-amber-400/15 text-amber-200'
             }`}
           >
             {isMyTurn ? 'Sıra Sende!' : `Sıra: ${publicState.currentTurnNickname}`}
@@ -149,7 +147,8 @@ export function TurkishCheckersGameView({
           size="xs"
           trailing={
             <span className="font-mono text-xs font-black text-slate-200">
-              {topPlayer.pieceCount} taş {topPlayer.kingCount > 0 ? `(${topPlayer.kingCount} ♛)` : ''}
+              {topPlayer.pieceCount} taş{' '}
+              {topPlayer.kingCount > 0 ? `(${topPlayer.kingCount} ♛)` : ''}
             </span>
           }
         />
@@ -158,7 +157,7 @@ export function TurkishCheckersGameView({
       {/* 8×8 Türk Daması Tahtası */}
       <section className="mx-auto w-full max-w-[440px]">
         <div
-          role="grid"
+          role="group"
           aria-label="8 çarpı 8 Türk Daması tahtası"
           className="grid aspect-square w-full grid-cols-8 overflow-hidden rounded-2xl border-2 border-amber-400/45 bg-[#1a132c] shadow-2xl"
         >

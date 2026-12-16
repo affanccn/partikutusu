@@ -447,7 +447,7 @@ describe('RoomService', () => {
 
   it('20 parti oyununun ayarları RoomService üzerinden güncellenip başlatılabilir', () => {
     const registry = createDefaultGameRegistry();
-    expect(registry.listSummaries()).toHaveLength(31);
+    expect(registry.listSummaries()).toHaveLength(36);
     const service = new RoomService(registry, loadConfig());
     const p1 = service.createRoom('Ali', 's1');
     service.joinRoom(p1.roomCode, 'Veli', 's2');

@@ -154,7 +154,7 @@ export function createOkey101Game(
     reason: string,
     now: number,
   ): Okey101GameState {
-    const finisher = finisherId ? state.players.find((p) => p.id === finisherId) ?? null : null;
+    const finisher = finisherId ? (state.players.find((p) => p.id === finisherId) ?? null) : null;
 
     const rows: Okey101HandPenaltyRow[] = [];
     const nextPlayers = state.players.map((p) => {
@@ -443,7 +443,8 @@ export function createOkey101Game(
             return {
               ok: false,
               code: ERROR_CODES.INVALID_ACTION,
-              message: 'Geçersiz per bulundu. Her per 3-4’lü grup veya aynı renkte ardışık seri olmalı.',
+              message:
+                'Geçersiz per bulundu. Her per 3-4’lü grup veya aynı renkte ardışık seri olmalı.',
             };
           }
           totalPoints += valid.points;
@@ -722,9 +723,7 @@ export function createOkey101Game(
             : m,
         );
         const nextPlayers = state.players.map((p, i) =>
-          i === state.currentTurnIndex
-            ? { ...p, hand: p.hand.filter((t) => t.id !== tile.id) }
-            : p,
+          i === state.currentTurnIndex ? { ...p, hand: p.hand.filter((t) => t.id !== tile.id) } : p,
         );
 
         return {
@@ -866,7 +865,8 @@ export function createOkey101Game(
           isConnected: p.isConnected,
           isRemoved: p.isRemoved,
         })),
-        handResult: state.phase === 'HAND_RESULT' || state.phase === 'GAME_OVER' ? state.handResult : null,
+        handResult:
+          state.phase === 'HAND_RESULT' || state.phase === 'GAME_OVER' ? state.handResult : null,
         phaseEndsAt: state.phaseEndsAt,
         serverNow: nowFn(),
         winnerIds: state.winnerIds,

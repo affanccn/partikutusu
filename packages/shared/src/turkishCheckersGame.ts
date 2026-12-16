@@ -429,8 +429,7 @@ export function applyCheckersStep(
   // 50 hamle (100 yarı hamle) kuralı: alma veya normal taş ilerletmesi sayacı sıfırlar
   const [fromRow] = sqToRowCol(fromSq);
   const pawnAdvanced = !movingPiece.isKing && landRow !== fromRow;
-  const nextQuietPlies =
-    capturedList.length > 0 || pawnAdvanced ? 0 : prevQuietPlies + 1;
+  const nextQuietPlies = capturedList.length > 0 || pawnAdvanced ? 0 : prevQuietPlies + 1;
 
   const nextSeat: 0 | 1 = seat === 0 ? 1 : 0;
 

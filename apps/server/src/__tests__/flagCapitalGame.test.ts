@@ -72,7 +72,9 @@ describe('Bayrak ve Başkent (flag-capital) motor ve çok oyunculu testleri', ()
     const pubBefore = game.getPublicState(state);
     expect(pubBefore.phase).toBe('QUESTION');
     expect(pubBefore.reveal).toBeNull();
-    expect(JSON.stringify(pubBefore)).not.toContain(state.currentQuestion.correctOptionId + ',"isCorrect"');
+    expect(JSON.stringify(pubBefore)).not.toContain(
+      state.currentQuestion.correctOptionId + ',"isCorrect"',
+    );
     const priv1 = game.getPrivateState(state, 'p1');
     expect(priv1).toEqual({ hasSubmitted: false, myOptionId: null });
 

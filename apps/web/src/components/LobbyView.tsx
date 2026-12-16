@@ -910,7 +910,11 @@ export function LobbyView({
                     </span>
                     {selectedGame ? (
                       <span className="text-xs font-bold text-white/80">
-                        {selectedGame.minPlayers}-{selectedGame.maxPlayers} Oyuncu
+                        {selectedGame.matchFormat === 'two-player-match'
+                          ? '2 kişilik (3-4 kişide sırayla maç)'
+                          : selectedGame.minPlayers === selectedGame.maxPlayers
+                            ? `${selectedGame.minPlayers} Oyuncu`
+                            : `${selectedGame.minPlayers}-${selectedGame.maxPlayers} Oyuncu`}
                       </span>
                     ) : null}
                   </div>
@@ -1962,7 +1966,11 @@ export function LobbyView({
 
                         <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px] font-bold text-indigo-200/80">
                           <span>
-                            {game.minPlayers}-{game.maxPlayers} kişi
+                            {game.matchFormat === 'two-player-match'
+                              ? '2 kişilik (3-4 kişide sırayla maç)'
+                              : game.minPlayers === game.maxPlayers
+                                ? `${game.minPlayers} kişi`
+                                : `${game.minPlayers}-${game.maxPlayers} kişi`}
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <Clock className="h-3 w-3 text-amber-300" />

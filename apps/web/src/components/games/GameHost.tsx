@@ -215,14 +215,14 @@ const TurkishCheckersGameView = dynamic(
   () => import('./TurkishCheckersGameView').then((m) => m.TurkishCheckersGameView),
   { ssr: false, loading: GameLoadingSkeleton },
 );
-const Okey101GameView = dynamic(
-  () => import('./Okey101GameView').then((m) => m.Okey101GameView),
-  { ssr: false, loading: GameLoadingSkeleton },
-);
-const MangalaGameView = dynamic(
-  () => import('./MangalaGameView').then((m) => m.MangalaGameView),
-  { ssr: false, loading: GameLoadingSkeleton },
-);
+const Okey101GameView = dynamic(() => import('./Okey101GameView').then((m) => m.Okey101GameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const MangalaGameView = dynamic(() => import('./MangalaGameView').then((m) => m.MangalaGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
 const PistiGameView = dynamic(() => import('./PistiGameView').then((m) => m.PistiGameView), {
   ssr: false,
   loading: GameLoadingSkeleton,

@@ -41,7 +41,13 @@ export function FlagCapitalGameView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isActionPending, onAction, privateState?.hasSubmitted, publicState.options, publicState.phase]);
+  }, [
+    isActionPending,
+    onAction,
+    privateState?.hasSubmitted,
+    publicState.options,
+    publicState.phase,
+  ]);
 
   if (publicState.phase === 'GAME_OVER') {
     return (

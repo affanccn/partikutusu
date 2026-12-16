@@ -102,7 +102,9 @@ function pickDistractors(
   const needsCap = requiresCapital(qType);
   const targetLabel = getOptionLabel(target, qType);
   const isUsable = (c: FlagCapitalCountry) =>
-    c.id !== target.id && (!needsCap || c.capital !== null) && getOptionLabel(c, qType) !== targetLabel;
+    c.id !== target.id &&
+    (!needsCap || c.capital !== null) &&
+    getOptionLabel(c, qType) !== targetLabel;
 
   const byIso = new Map(allCountries.map((c) => [c.isoCode, c]));
   const chosen: FlagCapitalCountry[] = [];

@@ -87,13 +87,7 @@ function findNextPlayerIndexWithCards(
 
 export function createPistiGame(
   deps: PistiModuleDeps = {},
-): GameModule<
-  PistiGameState,
-  PistiPublicState,
-  PistiPrivateState,
-  PistiAction,
-  PistiSettings
-> {
+): GameModule<PistiGameState, PistiPublicState, PistiPrivateState, PistiAction, PistiSettings> {
   const rng = deps.rng ?? Math.random;
   const nowFn = deps.now ?? Date.now;
 
@@ -468,7 +462,8 @@ export function createPistiGame(
           isConnected: p.isConnected,
           isRemoved: p.isRemoved,
         })),
-        handResult: state.phase === 'HAND_RESULT' || state.phase === 'GAME_OVER' ? state.handResult : null,
+        handResult:
+          state.phase === 'HAND_RESULT' || state.phase === 'GAME_OVER' ? state.handResult : null,
         phaseEndsAt: state.phaseEndsAt,
         serverNow: nowFn(),
         winnerIds: state.winnerIds,

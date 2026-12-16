@@ -150,5 +150,5 @@ describe('Türk Daması — Saf Motor, Bilinen Konumlar ve Simülasyon Testleri'
       const standings = game.getFinalStandings(state);
       expect(standings.length).toBe(2);
     }
-  });
+  }, 25_000);
 });

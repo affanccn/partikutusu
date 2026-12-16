@@ -65,11 +65,7 @@ export function createMangalaGame(
   const rng = deps.rng ?? Math.random;
   const nowFn = deps.now ?? Date.now;
 
-  function applySeatMove(
-    state: MangalaGameState,
-    localPit: number,
-    now: number,
-  ): MangalaGameState {
+  function applySeatMove(state: MangalaGameState, localPit: number, now: number): MangalaGameState {
     const actor = state.players[state.currentSeat];
     const res = applyMangalaMove(state.board, state.currentSeat, localPit);
     const nextMoveSeq = state.moveSeq + 1;

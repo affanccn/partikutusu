@@ -412,12 +412,14 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
       'Her soruda 4 şıktan doğru olanı seç; doğru cevap 10 taban + en fazla 5 hız bonusu verir.',
       'Zor modda Romanya–Çad veya Endonezya–Monako gibi benzer bayraklar şık olarak gelir.',
     ],
-    winTip: 'Klavyeden 1–4 tuşlarıyla hız bonusu kazanabilir, /bayrak-baskent sayfasında tek başına rekor kırabilirsin!',
+    winTip:
+      'Klavyeden 1–4 tuşlarıyla hız bonusu kazanabilir, /bayrak-baskent sayfasında tek başına rekor kırabilirsin!',
     animationKind: 'map-pin',
   },
   [PISTI_GAME_ID]: {
     id: PISTI_GAME_ID,
-    summary: 'Standart 52 kartlık desteyle klasik Türk Pişti: aynı değerle veya Vale ile yığını topla!',
+    summary:
+      'Standart 52 kartlık desteyle klasik Türk Pişti: aynı değerle veya Vale ile yığını topla!',
     steps: [
       'El başında masaya 3 kapalı + 1 açık kart konur, herkese 4’er kart dağıtılır.',
       'Masadaki üst kartla aynı değeri veya Vale (J) oynayan tüm yığını alır. Tek kartı aynı değerle almak 10 puan Pişti, tek Vale’yi Vale ile almak 20 puan Vale Pişti verir.',
@@ -428,35 +430,41 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
   },
   [MANGALA_GAME_ID]: {
     id: MANGALA_GAME_ID,
-    summary: '48 taşlık geleneksel Türk Mangalası: taşları saat yönünün tersinde dağıt, en çok taşı hazinene topla!',
+    summary:
+      '48 taşlık geleneksel Türk Mangalası: taşları saat yönünün tersinde dağıt, en çok taşı hazinene topla!',
     steps: [
       'Kendi tarafındaki kuyudan taşları al: birden fazla taş varsa ilk taş kendi kuyusunda kalır, tek taş varsa bir sonraki kuyuya geçer.',
       'Son taş kendi hazinene düşerse tekrar oynarsın; rakip kuyuda çift sayı yaparsan o kuyuyu, kendi boş kuyuna düşüp karşısı doluysa iki kuyuyu birden alırsın.',
       'Bir tarafın tüm kuyuları boşalınca oyun biter; kalan taşlar bulunduğu tarafın sahibinin hazinesine gider.',
     ],
-    winTip: '3–4 kişilik odalarda tek oyunda host 2 oyuncu seçer, turnuvada sırayla eşleşmeler oynanır!',
+    winTip:
+      '3–4 kişilik odalarda tek oyunda host 2 oyuncu seçer, turnuvada sırayla eşleşmeler oynanır!',
     animationKind: 'water-grid',
   },
   [TURKISH_CHECKERS_GAME_ID]: {
     id: TURKISH_CHECKERS_GAME_ID,
-    summary: 'Klasik 8×8 Türk Daması: ileri ve yana oyna, zorunlu en çok taş alan atlamayı yap, Dama ol!',
+    summary:
+      'Klasik 8×8 Türk Daması: ileri ve yana oyna, zorunlu en çok taş alan atlamayı yap, Dama ol!',
     steps: [
       'Normal taşlar yalnızca ileri ve yana 1 kare gider (çapraz yok); son sıraya ulaşan taş taçlı Dama olur ve her yönde dik istediği kadar gidebilir.',
       'Alma ZORUNLUDUR ve çoğunluk kuralı geçerlidir: birden fazla alma seçeneği varsa en çok taşı alan zinciri adım adım oynamalısın.',
       'Alınan taşlar hamle bittikten sonra kalkar; aynı taşın üstünden iki kez atlanamaz. 1v1 Dama veya 50 hamle kuralında oyun berabere biter.',
     ],
-    winTip: '3–4 kişilik odalarda tek oyunda host 2 oyuncu seçer, turnuvada sırayla eşleşmeler oynanır!',
+    winTip:
+      '3–4 kişilik odalarda tek oyunda host 2 oyuncu seçer, turnuvada sırayla eşleşmeler oynanır!',
     animationKind: 'water-grid',
   },
   [OKEY101_GAME_ID]: {
     id: OKEY101_GAME_ID,
-    summary: '106 taşlı geleneksel 101 Okey: elini 101+ seri ya da 5 çiftle aç, taşlarını işle ve en az ceza puanıyla bitir!',
+    summary:
+      '106 taşlı geleneksel 101 Okey: elini 101+ seri ya da 5 çiftle aç, taşlarını işle ve en az ceza puanıyla bitir!',
     steps: [
       'Her elde 21 (başlayan 22) taş dağıtılır; Gösterge taşının bir üst sayısı o elin Joker Okey’idir (13’ün üstü 1). Sahte Okey, Okey’in gerçek değerini temsil eder.',
       'Sıranda ortadan veya solundakinin attığı taştan çek. Toplamı en az 101 olan geçerli perlerle (3–4’lü grup veya 3+ ardışık seri; 12-13-1 geçerli, 13-1-2 geçersiz) ya da 5 çiftle el açabilir, açtıktan sonra masadaki perlere taş işleyebilirsin.',
       'El açamayana 202 ceza puanı, açana elinde kalan taşların toplamı (kullanılmayan Okey 101 ceza) yazılır. Okey atarak bitiren diğer herkesin o elki cezasını 2’ye katlar; en düşük toplam ceza kazanır.',
     ],
-    winTip: 'Istakada taş taşımak için önce taşa sonra hedef yuvaya dokun; renkler şekillerle (● ■ ▲ ◆) de ayrılır.',
+    winTip:
+      'Istakada taş taşımak için önce taşa sonra hedef yuvaya dokun; renkler şekillerle (● ■ ▲ ◆) de ayrılır.',
     animationKind: 'card-match',
   },
   [SECRET_COUNTER_GAME_ID]: {

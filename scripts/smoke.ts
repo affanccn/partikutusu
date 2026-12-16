@@ -1,18 +1,28 @@
 import {
   CLIENT_EVENTS,
+  FLAG_CAPITAL_GAME_ID,
   HIGHER_LOWER_GAME_ID,
+  MANGALA_GAME_ID,
+  OKEY101_GAME_ID,
+  PISTI_GAME_ID,
   PLAYER_AVATARS,
   PLAYER_COLORS,
   ROOM_REACTION_EMOJIS,
   SECRET_COUNTER_GAME_ID,
   SERVER_EVENTS,
+  TURKISH_CHECKERS_GAME_ID,
   type AckResponse,
   type CreateOrJoinRoomAckData,
+  type FlagCapitalPublicState,
   type GamePrivateStatePayload,
   type GamePublicStatePayload,
   type LobbyRandomPickPayload,
+  type MangalaPublicState,
+  type Okey101PrivateState,
+  type PistiPrivateState,
   type RoomReactionPayload,
   type SecretCounterPrivateState,
+  type TurkishCheckersPublicState,
 } from '@parti/shared';
 import { io as createClient, type Socket } from 'socket.io-client';
 import { createDefaultGameRegistry } from '../apps/server/src/games/registry';
@@ -306,6 +316,58 @@ async function runFullLocalSmoke(): Promise<void> {
           });
           if (!act.ok) {
             throw new Error(`HigherLower aksiyon hatası: ${act.error.message}`);
+          }
+        } else if (summary.id === FLAG_CAPITAL_GAME_ID) {
+          const fcPub = pub.state as FlagCapitalPublicState;
+          const firstOpt = fcPub.options[0];
+          if (firstOpt) {
+            const act = await emitAck(host, CLIENT_EVENTS.GAME_ACTION, {
+              action: { type: 'SUBMIT_ANSWER', optionId: firstOpt.id },
+            });
+            if (!act.ok) {
+              throw new Error(`FlagCapital aksiyon hatası: ${act.error.message}`);
+            }
+          }
+        } else if (summary.id === PISTI_GAME_ID) {
+          const pistiPriv = priv.state as PistiPrivateState;
+          if (pistiPriv.isMyTurn && pistiPriv.hand[0]) {
+            const act = await emitAck(host, CLIENT_EVENTS.GAME_ACTION, {
+              action: { type: 'PLAY_CARD', cardId: pistiPriv.hand[0].id },
+            });
+            if (!act.ok) {
+              throw new Error(`Pişti aksiyon hatası: ${act.error.message}`);
+            }
+          }
+        } else if (summary.id === MANGALA_GAME_ID) {
+          const mPub = pub.state as MangalaPublicState;
+          if (mPub.legalLocalPits[0] !== undefined) {
+            const act = await emitAck(host, CLIENT_EVENTS.GAME_ACTION, {
+              action: { type: 'SOW', pitIndex: mPub.legalLocalPits[0] },
+            });
+            if (!act.ok) {
+              throw new Error(`Mangala aksiyon hatası: ${act.error.message}`);
+            }
+          }
+        } else if (summary.id === TURKISH_CHECKERS_GAME_ID) {
+          const tcPub = pub.state as TurkishCheckersPublicState;
+          const step = tcPub.legalSteps[0];
+          if (step) {
+            const act = await emitAck(host, CLIENT_EVENTS.GAME_ACTION, {
+              action: { type: 'MOVE_STEP', from: step.from, to: step.to },
+            });
+            if (!act.ok) {
+              throw new Error(`Türk Daması aksiyon hatası: ${act.error.message}`);
+            }
+          }
+        } else if (summary.id === OKEY101_GAME_ID) {
+          const oPriv = priv.state as Okey101PrivateState;
+          if (oPriv.isMyTurn && oPriv.turnStage === 'DISCARD' && oPriv.hand[0]) {
+            const act = await emitAck(host, CLIENT_EVENTS.GAME_ACTION, {
+              action: { type: 'DISCARD', tileId: oPriv.hand[0].id },
+            });
+            if (!act.ok) {
+              throw new Error(`101 Okey aksiyon hatası: ${act.error.message}`);
+            }
           }
         }
 

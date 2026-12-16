@@ -45,11 +45,17 @@ export const okey101ActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('DRAW_DISCARD') }),
   z.object({
     type: z.literal('OPEN_SERIES'),
-    melds: z.array(z.array(z.string().min(1).max(24)).min(3).max(13)).min(1).max(7),
+    melds: z
+      .array(z.array(z.string().min(1).max(24)).min(3).max(13))
+      .min(1)
+      .max(7),
   }),
   z.object({
     type: z.literal('OPEN_PAIRS'),
-    pairs: z.array(z.tuple([z.string().min(1).max(24), z.string().min(1).max(24)])).min(5).max(11),
+    pairs: z
+      .array(z.tuple([z.string().min(1).max(24), z.string().min(1).max(24)]))
+      .min(5)
+      .max(11),
   }),
   z.object({
     type: z.literal('ADD_MELD'),
@@ -191,9 +197,7 @@ export interface ValidatedOkeyMeld {
   readonly points: number;
 }
 
-function validateGroup(
-  resolved: readonly ResolvedOkeyTile[],
-): ValidatedOkeyMeld | null {
+function validateGroup(resolved: readonly ResolvedOkeyTile[]): ValidatedOkeyMeld | null {
   const len = resolved.length;
   if (len < 3 || len > 4) return null;
 

@@ -29,7 +29,11 @@ export function FlagImage({
   priority = false,
   className = '',
 }: FlagImageProps) {
-  const safeCode = isoCode.trim().toLowerCase().replace(/[^a-z]/g, '').slice(0, 2);
+  const safeCode = isoCode
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z]/g, '')
+    .slice(0, 2);
   const altText = hideCountryName
     ? 'Bir ülkenin bayrağı'
     : countryName

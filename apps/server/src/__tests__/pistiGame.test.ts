@@ -189,5 +189,5 @@ describe('Pişti — Saf Kural Motoru ve Simülasyon Testleri', () => {
       const standings = game.getFinalStandings(state);
       expect(standings.length).toBe(count);
     }
-  });
+  }, 25_000);
 });

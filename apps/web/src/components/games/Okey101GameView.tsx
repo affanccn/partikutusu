@@ -214,9 +214,7 @@ export function Okey101GameView({
         <section className="flex flex-col items-center gap-3 rounded-3xl border border-amber-400/40 bg-gradient-to-b from-amber-500/20 via-[#171238] to-[#110d2a] p-6 text-center shadow-2xl">
           <Trophy className="h-10 w-10 text-amber-300" aria-hidden="true" />
           <h2 className="font-display text-2xl font-black text-white">101 Okey Tamamlandı!</h2>
-          <p className="text-xs text-slate-300">
-            En az ceza puanına sahip oyuncu kazanır.
-          </p>
+          <p className="text-xs text-slate-300">En az ceza puanına sahip oyuncu kazanır.</p>
 
           <ul className="mt-2 flex w-full flex-col gap-2 text-left">
             {sorted.map((p, idx) => (
@@ -263,7 +261,7 @@ export function Okey101GameView({
 
   const isMyTurn = Boolean(privateState?.isMyTurn) && publicState.phase === 'PLAYING';
   const myTurnStage = privateState?.turnStage ?? publicState.turnStage;
-  const selectedTileId = selectedSlotIdx !== null ? rackSlots[selectedSlotIdx] ?? null : null;
+  const selectedTileId = selectedSlotIdx !== null ? (rackSlots[selectedSlotIdx] ?? null) : null;
   const allStagedTileIds = new Set([...stagedMelds.flat(), ...currentDraftIds]);
 
   // Taslak per toplamı
@@ -277,9 +275,7 @@ export function Okey101GameView({
     .map((id) => handMap.get(id))
     .filter((t): t is OkeyTile => Boolean(t));
   const currentDraftValidMeld =
-    builderMode === 'pairs'
-      ? null
-      : validateOkeyMeld(currentDraftTiles, publicState.okeySpec);
+    builderMode === 'pairs' ? null : validateOkeyMeld(currentDraftTiles, publicState.okeySpec);
   const currentDraftValidPair =
     builderMode === 'pairs' && currentDraftTiles.length === 2
       ? validateOkeyPair([currentDraftTiles[0]!, currentDraftTiles[1]!], publicState.okeySpec)
@@ -366,8 +362,8 @@ export function Okey101GameView({
             El {publicState.handIndex + 1}/{publicState.totalHands}
           </span>
           <span className="rounded-lg bg-white/10 px-2.5 py-1 font-bold text-white">
-            Sıra: {publicState.currentTurnNickname}{' '}
-            ({publicState.turnStage === 'DRAW' ? 'Taş Çek' : 'Taş At'})
+            Sıra: {publicState.currentTurnNickname} (
+            {publicState.turnStage === 'DRAW' ? 'Taş Çek' : 'Taş At'})
           </span>
           <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 font-extrabold text-amber-200">
             <Crown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -386,7 +382,8 @@ export function Okey101GameView({
       {/* Oyuncular & Ceza Skorları */}
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {publicState.players.map((p) => {
-          const isTurn = p.id === publicState.currentTurnPlayerId && publicState.phase === 'PLAYING';
+          const isTurn =
+            p.id === publicState.currentTurnPlayerId && publicState.phase === 'PLAYING';
           return (
             <div
               key={p.id}
@@ -438,7 +435,13 @@ export function Okey101GameView({
                   nickname={row.nickname}
                   isSelf={row.playerId === currentPlayerId}
                   size="xs"
-                  subtitle={row.isFinisher ? 'Eli bitirdi!' : row.hasOpened ? 'Elini açtı' : 'El açmadı (202)'}
+                  subtitle={
+                    row.isFinisher
+                      ? 'Eli bitirdi!'
+                      : row.hasOpened
+                        ? 'Elini açtı'
+                        : 'El açmadı (202)'
+                  }
                 />
                 <div className="text-right font-mono">
                   <span
@@ -474,7 +477,11 @@ export function Okey101GameView({
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-200/80">
                   Gösterge
                 </span>
-                <OkeyTileChip tile={publicState.indicatorTile} okeySpec={publicState.okeySpec} size="sm" />
+                <OkeyTileChip
+                  tile={publicState.indicatorTile}
+                  okeySpec={publicState.okeySpec}
+                  size="sm"
+                />
               </div>
 
               {/* Deste (Çekme Butonu) */}
@@ -499,10 +506,7 @@ export function Okey101GameView({
               <button
                 type="button"
                 disabled={
-                  !isMyTurn ||
-                  myTurnStage !== 'DRAW' ||
-                  !publicState.topDiscard ||
-                  isActionPending
+                  !isMyTurn || myTurnStage !== 'DRAW' || !publicState.topDiscard || isActionPending
                 }
                 onClick={() => void onAction({ type: 'DRAW_DISCARD' })}
                 className={`flex min-h-14 min-w-[104px] flex-col items-center justify-center gap-1 rounded-2xl border-2 px-3 py-2 text-xs font-extrabold transition ${
@@ -530,7 +534,10 @@ export function Okey101GameView({
             <div className="rounded-2xl border border-white/10 bg-black/25 p-3">
               <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-emerald-200/85">
                 <span>Açılmış Perler ({publicState.openedMelds.length})</span>
-                {isMyTurn && myTurnStage === 'DISCARD' && privateState?.hasOpened && selectedTileId ? (
+                {isMyTurn &&
+                myTurnStage === 'DISCARD' &&
+                privateState?.hasOpened &&
+                selectedTileId ? (
                   <span className="text-amber-300">İşlemek için bir pere dokun!</span>
                 ) : null}
               </div>

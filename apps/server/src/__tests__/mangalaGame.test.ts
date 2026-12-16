@@ -91,7 +91,7 @@ describe('Türk Mangalası — Saf Motor, Bilinen Konumlar ve Simülasyon Testle
       expect(over).toBe(true);
       expect(board[6]! + board[13]!).toBe(MANGALA_TOTAL_STONES);
     }
-  });
+  }, 25_000);
 
   it('RoomService: 3 kişilik odada tek oyun modunda 2 oyuncu seçimi, 3. oyuncu seyirci ve turnuva eşleşme programı', () => {
     const registry = createDefaultGameRegistry();

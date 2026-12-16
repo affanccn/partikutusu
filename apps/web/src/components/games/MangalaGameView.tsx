@@ -19,7 +19,10 @@ interface MangalaGameViewProps {
 function renderStoneDots(count: number) {
   const shown = Math.min(count, 12);
   return (
-    <div className="flex max-w-[42px] flex-wrap items-center justify-center gap-0.5" aria-hidden="true">
+    <div
+      className="flex max-w-[42px] flex-wrap items-center justify-center gap-0.5"
+      aria-hidden="true"
+    >
       {Array.from({ length: shown }).map((_, idx) => (
         <span
           key={idx}
@@ -71,9 +74,12 @@ export function MangalaGameView({
       );
     });
     timers.push(
-      setTimeout(() => {
-        setHighlightedCell(null);
-      }, move.steps.length * stepDelay + 550),
+      setTimeout(
+        () => {
+          setHighlightedCell(null);
+        },
+        move.steps.length * stepDelay + 550,
+      ),
     );
 
     return () => {
@@ -99,17 +105,16 @@ export function MangalaGameView({
   const bottomSeat: 0 | 1 = privateState?.mySeat === 1 ? 1 : 0;
   const topSeat: 0 | 1 = bottomSeat === 0 ? 1 : 0;
 
-  const bottomPlayer = publicState.players.find((p) => p.seat === bottomSeat) ?? publicState.players[0]!;
+  const bottomPlayer =
+    publicState.players.find((p) => p.seat === bottomSeat) ?? publicState.players[0]!;
   const topPlayer = publicState.players.find((p) => p.seat === topSeat) ?? publicState.players[1]!;
 
   // Üst sıra soldan sağa rakibin kuyuları (ters sırada: sağdan sola saat yönünün tersi akışı korur)
-  const topBoardIndices =
-    topSeat === 1 ? [12, 11, 10, 9, 8, 7] : [5, 4, 3, 2, 1, 0];
+  const topBoardIndices = topSeat === 1 ? [12, 11, 10, 9, 8, 7] : [5, 4, 3, 2, 1, 0];
   const topStoreIndex = topSeat === 1 ? 13 : 6;
 
   // Alt sıra soldan sağa kendi kuyuların (0..5)
-  const bottomBoardIndices =
-    bottomSeat === 0 ? [0, 1, 2, 3, 4, 5] : [7, 8, 9, 10, 11, 12];
+  const bottomBoardIndices = bottomSeat === 0 ? [0, 1, 2, 3, 4, 5] : [7, 8, 9, 10, 11, 12];
   const bottomStoreIndex = bottomSeat === 0 ? 6 : 13;
 
   const isMyTurn = Boolean(privateState?.isMyTurn);
@@ -122,9 +127,7 @@ export function MangalaGameView({
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`rounded-lg px-2.5 py-1 text-xs font-extrabold ${
-              isMyTurn
-                ? 'bg-emerald-500/25 text-emerald-200'
-                : 'bg-amber-400/15 text-amber-200'
+              isMyTurn ? 'bg-emerald-500/25 text-emerald-200' : 'bg-amber-400/15 text-amber-200'
             }`}
           >
             {isMyTurn ? 'Sıra Sende!' : `Sıra: ${publicState.currentTurnNickname}`}
@@ -170,6 +173,7 @@ export function MangalaGameView({
         <div className="grid grid-cols-[52px_1fr_52px] items-stretch gap-2 sm:grid-cols-[72px_1fr_72px] sm:gap-3">
           {/* Sol: Rakip Hazinesi */}
           <div
+            role="group"
             aria-label={`${topPlayer.nickname} hazinesi: ${publicState.board[topStoreIndex]} taş`}
             className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-1 py-3 transition ${
               highlightedCell === topStoreIndex
@@ -193,6 +197,7 @@ export function MangalaGameView({
                 return (
                   <div
                     key={boardIdx}
+                    role="group"
                     aria-label={`Rakip kuyu ${colIdx + 1}: ${count} taş`}
                     className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-1.5 transition sm:min-h-[76px] ${
                       isHighlighted
@@ -244,6 +249,7 @@ export function MangalaGameView({
 
           {/* Sağ: Kendi Hazinen */}
           <div
+            role="group"
             aria-label={`${bottomPlayer.nickname} hazinesi: ${publicState.board[bottomStoreIndex]} taş`}
             className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-1 py-3 transition ${
               highlightedCell === bottomStoreIndex

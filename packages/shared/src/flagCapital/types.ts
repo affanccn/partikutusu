@@ -38,13 +38,14 @@ export const FLAG_CAPITAL_QUESTION_TYPES = [
 export type FlagCapitalQuestionType = (typeof FLAG_CAPITAL_QUESTION_TYPES)[number];
 export type FlagCapitalConcreteQuestionType = Exclude<FlagCapitalQuestionType, 'mixed'>;
 
-export const FLAG_CAPITAL_QUESTION_TYPE_LABELS: Readonly<Record<FlagCapitalQuestionType, string>> = {
-  mixed: 'Karışık',
-  'flag-to-country': 'Bayrak → Ülke',
-  'country-to-capital': 'Ülke → Başkent',
-  'capital-to-country': 'Başkent → Ülke',
-  'flag-to-capital': 'Bayrak → Başkent',
-};
+export const FLAG_CAPITAL_QUESTION_TYPE_LABELS: Readonly<Record<FlagCapitalQuestionType, string>> =
+  {
+    mixed: 'Karışık',
+    'flag-to-country': 'Bayrak → Ülke',
+    'country-to-capital': 'Ülke → Başkent',
+    'capital-to-country': 'Başkent → Ülke',
+    'flag-to-capital': 'Bayrak → Başkent',
+  };
 
 export const FLAG_CAPITAL_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type FlagCapitalDifficulty = (typeof FLAG_CAPITAL_DIFFICULTIES)[number];
@@ -115,12 +116,8 @@ export const flagCapitalSettingsSchema = z.object({
   questionType: z.enum(FLAG_CAPITAL_QUESTION_TYPES).default('mixed'),
   difficulty: z.enum(FLAG_CAPITAL_DIFFICULTIES).default('medium'),
   region: z.enum(FLAG_CAPITAL_REGIONS).default('dunya'),
-  roundCount: z
-    .union([z.literal(10), z.literal(15), z.literal(20)])
-    .default(10),
-  turnDurationSeconds: z
-    .union([z.literal(10), z.literal(15), z.literal(20)])
-    .default(15),
+  roundCount: z.union([z.literal(10), z.literal(15), z.literal(20)]).default(10),
+  turnDurationSeconds: z.union([z.literal(10), z.literal(15), z.literal(20)]).default(15),
 });
 
 export type FlagCapitalSettings = z.infer<typeof flagCapitalSettingsSchema>;
