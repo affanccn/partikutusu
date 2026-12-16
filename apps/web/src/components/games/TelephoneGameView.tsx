@@ -2,6 +2,7 @@
 
 import {
   TELEPHONE_GAME_ID,
+  TELEPHONE_MAX_POINTS_ACTIVE,
   TELEPHONE_MAX_TEXT_LENGTH,
   TELEPHONE_MIN_TEXT_LENGTH,
   TELEPHONE_PROMPTS,
@@ -335,6 +336,7 @@ export function TelephoneGameView({
             resetKey={`draw:${publicState.stepId}`}
             snapshotStrokes={draftSnapshot}
             minPointDistance={4}
+            maxPoints={TELEPHONE_MAX_POINTS_ACTIVE}
             onEmitStrokeEvent={handleEmitStrokeEvent}
           />
 

@@ -212,7 +212,7 @@ export function StoryChainGameView({
                   setIsSpeaking(true);
                   window.speechSynthesis.speak(utterance);
                 }}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                className={`inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition ${
                   isSpeaking
                     ? 'border-rose-400/50 bg-rose-500/20 text-rose-200'
                     : 'border-amber-400/40 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
@@ -287,9 +287,10 @@ export function StoryChainGameView({
                   {!isOwn ? (
                     <button
                       type="button"
+                      aria-pressed={isSelected}
                       disabled={isActionPending}
                       onClick={() => void onAction({ type: 'VOTE_HEART', storyId: story.id })}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                      className={`inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
                         isSelected
                           ? 'bg-rose-500 text-white'
                           : 'border border-rose-400/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/30'

@@ -3,6 +3,7 @@
 import {
   DRAW_BRUSH_SIZES,
   DRAW_MAX_POINTS_PER_BATCH,
+  DRAW_MAX_POINTS_PER_TURN,
   DRAW_PALETTE,
   type DrawBrushSize,
   type DrawPoint,
@@ -48,9 +49,38 @@ interface DrawingCanvasProps {
   resetKey: string | number;
   snapshotStrokes?: readonly DrawStroke[] | null;
   minPointDistance?: number;
+  maxPoints?: number;
   maxWidthClass?: string;
   onEmitStrokeEvent?: (event: CanvasStrokePayload) => void;
   subscribeExternalEvents?: (listener: (event: CanvasStrokePayload) => void) => () => void;
+}
+
+const PALM_MAX_CONTACT_PX = 45;
+
+export function countTotalStrokePoints(strokes: readonly DrawStroke[]): number {
+  let total = 0;
+  for (const stroke of strokes) {
+    total += stroke.points.length;
+  }
+  return total;
+}
+
+export function shouldRejectTouchPointer(info: {
+  pointerType: string;
+  isPrimary: boolean;
+  activeTouchCount: number;
+  width?: number;
+  height?: number;
+}): boolean {
+  if (info.pointerType !== 'touch') {
+    return false;
+  }
+  if (!info.isPrimary || info.activeTouchCount >= 1) {
+    return true;
+  }
+  const width = info.width ?? 0;
+  const height = info.height ?? 0;
+  return width > PALM_MAX_CONTACT_PX || height > PALM_MAX_CONTACT_PX;
 }
 
 const BRUSH_BASE_WIDTH: Record<DrawBrushSize, number> = {
@@ -140,6 +170,7 @@ export function DrawingCanvas({
   resetKey,
   snapshotStrokes = null,
   minPointDistance = 4,
+  maxPoints = DRAW_MAX_POINTS_PER_TURN,
   maxWidthClass = 'max-w-[360px]',
   onEmitStrokeEvent,
   subscribeExternalEvents,
@@ -147,10 +178,12 @@ export function DrawingCanvas({
   const [selectedTool, setSelectedTool] = useState<DrawTool>('pen');
   const [selectedColor, setSelectedColor] = useState<(typeof DRAW_PALETTE)[number]>('#111827');
   const [selectedSize, setSelectedSize] = useState<DrawBrushSize>('md');
+  const [isPointLimitReached, setIsPointLimitReached] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<DrawStroke[]>([]);
   const activePointerIdRef = useRef<number | null>(null);
+  const activeTouchPointersRef = useRef<Set<number>>(new Set());
   const activeStrokeIdRef = useRef<string | null>(null);
   const hasSentStartRef = useRef<boolean>(false);
   const pendingPointsRef = useRef<DrawPoint[]>([]);
@@ -196,9 +229,11 @@ export function DrawingCanvas({
     const initial = snapshotStrokesRef.current;
     strokesRef.current = initial ? cloneStrokes(initial) : [];
     activePointerIdRef.current = null;
+    activeTouchPointersRef.current.clear();
     activeStrokeIdRef.current = null;
     hasSentStartRef.current = false;
     pendingPointsRef.current = [];
+    setIsPointLimitReached(false);
     if (batchTimerRef.current) {
       clearInterval(batchTimerRef.current);
       batchTimerRef.current = null;
@@ -220,14 +255,18 @@ export function DrawingCanvas({
       return;
     }
     syncCanvasDimensions();
+    window.addEventListener('resize', syncCanvasDimensions);
     if (typeof ResizeObserver === 'undefined') {
-      return;
+      return () => window.removeEventListener('resize', syncCanvasDimensions);
     }
     const observer = new ResizeObserver(() => {
       syncCanvasDimensions();
     });
     observer.observe(canvas);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', syncCanvasDimensions);
+    };
   }, [syncCanvasDimensions]);
 
   useEffect(() => {
@@ -344,12 +383,30 @@ export function DrawingCanvas({
     if (readOnly || activePointerIdRef.current !== null) {
       return;
     }
+    if (
+      shouldRejectTouchPointer({
+        pointerType: e.pointerType,
+        isPrimary: e.isPrimary,
+        activeTouchCount: activeTouchPointersRef.current.size,
+        width: e.width,
+        height: e.height,
+      })
+    ) {
+      return;
+    }
+    if (countTotalStrokePoints(strokesRef.current) >= maxPoints) {
+      setIsPointLimitReached(true);
+      return;
+    }
     const pt = getNormalizedPoint(e);
     if (!pt) {
       return;
     }
 
-    e.currentTarget.setPointerCapture(e.pointerId);
+    if (e.pointerType === 'touch') {
+      activeTouchPointersRef.current.add(e.pointerId);
+    }
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     activePointerIdRef.current = e.pointerId;
     const strokeId = `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     activeStrokeIdRef.current = strokeId;
@@ -389,6 +446,10 @@ export function DrawingCanvas({
 
     const activeStroke = strokesRef.current[strokesRef.current.length - 1];
     if (activeStroke && activeStroke.id === activeStrokeIdRef.current) {
+      if (countTotalStrokePoints(strokesRef.current) >= maxPoints) {
+        setIsPointLimitReached(true);
+        return;
+      }
       const last = activeStroke.points[activeStroke.points.length - 1];
       if (last) {
         if (last.x === pt.x && last.y === pt.y) {
@@ -409,6 +470,7 @@ export function DrawingCanvas({
   };
 
   const finishActiveStroke = (pointerId: number) => {
+    activeTouchPointersRef.current.delete(pointerId);
     if (activePointerIdRef.current !== pointerId) {
       return;
     }
@@ -427,6 +489,7 @@ export function DrawingCanvas({
       return;
     }
     strokesRef.current.pop();
+    setIsPointLimitReached(countTotalStrokePoints(strokesRef.current) >= maxPoints);
     redrawCanvas();
     emitRef.current?.({ type: 'UNDO' });
   };
@@ -436,9 +499,13 @@ export function DrawingCanvas({
       return;
     }
     strokesRef.current = [];
+    setIsPointLimitReached(false);
     redrawCanvas();
     emitRef.current?.({ type: 'CLEAR' });
   };
+
+  const brushSizeLabel = (sz: DrawBrushSize): string =>
+    sz === 'sm' ? 'İnce fırça' : sz === 'md' ? 'Orta fırça' : 'Kalın fırça';
 
   return (
     <div className="flex flex-col gap-3">
@@ -451,14 +518,25 @@ export function DrawingCanvas({
           onPointerMove={handlePointerMove}
           onPointerUp={(e) => finishActiveStroke(e.pointerId)}
           onPointerCancel={(e) => finishActiveStroke(e.pointerId)}
+          onLostPointerCapture={(e) => finishActiveStroke(e.pointerId)}
+          style={readOnly ? undefined : { touchAction: 'none' }}
           className={`h-full w-full select-none ${readOnly ? 'pointer-events-none' : 'touch-none'}`}
         />
       </div>
 
       {!readOnly ? (
         <section className="flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/95 p-3.5">
+          {isPointLimitReached ? (
+            <p
+              role="status"
+              className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-center text-xs font-semibold text-amber-200"
+            >
+              Çizim nokta sınırına ulaşıldı; geri al veya temizle ile devam edebilirsin.
+            </p>
+          ) : null}
+
           {/* 8 Renk Paleti */}
-          <div className="grid grid-cols-8 gap-1.5">
+          <div className="grid grid-cols-4 gap-2">
             {DRAW_PALETTE.map((color) => {
               const isActive = selectedTool === 'pen' && selectedColor === color;
               return (
@@ -466,11 +544,12 @@ export function DrawingCanvas({
                   key={color}
                   type="button"
                   aria-label={`Renk ${color}`}
+                  aria-pressed={isActive}
                   onClick={() => {
                     setSelectedTool('pen');
                     setSelectedColor(color);
                   }}
-                  className={`h-9 w-full rounded-lg border-2 transition ${
+                  className={`h-11 min-h-[44px] min-w-[44px] w-full rounded-lg border-2 transition ${
                     isActive ? 'scale-105 border-violet-400' : 'border-zinc-700'
                   }`}
                   style={{ backgroundColor: color }}
@@ -480,14 +559,16 @@ export function DrawingCanvas({
           </div>
 
           {/* Boyut + Silgi + Geri Al + Temizle */}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               {DRAW_BRUSH_SIZES.map((sz) => (
                 <button
                   key={sz}
                   type="button"
+                  aria-label={brushSizeLabel(sz)}
+                  aria-pressed={selectedSize === sz}
                   onClick={() => setSelectedSize(sz)}
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
+                  className={`flex h-11 min-h-[44px] min-w-[44px] w-11 items-center justify-center rounded-xl border transition ${
                     selectedSize === sz
                       ? 'border-violet-500 bg-violet-600/30 text-white'
                       : 'border-zinc-700 bg-zinc-950 text-zinc-400'
@@ -507,9 +588,11 @@ export function DrawingCanvas({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
+                aria-label="Silgi"
+                aria-pressed={selectedTool === 'eraser'}
                 onClick={() => setSelectedTool((prev) => (prev === 'eraser' ? 'pen' : 'eraser'))}
                 title="Silgi"
-                className={`flex h-10 items-center gap-1 rounded-xl border px-3 text-xs font-bold transition ${
+                className={`flex h-11 min-h-[44px] min-w-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-bold transition ${
                   selectedTool === 'eraser'
                     ? 'border-amber-500 bg-amber-500/20 text-amber-200'
                     : 'border-zinc-700 bg-zinc-950 text-zinc-300'
@@ -520,17 +603,19 @@ export function DrawingCanvas({
               </button>
               <button
                 type="button"
+                aria-label="Geri Al"
                 onClick={handleUndo}
                 title="Geri Al"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950 text-zinc-200 hover:bg-zinc-800"
+                className="flex h-11 min-h-[44px] min-w-[44px] w-11 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950 text-zinc-200 hover:bg-zinc-800"
               >
                 <Undo2 className="h-4 w-4" />
               </button>
               <button
                 type="button"
+                aria-label="Temizle"
                 onClick={handleClear}
                 title="Temizle"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                className="flex h-11 min-h-[44px] min-w-[44px] w-11 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
               >
                 <Trash2 className="h-4 w-4" />
               </button>

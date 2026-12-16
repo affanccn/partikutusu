@@ -31,11 +31,13 @@ export function WhoSaidGameView({
 }: WhoSaidGameViewProps) {
   const [answerInput, setAnswerInput] = useState('');
   const [draftMatches, setDraftMatches] = useState<Record<string, string>>({});
+  const [activeAuthorId, setActiveAuthorId] = useState<string | null>(null);
   const remainingMs = useServerCountdown(publicState.serverNow, publicState.phaseEndsAt);
 
   useEffect(() => {
     setAnswerInput('');
     setDraftMatches({});
+    setActiveAuthorId(null);
   }, [publicState.roundIndex]);
 
   const myMatchesKey = privateState?.myMatches ? JSON.stringify(privateState.myMatches) : '';
@@ -150,39 +152,94 @@ export function WhoSaidGameView({
             {publicState.totalActiveCount} kişi tamamladı)
           </p>
 
-          {answersToMatch.map((ans) => (
-            <div
-              key={ans.id}
-              className="flex flex-col gap-2.5 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4"
-            >
-              <p className="text-sm font-extrabold text-white">“{ans.text}”</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {selectableAuthors.map((author) => {
-                  const isPicked = draftMatches[ans.id] === author.id;
-                  return (
+          <div className="flex flex-col gap-2 rounded-2xl border border-indigo-400/20 bg-[#120e2e]/85 p-3">
+            <span className="text-xs font-bold text-indigo-200">
+              Dokun-seç-yerleştir: Bir yazarı seç, ardından cevaba ata
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {selectableAuthors.map((author) => {
+                const isActiveAuthor = activeAuthorId === author.id;
+                return (
+                  <button
+                    key={author.id}
+                    type="button"
+                    aria-pressed={isActiveAuthor}
+                    disabled={isActionPending}
+                    onClick={() =>
+                      setActiveAuthorId((prev) => (prev === author.id ? null : author.id))
+                    }
+                    className={`min-h-[44px] min-w-[44px] rounded-xl border px-3.5 text-xs font-extrabold transition ${
+                      isActiveAuthor
+                        ? 'border-pink-400 bg-pink-500 text-white shadow-sm'
+                        : 'border-indigo-400/25 bg-[#0b0820] text-indigo-100 hover:border-pink-400/50'
+                    }`}
+                  >
+                    {author.nickname}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {answersToMatch.map((ans) => {
+            const assignedAuthor = selectableAuthors.find((a) => a.id === draftMatches[ans.id]);
+            const activeAuthor = selectableAuthors.find((a) => a.id === activeAuthorId);
+            return (
+              <div
+                key={ans.id}
+                className="flex flex-col gap-2.5 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-extrabold text-white">“{ans.text}”</p>
+                  {activeAuthor ? (
                     <button
-                      key={author.id}
                       type="button"
                       disabled={isActionPending}
-                      onClick={() =>
+                      onClick={() => {
                         setDraftMatches((prev) => ({
                           ...prev,
-                          [ans.id]: author.id,
-                        }))
-                      }
-                      className={`h-11 rounded-xl border px-3 text-xs font-bold transition ${
-                        isPicked
-                          ? 'border-pink-400 bg-pink-500/25 text-white'
-                          : 'border-indigo-400/20 bg-[#0b0820] text-indigo-100 hover:border-pink-400/50'
-                      }`}
+                          [ans.id]: activeAuthor.id,
+                        }));
+                      }}
+                      className="min-h-[44px] rounded-xl border border-pink-400/60 bg-pink-500/20 px-3 text-xs font-extrabold text-pink-100 transition hover:bg-pink-500/35"
                     >
-                      {author.nickname}
+                      {activeAuthor.nickname} olarak ata
                     </button>
-                  );
-                })}
+                  ) : assignedAuthor ? (
+                    <span className="rounded-lg border border-pink-400/30 bg-pink-500/15 px-2.5 py-1 text-xs font-bold text-pink-200">
+                      Seçilen: {assignedAuthor.nickname}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {selectableAuthors.map((author) => {
+                    const isPicked = draftMatches[ans.id] === author.id;
+                    return (
+                      <button
+                        key={author.id}
+                        type="button"
+                        aria-pressed={isPicked}
+                        disabled={isActionPending}
+                        onClick={() =>
+                          setDraftMatches((prev) => ({
+                            ...prev,
+                            [ans.id]: author.id,
+                          }))
+                        }
+                        className={`min-h-[44px] min-w-[44px] rounded-xl border px-3 text-xs font-bold transition ${
+                          isPicked
+                            ? 'border-pink-400 bg-pink-500/25 text-white'
+                            : 'border-indigo-400/20 bg-[#0b0820] text-indigo-100 hover:border-pink-400/50'
+                        }`}
+                      >
+                        {author.nickname}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           <button
             type="button"

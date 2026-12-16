@@ -7,9 +7,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@parti/shared": "workspace:*",
     "lucide-react": "^0.475.0",
     "next": "^15.2.3",
@@ -19,13 +21,19 @@
     "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
+    "@next/bundle-analyzer": "^16.5.1",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.13.10",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.4.21",
+    "axe-core": "^4.14.1",
+    "jsdom": "^31.3.0",
     "postcss": "^8.5.3",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "vitest": "^3.2.7"
   }
 }

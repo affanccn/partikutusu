@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "pnpm --filter @parti/shared build && concurrently -n shared,server,web -c cyan,green,magenta \"pnpm --filter @parti/shared dev\" \"pnpm --filter @parti/server dev\" \"pnpm --filter @parti/web dev\"",
     "build": "pnpm --filter @parti/shared build && pnpm --filter @parti/server build && pnpm --filter @parti/web build",
-    "test": "pnpm --filter @parti/shared build && pnpm --filter @parti/server test",
+    "test": "pnpm --filter @parti/shared build && pnpm --filter @parti/server test && pnpm --filter @parti/web test",
     "smoke": "pnpm --filter @parti/server exec tsx ../../scripts/smoke.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
