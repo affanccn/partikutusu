@@ -9,6 +9,18 @@ export const THIS_OR_THAT_TOTAL_ROUNDS = 10;
 export const THIS_OR_THAT_CHOOSE_DURATION_MS = 25_000;
 export const THIS_OR_THAT_REVEAL_DURATION_MS = 8_000;
 
+export const thisOrThatSettingsSchema = z.object({
+  roundCount: z.union([z.literal(6), z.literal(10), z.literal(15)]).default(10),
+  chooseDurationSeconds: z.union([z.literal(15), z.literal(25), z.literal(40)]).default(25),
+});
+
+export type ThisOrThatSettings = z.infer<typeof thisOrThatSettingsSchema>;
+
+export const DEFAULT_THIS_OR_THAT_SETTINGS: ThisOrThatSettings = {
+  roundCount: 10,
+  chooseDurationSeconds: 25,
+};
+
 export type ThisOrThatSide = 'A' | 'B';
 
 export const thisOrThatGameActionSchema = z.discriminatedUnion('type', [

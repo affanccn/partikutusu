@@ -79,8 +79,11 @@ describe('bluffGame birim testleri', () => {
     }
   });
 
-  it('soru bankası en az 25 doğrulanmış soru içerir ve doğru cevap gizli kalır', () => {
-    expect(BLUFF_QUESTIONS.length).toBeGreaterThanOrEqual(25);
+  it('soru bankası en az 40 doğrulanmış soru içerir ve doğru cevap gizli kalır', () => {
+    expect(BLUFF_QUESTIONS.length).toBeGreaterThanOrEqual(40);
+    for (const q of BLUFF_QUESTIONS) {
+      expect(q.text).toContain('___');
+    }
     const { game, advanceTime } = makeDeterministicBluff([
       {
         id: 'only1',
@@ -94,6 +97,7 @@ describe('bluffGame birim testleri', () => {
     let state = game.createInitialState(players, {
       questionCount: 5,
       writingDurationSeconds: 45,
+      selectingDurationSeconds: 30,
     });
 
     // QUESTION_INTRO public state sızdırmaz
@@ -274,6 +278,7 @@ describe('bluffGame birim testleri', () => {
     let state = game.createInitialState(makePlayers(3), {
       questionCount: 5,
       writingDurationSeconds: 30,
+      selectingDurationSeconds: 30,
     });
     advanceTime(BLUFF_INTRO_MS);
     state = game.onTick!(state, BLUFF_INTRO_MS);
@@ -311,6 +316,7 @@ describe('bluffGame birim testleri', () => {
     let state = game.createInitialState(makePlayers(3), {
       questionCount: 5,
       writingDurationSeconds: 30,
+      selectingDurationSeconds: 30,
     });
     advanceTime(BLUFF_INTRO_MS);
     state = game.onTick!(state, BLUFF_INTRO_MS);
@@ -403,5 +409,40 @@ describe('bluffGame birim testleri', () => {
     };
     expect(priv.hasSubmittedLie).toBe(true);
     expect(priv.myLie).toBe('Sahte Cevap');
+  });
+
+  it('özel seçim süresi (selectingDurationSeconds) ayarı SELECTING faz süresini belirler', () => {
+    const { game, advanceTime } = makeDeterministicBluff();
+    let state = game.createInitialState(makePlayers(3), {
+      questionCount: 5,
+      writingDurationSeconds: 30,
+      selectingDurationSeconds: 45,
+    });
+
+    advanceTime(BLUFF_INTRO_MS);
+    state = game.onTick!(state, BLUFF_INTRO_MS);
+    expect(state.phase).toBe('WRITING');
+
+    state = (
+      game.handleAction(state, 'p1', { type: 'SUBMIT_LIE', text: 'Sahte bir' }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
+    state = (
+      game.handleAction(state, 'p2', { type: 'SUBMIT_LIE', text: 'Sahte iki' }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
+    state = (
+      game.handleAction(state, 'p3', { type: 'SUBMIT_LIE', text: 'Sahte üç' }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
+
+    expect(state.phase).toBe('SELECTING');
+    expect(state.phaseEndsAt).toBe(state.clockMs + 45_000);
   });
 });

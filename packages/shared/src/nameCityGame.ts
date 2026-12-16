@@ -12,6 +12,22 @@ export const NAME_CITY_STOP_COUNTDOWN_MS = 10_000;
 export const NAME_CITY_REVIEW_DURATION_MS = 30_000;
 export const NAME_CITY_REVEAL_DURATION_MS = 10_000;
 
+export const nameCitySettingsSchema = z.object({
+  roundCount: z.union([z.literal(3), z.literal(5), z.literal(7)]).default(5),
+  fillDurationSeconds: z
+    .union([z.literal(60), z.literal(75), z.literal(90), z.literal(120)])
+    .default(75),
+  reviewDurationSeconds: z.union([z.literal(20), z.literal(30), z.literal(45)]).default(30),
+});
+
+export type NameCitySettings = z.infer<typeof nameCitySettingsSchema>;
+
+export const DEFAULT_NAME_CITY_SETTINGS: NameCitySettings = {
+  roundCount: 5,
+  fillDurationSeconds: 75,
+  reviewDurationSeconds: 30,
+};
+
 /**
  * Ğ, Ö, Ü, J, Ç, Ş, I gibi zor harfler hariç 22 harf.
  */

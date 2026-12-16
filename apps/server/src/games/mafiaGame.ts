@@ -1,12 +1,10 @@
 import crypto from 'node:crypto';
 import {
-  DEFAULT_MAFIA_GAME_SETTINGS,
   ERROR_CODES,
   MAFIA_DAY_RESULT_MS,
   MAFIA_GAME_ID,
   MAFIA_MORNING_MS,
   MAFIA_ROLE_REVEAL_MS,
-  MAFIA_VOTING_MS,
   mafiaGameActionSchema,
   mafiaGameSettingsSchema,
   type GameActionResult,
@@ -379,7 +377,7 @@ export function createMafiaGame(
     ...state,
     phase: 'VOTING',
     clockMs: currentNow,
-    phaseEndsAt: currentNow + MAFIA_VOTING_MS,
+    phaseEndsAt: currentNow + state.settings.votingDurationSeconds * 1_000,
     skipToVotePlayerIds: [],
     dayVotesByVoterId: {},
     statusMessage,
@@ -447,8 +445,11 @@ export function createMafiaGame(
     actionSchema: mafiaGameActionSchema,
     settingsSchema: mafiaGameSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[], settings?: MafiaGameSettings): MafiaGameState {
-      const resolvedSettings = settings ?? DEFAULT_MAFIA_GAME_SETTINGS;
+    createInitialState(
+      players: GamePlayerInfo[],
+      settings?: Partial<MafiaGameSettings>,
+    ): MafiaGameState {
+      const resolvedSettings = mafiaGameSettingsSchema.parse(settings ?? {});
       const mafiaCount = players.length <= 6 ? 1 : players.length <= 9 ? 2 : 3;
       const shuffled = shuffle(players, nextInt);
 

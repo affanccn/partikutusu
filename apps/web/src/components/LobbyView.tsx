@@ -5,13 +5,11 @@ import {
   DEFAULT_BLUFF_GAME_SETTINGS,
   DEFAULT_DRAW_GAME_SETTINGS,
   DEFAULT_MAFIA_GAME_SETTINGS,
-  DEFAULT_SPOONERISM_SETTINGS,
   DEFAULT_SPY_GAME_SETTINGS,
   DEFAULT_TELEPHONE_GAME_SETTINGS,
   DEFAULT_WORD_CHAIN_SETTINGS,
   DRAW_GAME_ID,
   MAFIA_GAME_ID,
-  SPOONERISM_GAME_ID,
   PLAYER_COLOR_IDS,
   SPY_GAME_ID,
   TELEPHONE_DRAW_DURATION_OPTIONS,
@@ -27,7 +25,6 @@ import {
   type MafiaGameSettings,
   type PlayerColorId,
   type PublicRoomState,
-  type SpoonerismSettings,
   type SpyGameSettings,
   type TelephoneChainLength,
   type TelephoneGameSettings,
@@ -57,6 +54,7 @@ import {
   getGameVisualMeta,
   type GameFilterGroup,
 } from '../lib/gameCatalog';
+import { PartyGameSettingsPanel } from './PartyGameSettingsPanel';
 import { PLAYER_COLOR_THEMES, PlayerAvatar } from './PlayerAvatar';
 import { RoomQrCode } from './RoomQrCode';
 
@@ -91,6 +89,12 @@ function parseSpySettings(raw: unknown): SpyGameSettings {
         ? obj.questionDurationMinutes
         : DEFAULT_SPY_GAME_SETTINGS.questionDurationMinutes,
     spyCount: obj.spyCount === 2 ? 2 : 1,
+    voteDurationSeconds:
+      obj.voteDurationSeconds === 20 ||
+      obj.voteDurationSeconds === 30 ||
+      obj.voteDurationSeconds === 45
+        ? obj.voteDurationSeconds
+        : DEFAULT_SPY_GAME_SETTINGS.voteDurationSeconds,
   };
 }
 
@@ -110,6 +114,12 @@ function parseBluffSettings(raw: unknown): BluffGameSettings {
       obj.writingDurationSeconds === 60
         ? obj.writingDurationSeconds
         : DEFAULT_BLUFF_GAME_SETTINGS.writingDurationSeconds,
+    selectingDurationSeconds:
+      obj.selectingDurationSeconds === 20 ||
+      obj.selectingDurationSeconds === 30 ||
+      obj.selectingDurationSeconds === 45
+        ? obj.selectingDurationSeconds
+        : DEFAULT_BLUFF_GAME_SETTINGS.selectingDurationSeconds,
   };
 }
 
@@ -120,13 +130,15 @@ function parseDrawSettings(raw: unknown): DrawGameSettings {
   const obj = raw as Partial<DrawGameSettings>;
   return {
     roundCount:
-      obj.roundCount === 1 || obj.roundCount === 2 || obj.roundCount === 3
+      obj.roundCount === 1 || obj.roundCount === 2 || obj.roundCount === 3 || obj.roundCount === 4
         ? obj.roundCount
         : DEFAULT_DRAW_GAME_SETTINGS.roundCount,
     drawDurationSeconds:
+      obj.drawDurationSeconds === 45 ||
       obj.drawDurationSeconds === 60 ||
       obj.drawDurationSeconds === 80 ||
-      obj.drawDurationSeconds === 100
+      obj.drawDurationSeconds === 100 ||
+      obj.drawDurationSeconds === 120
         ? obj.drawDurationSeconds
         : DEFAULT_DRAW_GAME_SETTINGS.drawDurationSeconds,
   };
@@ -150,6 +162,12 @@ function parseMafiaSettings(raw: unknown): MafiaGameSettings {
       obj.nightDurationSeconds === 60
         ? obj.nightDurationSeconds
         : DEFAULT_MAFIA_GAME_SETTINGS.nightDurationSeconds,
+    votingDurationSeconds:
+      obj.votingDurationSeconds === 20 ||
+      obj.votingDurationSeconds === 30 ||
+      obj.votingDurationSeconds === 45
+        ? obj.votingDurationSeconds
+        : DEFAULT_MAFIA_GAME_SETTINGS.votingDurationSeconds,
     enableSpecialRoles:
       typeof obj.enableSpecialRoles === 'boolean'
         ? obj.enableSpecialRoles
@@ -285,10 +303,6 @@ export function LobbyView({
   const wordChainSettings = parseWordChainSettings(room.gameSettings);
   const isTelephoneGame = room.selectedGameId === TELEPHONE_GAME_ID;
   const telephoneSettings = parseTelephoneSettings(room.gameSettings);
-  const isSpoonerismGame = room.selectedGameId === SPOONERISM_GAME_ID;
-  const rawSpoonerism = room.gameSettings as Partial<SpoonerismSettings> | undefined;
-  const spoonerismDifficulty =
-    rawSpoonerism?.difficulty === 'medium' ? 'medium' : DEFAULT_SPOONERISM_SETTINGS.difficulty;
   const [customDrawInput, setCustomDrawInput] = useState(
     String(telephoneSettings.drawDurationSeconds),
   );
@@ -830,9 +844,31 @@ export function LobbyView({
                   </button>
                 </div>
               </div>
+
+              {/* Oylama Süresi */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {([20, 30, 45] as const).map((seconds) => (
+                    <button
+                      key={seconds}
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() => updateSpyField({ voteDurationSeconds: seconds })}
+                      className={`h-11 rounded-xl border text-sm font-bold transition ${
+                        spySettings.voteDurationSeconds === seconds
+                          ? 'border-violet-500 bg-violet-600 text-white'
+                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                      }`}
+                    >
+                      {seconds} sn
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
                 <div className="text-[11px] text-zinc-400">Tur</div>
                 <div className="mt-0.5 text-sm font-bold text-white">{spySettings.roundCount}</div>
@@ -847,6 +883,12 @@ export function LobbyView({
                 <div className="text-[11px] text-zinc-400">Ajan</div>
                 <div className="mt-0.5 text-sm font-bold text-white">
                   {spySettings.spyCount} Ajan
+                </div>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                <div className="text-[11px] text-zinc-400">Oylama</div>
+                <div className="mt-0.5 text-sm font-bold text-white">
+                  {spySettings.voteDurationSeconds} sn
                 </div>
               </div>
             </div>
@@ -912,9 +954,30 @@ export function LobbyView({
                   ))}
                 </div>
               </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-zinc-400">Seçim Süresi</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {([20, 30, 45] as const).map((seconds) => (
+                    <button
+                      key={seconds}
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() => updateBluffField({ selectingDurationSeconds: seconds })}
+                      className={`h-11 rounded-xl border text-sm font-bold transition ${
+                        bluffSettings.selectingDurationSeconds === seconds
+                          ? 'border-violet-500 bg-violet-600 text-white'
+                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                      }`}
+                    >
+                      {seconds} sn
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2 text-center">
+            <div className="grid grid-cols-3 gap-2 text-center">
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
                 <div className="text-[11px] text-zinc-400">Soru Sayısı</div>
                 <div className="mt-0.5 text-sm font-bold text-white">
@@ -925,6 +988,12 @@ export function LobbyView({
                 <div className="text-[11px] text-zinc-400">Yazma Süresi</div>
                 <div className="mt-0.5 text-sm font-bold text-white">
                   {bluffSettings.writingDurationSeconds} sn
+                </div>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                <div className="text-[11px] text-zinc-400">Seçim Süresi</div>
+                <div className="mt-0.5 text-sm font-bold text-white">
+                  {bluffSettings.selectingDurationSeconds} sn
                 </div>
               </div>
             </div>
@@ -953,8 +1022,8 @@ export function LobbyView({
                 <span className="text-xs font-medium text-zinc-400">
                   Tur Sayısı (Herkes 1 Kez Çizer)
                 </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([1, 2, 3] as const).map((count) => (
+                <div className="grid grid-cols-4 gap-2">
+                  {([1, 2, 3, 4] as const).map((count) => (
                     <button
                       key={count}
                       type="button"
@@ -974,14 +1043,14 @@ export function LobbyView({
 
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-zinc-400">Çizim Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([60, 80, 100] as const).map((seconds) => (
+                <div className="grid grid-cols-5 gap-2">
+                  {([45, 60, 80, 100, 120] as const).map((seconds) => (
                     <button
                       key={seconds}
                       type="button"
                       disabled={isActionPending}
                       onClick={() => updateDrawField({ drawDurationSeconds: seconds })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
+                      className={`h-11 rounded-xl border text-xs font-bold transition sm:text-sm ${
                         drawSettings.drawDurationSeconds === seconds
                           ? 'border-violet-500 bg-violet-600 text-white'
                           : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
@@ -1051,6 +1120,27 @@ export function LobbyView({
               </div>
 
               <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {([20, 30, 45] as const).map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
+                      className={`h-11 rounded-xl border text-sm font-bold transition ${
+                        mafiaSettings.votingDurationSeconds === sec
+                          ? 'border-violet-500 bg-violet-600 text-white'
+                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                      }`}
+                    >
+                      {sec} sn
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-zinc-400">Gece Süresi</span>
                 <div className="grid grid-cols-3 gap-2">
                   {([30, 45, 60] as const).map((sec) => (
@@ -1061,6 +1151,27 @@ export function LobbyView({
                       onClick={() => updateMafiaField({ nightDurationSeconds: sec })}
                       className={`h-11 rounded-xl border text-sm font-bold transition ${
                         mafiaSettings.nightDurationSeconds === sec
+                          ? 'border-violet-500 bg-violet-600 text-white'
+                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                      }`}
+                    >
+                      {sec} sn
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {([20, 30, 45] as const).map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
+                      className={`h-11 rounded-xl border text-sm font-bold transition ${
+                        mafiaSettings.votingDurationSeconds === sec
                           ? 'border-violet-500 bg-violet-600 text-white'
                           : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
                       }`}
@@ -1110,7 +1221,7 @@ export function LobbyView({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2 text-center">
+            <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
                 <div className="text-[11px] text-zinc-400">Tartışma</div>
                 <div className="mt-0.5 text-sm font-bold text-white">
@@ -1121,6 +1232,12 @@ export function LobbyView({
                 <div className="text-[11px] text-zinc-400">Gece</div>
                 <div className="mt-0.5 text-sm font-bold text-white">
                   {mafiaSettings.nightDurationSeconds} sn
+                </div>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                <div className="text-[11px] text-zinc-400">Oylama</div>
+                <div className="mt-0.5 text-sm font-bold text-white">
+                  {mafiaSettings.votingDurationSeconds} sn
                 </div>
               </div>
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
@@ -1168,6 +1285,27 @@ export function LobbyView({
                       onClick={() => updateWordChainField({ initialDurationSeconds: sec })}
                       className={`h-11 rounded-xl border text-sm font-bold transition ${
                         wordChainSettings.initialDurationSeconds === sec
+                          ? 'border-violet-500 bg-violet-600 text-white'
+                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                      }`}
+                    >
+                      {sec} sn
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {([20, 30, 45] as const).map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
+                      className={`h-11 rounded-xl border text-sm font-bold transition ${
+                        mafiaSettings.votingDurationSeconds === sec
                           ? 'border-violet-500 bg-violet-600 text-white'
                           : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
                       }`}
@@ -1299,6 +1437,27 @@ export function LobbyView({
                 </div>
               </div>
 
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {([20, 30, 45] as const).map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
+                      className={`h-11 rounded-xl border text-sm font-bold transition ${
+                        mafiaSettings.votingDurationSeconds === sec
+                          ? 'border-violet-500 bg-violet-600 text-white'
+                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                      }`}
+                    >
+                      {sec} sn
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-zinc-400">Çizim Süresi</span>
@@ -1416,52 +1575,14 @@ export function LobbyView({
         </section>
       ) : null}
 
-      {/* Doğrusu Neydi Oyun Ayarları */}
-      {isSpoonerismGame ? (
-        <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-rose-400" />
-              <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
-            </div>
-            {!isHost ? (
-              <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
-                Salt okunur
-              </span>
-            ) : null}
-          </div>
-
-          {isHost ? (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-zinc-400">Zorluk Seviyesi</span>
-              <div className="grid grid-cols-2 gap-2">
-                {(['easy', 'medium'] as const).map((diff) => (
-                  <button
-                    key={diff}
-                    type="button"
-                    disabled={isActionPending}
-                    onClick={() => void onUpdateGameSettings({ difficulty: diff })}
-                    className={`h-11 rounded-xl border text-sm font-bold transition ${
-                      spoonerismDifficulty === diff
-                        ? 'border-rose-500 bg-rose-600 text-white'
-                        : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                    }`}
-                  >
-                    {diff === 'easy' ? 'Kolay' : 'Orta'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5 text-center">
-              <div className="text-[11px] text-zinc-400">Zorluk</div>
-              <div className="mt-0.5 text-sm font-bold text-white">
-                {spoonerismDifficulty === 'easy' ? 'Kolay' : 'Orta'}
-              </div>
-            </div>
-          )}
-        </section>
-      ) : null}
+      {/* 20 Parti Oyunu Ayarları */}
+      <PartyGameSettingsPanel
+        gameId={room.selectedGameId}
+        rawSettings={room.gameSettings}
+        isHost={isHost}
+        isActionPending={isActionPending}
+        onUpdateGameSettings={onUpdateGameSettings}
+      />
 
       {/* Oyun Seçimi — Tam Genişlik 4'lü Sıra */}
       <section className="party-card flex flex-col gap-4 p-5 sm:p-6">

@@ -35,8 +35,8 @@ const FIXED_SETS: SortSet[] = Array.from({ length: 5 }, (_, s) => ({
 }));
 
 describe('Sırala (sort) birim testleri', () => {
-  it('bankada 20 set bulunur ve yer + ardışık ikili + kusursuz puan hesabı doğrudur', () => {
-    expect(SORT_SETS.length).toBeGreaterThanOrEqual(20);
+  it('bankada en az 30 set bulunur ve yer + ardışık ikili + kusursuz puan hesabı doğrudur', () => {
+    expect(SORT_SETS.length).toBeGreaterThanOrEqual(30);
     for (const s of SORT_SETS) {
       for (let i = 0; i < 4; i += 1) {
         expect(s.items[i]!.sortValue).toBeLessThan(s.items[i + 1]!.sortValue);
@@ -128,5 +128,21 @@ describe('Sırala (sort) birim testleri', () => {
       expect.objectContaining({ code: ERROR_CODES.TOO_MANY_PLAYERS }),
     );
     service.destroy();
+  });
+
+  it('özel tur sayısı ve sıralama süresi ayarları uygulanır', () => {
+    const clock = 3_000_000;
+    const game = createSortGame({
+      nextInt: (min) => min,
+      now: () => clock,
+    });
+    const state = game.createInitialState(makePlayers(2), {
+      roundCount: 3,
+      sortDurationSeconds: 45,
+    });
+
+    expect(game.getPublicState(state).totalRounds).toBe(3);
+    expect(state.sets).toHaveLength(3);
+    expect(state.phaseEndsAt).toBe(clock + 45_000);
   });
 });

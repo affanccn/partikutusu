@@ -1,7 +1,7 @@
 'use client';
 
 import type { SpoonerismGamePrivateState, SpoonerismGamePublicState } from '@parti/shared';
-import { ArrowRight, CheckCircle2, Clock, Send, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, Lightbulb, Send, Sparkles } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatClock, PartyGameOverCard, useServerCountdown } from './partyGameUi';
 
@@ -62,7 +62,11 @@ export function SpoonerismGameView({
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
           </span>
           <span className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-slate-200">
-            {publicState.difficulty === 'easy' ? 'Kolay' : 'Orta'}
+            {publicState.difficulty === 'easy'
+              ? 'Kolay'
+              : publicState.difficulty === 'hard'
+                ? 'Zor'
+                : 'Orta'}
           </span>
         </div>
 
@@ -74,13 +78,30 @@ export function SpoonerismGameView({
         ) : null}
       </section>
 
-      <section className="flex flex-col items-center gap-2 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-6 text-center shadow-xl">
+      <section className="flex flex-col items-center gap-2.5 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-6 text-center shadow-xl">
         <span className="text-[11px] font-bold uppercase tracking-wider text-rose-300">
-          Harfleri Yer Değiştirmiş İfade
+          Harfleri ve Heceleri Karışmış İfade
         </span>
         <p className="font-display text-2xl font-black text-white sm:text-3xl">
           {publicState.scrambled}
         </p>
+
+        {publicState.hintRevealed && publicState.hintPattern ? (
+          <div className="mt-1 flex flex-col items-center gap-1">
+            <div className="rounded-xl border border-amber-400/35 bg-[#09071a] px-4 py-2 font-mono text-sm font-bold tracking-wider text-amber-200">
+              {publicState.hintPattern}
+            </div>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300">
+              <Lightbulb className="h-3.5 w-3.5" />
+              İlk harf ipucu açıldı!
+            </span>
+          </div>
+        ) : publicState.phase === 'SOLVING' ? (
+          <span className="text-[11px] text-indigo-200/70">
+            Sürenin yarısında ilk harfler ipucu olarak açılır
+          </span>
+        ) : null}
+
         {publicState.phase === 'SOLVING' ? (
           <p className="text-xs text-indigo-200/75">
             {publicState.solvedCount}/{publicState.totalActiveCount} kişi çözdü

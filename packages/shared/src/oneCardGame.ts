@@ -10,6 +10,18 @@ export const ONE_CARD_INITIAL_HAND_SIZE = 7;
 export const ONE_CARD_TURN_DURATION_MS = 30_000;
 export const ONE_CARD_HAND_RESULT_MS = 10_000;
 
+export const oneCardSettingsSchema = z.object({
+  totalHands: z.union([z.literal(1), z.literal(3), z.literal(5)]).default(3),
+  turnDurationSeconds: z.union([z.literal(20), z.literal(30), z.literal(45)]).default(30),
+});
+
+export type OneCardSettings = z.infer<typeof oneCardSettingsSchema>;
+
+export const DEFAULT_ONE_CARD_SETTINGS: OneCardSettings = {
+  totalHands: 3,
+  turnDurationSeconds: 30,
+};
+
 export const ONE_CARD_COLORS = ['red', 'yellow', 'green', 'blue'] as const;
 export type OneCardColor = (typeof ONE_CARD_COLORS)[number];
 export type OneCardSuit = OneCardColor | 'wild';

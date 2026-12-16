@@ -35,6 +35,18 @@ export const SPY_LOCATIONS = [
   'Kapalı Çarşı',
   'Piknik Alanı',
   'Kargo Şubesi',
+  'Fırın',
+  'Pastane',
+  'Hayvanat Bahçesi',
+  'Akvaryum',
+  'İtfaiye İstasyonu',
+  'Radyo Stüdyosu',
+  'Kuyumcu',
+  'Tekne Turu',
+  'Konser Alanı',
+  'Botanik Bahçesi',
+  'Bilim Müzesi',
+  'İkinci El Pazarı',
 ] as const;
 
 export type SpyLocation = (typeof SPY_LOCATIONS)[number];

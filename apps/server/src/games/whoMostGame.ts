@@ -6,9 +6,8 @@ import {
   WHO_MOST_MIN_PLAYERS_TO_CONTINUE,
   WHO_MOST_QUESTIONS,
   WHO_MOST_REVEAL_DURATION_MS,
-  WHO_MOST_TOTAL_ROUNDS,
-  WHO_MOST_VOTE_DURATION_MS,
   whoMostGameActionSchema,
+  whoMostSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -19,6 +18,7 @@ import {
   type WhoMostGamePublicState,
   type WhoMostQuestion,
   type WhoMostRoundReveal,
+  type WhoMostSettings,
   type WhoMostTitleAward,
   type WhoMostVoteCount,
 } from '@parti/shared';
@@ -40,6 +40,7 @@ export interface WhoMostSubmission {
 }
 
 export interface WhoMostGameState {
+  settings: WhoMostSettings;
   phase: WhoMostGamePhase;
   roundIndex: number;
   questions: WhoMostQuestion[];
@@ -62,7 +63,8 @@ export function createWhoMostGame(
   WhoMostGameState,
   WhoMostGamePublicState,
   WhoMostGamePrivateState,
-  WhoMostGameAction
+  WhoMostGameAction,
+  WhoMostSettings
 > {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
@@ -160,7 +162,7 @@ export function createWhoMostGame(
       phase: 'VOTING',
       roundIndex: nextRound,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + WHO_MOST_VOTE_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.voteDurationSeconds * 1_000,
       submissionsByPlayerId: {},
       reveal: null,
       statusMessage: null,
@@ -193,21 +195,27 @@ export function createWhoMostGame(
     maxPlayers: WHO_MOST_MAX_PLAYERS,
     minPlayersToContinue: WHO_MOST_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: whoMostGameActionSchema,
+    settingsSchema: whoMostSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): WhoMostGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<WhoMostSettings>,
+    ): WhoMostGameState {
+      const settings = whoMostSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
-      const questions = pickUniqueItems(pool, WHO_MOST_TOTAL_ROUNDS, nextInt);
+      const questions = pickUniqueItems(pool, settings.roundCount, nextInt);
       const scores: Record<string, number> = {};
       for (const p of players) {
         scores[p.id] = 0;
       }
 
       return {
+        settings,
         phase: 'VOTING',
         roundIndex: 0,
         questions,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + WHO_MOST_VOTE_DURATION_MS,
+        phaseEndsAt: currentNow + settings.voteDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],

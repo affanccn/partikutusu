@@ -1,14 +1,13 @@
 import {
   ERROR_CODES,
-  HERD_CHOOSE_DURATION_MS,
   HERD_GAME_ID,
   HERD_MAX_PLAYERS,
   HERD_MIN_PLAYERS,
   HERD_MIN_PLAYERS_TO_CONTINUE,
   HERD_QUESTIONS,
   HERD_REVEAL_DURATION_MS,
-  HERD_TOTAL_ROUNDS,
   herdGameActionSchema,
+  herdSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -20,6 +19,7 @@ import {
   type HerdQuestion,
   type HerdRevealSelection,
   type HerdRoundReveal,
+  type HerdSettings,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -34,6 +34,7 @@ export interface HerdGameDeps extends PartyPackDeps {
 }
 
 export interface HerdGameState {
+  settings: HerdSettings;
   phase: HerdGamePhase;
   roundIndex: number;
   questions: HerdQuestion[];
@@ -51,7 +52,13 @@ export interface HerdGameState {
 
 export function createHerdGame(
   deps: HerdGameDeps = {},
-): GameModule<HerdGameState, HerdGamePublicState, HerdGamePrivateState, HerdGameAction> {
+): GameModule<
+  HerdGameState,
+  HerdGamePublicState,
+  HerdGamePrivateState,
+  HerdGameAction,
+  HerdSettings
+> {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
   const pool = deps.questions && deps.questions.length > 0 ? deps.questions : HERD_QUESTIONS;
@@ -149,7 +156,7 @@ export function createHerdGame(
       phase: 'CHOOSING',
       roundIndex: nextRound,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + HERD_CHOOSE_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.chooseDurationSeconds * 1_000,
       selectionsByPlayerId: {},
       reveal: null,
       statusMessage: null,
@@ -182,21 +189,27 @@ export function createHerdGame(
     maxPlayers: HERD_MAX_PLAYERS,
     minPlayersToContinue: HERD_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: herdGameActionSchema,
+    settingsSchema: herdSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): HerdGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<HerdSettings>,
+    ): HerdGameState {
+      const settings = herdSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
-      const questions = pickUniqueItems(pool, HERD_TOTAL_ROUNDS, nextInt);
+      const questions = pickUniqueItems(pool, settings.roundCount, nextInt);
       const scores: Record<string, number> = {};
       for (const p of players) {
         scores[p.id] = 0;
       }
 
       return {
+        settings,
         phase: 'CHOOSING',
         roundIndex: 0,
         questions,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + HERD_CHOOSE_DURATION_MS,
+        phaseEndsAt: currentNow + settings.chooseDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],

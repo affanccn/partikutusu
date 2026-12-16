@@ -1,4 +1,4 @@
-export type SpoonerismDifficulty = 'easy' | 'medium';
+export type SpoonerismDifficulty = 'easy' | 'medium' | 'hard';
 
 export interface SpoonerismItem {
   readonly id: string;
@@ -8,7 +8,7 @@ export interface SpoonerismItem {
 }
 
 export const SPOONERISM_ITEMS: readonly SpoonerismItem[] = [
-  // Kolay (20 adet)
+  // Kolay (20 adet) — tek başlangıç harfi takası (ısınma)
   { id: 'sp-01', scrambled: 'Tarşaf Çakımı', answer: 'Çarşaf Takımı', difficulty: 'easy' },
   { id: 'sp-02', scrambled: 'Bay Çardağı', answer: 'Çay Bardağı', difficulty: 'easy' },
   { id: 'sp-03', scrambled: 'Kürk Tahvesi', answer: 'Türk Kahvesi', difficulty: 'easy' },
@@ -30,35 +30,172 @@ export const SPOONERISM_ITEMS: readonly SpoonerismItem[] = [
   { id: 'sp-19', scrambled: 'Biçek Çuketi', answer: 'Çiçek Buketi', difficulty: 'easy' },
   { id: 'sp-20', scrambled: 'Peyaz Beynir', answer: 'Beyaz Peynir', difficulty: 'easy' },
 
-  // Orta (20 adet)
+  // Orta (25 adet) — ilk hece / harf kümesi takası
   {
     id: 'sp-21',
-    scrambled: 'Berdiven Masamağı',
-    answer: 'Merdiven Basamağı',
+    scrambled: 'Baladokya Kaponu',
+    answer: 'Kapadokya Balonu',
     difficulty: 'medium',
   },
-  { id: 'sp-22', scrambled: 'Sazar Pepeti', answer: 'Pazar Sepeti', difficulty: 'medium' },
-  { id: 'sp-23', scrambled: 'Sortakal Puyu', answer: 'Portakal Suyu', difficulty: 'medium' },
-  { id: 'sp-24', scrambled: 'Mamaşır Çakinesi', answer: 'Çamaşır Makinesi', difficulty: 'medium' },
-  { id: 'sp-25', scrambled: 'Sulaşık Büngeri', answer: 'Bulaşık Süngeri', difficulty: 'medium' },
+  { id: 'sp-22', scrambled: 'Tarpatya Palası', answer: 'Papatya Tarlası', difficulty: 'medium' },
+  { id: 'sp-23', scrambled: 'Retakal Porçeli', answer: 'Portakal Reçeli', difficulty: 'medium' },
+  { id: 'sp-24', scrambled: 'Sofvaltı Kahrası', answer: 'Kahvaltı Sofrası', difficulty: 'medium' },
   {
-    id: 'sp-26',
-    scrambled: 'Faradeniz Kırtınası',
-    answer: 'Karadeniz Fırtınası',
+    id: 'sp-25',
+    scrambled: 'Kabdalina Manuğu',
+    answer: 'Mandalina Kabuğu',
     difficulty: 'medium',
   },
-  { id: 'sp-27', scrambled: 'Mütüphane Kasası', answer: 'Kütüphane Masası', difficulty: 'medium' },
-  { id: 'sp-28', scrambled: 'Çercimek Morbası', answer: 'Mercimek Çorbası', difficulty: 'medium' },
-  { id: 'sp-29', scrambled: 'Kabah Sahvaltısı', answer: 'Sabah Kahvaltısı', difficulty: 'medium' },
-  { id: 'sp-30', scrambled: 'Kondurma Dülahı', answer: 'Dondurma Külahı', difficulty: 'medium' },
-  { id: 'sp-31', scrambled: 'Sutbol Fahası', answer: 'Futbol Sahası', difficulty: 'medium' },
-  { id: 'sp-32', scrambled: 'Bimonata Lardağı', answer: 'Limonata Bardağı', difficulty: 'medium' },
-  { id: 'sp-33', scrambled: 'Pikolata Çastası', answer: 'Çikolata Pastası', difficulty: 'medium' },
-  { id: 'sp-34', scrambled: 'Tahvaltı Kabağı', answer: 'Kahvaltı Tabağı', difficulty: 'medium' },
-  { id: 'sp-35', scrambled: 'Tutfak Mezgahı', answer: 'Mutfak Tezgahı', difficulty: 'medium' },
-  { id: 'sp-36', scrambled: 'Daksi Turağı', answer: 'Taksi Durağı', difficulty: 'medium' },
-  { id: 'sp-37', scrambled: 'Keniz Denarı', answer: 'Deniz Kenarı', difficulty: 'medium' },
-  { id: 'sp-38', scrambled: 'Yece Garısı', answer: 'Gece Yarısı', difficulty: 'medium' },
-  { id: 'sp-39', scrambled: 'Tayram Batili', answer: 'Bayram Tatili', difficulty: 'medium' },
-  { id: 'sp-40', scrambled: 'Goğum Dünü', answer: 'Doğum Günü', difficulty: 'medium' },
+  { id: 'sp-26', scrambled: 'Lamfik Trabası', answer: 'Trafik Lambası', difficulty: 'medium' },
+  {
+    id: 'sp-27',
+    scrambled: 'Ekgisayar Bilranı',
+    answer: 'Bilgisayar Ekranı',
+    difficulty: 'medium',
+  },
+  { id: 'sp-28', scrambled: 'Sadız Yılvaşları', answer: 'Yıldız Savaşları', difficulty: 'medium' },
+  { id: 'sp-29', scrambled: 'Boşdiven Merluğu', answer: 'Merdiven Boşluğu', difficulty: 'medium' },
+  {
+    id: 'sp-30',
+    scrambled: 'Şelolata Çikalesi',
+    answer: 'Çikolata Şelalesi',
+    difficulty: 'medium',
+  },
+  { id: 'sp-31', scrambled: 'Koranlık Karidor', answer: 'Karanlık Koridor', difficulty: 'medium' },
+  {
+    id: 'sp-32',
+    scrambled: 'Renkkuşağı Gökleri',
+    answer: 'Gökkuşağı Renkleri',
+    difficulty: 'medium',
+  },
+  { id: 'sp-33', scrambled: 'Etebek Kelkisi', answer: 'Kelebek Etkisi', difficulty: 'medium' },
+  { id: 'sp-34', scrambled: 'Yuvınca Karası', answer: 'Karınca Yuvası', difficulty: 'medium' },
+  { id: 'sp-35', scrambled: 'Kecere Pennarı', answer: 'Pencere Kenarı', difficulty: 'medium' },
+  { id: 'sp-36', scrambled: 'Kapcere Tenpağı', answer: 'Tencere Kapağı', difficulty: 'medium' },
+  { id: 'sp-37', scrambled: 'Sadeniz Karahili', answer: 'Karadeniz Sahili', difficulty: 'medium' },
+  { id: 'sp-38', scrambled: 'Kebtane Kesap', answer: 'Kestane Kebap', difficulty: 'medium' },
+  { id: 'sp-39', scrambled: 'Botanbul İsğazı', answer: 'İstanbul Boğazı', difficulty: 'medium' },
+  { id: 'sp-40', scrambled: 'Denmara Marnizi', answer: 'Marmara Denizi', difficulty: 'medium' },
+  { id: 'sp-41', scrambled: 'Yağbahar Sonmuru', answer: 'Sonbahar Yağmuru', difficulty: 'medium' },
+  { id: 'sp-42', scrambled: 'Bahçek Çiçesi', answer: 'Çiçek Bahçesi', difficulty: 'medium' },
+  { id: 'sp-43', scrambled: 'Gözneş Gülüğü', answer: 'Güneş Gözlüğü', difficulty: 'medium' },
+  { id: 'sp-44', scrambled: 'Yıltup Kudızı', answer: 'Kutup Yıldızı', difficulty: 'medium' },
+  { id: 'sp-45', scrambled: 'Merhir Şekezi', answer: 'Şehir Merkezi', difficulty: 'medium' },
+
+  // Zor (25 adet) — 3 kelimeli döngüsel başlangıç takası (A→B→C→A)
+  {
+    id: 'sp-46',
+    scrambled: 'Gırmızı Kalık Bölü',
+    answer: 'Kırmızı Balık Gölü',
+    difficulty: 'hard',
+  },
+  { id: 'sp-47', scrambled: 'Bıcak Say Çardağı', answer: 'Sıcak Çay Bardağı', difficulty: 'hard' },
+  { id: 'sp-48', scrambled: 'Goğuk Sış Kecesi', answer: 'Soğuk Kış Gecesi', difficulty: 'hard' },
+  {
+    id: 'sp-49',
+    scrambled: 'Gürpriz Soğum Dünü',
+    answer: 'Sürpriz Doğum Günü',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-50',
+    scrambled: 'Marı Sizmeli Çehmet',
+    answer: 'Sarı Çizmeli Mehmet',
+    difficulty: 'hard',
+  },
+  { id: 'sp-51', scrambled: 'Kavi Meniz Dıyısı', answer: 'Mavi Deniz Kıyısı', difficulty: 'hard' },
+  { id: 'sp-52', scrambled: 'Küyük Baat Sulesi', answer: 'Büyük Saat Kulesi', difficulty: 'hard' },
+  {
+    id: 'sp-53',
+    scrambled: 'Müçük Krens Pasalı',
+    answer: 'Küçük Prens Masalı',
+    difficulty: 'hard',
+  },
+  { id: 'sp-54', scrambled: 'Kaze Timit Sokusu', answer: 'Taze Simit Kokusu', difficulty: 'hard' },
+  { id: 'sp-55', scrambled: 'Riyah Seyaz Besim', answer: 'Siyah Beyaz Resim', difficulty: 'hard' },
+  { id: 'sp-56', scrambled: 'Bece Greni Tileti', answer: 'Gece Treni Bileti', difficulty: 'hard' },
+  {
+    id: 'sp-57',
+    scrambled: 'Puru Kasulye Filav',
+    answer: 'Kuru Fasulye Pilav',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-58',
+    scrambled: 'Fütlü Sahve Kincanı',
+    answer: 'Sütlü Kahve Fincanı',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-59',
+    scrambled: 'Tırmızı Kalı Höreni',
+    answer: 'Kırmızı Halı Töreni',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-60',
+    scrambled: 'Sazar Pahvaltı Kofrası',
+    answer: 'Pazar Kahvaltı Sofrası',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-61',
+    scrambled: 'Dikolatalı Çasta Pilimi',
+    answer: 'Çikolatalı Pasta Dilimi',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-62',
+    scrambled: 'Keniz Deneri Fıyısı',
+    answer: 'Deniz Feneri Kıyısı',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-63',
+    scrambled: 'Şüneş Gremi Kişesi',
+    answer: 'Güneş Kremi Şişesi',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-64',
+    scrambled: 'Gapalı Karşı Çezisi',
+    answer: 'Kapalı Çarşı Gezisi',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-65',
+    scrambled: 'Moğaz Bapuru Vartısı',
+    answer: 'Boğaz Vapuru Martısı',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-66',
+    scrambled: 'Tarpuz Keynir Pabağı',
+    answer: 'Karpuz Peynir Tabağı',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-67',
+    scrambled: 'Süzik Mestivali Fahnesi',
+    answer: 'Müzik Festivali Sahnesi',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-68',
+    scrambled: 'Pisiklet Bolu Yarkuru',
+    answer: 'Bisiklet Yolu Parkuru',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-69',
+    scrambled: 'Poğum Dünü Gastası',
+    answer: 'Doğum Günü Pastası',
+    difficulty: 'hard',
+  },
+  {
+    id: 'sp-70',
+    scrambled: 'Kinema Sileti Buyruğu',
+    answer: 'Sinema Bileti Kuyruğu',
+    difficulty: 'hard',
+  },
 ];

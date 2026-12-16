@@ -56,6 +56,20 @@ export interface GameModule<
 
 export const SECRET_COUNTER_GAME_ID = 'secret-counter';
 
+export const secretCounterSettingsSchema = z.object({
+  targetCounter: z
+    .union([z.literal(10), z.literal(20), z.literal(30), z.literal(50)], {
+      errorMap: () => ({ message: 'Hedef sayaç 10, 20, 30 veya 50 olmalıdır.' }),
+    })
+    .default(10),
+});
+
+export type SecretCounterSettings = z.infer<typeof secretCounterSettingsSchema>;
+
+export const DEFAULT_SECRET_COUNTER_SETTINGS: SecretCounterSettings = {
+  targetCounter: 10,
+};
+
 export const secretCounterActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('INCREMENT') }),
   z.object({ type: z.literal('DECREMENT') }),

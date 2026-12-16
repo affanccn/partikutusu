@@ -12,6 +12,18 @@ export const TWO_TRUTHS_REVEAL_DURATION_MS = 10_000;
 export const TWO_TRUTHS_MIN_TEXT = 2;
 export const TWO_TRUTHS_MAX_TEXT = 100;
 
+export const twoTruthsSettingsSchema = z.object({
+  writingDurationSeconds: z.union([z.literal(60), z.literal(90), z.literal(120)]).default(90),
+  votingDurationSeconds: z.union([z.literal(25), z.literal(35), z.literal(50)]).default(35),
+});
+
+export type TwoTruthsSettings = z.infer<typeof twoTruthsSettingsSchema>;
+
+export const DEFAULT_TWO_TRUTHS_SETTINGS: TwoTruthsSettings = {
+  writingDurationSeconds: 90,
+  votingDurationSeconds: 35,
+};
+
 export const twoTruthsStatementSchema = z
   .string({ required_error: 'İfade metni zorunludur.' })
   .refine(

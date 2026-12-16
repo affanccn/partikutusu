@@ -11,6 +11,16 @@ export const TIMING_REVEAL_DURATION_MS = 10_000;
 export const TIMING_MAX_OVERRUN_MS = 8_000;
 export const TIMING_TOLERANCE_MS = 50;
 
+export const timingSettingsSchema = z.object({
+  roundCount: z.union([z.literal(4), z.literal(6), z.literal(8)]).default(6),
+});
+
+export type TimingSettings = z.infer<typeof timingSettingsSchema>;
+
+export const DEFAULT_TIMING_SETTINGS: TimingSettings = {
+  roundCount: 6,
+};
+
 export const timingGameActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('STOP'),

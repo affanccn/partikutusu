@@ -4,12 +4,11 @@ import {
   WATER_FIGHT_GRID_SIZE,
   WATER_FIGHT_MAX_PLAYERS,
   WATER_FIGHT_MAX_TURNS,
-  WATER_FIGHT_MAX_WET,
   WATER_FIGHT_MIN_PLAYERS,
   WATER_FIGHT_MIN_PLAYERS_TO_CONTINUE,
-  WATER_FIGHT_PLAN_DURATION_MS,
   WATER_FIGHT_RESULT_DURATION_MS,
   waterFightGameActionSchema,
+  waterFightSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -20,6 +19,7 @@ import {
   type WaterFightGamePrivateState,
   type WaterFightGamePublicState,
   type WaterFightMove,
+  type WaterFightSettings,
   type WaterFightShotEvent,
   type WaterFightTurnSummary,
 } from '@parti/shared';
@@ -31,6 +31,7 @@ export interface WaterFightPlan {
 }
 
 export interface WaterFightGameState {
+  settings: WaterFightSettings;
   phase: WaterFightGamePhase;
   turnNumber: number;
   clockMs: number;
@@ -75,7 +76,8 @@ export function createWaterFightGame(
   WaterFightGameState,
   WaterFightGamePublicState,
   WaterFightGamePrivateState,
-  WaterFightGameAction
+  WaterFightGameAction,
+  WaterFightSettings
 > {
   const now = resolveNow(deps);
 
@@ -83,6 +85,7 @@ export function createWaterFightGame(
     players.find((p) => p.id === id)?.nickname ?? 'Oyuncu';
 
   const getAliveIds = (state: {
+    settings: WaterFightSettings;
     players: readonly GamePlayerInfo[];
     removedPlayerIds: readonly string[];
     wetCountByPlayerId: Record<string, number>;
@@ -91,7 +94,7 @@ export function createWaterFightGame(
       .filter(
         (p) =>
           !state.removedPlayerIds.includes(p.id) &&
-          (state.wetCountByPlayerId[p.id] ?? 0) < WATER_FIGHT_MAX_WET,
+          (state.wetCountByPlayerId[p.id] ?? 0) < state.settings.maxWet,
       )
       .map((p) => p.id);
 
@@ -175,11 +178,11 @@ export function createWaterFightGame(
       });
     }
 
-    // 4) 3 kez ıslananlar elenir
+    // 4) Max ıslaklığa ulaşanlar elenir
     const newlyEliminatedIds: string[] = [];
     const nextEliminatedOrder = [...state.eliminatedOrder];
     for (const pid of aliveIds) {
-      if ((nextWet[pid] ?? 0) >= WATER_FIGHT_MAX_WET && !nextEliminatedOrder.includes(pid)) {
+      if ((nextWet[pid] ?? 0) >= state.settings.maxWet && !nextEliminatedOrder.includes(pid)) {
         newlyEliminatedIds.push(pid);
         nextEliminatedOrder.push(pid);
       }
@@ -187,7 +190,8 @@ export function createWaterFightGame(
 
     const remainingAlive = state.players
       .filter(
-        (p) => !state.removedPlayerIds.includes(p.id) && (nextWet[p.id] ?? 0) < WATER_FIGHT_MAX_WET,
+        (p) =>
+          !state.removedPlayerIds.includes(p.id) && (nextWet[p.id] ?? 0) < state.settings.maxWet,
       )
       .map((p) => p.id);
 
@@ -232,7 +236,7 @@ export function createWaterFightGame(
     phase: 'PLANNING',
     turnNumber: state.turnNumber + 1,
     clockMs: currentNow,
-    phaseEndsAt: currentNow + WATER_FIGHT_PLAN_DURATION_MS,
+    phaseEndsAt: currentNow + state.settings.planDurationSeconds * 1_000,
     plansByPlayerId: {},
     turnSummary: null,
     statusMessage: null,
@@ -265,8 +269,13 @@ export function createWaterFightGame(
     maxPlayers: WATER_FIGHT_MAX_PLAYERS,
     minPlayersToContinue: WATER_FIGHT_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: waterFightGameActionSchema,
+    settingsSchema: waterFightSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): WaterFightGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<WaterFightSettings>,
+    ): WaterFightGameState {
+      const settings = waterFightSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
       const positionsByPlayerId: Record<string, { x: number; y: number }> = {};
       const wetCountByPlayerId: Record<string, number> = {};
@@ -276,10 +285,11 @@ export function createWaterFightGame(
       });
 
       return {
+        settings,
         phase: 'PLANNING',
         turnNumber: 1,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + WATER_FIGHT_PLAN_DURATION_MS,
+        phaseEndsAt: currentNow + settings.planDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],
@@ -327,7 +337,7 @@ export function createWaterFightGame(
             message: 'Hamle yalnızca planlama aşamasında seçilebilir.',
           };
         }
-        if ((state.wetCountByPlayerId[playerId] ?? 0) >= WATER_FIGHT_MAX_WET) {
+        if ((state.wetCountByPlayerId[playerId] ?? 0) >= state.settings.maxWet) {
           return {
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
@@ -426,6 +436,7 @@ export function createWaterFightGame(
       return {
         phase: state.phase,
         turnNumber: state.turnNumber,
+        maxWet: state.settings.maxWet,
         safeMargin,
         nextShrinkInTurns,
         phaseEndsAt: state.phaseEndsAt,
@@ -442,7 +453,7 @@ export function createWaterFightGame(
             x: pos.x,
             y: pos.y,
             wetCount: wet,
-            isAlive: !isRemoved && wet < WATER_FIGHT_MAX_WET,
+            isAlive: !isRemoved && wet < state.settings.maxWet,
             score: computeScore(state, p.id),
           };
         }),

@@ -10,6 +10,20 @@ export const ONE_CLUE_CLUE_DURATION_MS = 40_000;
 export const ONE_CLUE_GUESS_DURATION_MS = 35_000;
 export const ONE_CLUE_REVEAL_DURATION_MS = 10_000;
 
+export const oneClueSettingsSchema = z.object({
+  roundsPerPlayer: z.union([z.literal(1), z.literal(2)]).default(1),
+  clueDurationSeconds: z.union([z.literal(30), z.literal(40), z.literal(60)]).default(40),
+  guessDurationSeconds: z.union([z.literal(25), z.literal(35), z.literal(50)]).default(35),
+});
+
+export type OneClueSettings = z.infer<typeof oneClueSettingsSchema>;
+
+export const DEFAULT_ONE_CLUE_SETTINGS: OneClueSettings = {
+  roundsPerPlayer: 1,
+  clueDurationSeconds: 40,
+  guessDurationSeconds: 35,
+};
+
 export const oneClueSingleWordSchema = z
   .string({ required_error: 'İpucu kelimesi zorunludur.' })
   .refine(

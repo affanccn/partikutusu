@@ -24,6 +24,11 @@ export const spyGameSettingsSchema = z.object({
       errorMap: () => ({ message: 'Ajan sayısı 1 veya 2 olmalıdır.' }),
     })
     .default(1),
+  voteDurationSeconds: z
+    .union([z.literal(20), z.literal(30), z.literal(45)], {
+      errorMap: () => ({ message: 'Oylama süresi 20, 30 veya 45 saniye olmalıdır.' }),
+    })
+    .default(30),
 });
 
 export type SpyGameSettings = z.infer<typeof spyGameSettingsSchema>;
@@ -32,6 +37,7 @@ export const DEFAULT_SPY_GAME_SETTINGS: SpyGameSettings = {
   roundCount: 3,
   questionDurationMinutes: 5,
   spyCount: 1,
+  voteDurationSeconds: 30,
 };
 
 export const spyGameActionSchema = z.discriminatedUnion('type', [

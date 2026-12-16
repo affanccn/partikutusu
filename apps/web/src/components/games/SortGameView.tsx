@@ -10,7 +10,7 @@ import {
   GripVertical,
   Lock,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatClock, PartyGameOverCard, useServerCountdown } from './partyGameUi';
 
 interface SortGameViewProps {
@@ -35,14 +35,24 @@ export function SortGameView({
   const [orderedIds, setOrderedIds] = useState<string[]>(() => publicState.items.map((i) => i.id));
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const remainingMs = useServerCountdown(publicState.serverNow, publicState.phaseEndsAt);
+  const itemsRef = useRef(publicState.items);
+  itemsRef.current = publicState.items;
+
+  const roundItemKey = `${publicState.roundIndex}:${publicState.items.map((i) => i.id).join(',')}`;
+  const myOrderKey =
+    privateState?.myOrder && privateState.myOrder.length === publicState.items.length
+      ? privateState.myOrder.join(',')
+      : '';
 
   useEffect(() => {
-    if (privateState?.myOrder && privateState.myOrder.length === publicState.items.length) {
-      setOrderedIds(privateState.myOrder);
-      return;
+    setOrderedIds(itemsRef.current.map((i) => i.id));
+  }, [roundItemKey]);
+
+  useEffect(() => {
+    if (myOrderKey) {
+      setOrderedIds(myOrderKey.split(','));
     }
-    setOrderedIds(publicState.items.map((i) => i.id));
-  }, [publicState.roundIndex, publicState.items, privateState?.myOrder]);
+  }, [myOrderKey]);
 
   const itemsById = useMemo(
     () => new Map(publicState.items.map((i) => [i.id, i])),
@@ -111,6 +121,11 @@ export function SortGameView({
 
       {publicState.phase === 'SORTING' ? (
         <section className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between px-1 text-[11px] font-bold uppercase tracking-wider text-cyan-300/80">
+            <span>↑ 1. En Küçük / En Eski / En Az</span>
+            <span>En Son 5. ↓</span>
+          </div>
+
           {orderedIds.map((id, idx) => {
             const item = itemsById.get(id);
             if (!item) return null;
@@ -120,13 +135,18 @@ export function SortGameView({
                 draggable
                 onDragStart={() => setDragIndex(idx)}
                 onDragOver={(e) => e.preventDefault()}
+                onDragEnd={() => setDragIndex(null)}
                 onDrop={() => {
                   if (dragIndex !== null) {
                     moveItem(dragIndex, idx);
                     setDragIndex(null);
                   }
                 }}
-                className="flex min-h-[56px] items-center justify-between gap-2 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 px-3 py-2.5 shadow"
+                className={`flex min-h-[56px] items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 shadow transition-all ${
+                  dragIndex === idx
+                    ? 'scale-[0.99] border-cyan-400 bg-cyan-500/15 opacity-80'
+                    : 'border-indigo-400/25 bg-[#120e2e]/95'
+                }`}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <GripVertical className="h-4 w-4 shrink-0 text-indigo-300/60" />

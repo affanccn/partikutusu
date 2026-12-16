@@ -11,6 +11,18 @@ export const WATER_FIGHT_PLAN_DURATION_MS = 20_000;
 export const WATER_FIGHT_RESULT_DURATION_MS = 6_000;
 export const WATER_FIGHT_MAX_TURNS = 20;
 
+export const waterFightSettingsSchema = z.object({
+  maxWet: z.union([z.literal(2), z.literal(3), z.literal(5)]).default(3),
+  planDurationSeconds: z.union([z.literal(15), z.literal(20), z.literal(30)]).default(20),
+});
+
+export type WaterFightSettings = z.infer<typeof waterFightSettingsSchema>;
+
+export const DEFAULT_WATER_FIGHT_SETTINGS: WaterFightSettings = {
+  maxWet: 3,
+  planDurationSeconds: 20,
+};
+
 export type WaterFightMove = 'STAY' | 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
 export type WaterFightDirection = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
 
@@ -62,6 +74,7 @@ export interface WaterFightTurnSummary {
 export interface WaterFightGamePublicState {
   phase: WaterFightGamePhase;
   turnNumber: number;
+  maxWet: number;
   safeMargin: number;
   nextShrinkInTurns: number;
   phaseEndsAt: number | null;

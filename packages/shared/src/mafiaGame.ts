@@ -24,6 +24,11 @@ export const mafiaGameSettingsSchema = z.object({
       errorMap: () => ({ message: 'Gece süresi 30, 45 veya 60 saniye olmalıdır.' }),
     })
     .default(45),
+  votingDurationSeconds: z
+    .union([z.literal(20), z.literal(30), z.literal(45)], {
+      errorMap: () => ({ message: 'Oylama süresi 20, 30 veya 45 saniye olmalıdır.' }),
+    })
+    .default(30),
   enableSpecialRoles: z.boolean().default(true),
   revealRoleOnDeath: z.boolean().default(true),
 });
@@ -33,6 +38,7 @@ export type MafiaGameSettings = z.infer<typeof mafiaGameSettingsSchema>;
 export const DEFAULT_MAFIA_GAME_SETTINGS: MafiaGameSettings = {
   discussionDurationSeconds: 120,
   nightDurationSeconds: 45,
+  votingDurationSeconds: 30,
   enableSpecialRoles: true,
   revealRoleOnDeath: true,
 };

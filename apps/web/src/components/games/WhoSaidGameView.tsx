@@ -38,11 +38,13 @@ export function WhoSaidGameView({
     setDraftMatches({});
   }, [publicState.roundIndex]);
 
+  const myMatchesKey = privateState?.myMatches ? JSON.stringify(privateState.myMatches) : '';
+
   useEffect(() => {
-    if (privateState?.myMatches) {
-      setDraftMatches(privateState.myMatches);
+    if (myMatchesKey) {
+      setDraftMatches(JSON.parse(myMatchesKey) as Record<string, string>);
     }
-  }, [privateState?.myMatches]);
+  }, [myMatchesKey]);
 
   if (publicState.phase === 'GAME_OVER') {
     return (

@@ -70,6 +70,9 @@ export function TelephoneGameView({
   const [snapshotsByKey, setSnapshotsByKey] = useState<Record<string, TelephoneStreamSnapshot>>({});
   const serverOffsetRef = useRef<number>(publicState.serverNow - Date.now());
   const stepIdRef = useRef<number>(publicState.stepId);
+  const onClearErrorRef = useRef(onClearError);
+  onClearErrorRef.current = onClearError;
+  const prevStepKeyRef = useRef<string>('');
 
   useEffect(() => {
     serverOffsetRef.current = publicState.serverNow - Date.now();
@@ -88,9 +91,18 @@ export function TelephoneGameView({
 
   useEffect(() => {
     stepIdRef.current = publicState.stepId;
-    setTextInput(privateState?.mySubmittedText ?? '');
-    onClearError?.();
-  }, [publicState.stepId, publicState.phase, privateState?.mySubmittedText, onClearError]);
+    const stepKey = `${publicState.stepId}:${publicState.phase}`;
+    const submittedText = privateState?.mySubmittedText;
+    if (prevStepKeyRef.current !== stepKey) {
+      prevStepKeyRef.current = stepKey;
+      setTextInput(submittedText ?? '');
+      onClearErrorRef.current?.();
+      return;
+    }
+    if (submittedText) {
+      setTextInput(submittedText);
+    }
+  }, [publicState.stepId, publicState.phase, privateState?.mySubmittedText]);
 
   useEffect(() => {
     if (!streamSnapshot || streamSnapshot.gameId !== TELEPHONE_GAME_ID) {

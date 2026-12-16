@@ -13,6 +13,20 @@ export const WHO_SAID_REVEAL_DURATION_MS = 12_000;
 export const WHO_SAID_MIN_ANSWER = 1;
 export const WHO_SAID_MAX_ANSWER = 100;
 
+export const whoSaidSettingsSchema = z.object({
+  roundCount: z.union([z.literal(4), z.literal(6), z.literal(8)]).default(6),
+  writingDurationSeconds: z.union([z.literal(30), z.literal(45), z.literal(60)]).default(45),
+  matchingDurationSeconds: z.union([z.literal(40), z.literal(50), z.literal(75)]).default(50),
+});
+
+export type WhoSaidSettings = z.infer<typeof whoSaidSettingsSchema>;
+
+export const DEFAULT_WHO_SAID_SETTINGS: WhoSaidSettings = {
+  roundCount: 6,
+  writingDurationSeconds: 45,
+  matchingDurationSeconds: 50,
+};
+
 export const whoSaidAnswerSchema = z
   .string({ required_error: 'Cevap metni zorunludur.' })
   .refine(

@@ -1,6 +1,5 @@
 import {
   ERROR_CODES,
-  SORT_DURATION_MS,
   SORT_GAME_ID,
   SORT_ITEM_COUNT,
   SORT_MAX_PLAYERS,
@@ -8,8 +7,8 @@ import {
   SORT_MIN_PLAYERS_TO_CONTINUE,
   SORT_REVEAL_DURATION_MS,
   SORT_SETS,
-  SORT_TOTAL_ROUNDS,
   sortGameActionSchema,
+  sortSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -22,6 +21,7 @@ import {
   type SortRevealPlayerResult,
   type SortRoundReveal,
   type SortSet,
+  type SortSettings,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -37,6 +37,7 @@ export interface SortGameDeps extends PartyPackDeps {
 }
 
 export interface SortGameState {
+  settings: SortSettings;
   phase: SortGamePhase;
   roundIndex: number;
   sets: SortSet[];
@@ -89,7 +90,13 @@ export function scoreSortOrder(
 
 export function createSortGame(
   deps: SortGameDeps = {},
-): GameModule<SortGameState, SortGamePublicState, SortGamePrivateState, SortGameAction> {
+): GameModule<
+  SortGameState,
+  SortGamePublicState,
+  SortGamePrivateState,
+  SortGameAction,
+  SortSettings
+> {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
   const pool = deps.sets && deps.sets.length > 0 ? deps.sets : SORT_SETS;
@@ -168,7 +175,7 @@ export function createSortGame(
       roundIndex: nextRound,
       shuffledItems: shuffleWith(nextSet.items, nextInt),
       clockMs: currentNow,
-      phaseEndsAt: currentNow + SORT_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.sortDurationSeconds * 1_000,
       ordersByPlayerId: {},
       reveal: null,
       statusMessage: null,
@@ -198,22 +205,28 @@ export function createSortGame(
     maxPlayers: SORT_MAX_PLAYERS,
     minPlayersToContinue: SORT_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: sortGameActionSchema,
+    settingsSchema: sortSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): SortGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<SortSettings>,
+    ): SortGameState {
+      const settings = sortSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
-      const sets = pickUniqueItems(pool, SORT_TOTAL_ROUNDS, nextInt);
+      const sets = pickUniqueItems(pool, settings.roundCount, nextInt);
       const scores: Record<string, number> = {};
       for (const p of players) {
         scores[p.id] = 0;
       }
 
       return {
+        settings,
         phase: 'SORTING',
         roundIndex: 0,
         sets,
         shuffledItems: shuffleWith(sets[0]!.items, nextInt),
         clockMs: currentNow,
-        phaseEndsAt: currentNow + SORT_DURATION_MS,
+        phaseEndsAt: currentNow + settings.sortDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],

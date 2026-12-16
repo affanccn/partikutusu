@@ -526,4 +526,18 @@ describe('drawGame birim testleri', () => {
     expect(permState.phase).toBe('TURN_RESULT');
     expect(permState.scores[permDrawerId]).toBe(0);
   });
+
+  it('genişletilmiş tur (4) ve çizim süresi (120 sn) ayarları uygulanır', () => {
+    const { game, advanceTime } = makeDeterministicDraw();
+    let state = game.createInitialState(makePlayers(2), {
+      roundCount: 4,
+      drawDurationSeconds: 120,
+    });
+    expect(state.totalRounds).toBe(4);
+
+    advanceTime(DRAW_WORD_PICK_MS);
+    state = game.onTick!(state, DRAW_WORD_PICK_MS);
+    expect(state.phase).toBe('DRAWING');
+    expect(state.phaseEndsAt).toBe(state.clockMs + 120_000);
+  });
 });

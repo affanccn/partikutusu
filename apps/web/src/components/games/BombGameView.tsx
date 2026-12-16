@@ -141,7 +141,7 @@ export function BombGameView({
             >
               <span className="truncate text-xs font-bold text-white">{p.nickname}</span>
               <div className="flex shrink-0 items-center gap-0.5">
-                {Array.from({ length: 3 }).map((_, idx) => (
+                {Array.from({ length: publicState.maxLives }).map((_, idx) => (
                   <Heart
                     key={idx}
                     className={`h-3.5 w-3.5 ${

@@ -2,7 +2,6 @@
 
 import {
   WATER_FIGHT_GRID_SIZE,
-  WATER_FIGHT_MAX_WET,
   type WaterFightDirection,
   type WaterFightGamePrivateState,
   type WaterFightGamePublicState,
@@ -157,7 +156,7 @@ export function WaterFightGameView({
               <span className="font-bold text-white">{p.nickname}</span>
               <span className="inline-flex items-center gap-0.5 text-sky-300">
                 <Droplets className="h-3 w-3" />
-                {p.wetCount}/{WATER_FIGHT_MAX_WET}
+                {p.wetCount}/{publicState.maxWet}
               </span>
             </div>
           ))}
@@ -279,7 +278,7 @@ export function WaterFightGameView({
           </section>
         ) : (
           <section className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 text-center text-sm font-bold text-rose-200">
-            3 kez ıslandığın için elendin! Oyunu izliyorsun.
+            {publicState.maxWet} kez ıslandığın için elendin! Oyunu izliyorsun.
           </section>
         )
       ) : null}

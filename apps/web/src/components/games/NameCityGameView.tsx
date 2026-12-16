@@ -38,11 +38,13 @@ export function NameCityGameView({
     setEntries({ ...EMPTY_NAME_CITY_ENTRIES });
   }, [publicState.roundIndex]);
 
+  const myEntriesKey = privateState?.hasSubmitted ? JSON.stringify(privateState.myEntries) : '';
+
   useEffect(() => {
-    if (privateState?.hasSubmitted) {
-      setEntries(privateState.myEntries);
+    if (myEntriesKey) {
+      setEntries(JSON.parse(myEntriesKey) as NameCityEntries);
     }
-  }, [privateState?.hasSubmitted, privateState?.myEntries]);
+  }, [myEntriesKey]);
 
   if (publicState.phase === 'GAME_OVER') {
     return (

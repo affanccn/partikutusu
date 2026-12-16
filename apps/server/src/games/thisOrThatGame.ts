@@ -1,14 +1,13 @@
 import {
   ERROR_CODES,
-  THIS_OR_THAT_CHOOSE_DURATION_MS,
   THIS_OR_THAT_DILEMMAS,
   THIS_OR_THAT_GAME_ID,
   THIS_OR_THAT_MAX_PLAYERS,
   THIS_OR_THAT_MIN_PLAYERS,
   THIS_OR_THAT_MIN_PLAYERS_TO_CONTINUE,
   THIS_OR_THAT_REVEAL_DURATION_MS,
-  THIS_OR_THAT_TOTAL_ROUNDS,
   thisOrThatGameActionSchema,
+  thisOrThatSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -20,6 +19,7 @@ import {
   type ThisOrThatGamePublicState,
   type ThisOrThatPairCompatibility,
   type ThisOrThatRoundReveal,
+  type ThisOrThatSettings,
   type ThisOrThatSide,
 } from '@parti/shared';
 import {
@@ -35,6 +35,7 @@ export interface ThisOrThatGameDeps extends PartyPackDeps {
 }
 
 export interface ThisOrThatGameState {
+  settings: ThisOrThatSettings;
   phase: ThisOrThatGamePhase;
   roundIndex: number;
   dilemmas: ThisOrThatDilemma[];
@@ -103,7 +104,8 @@ export function createThisOrThatGame(
   ThisOrThatGameState,
   ThisOrThatGamePublicState,
   ThisOrThatGamePrivateState,
-  ThisOrThatGameAction
+  ThisOrThatGameAction,
+  ThisOrThatSettings
 > {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
@@ -166,7 +168,7 @@ export function createThisOrThatGame(
       phase: 'CHOOSING',
       roundIndex: nextRound,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + THIS_OR_THAT_CHOOSE_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.chooseDurationSeconds * 1_000,
       selectionsByPlayerId: {},
       reveal: null,
       statusMessage: null,
@@ -199,17 +201,23 @@ export function createThisOrThatGame(
     maxPlayers: THIS_OR_THAT_MAX_PLAYERS,
     minPlayersToContinue: THIS_OR_THAT_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: thisOrThatGameActionSchema,
+    settingsSchema: thisOrThatSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): ThisOrThatGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<ThisOrThatSettings>,
+    ): ThisOrThatGameState {
+      const settings = thisOrThatSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
-      const dilemmas = pickUniqueItems(pool, THIS_OR_THAT_TOTAL_ROUNDS, nextInt);
+      const dilemmas = pickUniqueItems(pool, settings.roundCount, nextInt);
 
       return {
+        settings,
         phase: 'CHOOSING',
         roundIndex: 0,
         dilemmas,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + THIS_OR_THAT_CHOOSE_DURATION_MS,
+        phaseEndsAt: currentNow + settings.chooseDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],

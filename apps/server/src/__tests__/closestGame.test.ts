@@ -29,8 +29,8 @@ const FIXED_QUESTIONS: ClosestQuestion[] = Array.from({ length: 6 }, (_, i) => (
 }));
 
 describe('Kıl Payı (closest) birim testleri', () => {
-  it('soru bankasında en az 30 soru bulunur', () => {
-    expect(CLOSEST_QUESTIONS.length).toBeGreaterThanOrEqual(30);
+  it('soru bankasında en az 40 soru bulunur', () => {
+    expect(CLOSEST_QUESTIONS.length).toBeGreaterThanOrEqual(40);
   });
 
   it('tahmin, sayı doğrusu sıralaması, kendi tahminine oy verme ve +3/+2 puanlama çalışır', () => {
@@ -162,5 +162,21 @@ describe('Kıl Payı (closest) birim testleri', () => {
       expect.objectContaining({ code: ERROR_CODES.NOT_ENOUGH_PLAYERS }),
     );
     service.destroy();
+  });
+
+  it('özel tur ve süre ayarları uygulanır', () => {
+    const clock = 3_000_000;
+    const game = createClosestGame({
+      nextInt: (min) => min,
+      now: () => clock,
+    });
+    const state = game.createInitialState(makePlayers(2), {
+      roundCount: 4,
+      guessDurationSeconds: 25,
+      voteDurationSeconds: 20,
+    });
+
+    expect(game.getPublicState(state).totalRounds).toBe(4);
+    expect(state.phaseEndsAt).toBe(clock + 25_000);
   });
 });

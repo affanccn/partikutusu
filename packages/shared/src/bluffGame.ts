@@ -37,6 +37,11 @@ export const bluffGameSettingsSchema = z.object({
       errorMap: () => ({ message: 'Yazma süresi 30, 45 veya 60 saniye olmalıdır.' }),
     })
     .default(45),
+  selectingDurationSeconds: z
+    .union([z.literal(20), z.literal(30), z.literal(45)], {
+      errorMap: () => ({ message: 'Seçim süresi 20, 30 veya 45 saniye olmalıdır.' }),
+    })
+    .default(30),
 });
 
 export type BluffGameSettings = z.infer<typeof bluffGameSettingsSchema>;
@@ -44,6 +49,7 @@ export type BluffGameSettings = z.infer<typeof bluffGameSettingsSchema>;
 export const DEFAULT_BLUFF_GAME_SETTINGS: BluffGameSettings = {
   questionCount: 7,
   writingDurationSeconds: 45,
+  selectingDurationSeconds: 30,
 };
 
 export const bluffGameActionSchema = z.discriminatedUnion('type', [

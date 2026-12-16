@@ -31,13 +31,13 @@ export type DrawTool = 'pen' | 'eraser';
 
 export const drawGameSettingsSchema = z.object({
   roundCount: z
-    .union([z.literal(1), z.literal(2), z.literal(3)], {
-      errorMap: () => ({ message: 'Tur sayısı 1, 2 veya 3 olmalıdır.' }),
+    .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)], {
+      errorMap: () => ({ message: 'Tur sayısı 1, 2, 3 veya 4 olmalıdır.' }),
     })
     .default(2),
   drawDurationSeconds: z
-    .union([z.literal(60), z.literal(80), z.literal(100)], {
-      errorMap: () => ({ message: 'Çizim süresi 60, 80 veya 100 saniye olmalıdır.' }),
+    .union([z.literal(45), z.literal(60), z.literal(80), z.literal(100), z.literal(120)], {
+      errorMap: () => ({ message: 'Çizim süresi 45, 60, 80, 100 veya 120 saniye olmalıdır.' }),
     })
     .default(80),
 });

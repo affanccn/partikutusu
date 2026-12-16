@@ -74,4 +74,16 @@ describe('secretCounterGame', () => {
     const afterFinish = game.handleAction(state, 'p1', { type: 'INCREMENT' });
     expect(afterFinish.ok).toBe(false);
   });
+
+  it('özel hedef sayaç ayarını uygular', () => {
+    const game = createSecretCounterGame(() => 12);
+    const state = game.createInitialState(
+      [
+        { id: 'p1', nickname: 'Ali' },
+        { id: 'p2', nickname: 'Veli' },
+      ],
+      { targetCounter: 20 },
+    );
+    expect(game.getPublicState(state).targetCounter).toBe(20);
+  });
 });

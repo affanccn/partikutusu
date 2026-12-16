@@ -8,6 +8,16 @@ export const DELAY_MAX_PLAYERS = PARTY_PACK_MAX_PLAYERS;
 export const DELAY_MIN_PLAYERS_TO_CONTINUE = 2;
 export const DELAY_DURATION_MS = 60_000;
 
+export const delaySettingsSchema = z.object({
+  durationSeconds: z.union([z.literal(45), z.literal(60), z.literal(90)]).default(60),
+});
+
+export type DelaySettings = z.infer<typeof delaySettingsSchema>;
+
+export const DEFAULT_DELAY_SETTINGS: DelaySettings = {
+  durationSeconds: 60,
+};
+
 export const delayAnswerTextSchema = z
   .string({ required_error: 'Cevap metni zorunludur.' })
   .refine(

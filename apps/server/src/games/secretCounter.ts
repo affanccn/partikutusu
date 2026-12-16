@@ -3,12 +3,14 @@ import {
   ERROR_CODES,
   SECRET_COUNTER_GAME_ID,
   secretCounterActionSchema,
+  secretCounterSettingsSchema,
   type GameModule,
   type GamePlayerInfo,
   type SecretCounterAction,
   type SecretCounterLastAction,
   type SecretCounterPrivateState,
   type SecretCounterPublicState,
+  type SecretCounterSettings,
 } from '@parti/shared';
 
 export interface SecretCounterPlayerData {
@@ -38,7 +40,8 @@ export function createSecretCounterGame(
   SecretCounterState,
   SecretCounterPublicState,
   SecretCounterPrivateState,
-  SecretCounterAction
+  SecretCounterAction,
+  SecretCounterSettings
 > {
   return {
     id: SECRET_COUNTER_GAME_ID,
@@ -48,8 +51,13 @@ export function createSecretCounterGame(
     minPlayers: 2,
     maxPlayers: 12,
     actionSchema: secretCounterActionSchema,
+    settingsSchema: secretCounterSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): SecretCounterState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<SecretCounterSettings>,
+    ): SecretCounterState {
+      const settings = secretCounterSettingsSchema.parse(rawSettings ?? {});
       const secretsByPlayerId: Record<string, SecretCounterPlayerData> = {};
       for (const player of players) {
         secretsByPlayerId[player.id] = {
@@ -61,7 +69,7 @@ export function createSecretCounterGame(
 
       return {
         sharedCounter: 0,
-        targetCounter: TARGET_COUNTER,
+        targetCounter: settings.targetCounter || TARGET_COUNTER,
         lastAction: null,
         secretsByPlayerId,
         finished: false,

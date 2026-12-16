@@ -7,11 +7,10 @@ import {
   ONE_CARD_MAX_PLAYERS,
   ONE_CARD_MIN_PLAYERS,
   ONE_CARD_MIN_PLAYERS_TO_CONTINUE,
-  ONE_CARD_TOTAL_HANDS,
-  ONE_CARD_TURN_DURATION_MS,
   canPlayOneCard,
   getOneCardPoints,
   oneCardGameActionSchema,
+  oneCardSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -23,6 +22,7 @@ import {
   type OneCardGamePrivateState,
   type OneCardGamePublicState,
   type OneCardHandResult,
+  type OneCardSettings,
 } from '@parti/shared';
 import { resolveNextInt, resolveNow, shuffleWith, type PartyPackDeps } from './partyPackHelpers';
 
@@ -31,6 +31,7 @@ export interface OneCardGameDeps extends PartyPackDeps {
 }
 
 export interface OneCardGameState {
+  settings: OneCardSettings;
   phase: OneCardGamePhase;
   handIndex: number;
   clockMs: number;
@@ -91,7 +92,8 @@ export function createOneCardGame(
   OneCardGameState,
   OneCardGamePublicState,
   OneCardGamePrivateState,
-  OneCardGameAction
+  OneCardGameAction,
+  OneCardSettings
 > {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
@@ -145,6 +147,7 @@ export function createOneCardGame(
   };
 
   const dealHand = (
+    settings: OneCardSettings,
     players: readonly GamePlayerInfo[],
     removedPlayerIds: readonly string[],
     handIndex: number,
@@ -178,10 +181,11 @@ export function createOneCardGame(
     const starter = activePlayers[handIndex % activePlayers.length]?.id ?? activePlayers[0]!.id;
 
     return {
+      settings,
       phase: 'PLAYING',
       handIndex,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + ONE_CARD_TURN_DURATION_MS,
+      phaseEndsAt: currentNow + settings.turnDurationSeconds * 1_000,
       players: [...players],
       hostPlayerId,
       removedPlayerIds: [...removedPlayerIds],
@@ -225,7 +229,7 @@ export function createOneCardGame(
 
     nextScores[winnerId] = (nextScores[winnerId] ?? 0) + pointsEarned;
     const winnerNickname = getNickname(state.players, winnerId);
-    const isFinalHand = state.handIndex + 1 >= ONE_CARD_TOTAL_HANDS;
+    const isFinalHand = state.handIndex + 1 >= state.settings.totalHands;
 
     return {
       ...state,
@@ -255,13 +259,18 @@ export function createOneCardGame(
     maxPlayers: ONE_CARD_MAX_PLAYERS,
     minPlayersToContinue: ONE_CARD_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: oneCardGameActionSchema,
+    settingsSchema: oneCardSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): OneCardGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<OneCardSettings>,
+    ): OneCardGameState {
+      const settings = oneCardSettingsSchema.parse(rawSettings ?? {});
       const scores: Record<string, number> = {};
       for (const p of players) {
         scores[p.id] = 0;
       }
-      return dealHand(players, [], 0, scores, [], players[0]?.id ?? '', now());
+      return dealHand(settings, players, [], 0, scores, [], players[0]?.id ?? '', now());
     },
 
     handleAction(
@@ -309,6 +318,7 @@ export function createOneCardGame(
         return {
           ok: true,
           state: dealHand(
+            state.settings,
             state.players,
             state.removedPlayerIds,
             state.handIndex + 1,
@@ -428,7 +438,7 @@ export function createOneCardGame(
             state: {
               ...state,
               clockMs: currentNow,
-              phaseEndsAt: currentNow + ONE_CARD_TURN_DURATION_MS,
+              phaseEndsAt: currentNow + state.settings.turnDurationSeconds * 1_000,
               currentTurnPlayerId: nextPlayer,
               hasDrawnThisTurn: false,
               drawnPlayableCardId: null,
@@ -469,7 +479,7 @@ export function createOneCardGame(
           state: {
             ...state,
             clockMs: currentNow,
-            phaseEndsAt: currentNow + ONE_CARD_TURN_DURATION_MS,
+            phaseEndsAt: currentNow + state.settings.turnDurationSeconds * 1_000,
             drawPile: nextDrawPile,
             discardPile: nextDiscardPile,
             handsByPlayerId: {
@@ -503,7 +513,7 @@ export function createOneCardGame(
           state: {
             ...state,
             clockMs: currentNow,
-            phaseEndsAt: currentNow + ONE_CARD_TURN_DURATION_MS,
+            phaseEndsAt: currentNow + state.settings.turnDurationSeconds * 1_000,
             currentTurnPlayerId: nextPlayer,
             hasDrawnThisTurn: false,
             drawnPlayableCardId: null,
@@ -617,7 +627,7 @@ export function createOneCardGame(
         state: {
           ...state,
           clockMs: currentNow,
-          phaseEndsAt: currentNow + ONE_CARD_TURN_DURATION_MS,
+          phaseEndsAt: currentNow + state.settings.turnDurationSeconds * 1_000,
           drawPile: nextDrawPile,
           discardPile: nextDiscardPile,
           topCard: card,
@@ -645,6 +655,7 @@ export function createOneCardGame(
 
       if (state.phase === 'HAND_RESULT') {
         return dealHand(
+          state.settings,
           state.players,
           state.removedPlayerIds,
           state.handIndex + 1,
@@ -669,7 +680,7 @@ export function createOneCardGame(
       return {
         ...state,
         clockMs: nextNow,
-        phaseEndsAt: nextNow + ONE_CARD_TURN_DURATION_MS,
+        phaseEndsAt: nextNow + state.settings.turnDurationSeconds * 1_000,
         drawPile: nextDrawPile,
         discardPile: nextDiscardPile,
         handsByPlayerId: {
@@ -730,7 +741,7 @@ export function createOneCardGame(
       return {
         phase: state.phase,
         handIndex: state.handIndex,
-        totalHands: ONE_CARD_TOTAL_HANDS,
+        totalHands: state.settings.totalHands,
         topCard: state.topCard,
         activeColor: state.activeColor,
         direction: state.direction,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { EmojiPuzzleCategory } from './emojiPuzzles';
+import { EMOJI_PUZZLE_CATEGORIES, type EmojiPuzzleCategory } from './emojiPuzzles';
 import { PARTY_PACK_MAX_PLAYERS } from './partyPackConstants';
 import { FORBIDDEN_TEXT_CHARS_RE } from './textUtils';
 
@@ -11,6 +11,20 @@ export const EMOJI_GUESS_TOTAL_ROUNDS = 8;
 export const EMOJI_GUESS_DURATION_MS = 40_000;
 export const EMOJI_GUESS_HINT_DELAY_MS = 15_000;
 export const EMOJI_GUESS_REVEAL_DURATION_MS = 8_000;
+
+export const emojiGuessSettingsSchema = z.object({
+  category: z.union([z.literal('all'), z.enum(EMOJI_PUZZLE_CATEGORIES)]).default('all'),
+  roundCount: z.union([z.literal(6), z.literal(8), z.literal(12)]).default(8),
+  guessDurationSeconds: z.union([z.literal(30), z.literal(40), z.literal(60)]).default(40),
+});
+
+export type EmojiGuessSettings = z.infer<typeof emojiGuessSettingsSchema>;
+
+export const DEFAULT_EMOJI_GUESS_SETTINGS: EmojiGuessSettings = {
+  category: 'all',
+  roundCount: 8,
+  guessDurationSeconds: 40,
+};
 
 export function buildEmojiPattern(answer: string, revealFirstLetters: boolean): string {
   const words = answer.trim().split(/\s+/);

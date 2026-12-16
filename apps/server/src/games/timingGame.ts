@@ -8,8 +8,8 @@ import {
   TIMING_MIN_PLAYERS_TO_CONTINUE,
   TIMING_REVEAL_DURATION_MS,
   TIMING_TOLERANCE_MS,
-  TIMING_TOTAL_ROUNDS,
   timingGameActionSchema,
+  timingSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -19,6 +19,7 @@ import {
   type TimingGamePrivateState,
   type TimingGamePublicState,
   type TimingRevealEntry,
+  type TimingSettings,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -28,6 +29,7 @@ import {
 } from './partyPackHelpers';
 
 export interface TimingGameState {
+  settings: TimingSettings;
   phase: TimingGamePhase;
   roundIndex: number;
   targetMs: number;
@@ -49,7 +51,13 @@ const HIDE_RATIOS = [0.55, 0.45, 0.35, 0.25, 0.18, 0.12] as const;
 
 export function createTimingGame(
   deps: PartyPackDeps = {},
-): GameModule<TimingGameState, TimingGamePublicState, TimingGamePrivateState, TimingGameAction> {
+): GameModule<
+  TimingGameState,
+  TimingGamePublicState,
+  TimingGamePrivateState,
+  TimingGameAction,
+  TimingSettings
+> {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
 
@@ -134,7 +142,7 @@ export function createTimingGame(
 
   const advanceRoundOrFinish = (state: TimingGameState, currentNow: number): TimingGameState => {
     const nextRound = state.roundIndex + 1;
-    if (nextRound >= TIMING_TOTAL_ROUNDS) {
+    if (nextRound >= state.settings.roundCount) {
       return {
         ...state,
         phase: 'GAME_OVER',
@@ -183,8 +191,13 @@ export function createTimingGame(
     maxPlayers: TIMING_MAX_PLAYERS,
     minPlayersToContinue: TIMING_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: timingGameActionSchema,
+    settingsSchema: timingSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): TimingGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<TimingSettings>,
+    ): TimingGameState {
+      const settings = timingSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
       const { targetMs, hideAfterMs } = pickTargetAndHide(0);
       const scores: Record<string, number> = {};
@@ -193,6 +206,7 @@ export function createTimingGame(
       }
 
       return {
+        settings,
         phase: 'COUNTDOWN',
         roundIndex: 0,
         targetMs,
@@ -346,7 +360,7 @@ export function createTimingGame(
       return {
         phase: state.phase,
         roundIndex: state.roundIndex,
-        totalRounds: TIMING_TOTAL_ROUNDS,
+        totalRounds: state.settings.roundCount,
         targetMs: state.targetMs,
         hideAfterMs: state.hideAfterMs,
         startedAt: state.startedAt,

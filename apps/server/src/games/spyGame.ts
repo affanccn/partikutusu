@@ -1,12 +1,10 @@
 import crypto from 'node:crypto';
 import {
-  DEFAULT_SPY_GAME_SETTINGS,
   ERROR_CODES,
   SPY_GAME_ID,
   SPY_GUESS_DURATION_MS,
   SPY_LOCATIONS,
   SPY_ROLE_REVEAL_MS,
-  SPY_VOTE_DURATION_MS,
   SPY_VOTE_LOCK_MS,
   spyGameActionSchema,
   spyGameSettingsSchema,
@@ -367,8 +365,11 @@ export function createSpyGame(
       return null;
     },
 
-    createInitialState(players: GamePlayerInfo[], settings?: SpyGameSettings): SpyGameState {
-      const resolvedSettings = settings ?? DEFAULT_SPY_GAME_SETTINGS;
+    createInitialState(
+      players: GamePlayerInfo[],
+      settings?: Partial<SpyGameSettings>,
+    ): SpyGameState {
+      const resolvedSettings = spyGameSettingsSchema.parse(settings ?? {});
       const initialScores: Record<string, number> = {};
       for (const player of players) {
         initialScores[player.id] = 0;
@@ -406,7 +407,7 @@ export function createSpyGame(
             ...state,
             phase: 'VOTING',
             clockMs: effectiveNow,
-            phaseEndsAt: effectiveNow + SPY_VOTE_DURATION_MS,
+            phaseEndsAt: effectiveNow + state.settings.voteDurationSeconds * 1_000,
             voteLockEndsAt: null,
             savedQuestionRemainingMs: 0,
             votesByVoterId: {},
@@ -585,7 +586,7 @@ export function createSpyGame(
               ...state,
               phase: 'VOTING',
               clockMs: currentNow,
-              phaseEndsAt: currentNow + SPY_VOTE_DURATION_MS,
+              phaseEndsAt: currentNow + state.settings.voteDurationSeconds * 1_000,
               voteLockEndsAt: null,
               savedQuestionRemainingMs: remainingQuestionMs,
               voteCallUsedByPlayerId: [...state.voteCallUsedByPlayerId, playerId],

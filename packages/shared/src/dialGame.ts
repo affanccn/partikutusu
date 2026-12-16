@@ -12,6 +12,20 @@ export const DIAL_REVEAL_DURATION_MS = 12_000;
 export const DIAL_MIN_VALUE = 0;
 export const DIAL_MAX_VALUE = 100;
 
+export const dialSettingsSchema = z.object({
+  roundsPerPlayer: z.union([z.literal(1), z.literal(2)]).default(1),
+  clueDurationSeconds: z.union([z.literal(30), z.literal(45), z.literal(60)]).default(45),
+  guessDurationSeconds: z.union([z.literal(30), z.literal(40), z.literal(60)]).default(40),
+});
+
+export type DialSettings = z.infer<typeof dialSettingsSchema>;
+
+export const DEFAULT_DIAL_SETTINGS: DialSettings = {
+  roundsPerPlayer: 1,
+  clueDurationSeconds: 45,
+  guessDurationSeconds: 40,
+};
+
 export const dialClueSchema = z
   .string({ required_error: 'İpucu kelimesi zorunludur.' })
   .refine(

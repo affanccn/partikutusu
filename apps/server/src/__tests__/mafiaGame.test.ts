@@ -57,6 +57,7 @@ describe('mafiaGame birim testleri', () => {
       const state = game.createInitialState(players, {
         discussionDurationSeconds: 120,
         nightDurationSeconds: 45,
+        votingDurationSeconds: 30,
         enableSpecialRoles: true,
         revealRoleOnDeath: true,
       });
@@ -75,6 +76,7 @@ describe('mafiaGame birim testleri', () => {
     const noSpecialState = game.createInitialState(makePlayers(6), {
       discussionDurationSeconds: 60,
       nightDurationSeconds: 30,
+      votingDurationSeconds: 30,
       enableSpecialRoles: false,
       revealRoleOnDeath: false,
     });
@@ -89,6 +91,7 @@ describe('mafiaGame birim testleri', () => {
     let state = game.createInitialState(players, {
       discussionDurationSeconds: 60,
       nightDurationSeconds: 30,
+      votingDurationSeconds: 30,
       enableSpecialRoles: true,
       revealRoleOnDeath: true,
     });
@@ -377,6 +380,7 @@ describe('mafiaGame birim testleri', () => {
     let state2 = game.createInitialState(players, {
       discussionDurationSeconds: 60,
       nightDurationSeconds: 30,
+      votingDurationSeconds: 30,
       enableSpecialRoles: false,
       revealRoleOnDeath: true,
     });
@@ -462,5 +466,29 @@ describe('mafiaGame birim testleri', () => {
     service.leaveRoom(nonMafiaSockets[2]!.socket);
     expect(service.getRoom(p1.roomCode)?.phase).toBe('lobby');
     expect(notices).toHaveLength(1);
+  });
+
+  it('özel oylama süresi (votingDurationSeconds) ayarı VOTING faz süresini belirler', () => {
+    const { game, advanceTime } = makeDeterministicMafia();
+    let state = game.createInitialState(makePlayers(5), {
+      discussionDurationSeconds: 60,
+      nightDurationSeconds: 30,
+      votingDurationSeconds: 45,
+      enableSpecialRoles: true,
+      revealRoleOnDeath: true,
+    });
+
+    advanceTime(MAFIA_ROLE_REVEAL_MS);
+    state = game.onTick!(state, MAFIA_ROLE_REVEAL_MS);
+    advanceTime(30_000);
+    state = game.onTick!(state, 30_000);
+    advanceTime(MAFIA_MORNING_MS);
+    state = game.onTick!(state, MAFIA_MORNING_MS);
+    expect(state.phase).toBe('DISCUSSION');
+
+    advanceTime(60_000);
+    state = game.onTick!(state, 60_000);
+    expect(state.phase).toBe('VOTING');
+    expect(state.phaseEndsAt).toBe(state.clockMs + 45_000);
   });
 });

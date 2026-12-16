@@ -10,6 +10,18 @@ export const SORT_DURATION_MS = 60_000;
 export const SORT_REVEAL_DURATION_MS = 12_000;
 export const SORT_ITEM_COUNT = 5;
 
+export const sortSettingsSchema = z.object({
+  roundCount: z.union([z.literal(3), z.literal(5), z.literal(8)]).default(5),
+  sortDurationSeconds: z.union([z.literal(45), z.literal(60), z.literal(90)]).default(60),
+});
+
+export type SortSettings = z.infer<typeof sortSettingsSchema>;
+
+export const DEFAULT_SORT_SETTINGS: SortSettings = {
+  roundCount: 5,
+  sortDurationSeconds: 60,
+};
+
 export const sortGameActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('LOCK_ORDER'),

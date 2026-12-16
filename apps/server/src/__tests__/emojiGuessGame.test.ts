@@ -6,6 +6,7 @@ import {
   EMOJI_GUESS_REVEAL_DURATION_MS,
   EMOJI_GUESS_TOTAL_ROUNDS,
   EMOJI_PUZZLES,
+  EMOJI_PUZZLE_CATEGORIES,
   ERROR_CODES,
   buildEmojiPattern,
   type EmojiPuzzle,
@@ -31,8 +32,12 @@ const FIXED_PUZZLES: EmojiPuzzle[] = Array.from({ length: 8 }, (_, i) => ({
 }));
 
 describe('Emojice (emoji-guess) birim testleri', () => {
-  it('bulmaca bankasında en az 40 bulmaca bulunur ve kalıp oluşturucu çalışır', () => {
-    expect(EMOJI_PUZZLES.length).toBeGreaterThanOrEqual(40);
+  it('bulmaca bankasında en az 80 bulmaca ve 8 kategori bulunur, kalıp oluşturucu çalışır', () => {
+    expect(EMOJI_PUZZLES.length).toBeGreaterThanOrEqual(80);
+    expect(EMOJI_PUZZLE_CATEGORIES).toHaveLength(8);
+    for (const cat of EMOJI_PUZZLE_CATEGORIES) {
+      expect(EMOJI_PUZZLES.filter((p) => p.category === cat).length).toBeGreaterThanOrEqual(10);
+    }
     expect(buildEmojiPattern('Aslan Kral', false)).toBe('_ _ _ _ _ / _ _ _ _');
     expect(buildEmojiPattern('Aslan Kral', true)).toBe('A _ _ _ _ / K _ _ _');
   });
@@ -98,5 +103,22 @@ describe('Emojice (emoji-guess) birim testleri', () => {
       expect.objectContaining({ code: ERROR_CODES.NOT_ENOUGH_PLAYERS }),
     );
     service.destroy();
+  });
+
+  it('kategori filtresi ve özel tur/süre ayarı çalışır', () => {
+    const clock = 4_000_000;
+    const game = createEmojiGuessGame({
+      nextInt: (min) => min,
+      now: () => clock,
+    });
+    const state = game.createInitialState(makePlayers(2), {
+      category: 'Yemek & Tatlı',
+      roundCount: 6,
+      guessDurationSeconds: 30,
+    });
+
+    expect(game.getPublicState(state).totalRounds).toBe(6);
+    expect(state.puzzles.every((p) => p.category === 'Yemek & Tatlı')).toBe(true);
+    expect(state.phaseEndsAt).toBe(clock + 30_000);
   });
 });

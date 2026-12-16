@@ -1,7 +1,5 @@
 import {
-  DIAL_CLUE_DURATION_MS,
   DIAL_GAME_ID,
-  DIAL_GUESS_DURATION_MS,
   DIAL_MAX_PLAYERS,
   DIAL_MAX_VALUE,
   DIAL_MIN_PLAYERS,
@@ -10,6 +8,7 @@ import {
   DIAL_PAIRS,
   DIAL_REVEAL_DURATION_MS,
   dialGameActionSchema,
+  dialSettingsSchema,
   ERROR_CODES,
   type DialGameAction,
   type DialGamePhase,
@@ -18,6 +17,7 @@ import {
   type DialPair,
   type DialRevealGuess,
   type DialRoundReveal,
+  type DialSettings,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -37,6 +37,7 @@ export interface DialGameDeps extends PartyPackDeps {
 }
 
 export interface DialGameState {
+  settings: DialSettings;
   phase: DialGamePhase;
   roundIndex: number;
   narratorOrder: string[];
@@ -65,7 +66,13 @@ export function computeDialPointsForDiff(diff: number): number {
 
 export function createDialGame(
   deps: DialGameDeps = {},
-): GameModule<DialGameState, DialGamePublicState, DialGamePrivateState, DialGameAction> {
+): GameModule<
+  DialGameState,
+  DialGamePublicState,
+  DialGamePrivateState,
+  DialGameAction,
+  DialSettings
+> {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
   const pairPool = deps.pairs && deps.pairs.length > 0 ? deps.pairs : DIAL_PAIRS;
@@ -163,7 +170,7 @@ export function createDialGame(
       targetValue: nextInt(DIAL_MIN_VALUE, DIAL_MAX_VALUE),
       clue: null,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + DIAL_CLUE_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.clueDurationSeconds * 1_000,
       guessesByPlayerId: {},
       reveal: null,
       statusMessage: null,
@@ -195,13 +202,22 @@ export function createDialGame(
     maxPlayers: DIAL_MAX_PLAYERS,
     minPlayersToContinue: DIAL_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: dialGameActionSchema,
+    settingsSchema: dialSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): DialGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<DialSettings>,
+    ): DialGameState {
+      const settings = dialSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
-      const narratorOrder = shuffleWith(
+      const baseIds = shuffleWith(
         players.map((p) => p.id),
         nextInt,
       );
+      const narratorOrder: string[] = [];
+      for (let i = 0; i < settings.roundsPerPlayer; i += 1) {
+        narratorOrder.push(...baseIds);
+      }
       const pairs = pickUniqueItems(pairPool, narratorOrder.length, nextInt);
       const scores: Record<string, number> = {};
       for (const p of players) {
@@ -209,6 +225,7 @@ export function createDialGame(
       }
 
       return {
+        settings,
         phase: 'CLUE',
         roundIndex: 0,
         narratorOrder,
@@ -216,7 +233,7 @@ export function createDialGame(
         targetValue: nextInt(DIAL_MIN_VALUE, DIAL_MAX_VALUE),
         clue: null,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + DIAL_CLUE_DURATION_MS,
+        phaseEndsAt: currentNow + settings.clueDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],
@@ -278,7 +295,7 @@ export function createDialGame(
             phase: 'GUESSING',
             clue: action.clue,
             clockMs: currentNow,
-            phaseEndsAt: currentNow + DIAL_GUESS_DURATION_MS,
+            phaseEndsAt: currentNow + state.settings.guessDurationSeconds * 1_000,
             statusMessage: null,
           },
         };

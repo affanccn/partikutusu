@@ -5,9 +5,8 @@ import {
   STORY_CHAIN_MIN_PLAYERS,
   STORY_CHAIN_MIN_PLAYERS_TO_CONTINUE,
   STORY_CHAIN_REVEAL_DURATION_MS,
-  STORY_CHAIN_VOTE_DURATION_MS,
-  STORY_CHAIN_WRITE_DURATION_MS,
   storyChainGameActionSchema,
+  storyChainSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -17,6 +16,7 @@ import {
   type StoryChainGamePrivateState,
   type StoryChainGamePublicState,
   type StoryChainSegment,
+  type StoryChainSettings,
   type StoryChainStoryPublic,
 } from '@parti/shared';
 import {
@@ -36,6 +36,7 @@ export interface StoryChainInternalStory {
 }
 
 export interface StoryChainGameState {
+  settings: StoryChainSettings;
   phase: StoryChainGamePhase;
   stepIndex: number;
   totalSteps: number;
@@ -72,7 +73,8 @@ export function createStoryChainGame(
   StoryChainGameState,
   StoryChainGamePublicState,
   StoryChainGamePrivateState,
-  StoryChainGameAction
+  StoryChainGameAction,
+  StoryChainSettings
 > {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
@@ -127,7 +129,7 @@ export function createStoryChainGame(
       stories: nextStories,
       submittedByPlayerId: {},
       clockMs: currentNow,
-      phaseEndsAt: currentNow + STORY_CHAIN_WRITE_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.writeDurationSeconds * 1_000,
       statusMessage: null,
     };
   };
@@ -166,7 +168,7 @@ export function createStoryChainGame(
       ...state,
       phase: 'VOTING',
       clockMs: currentNow,
-      phaseEndsAt: currentNow + STORY_CHAIN_VOTE_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.voteDurationSeconds * 1_000,
       votesByVoterId: {},
       statusMessage: 'En beğendiğin hikayeye kalp ver! (Kendi hikayen hariç)',
     };
@@ -217,8 +219,13 @@ export function createStoryChainGame(
     maxPlayers: STORY_CHAIN_MAX_PLAYERS,
     minPlayersToContinue: STORY_CHAIN_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: storyChainGameActionSchema,
+    settingsSchema: storyChainSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): StoryChainGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<StoryChainSettings>,
+    ): StoryChainGameState {
+      const settings = storyChainSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
       const playerOrder = shuffleWith(
         players.map((p) => p.id),
@@ -232,6 +239,7 @@ export function createStoryChainGame(
       }));
 
       return {
+        settings,
         phase: 'WRITING',
         stepIndex: 0,
         totalSteps: playerOrder.length,
@@ -241,7 +249,7 @@ export function createStoryChainGame(
         revealStoryIndex: 0,
         votesByVoterId: {},
         clockMs: currentNow,
-        phaseEndsAt: currentNow + STORY_CHAIN_WRITE_DURATION_MS,
+        phaseEndsAt: currentNow + settings.writeDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],

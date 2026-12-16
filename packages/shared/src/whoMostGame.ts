@@ -9,6 +9,18 @@ export const WHO_MOST_TOTAL_ROUNDS = 8;
 export const WHO_MOST_VOTE_DURATION_MS = 35_000;
 export const WHO_MOST_REVEAL_DURATION_MS = 10_000;
 
+export const whoMostSettingsSchema = z.object({
+  roundCount: z.union([z.literal(5), z.literal(8), z.literal(12)]).default(8),
+  voteDurationSeconds: z.union([z.literal(25), z.literal(35), z.literal(50)]).default(35),
+});
+
+export type WhoMostSettings = z.infer<typeof whoMostSettingsSchema>;
+
+export const DEFAULT_WHO_MOST_SETTINGS: WhoMostSettings = {
+  roundCount: 8,
+  voteDurationSeconds: 35,
+};
+
 export const whoMostGameActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('SUBMIT_VOTE'),

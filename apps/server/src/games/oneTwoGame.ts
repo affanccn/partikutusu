@@ -7,10 +7,9 @@ import {
   ONE_TWO_MAX_PLAYERS,
   ONE_TWO_MIN_PLAYERS,
   ONE_TWO_MIN_PLAYERS_TO_CONTINUE,
-  ONE_TWO_TOTAL_HANDS,
-  ONE_TWO_WAVE_DURATION_MS,
   ONE_TWO_WAVE_RESULT_MS,
   oneTwoGameActionSchema,
+  oneTwoSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -20,11 +19,13 @@ import {
   type OneTwoGamePrivateState,
   type OneTwoGamePublicState,
   type OneTwoPressRecord,
+  type OneTwoSettings,
   type OneTwoWaveSummary,
 } from '@parti/shared';
 import { getConnectedActivePlayers, resolveNow, type PartyPackDeps } from './partyPackHelpers';
 
 export interface OneTwoGameState {
+  settings: OneTwoSettings;
   phase: OneTwoGamePhase;
   handIndex: number;
   waveNumber: number;
@@ -44,7 +45,13 @@ export interface OneTwoGameState {
 
 export function createOneTwoGame(
   deps: PartyPackDeps = {},
-): GameModule<OneTwoGameState, OneTwoGamePublicState, OneTwoGamePrivateState, OneTwoGameAction> {
+): GameModule<
+  OneTwoGameState,
+  OneTwoGamePublicState,
+  OneTwoGamePrivateState,
+  OneTwoGameAction,
+  OneTwoSettings
+> {
   const now = resolveNow(deps);
 
   const getNickname = (players: readonly GamePlayerInfo[], id: string): string =>
@@ -156,7 +163,7 @@ export function createOneTwoGame(
 
   const advanceNextHandOrFinish = (state: OneTwoGameState, currentNow: number): OneTwoGameState => {
     const nextHand = state.handIndex + 1;
-    if (nextHand >= ONE_TWO_TOTAL_HANDS) {
+    if (nextHand >= state.settings.totalHands) {
       return {
         ...state,
         phase: 'GAME_OVER',
@@ -190,8 +197,13 @@ export function createOneTwoGame(
     maxPlayers: ONE_TWO_MAX_PLAYERS,
     minPlayersToContinue: ONE_TWO_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: oneTwoGameActionSchema,
+    settingsSchema: oneTwoSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): OneTwoGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<OneTwoSettings>,
+    ): OneTwoGameState {
+      const settings = oneTwoSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
       const scores: Record<string, number> = {};
       for (const p of players) {
@@ -199,6 +211,7 @@ export function createOneTwoGame(
       }
 
       return {
+        settings,
         phase: 'COUNTDOWN',
         handIndex: 0,
         waveNumber: 1,
@@ -339,7 +352,7 @@ export function createOneTwoGame(
           phase: 'ACTIVE',
           waveStartedAt: nextNow,
           clockMs: nextNow,
-          phaseEndsAt: nextNow + ONE_TWO_WAVE_DURATION_MS,
+          phaseEndsAt: nextNow + state.settings.waveDurationSeconds * 1_000,
           pressOffsetByPlayerId: {},
         };
       }
@@ -353,7 +366,7 @@ export function createOneTwoGame(
           waveNumber: state.waveNumber + 1,
           waveStartedAt: nextNow,
           clockMs: nextNow,
-          phaseEndsAt: nextNow + ONE_TWO_WAVE_DURATION_MS,
+          phaseEndsAt: nextNow + state.settings.waveDurationSeconds * 1_000,
           pressOffsetByPlayerId: {},
           statusMessage: null,
         };
@@ -410,7 +423,7 @@ export function createOneTwoGame(
       return {
         phase: state.phase,
         handIndex: state.handIndex,
-        totalHands: ONE_TWO_TOTAL_HANDS,
+        totalHands: state.settings.totalHands,
         waveNumber: state.waveNumber,
         phaseEndsAt: state.phaseEndsAt,
         serverNow: Math.max(state.clockMs, now()),

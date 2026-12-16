@@ -68,21 +68,24 @@ export function BluffGameView({
     setLieInput('');
   }, [publicState.currentQuestionIndex]);
 
+  const revealLieCount = publicState.reveal
+    ? publicState.reveal.options.filter((o) => !o.isCorrect).length
+    : -1;
+
   useEffect(() => {
-    if (publicState.phase !== 'REVEAL' || !publicState.reveal) {
+    if (publicState.phase !== 'REVEAL' || revealLieCount < 0) {
       setRevealStep(0);
       return;
     }
 
     setRevealStep(1);
-    const lieCount = publicState.reveal.options.filter((o) => !o.isCorrect).length;
-    if (lieCount === 0) {
+    if (revealLieCount === 0) {
       return;
     }
 
     const interval = setInterval(() => {
       setRevealStep((prev) => {
-        if (prev >= lieCount + 1) {
+        if (prev >= revealLieCount + 1) {
           clearInterval(interval);
           return prev;
         }
@@ -91,7 +94,7 @@ export function BluffGameView({
     }, 650);
 
     return () => clearInterval(interval);
-  }, [publicState.phase, publicState.reveal]);
+  }, [publicState.phase, publicState.currentQuestionIndex, revealLieCount]);
 
   const effectiveNow = localNowMs + serverOffsetRef.current;
   const remainingMs =

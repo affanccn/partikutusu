@@ -10,6 +10,18 @@ export const FAUCET_FILL_WINDOW_MS = 25_000;
 export const FAUCET_REVEAL_DURATION_MS = 10_000;
 export const FAUCET_OVERFLOW_TOLERANCE_PERCENT = 1.5;
 
+export const faucetSettingsSchema = z.object({
+  roundCount: z.union([z.literal(4), z.literal(6), z.literal(8)]).default(6),
+  fillWindowSeconds: z.union([z.literal(20), z.literal(25), z.literal(35)]).default(25),
+});
+
+export type FaucetSettings = z.infer<typeof faucetSettingsSchema>;
+
+export const DEFAULT_FAUCET_SETTINGS: FaucetSettings = {
+  roundCount: 6,
+  fillWindowSeconds: 25,
+};
+
 export const faucetGameActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('START_POUR'),

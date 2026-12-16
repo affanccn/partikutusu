@@ -13,16 +13,20 @@ export const SPOONERISM_REVEAL_DURATION_MS = 8_000;
 
 export const spoonerismSettingsSchema = z.object({
   difficulty: z
-    .enum(['easy', 'medium'], {
-      errorMap: () => ({ message: 'Zorluk kolay veya orta olmalıdır.' }),
+    .enum(['easy', 'medium', 'hard'], {
+      errorMap: () => ({ message: 'Zorluk kolay, orta veya zor olmalıdır.' }),
     })
-    .default('easy'),
+    .default('medium'),
+  roundCount: z.union([z.literal(6), z.literal(8), z.literal(12)]).default(8),
+  solveDurationSeconds: z.union([z.literal(25), z.literal(35), z.literal(50)]).default(35),
 });
 
 export type SpoonerismSettings = z.infer<typeof spoonerismSettingsSchema>;
 
 export const DEFAULT_SPOONERISM_SETTINGS: SpoonerismSettings = {
-  difficulty: 'easy',
+  difficulty: 'medium',
+  roundCount: 8,
+  solveDurationSeconds: 35,
 };
 
 export const spoonerismGuessSchema = z
@@ -74,6 +78,8 @@ export interface SpoonerismGamePublicState {
   totalRounds: number;
   difficulty: SpoonerismDifficulty;
   scrambled: string;
+  hintPattern: string | null;
+  hintRevealed: boolean;
   phaseEndsAt: number | null;
   serverNow: number;
   players: SpoonerismPublicPlayer[];

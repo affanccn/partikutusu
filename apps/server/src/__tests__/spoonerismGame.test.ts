@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_SPOONERISM_SETTINGS,
   ERROR_CODES,
   SPOONERISM_GAME_ID,
   SPOONERISM_ITEMS,
@@ -29,13 +30,16 @@ const FIXED_ITEMS: SpoonerismItem[] = Array.from({ length: 8 }, (_, i) => ({
 }));
 
 describe('Doğrusu Neydi (spoonerism) birim testleri', () => {
-  it('bankada en az 40 ifade (kolay+orta) bulunur', () => {
-    expect(SPOONERISM_ITEMS.length).toBeGreaterThanOrEqual(40);
+  it('bankada en az 70 ifade (kolay+orta+zor) bulunur', () => {
+    expect(SPOONERISM_ITEMS.length).toBeGreaterThanOrEqual(70);
     expect(SPOONERISM_ITEMS.filter((i) => i.difficulty === 'easy').length).toBeGreaterThanOrEqual(
       20,
     );
     expect(SPOONERISM_ITEMS.filter((i) => i.difficulty === 'medium').length).toBeGreaterThanOrEqual(
-      20,
+      25,
+    );
+    expect(SPOONERISM_ITEMS.filter((i) => i.difficulty === 'hard').length).toBeGreaterThanOrEqual(
+      25,
     );
   });
 
@@ -46,7 +50,10 @@ describe('Doğrusu Neydi (spoonerism) birim testleri', () => {
       now: () => clock,
       items: FIXED_ITEMS,
     });
-    let state = game.createInitialState(makePlayers(4), { difficulty: 'medium' });
+    let state = game.createInitialState(makePlayers(4), {
+      ...DEFAULT_SPOONERISM_SETTINGS,
+      difficulty: 'medium',
+    });
 
     // Gizlilik: SOLVING aşamasında answer sızmaz
     expect(JSON.stringify(game.getPublicState(state))).not.toContain('Çarşaf Takımı');
@@ -100,5 +107,30 @@ describe('Doğrusu Neydi (spoonerism) birim testleri', () => {
       expect.objectContaining({ code: ERROR_CODES.NOT_ENOUGH_PLAYERS }),
     );
     service.destroy();
+  });
+
+  it('zor seviye, özel tur/süre ayarı ve süre yarısında ipucu açılışı çalışır', () => {
+    let clock = 5_000_000;
+    const game = createSpoonerismGame({
+      nextInt: (min) => min,
+      now: () => clock,
+    });
+    let state = game.createInitialState(makePlayers(2), {
+      difficulty: 'hard',
+      roundCount: 6,
+      solveDurationSeconds: 50,
+    });
+
+    expect(game.getPublicState(state).totalRounds).toBe(6);
+    expect(state.items.every((item) => item.difficulty === 'hard')).toBe(true);
+    expect(game.getPublicState(state).hintRevealed).toBe(false);
+    expect(game.getPublicState(state).hintPattern).toBeNull();
+
+    // Süre yarısı (25 sn) geçince baş harf ipucu açılır
+    clock += 25_000;
+    state = game.onTick!(state, 25_000);
+    const pubWithHint = game.getPublicState(state);
+    expect(pubWithHint.hintRevealed).toBe(true);
+    expect(pubWithHint.hintPattern).toBeTruthy();
   });
 });

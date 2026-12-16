@@ -1,22 +1,22 @@
 import {
-  EMOJI_GUESS_DURATION_MS,
   EMOJI_GUESS_GAME_ID,
   EMOJI_GUESS_HINT_DELAY_MS,
   EMOJI_GUESS_MAX_PLAYERS,
   EMOJI_GUESS_MIN_PLAYERS,
   EMOJI_GUESS_MIN_PLAYERS_TO_CONTINUE,
   EMOJI_GUESS_REVEAL_DURATION_MS,
-  EMOJI_GUESS_TOTAL_ROUNDS,
   EMOJI_PUZZLES,
   ERROR_CODES,
   buildEmojiPattern,
   emojiGuessGameActionSchema,
+  emojiGuessSettingsSchema,
   normalizeCompactTurkishText,
   type EmojiGuessGameAction,
   type EmojiGuessGamePhase,
   type EmojiGuessGamePrivateState,
   type EmojiGuessGamePublicState,
   type EmojiGuessRoundReveal,
+  type EmojiGuessSettings,
   type EmojiGuessSolverInfo,
   type EmojiPuzzle,
   type GameActionContext,
@@ -38,6 +38,7 @@ export interface EmojiGuessGameDeps extends PartyPackDeps {
 }
 
 export interface EmojiGuessGameState {
+  settings: EmojiGuessSettings;
   phase: EmojiGuessGamePhase;
   roundIndex: number;
   puzzles: EmojiPuzzle[];
@@ -72,7 +73,8 @@ export function createEmojiGuessGame(
   EmojiGuessGameState,
   EmojiGuessGamePublicState,
   EmojiGuessGamePrivateState,
-  EmojiGuessGameAction
+  EmojiGuessGameAction,
+  EmojiGuessSettings
 > {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
@@ -127,7 +129,7 @@ export function createEmojiGuessGame(
       roundIndex: nextRound,
       roundStartedAt: currentNow,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + EMOJI_GUESS_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.guessDurationSeconds * 1_000,
       hintRevealed: false,
       solversOrder: [],
       roundPointsByPlayerId: {},
@@ -158,27 +160,38 @@ export function createEmojiGuessGame(
     id: EMOJI_GUESS_GAME_ID,
     name: 'Emojice',
     description:
-      'Emojilerle anlatılan film, dizi, şarkı veya atasözünü bil! 15. sn ilk harfler açılır. 5-4-3-2-1 puan.',
+      'Emojilerle anlatılan film, dizi, şarkı, yemek, şehir ve atasözlerini bil! 15. sn ilk harfler açılır. 5-4-3-2-1 puan.',
     minPlayers: EMOJI_GUESS_MIN_PLAYERS,
     maxPlayers: EMOJI_GUESS_MAX_PLAYERS,
     minPlayersToContinue: EMOJI_GUESS_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: emojiGuessGameActionSchema,
+    settingsSchema: emojiGuessSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): EmojiGuessGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<EmojiGuessSettings>,
+    ): EmojiGuessGameState {
+      const settings = emojiGuessSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
-      const puzzles = pickUniqueItems(pool, EMOJI_GUESS_TOTAL_ROUNDS, nextInt);
+      const categoryFiltered =
+        settings.category === 'all'
+          ? pool
+          : pool.filter((puzzle) => puzzle.category === settings.category);
+      const sourcePool = categoryFiltered.length > 0 ? categoryFiltered : pool;
+      const puzzles = pickUniqueItems(sourcePool, settings.roundCount, nextInt);
       const scores: Record<string, number> = {};
       for (const p of players) {
         scores[p.id] = 0;
       }
 
       return {
+        settings,
         phase: 'GUESSING',
         roundIndex: 0,
         puzzles,
         roundStartedAt: currentNow,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + EMOJI_GUESS_DURATION_MS,
+        phaseEndsAt: currentNow + settings.guessDurationSeconds * 1_000,
         hintRevealed: false,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',

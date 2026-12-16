@@ -1,14 +1,12 @@
 import {
   CLOSEST_GAME_ID,
-  CLOSEST_GUESS_DURATION_MS,
   CLOSEST_MAX_PLAYERS,
   CLOSEST_MIN_PLAYERS,
   CLOSEST_MIN_PLAYERS_TO_CONTINUE,
   CLOSEST_QUESTIONS,
   CLOSEST_REVEAL_DURATION_MS,
-  CLOSEST_TOTAL_ROUNDS,
-  CLOSEST_VOTE_DURATION_MS,
   closestGameActionSchema,
+  closestSettingsSchema,
   ERROR_CODES,
   type ClosestGameAction,
   type ClosestGamePhase,
@@ -17,6 +15,7 @@ import {
   type ClosestQuestion,
   type ClosestRevealSlot,
   type ClosestRoundReveal,
+  type ClosestSettings,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -42,6 +41,7 @@ export interface ClosestSlot {
 }
 
 export interface ClosestGameState {
+  settings: ClosestSettings;
   phase: ClosestGamePhase;
   roundIndex: number;
   questions: ClosestQuestion[];
@@ -65,7 +65,8 @@ export function createClosestGame(
   ClosestGameState,
   ClosestGamePublicState,
   ClosestGamePrivateState,
-  ClosestGameAction
+  ClosestGameAction,
+  ClosestSettings
 > {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
@@ -123,7 +124,7 @@ export function createClosestGame(
       ...state,
       phase: 'VOTING',
       clockMs: currentNow,
-      phaseEndsAt: currentNow + CLOSEST_VOTE_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.voteDurationSeconds * 1_000,
       slots,
       votesByVoterId: {},
       reveal: null,
@@ -204,7 +205,7 @@ export function createClosestGame(
       phase: 'GUESSING',
       roundIndex: nextRound,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + CLOSEST_GUESS_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.guessDurationSeconds * 1_000,
       guessesByPlayerId: {},
       slots: [],
       votesByVoterId: {},
@@ -256,21 +257,27 @@ export function createClosestGame(
     maxPlayers: CLOSEST_MAX_PLAYERS,
     minPlayersToContinue: CLOSEST_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: closestGameActionSchema,
+    settingsSchema: closestSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): ClosestGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<ClosestSettings>,
+    ): ClosestGameState {
+      const settings = closestSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
-      const questions = pickUniqueItems(pool, CLOSEST_TOTAL_ROUNDS, nextInt);
+      const questions = pickUniqueItems(pool, settings.roundCount, nextInt);
       const scores: Record<string, number> = {};
       for (const p of players) {
         scores[p.id] = 0;
       }
 
       return {
+        settings,
         phase: 'GUESSING',
         roundIndex: 0,
         questions,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + CLOSEST_GUESS_DURATION_MS,
+        phaseEndsAt: currentNow + settings.guessDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],

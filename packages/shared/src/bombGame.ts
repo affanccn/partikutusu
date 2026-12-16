@@ -11,6 +11,22 @@ export const BOMB_MIN_FUSE_MS = 10_000;
 export const BOMB_MAX_FUSE_MS = 20_000;
 export const BOMB_PASS_MIN_REMAINING_MS = 3_000;
 
+export const bombSettingsSchema = z.object({
+  initialLives: z.union([z.literal(2), z.literal(3), z.literal(5)]).default(3),
+  fuseSpeed: z
+    .enum(['fast', 'normal', 'slow'], {
+      errorMap: () => ({ message: 'Fitil hızı hızlı, normal veya yavaş olmalıdır.' }),
+    })
+    .default('normal'),
+});
+
+export type BombSettings = z.infer<typeof bombSettingsSchema>;
+
+export const DEFAULT_BOMB_SETTINGS: BombSettings = {
+  initialLives: 3,
+  fuseSpeed: 'normal',
+};
+
 export const bombWordInputSchema = z
   .string({ required_error: 'Kelime zorunludur.' })
   .refine(
@@ -63,6 +79,7 @@ export interface BombRecentWord {
 
 export interface BombGamePublicState {
   phase: BombGamePhase;
+  maxLives: number;
   currentHolderId: string | null;
   currentHolderNickname: string | null;
   currentSyllable: string;

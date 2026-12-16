@@ -2,17 +2,15 @@ import {
   EMPTY_NAME_CITY_ENTRIES,
   ERROR_CODES,
   NAME_CITY_CATEGORIES,
-  NAME_CITY_FILL_DURATION_MS,
   NAME_CITY_GAME_ID,
   NAME_CITY_LETTERS,
   NAME_CITY_MAX_PLAYERS,
   NAME_CITY_MIN_PLAYERS,
   NAME_CITY_MIN_PLAYERS_TO_CONTINUE,
   NAME_CITY_REVEAL_DURATION_MS,
-  NAME_CITY_REVIEW_DURATION_MS,
   NAME_CITY_STOP_COUNTDOWN_MS,
-  NAME_CITY_TOTAL_ROUNDS,
   nameCityGameActionSchema,
+  nameCitySettingsSchema,
   normalizeCompactTurkishText,
   type GameActionContext,
   type GameActionResult,
@@ -27,6 +25,7 @@ import {
   type NameCityGamePublicState,
   type NameCityRevealPlayerResult,
   type NameCityReviewEntry,
+  type NameCitySettings,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -37,6 +36,7 @@ import {
 } from './partyPackHelpers';
 
 export interface NameCityGameState {
+  settings: NameCitySettings;
   phase: NameCityGamePhase;
   roundIndex: number;
   letters: string[];
@@ -88,7 +88,8 @@ export function createNameCityGame(
   NameCityGameState,
   NameCityGamePublicState,
   NameCityGamePrivateState,
-  NameCityGameAction
+  NameCityGameAction,
+  NameCitySettings
 > {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
@@ -108,7 +109,7 @@ export function createNameCityGame(
       ...state,
       phase: 'REVIEW',
       clockMs: currentNow,
-      phaseEndsAt: currentNow + NAME_CITY_REVIEW_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.reviewDurationSeconds * 1_000,
       challenges,
       approvedReviewPlayerIds: [],
       statusMessage: 'Cevaplar açıldı! Şüpheli cevaplara itiraz edebilirsin.',
@@ -238,7 +239,7 @@ export function createNameCityGame(
       phase: 'FILLING',
       roundIndex: nextRound,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + NAME_CITY_FILL_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.fillDurationSeconds * 1_000,
       entriesByPlayerId: {},
       submittedPlayerIds: [],
       stopCallerNickname: null,
@@ -292,21 +293,27 @@ export function createNameCityGame(
     maxPlayers: NAME_CITY_MAX_PLAYERS,
     minPlayersToContinue: NAME_CITY_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: nameCityGameActionSchema,
+    settingsSchema: nameCitySettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): NameCityGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<NameCitySettings>,
+    ): NameCityGameState {
+      const settings = nameCitySettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
-      const letters = pickUniqueItems(NAME_CITY_LETTERS, NAME_CITY_TOTAL_ROUNDS, nextInt);
+      const letters = pickUniqueItems(NAME_CITY_LETTERS, settings.roundCount, nextInt);
       const scores: Record<string, number> = {};
       for (const p of players) {
         scores[p.id] = 0;
       }
 
       return {
+        settings,
         phase: 'FILLING',
         roundIndex: 0,
         letters,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + NAME_CITY_FILL_DURATION_MS,
+        phaseEndsAt: currentNow + settings.fillDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],

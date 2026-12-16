@@ -5,8 +5,6 @@ import {
   BLUFF_MAX_OPTIONS,
   BLUFF_QUESTIONS,
   BLUFF_REVEAL_DURATION_MS,
-  BLUFF_SELECT_DURATION_MS,
-  DEFAULT_BLUFF_GAME_SETTINGS,
   ERROR_CODES,
   bluffGameActionSchema,
   bluffGameSettingsSchema,
@@ -181,7 +179,7 @@ export function createBluffGame(
       ...state,
       phase: 'SELECTING',
       clockMs: currentNow,
-      phaseEndsAt: currentNow + BLUFF_SELECT_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.selectingDurationSeconds * 1_000,
       options: allOptions,
       selectionsByPlayerId: {},
       reveal: null,
@@ -292,8 +290,11 @@ export function createBluffGame(
     actionSchema: bluffGameActionSchema,
     settingsSchema: bluffGameSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[], settings?: BluffGameSettings): BluffGameState {
-      const resolvedSettings = settings ?? DEFAULT_BLUFF_GAME_SETTINGS;
+    createInitialState(
+      players: GamePlayerInfo[],
+      settings?: Partial<BluffGameSettings>,
+    ): BluffGameState {
+      const resolvedSettings = bluffGameSettingsSchema.parse(settings ?? {});
       const pickedQuestions = shuffle(questionBank, nextInt).slice(
         0,
         Math.min(resolvedSettings.questionCount, questionBank.length),

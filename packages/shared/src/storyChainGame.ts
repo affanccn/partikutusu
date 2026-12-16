@@ -12,6 +12,18 @@ export const STORY_CHAIN_VOTE_DURATION_MS = 30_000;
 export const STORY_CHAIN_MIN_TEXT = 2;
 export const STORY_CHAIN_MAX_TEXT = 220;
 
+export const storyChainSettingsSchema = z.object({
+  writeDurationSeconds: z.union([z.literal(45), z.literal(60), z.literal(90)]).default(60),
+  voteDurationSeconds: z.union([z.literal(20), z.literal(30), z.literal(45)]).default(30),
+});
+
+export type StoryChainSettings = z.infer<typeof storyChainSettingsSchema>;
+
+export const DEFAULT_STORY_CHAIN_SETTINGS: StoryChainSettings = {
+  writeDurationSeconds: 60,
+  voteDurationSeconds: 30,
+};
+
 export const storySegmentTextSchema = z
   .string({ required_error: 'Cümle metni zorunludur.' })
   .refine(

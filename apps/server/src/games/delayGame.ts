@@ -1,5 +1,4 @@
 import {
-  DELAY_DURATION_MS,
   DELAY_GAME_ID,
   DELAY_MAX_PLAYERS,
   DELAY_MIN_PLAYERS,
@@ -7,6 +6,7 @@ import {
   DELAY_QUESTIONS,
   ERROR_CODES,
   delayGameActionSchema,
+  delaySettingsSchema,
   normalizeCompactTurkishText,
   normalizeTurkishText,
   type DelayGameAction,
@@ -14,6 +14,7 @@ import {
   type DelayGamePrivateState,
   type DelayGamePublicState,
   type DelayQuestion,
+  type DelaySettings,
   type GameActionResult,
   type GameModule,
   type GamePlayerInfo,
@@ -32,6 +33,7 @@ export interface DelayPlayerProgress {
 }
 
 export interface DelayGameState {
+  settings: DelaySettings;
   phase: DelayGamePhase;
   questions: DelayQuestion[];
   clockMs: number;
@@ -57,7 +59,13 @@ export function isDelayAnswerMatch(guess: string, acceptedAnswers: readonly stri
 
 export function createDelayGame(
   deps: DelayGameDeps = {},
-): GameModule<DelayGameState, DelayGamePublicState, DelayGamePrivateState, DelayGameAction> {
+): GameModule<
+  DelayGameState,
+  DelayGamePublicState,
+  DelayGamePrivateState,
+  DelayGameAction,
+  DelaySettings
+> {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
   const pool = deps.questions && deps.questions.length > 0 ? deps.questions : DELAY_QUESTIONS;
@@ -69,13 +77,18 @@ export function createDelayGame(
     id: DELAY_GAME_ID,
     name: 'Rötar',
     description:
-      '60 saniyede ekrandaki sorunun değil BİR ÖNCEKİ sorunun cevabını yaz! İlk soru boş geçilir.',
+      'Süre boyunca ekrandaki sorunun değil BİR ÖNCEKİ sorunun cevabını yaz! İlk soru boş geçilir.',
     minPlayers: DELAY_MIN_PLAYERS,
     maxPlayers: DELAY_MAX_PLAYERS,
     minPlayersToContinue: DELAY_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: delayGameActionSchema,
+    settingsSchema: delaySettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): DelayGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<DelaySettings>,
+    ): DelayGameState {
+      const settings = delaySettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
       const questions = shuffleWith(pool, nextInt);
       const progressByPlayerId: Record<string, DelayPlayerProgress> = {};
@@ -89,10 +102,11 @@ export function createDelayGame(
       }
 
       return {
+        settings,
         phase: 'PLAYING',
         questions,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + DELAY_DURATION_MS,
+        phaseEndsAt: currentNow + settings.durationSeconds * 1_000,
         players: [...players],
         removedPlayerIds: [],
         disconnectedPlayerIds: [],

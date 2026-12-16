@@ -1,6 +1,5 @@
 import {
   BOMB_GAME_ID,
-  BOMB_INITIAL_LIVES,
   BOMB_MAX_FUSE_MS,
   BOMB_MAX_PLAYERS,
   BOMB_MIN_FUSE_MS,
@@ -10,6 +9,7 @@ import {
   BOMB_SYLLABLES,
   ERROR_CODES,
   bombGameActionSchema,
+  bombSettingsSchema,
   normalizeWordChainWord,
   type BombGameAction,
   type BombGamePhase,
@@ -17,6 +17,7 @@ import {
   type BombGamePublicState,
   type BombLastEvent,
   type BombRecentWord,
+  type BombSettings,
   type GameActionResult,
   type GameModule,
   type GamePlayerInfo,
@@ -28,6 +29,7 @@ export interface BombGameDeps extends PartyPackDeps {
 }
 
 export interface BombGameState {
+  settings: BombSettings;
   phase: BombGamePhase;
   players: GamePlayerInfo[];
   playerOrder: string[];
@@ -58,9 +60,25 @@ export function normalizeBombSyllable(syllable: string): string {
     .replace(/û/g, 'u');
 }
 
+function getFuseBounds(fuseSpeed: BombSettings['fuseSpeed']): [number, number] {
+  if (fuseSpeed === 'fast') {
+    return [7_000, 13_000];
+  }
+  if (fuseSpeed === 'slow') {
+    return [14_000, 26_000];
+  }
+  return [BOMB_MIN_FUSE_MS, BOMB_MAX_FUSE_MS];
+}
+
 export function createBombGame(
   deps: BombGameDeps = {},
-): GameModule<BombGameState, BombGamePublicState, BombGamePrivateState, BombGameAction> {
+): GameModule<
+  BombGameState,
+  BombGamePublicState,
+  BombGamePrivateState,
+  BombGameAction,
+  BombSettings
+> {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
   const syllablePool =
@@ -144,8 +162,13 @@ export function createBombGame(
     maxPlayers: BOMB_MAX_PLAYERS,
     minPlayersToContinue: BOMB_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: bombGameActionSchema,
+    settingsSchema: bombSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): BombGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<BombSettings>,
+    ): BombGameState {
+      const settings = bombSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
       const playerOrder = shuffleWith(
         players.map((p) => p.id),
@@ -154,14 +177,16 @@ export function createBombGame(
       const livesByPlayerId: Record<string, number> = {};
       const wordsAcceptedByPlayerId: Record<string, number> = {};
       for (const p of players) {
-        livesByPlayerId[p.id] = BOMB_INITIAL_LIVES;
+        livesByPlayerId[p.id] = settings.initialLives;
         wordsAcceptedByPlayerId[p.id] = 0;
       }
 
       const firstSyllable = pickNextSyllable(null);
-      const fuseMs = nextInt(BOMB_MIN_FUSE_MS, BOMB_MAX_FUSE_MS);
+      const [minFuse, maxFuse] = getFuseBounds(settings.fuseSpeed);
+      const fuseMs = nextInt(minFuse, maxFuse);
 
       return {
+        settings,
         phase: 'PLAYING',
         players: [...players],
         playerOrder,
@@ -353,7 +378,8 @@ export function createBombGame(
         holderId,
       );
       const nextSyllable = pickNextSyllable(state.currentSyllable);
-      const nextFuseMs = nextInt(BOMB_MIN_FUSE_MS, BOMB_MAX_FUSE_MS);
+      const [minFuse, maxFuse] = getFuseBounds(state.settings.fuseSpeed);
+      const nextFuseMs = nextInt(minFuse, maxFuse);
 
       return {
         ...explosionState,
@@ -419,7 +445,8 @@ export function createBombGame(
           nextLives,
           playerId,
         );
-        const nextFuseMs = nextInt(BOMB_MIN_FUSE_MS, BOMB_MAX_FUSE_MS);
+        const [minFuse, maxFuse] = getFuseBounds(state.settings.fuseSpeed);
+        const nextFuseMs = nextInt(minFuse, maxFuse);
         const nextSeq = state.eventSeq + 1;
         return {
           ...updated,
@@ -454,6 +481,7 @@ export function createBombGame(
     getPublicState(state: BombGameState): BombGamePublicState {
       return {
         phase: state.phase,
+        maxLives: state.settings.initialLives,
         currentHolderId: state.currentHolderId,
         currentHolderNickname: state.currentHolderId
           ? getNickname(state.players, state.currentHolderId)

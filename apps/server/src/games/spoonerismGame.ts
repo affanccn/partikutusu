@@ -1,5 +1,4 @@
 import {
-  DEFAULT_SPOONERISM_SETTINGS,
   ERROR_CODES,
   SPOONERISM_GAME_ID,
   SPOONERISM_ITEMS,
@@ -7,8 +6,7 @@ import {
   SPOONERISM_MIN_PLAYERS,
   SPOONERISM_MIN_PLAYERS_TO_CONTINUE,
   SPOONERISM_REVEAL_DURATION_MS,
-  SPOONERISM_SOLVE_DURATION_MS,
-  SPOONERISM_TOTAL_ROUNDS,
+  buildEmojiPattern,
   normalizeCompactTurkishText,
   spoonerismGameActionSchema,
   spoonerismSettingsSchema,
@@ -42,6 +40,8 @@ export interface SpoonerismGameState {
   phase: SpoonerismGamePhase;
   roundIndex: number;
   items: SpoonerismItem[];
+  roundStartedAt: number;
+  hintRevealed: boolean;
   clockMs: number;
   phaseEndsAt: number | null;
   players: GamePlayerInfo[];
@@ -124,8 +124,10 @@ export function createSpoonerismGame(
       ...state,
       phase: 'SOLVING',
       roundIndex: nextRound,
+      roundStartedAt: currentNow,
+      hintRevealed: false,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + SPOONERISM_SOLVE_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.solveDurationSeconds * 1_000,
       solversOrder: [],
       roundPointsByPlayerId: {},
       wrongAttemptsByPlayerId: {},
@@ -175,13 +177,13 @@ export function createSpoonerismGame(
 
     createInitialState(
       players: GamePlayerInfo[],
-      rawSettings?: SpoonerismSettings,
+      rawSettings?: Partial<SpoonerismSettings>,
     ): SpoonerismGameState {
-      const settings = rawSettings ?? DEFAULT_SPOONERISM_SETTINGS;
+      const settings = spoonerismSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
       const filtered = pool.filter((item) => item.difficulty === settings.difficulty);
-      const sourcePool = filtered.length >= SPOONERISM_TOTAL_ROUNDS ? filtered : pool;
-      const items = pickUniqueItems(sourcePool, SPOONERISM_TOTAL_ROUNDS, nextInt);
+      const sourcePool = filtered.length >= settings.roundCount ? filtered : pool;
+      const items = pickUniqueItems(sourcePool, settings.roundCount, nextInt);
 
       const scores: Record<string, number> = {};
       for (const p of players) {
@@ -193,8 +195,10 @@ export function createSpoonerismGame(
         phase: 'SOLVING',
         roundIndex: 0,
         items,
+        roundStartedAt: currentNow,
+        hintRevealed: false,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + SPOONERISM_SOLVE_DURATION_MS,
+        phaseEndsAt: currentNow + settings.solveDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],
@@ -311,12 +315,24 @@ export function createSpoonerismGame(
         return state;
       }
       const nextNow = Math.max(state.clockMs + dtMs, now());
-      if (nextNow < state.phaseEndsAt) {
+
+      if (state.phase === 'SOLVING') {
+        if (nextNow >= state.phaseEndsAt) {
+          return finalizeSolvingRound(state, nextNow);
+        }
+        const halfMs = (state.settings.solveDurationSeconds * 1_000) / 2;
+        if (!state.hintRevealed && nextNow >= state.roundStartedAt + halfMs) {
+          return {
+            ...state,
+            clockMs: nextNow,
+            hintRevealed: true,
+          };
+        }
         return state;
       }
 
-      if (state.phase === 'SOLVING') {
-        return finalizeSolvingRound(state, nextNow);
+      if (nextNow < state.phaseEndsAt) {
+        return state;
       }
       return advanceRoundOrFinish(state, nextNow);
     },
@@ -367,6 +383,8 @@ export function createSpoonerismGame(
         totalRounds: state.items.length,
         difficulty: state.settings.difficulty,
         scrambled: item.scrambled,
+        hintPattern: state.hintRevealed ? buildEmojiPattern(item.answer, true) : null,
+        hintRevealed: state.hintRevealed,
         phaseEndsAt: state.phaseEndsAt,
         serverNow: Math.max(state.clockMs, now()),
         players: state.players.map((p) => ({

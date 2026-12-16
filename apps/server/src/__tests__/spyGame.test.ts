@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  DEFAULT_SECRET_COUNTER_SETTINGS,
   DEFAULT_SPY_GAME_SETTINGS,
   ERROR_CODES,
   SECRET_COUNTER_GAME_ID,
@@ -66,6 +67,7 @@ describe('spyGame birim testleri', () => {
       roundCount: 3,
       questionDurationMinutes: 5,
       spyCount: 1,
+      voteDurationSeconds: 30,
     });
 
     const spies1 = players4.filter((p) => game.getPrivateState(state1, p.id)?.isSpy);
@@ -105,6 +107,7 @@ describe('spyGame birim testleri', () => {
       roundCount: 2,
       questionDurationMinutes: 3,
       spyCount: 2,
+      voteDurationSeconds: 30,
     });
     const spies2 = players9.filter((p) => game.getPrivateState(state2, p.id)?.isSpy);
     expect(spies2).toHaveLength(2);
@@ -117,6 +120,7 @@ describe('spyGame birim testleri', () => {
       roundCount: 2,
       questionDurationMinutes: 3,
       spyCount: 1,
+      voteDurationSeconds: 30,
     });
 
     expect(state.phase).toBe('ROLE_REVEAL');
@@ -198,6 +202,7 @@ describe('spyGame birim testleri', () => {
       roundCount: 2,
       questionDurationMinutes: 5,
       spyCount: 1,
+      voteDurationSeconds: 30,
     });
     advanceTime(SPY_ROLE_REVEAL_MS);
     state = game.onTick!(state, SPY_ROLE_REVEAL_MS);
@@ -308,6 +313,7 @@ describe('spyGame birim testleri', () => {
       roundCount: 1,
       questionDurationMinutes: 5,
       spyCount: 2,
+      voteDurationSeconds: 30,
     });
     advanceTime(SPY_ROLE_REVEAL_MS);
     state9 = game.onTick!(state9, SPY_ROLE_REVEAL_MS);
@@ -431,7 +437,9 @@ describe('spyGame birim testleri', () => {
 
     // Oyun değişince ayarlar varsayılana dönmeli
     service.selectGame('s1', SECRET_COUNTER_GAME_ID);
-    expect(service.getPublicRoomState(p1.roomCode)?.gameSettings).toBeNull();
+    expect(service.getPublicRoomState(p1.roomCode)?.gameSettings).toEqual(
+      DEFAULT_SECRET_COUNTER_SETTINGS,
+    );
     service.selectGame('s1', SPY_GAME_ID);
     expect(service.getPublicRoomState(p1.roomCode)?.gameSettings).toEqual(
       DEFAULT_SPY_GAME_SETTINGS,
@@ -445,5 +453,34 @@ describe('spyGame birim testleri', () => {
     expect(service.getPublicRoomState(p1.roomCode)?.phase).toBe('lobby');
     expect(notices).toHaveLength(1);
     expect(notices[0]?.message).toContain('3');
+  });
+
+  it('mekan bankası en az 48 mekan içerir ve özel oylama süresi uygulanır', () => {
+    expect(SPY_LOCATIONS.length).toBeGreaterThanOrEqual(48);
+    expect(new Set(SPY_LOCATIONS).size).toBe(SPY_LOCATIONS.length);
+
+    const { game, advanceTime } = makeDeterministicGame();
+    let state = game.createInitialState(makePlayers(4), {
+      roundCount: 2,
+      questionDurationMinutes: 3,
+      spyCount: 1,
+      voteDurationSeconds: 45,
+    });
+
+    advanceTime(SPY_ROLE_REVEAL_MS);
+    state = game.onTick!(state, SPY_ROLE_REVEAL_MS);
+    expect(state.phase).toBe('QUESTIONING');
+
+    advanceTime(SPY_VOTE_LOCK_MS);
+    state = game.onTick!(state, SPY_VOTE_LOCK_MS);
+    state = (
+      game.handleAction(state, 'p1', { type: 'START_VOTE' }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
+
+    expect(state.phase).toBe('VOTING');
+    expect(state.phaseEndsAt).toBe(state.clockMs + 45_000);
   });
 });

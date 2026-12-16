@@ -9,6 +9,18 @@ export const HERD_TOTAL_ROUNDS = 8;
 export const HERD_CHOOSE_DURATION_MS = 30_000;
 export const HERD_REVEAL_DURATION_MS = 10_000;
 
+export const herdSettingsSchema = z.object({
+  roundCount: z.union([z.literal(5), z.literal(8), z.literal(12)]).default(8),
+  chooseDurationSeconds: z.union([z.literal(20), z.literal(30), z.literal(45)]).default(30),
+});
+
+export type HerdSettings = z.infer<typeof herdSettingsSchema>;
+
+export const DEFAULT_HERD_SETTINGS: HerdSettings = {
+  roundCount: 8,
+  chooseDurationSeconds: 30,
+};
+
 export const herdGameActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('SELECT_OPTION'),

@@ -1,15 +1,13 @@
 import {
   ERROR_CODES,
   WHO_SAID_GAME_ID,
-  WHO_SAID_MATCHING_DURATION_MS,
   WHO_SAID_MAX_PLAYERS,
   WHO_SAID_MIN_PLAYERS,
   WHO_SAID_MIN_PLAYERS_TO_CONTINUE,
   WHO_SAID_QUESTIONS,
   WHO_SAID_REVEAL_DURATION_MS,
-  WHO_SAID_TOTAL_ROUNDS,
-  WHO_SAID_WRITING_DURATION_MS,
   whoSaidGameActionSchema,
+  whoSaidSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -22,6 +20,7 @@ import {
   type WhoSaidQuestion,
   type WhoSaidRevealAnswer,
   type WhoSaidRoundReveal,
+  type WhoSaidSettings,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -44,6 +43,7 @@ export interface WhoSaidStoredAnswer {
 }
 
 export interface WhoSaidGameState {
+  settings: WhoSaidSettings;
   phase: WhoSaidGamePhase;
   roundIndex: number;
   questions: WhoSaidQuestion[];
@@ -67,7 +67,8 @@ export function createWhoSaidGame(
   WhoSaidGameState,
   WhoSaidGamePublicState,
   WhoSaidGamePrivateState,
-  WhoSaidGameAction
+  WhoSaidGameAction,
+  WhoSaidSettings
 > {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
@@ -128,7 +129,7 @@ export function createWhoSaidGame(
       ...state,
       phase: 'MATCHING',
       clockMs: currentNow,
-      phaseEndsAt: currentNow + WHO_SAID_MATCHING_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.matchingDurationSeconds * 1_000,
       shuffledAnswers: shuffleWith(rawAnswers, nextInt),
       matchesByPlayerId: {},
       reveal: null,
@@ -201,7 +202,7 @@ export function createWhoSaidGame(
       phase: 'WRITING',
       roundIndex: nextRound,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + WHO_SAID_WRITING_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.writingDurationSeconds * 1_000,
       submittedByPlayerId: {},
       shuffledAnswers: [],
       matchesByPlayerId: {},
@@ -253,21 +254,27 @@ export function createWhoSaidGame(
     maxPlayers: WHO_SAID_MAX_PLAYERS,
     minPlayersToContinue: WHO_SAID_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: whoSaidGameActionSchema,
+    settingsSchema: whoSaidSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): WhoSaidGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<WhoSaidSettings>,
+    ): WhoSaidGameState {
+      const settings = whoSaidSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
-      const questions = pickUniqueItems(pool, WHO_SAID_TOTAL_ROUNDS, nextInt);
+      const questions = pickUniqueItems(pool, settings.roundCount, nextInt);
       const scores: Record<string, number> = {};
       for (const p of players) {
         scores[p.id] = 0;
       }
 
       return {
+        settings,
         phase: 'WRITING',
         roundIndex: 0,
         questions,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + WHO_SAID_WRITING_DURATION_MS,
+        phaseEndsAt: currentNow + settings.writingDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],

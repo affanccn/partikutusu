@@ -1,8 +1,6 @@
 import {
   ERROR_CODES,
-  ONE_CLUE_CLUE_DURATION_MS,
   ONE_CLUE_GAME_ID,
-  ONE_CLUE_GUESS_DURATION_MS,
   ONE_CLUE_MAX_PLAYERS,
   ONE_CLUE_MIN_PLAYERS,
   ONE_CLUE_MIN_PLAYERS_TO_CONTINUE,
@@ -10,6 +8,7 @@ import {
   ONE_CLUE_WORDS,
   normalizeCompactTurkishText,
   oneClueGameActionSchema,
+  oneClueSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -20,6 +19,7 @@ import {
   type OneClueGamePublicState,
   type OneClueRevealClueItem,
   type OneClueRoundReveal,
+  type OneClueSettings,
   type OneClueSurvivingClue,
 } from '@parti/shared';
 import {
@@ -44,6 +44,7 @@ export interface OneClueProcessedClue {
 }
 
 export interface OneClueGameState {
+  settings: OneClueSettings;
   phase: OneClueGamePhase;
   roundIndex: number;
   guesserOrder: string[];
@@ -69,7 +70,8 @@ export function createOneClueGame(
   OneClueGameState,
   OneClueGamePublicState,
   OneClueGamePrivateState,
-  OneClueGameAction
+  OneClueGameAction,
+  OneClueSettings
 > {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
@@ -119,7 +121,7 @@ export function createOneClueGame(
       ...state,
       phase: 'GUESSING',
       clockMs: currentNow,
-      phaseEndsAt: currentNow + ONE_CLUE_GUESS_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.guessDurationSeconds * 1_000,
       processedClues,
       survivingClues: surviving,
       eliminatedClueCount,
@@ -208,7 +210,7 @@ export function createOneClueGame(
       phase: 'WRITING_CLUES',
       roundIndex: nextRound,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + ONE_CLUE_CLUE_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.clueDurationSeconds * 1_000,
       cluesByPlayerId: {},
       processedClues: [],
       survivingClues: [],
@@ -245,13 +247,22 @@ export function createOneClueGame(
     maxPlayers: ONE_CLUE_MAX_PLAYERS,
     minPlayersToContinue: ONE_CLUE_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: oneClueGameActionSchema,
+    settingsSchema: oneClueSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): OneClueGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<OneClueSettings>,
+    ): OneClueGameState {
+      const settings = oneClueSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
-      const guesserOrder = shuffleWith(
+      const baseOrder = shuffleWith(
         players.map((p) => p.id),
         nextInt,
       );
+      const guesserOrder: string[] = [];
+      for (let i = 0; i < settings.roundsPerPlayer; i += 1) {
+        guesserOrder.push(...baseOrder);
+      }
       const words = pickUniqueItems(wordPool, guesserOrder.length, nextInt);
       const scores: Record<string, number> = {};
       for (const p of players) {
@@ -259,12 +270,13 @@ export function createOneClueGame(
       }
 
       return {
+        settings,
         phase: 'WRITING_CLUES',
         roundIndex: 0,
         guesserOrder,
         words,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + ONE_CLUE_CLUE_DURATION_MS,
+        phaseEndsAt: currentNow + settings.clueDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],

@@ -1,19 +1,19 @@
 import {
   ERROR_CODES,
-  FAUCET_FILL_WINDOW_MS,
   FAUCET_GAME_ID,
   FAUCET_MAX_PLAYERS,
   FAUCET_MIN_PLAYERS,
   FAUCET_MIN_PLAYERS_TO_CONTINUE,
   FAUCET_OVERFLOW_TOLERANCE_PERCENT,
   FAUCET_REVEAL_DURATION_MS,
-  FAUCET_TOTAL_ROUNDS,
   faucetGameActionSchema,
+  faucetSettingsSchema,
   type FaucetGameAction,
   type FaucetGamePhase,
   type FaucetGamePrivateState,
   type FaucetGamePublicState,
   type FaucetRevealEntry,
+  type FaucetSettings,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -27,6 +27,7 @@ import {
 } from './partyPackHelpers';
 
 export interface FaucetGameState {
+  settings: FaucetSettings;
   phase: FaucetGamePhase;
   roundIndex: number;
   fillDurationMs: number;
@@ -46,7 +47,13 @@ export interface FaucetGameState {
 
 export function createFaucetGame(
   deps: PartyPackDeps = {},
-): GameModule<FaucetGameState, FaucetGamePublicState, FaucetGamePrivateState, FaucetGameAction> {
+): GameModule<
+  FaucetGameState,
+  FaucetGamePublicState,
+  FaucetGamePrivateState,
+  FaucetGameAction,
+  FaucetSettings
+> {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
 
@@ -146,7 +153,7 @@ export function createFaucetGame(
 
   const advanceRoundOrFinish = (state: FaucetGameState, currentNow: number): FaucetGameState => {
     const nextRound = state.roundIndex + 1;
-    if (nextRound >= FAUCET_TOTAL_ROUNDS) {
+    if (nextRound >= state.settings.roundCount) {
       return {
         ...state,
         phase: 'GAME_OVER',
@@ -164,7 +171,7 @@ export function createFaucetGame(
       fillDurationMs,
       curtainPercent,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + FAUCET_FILL_WINDOW_MS,
+      phaseEndsAt: currentNow + state.settings.fillWindowSeconds * 1_000,
       pourStartedAtByPlayerId: {},
       resultByPlayerId: {},
       reveal: null,
@@ -195,8 +202,13 @@ export function createFaucetGame(
     maxPlayers: FAUCET_MAX_PLAYERS,
     minPlayersToContinue: FAUCET_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: faucetGameActionSchema,
+    settingsSchema: faucetSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): FaucetGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<FaucetSettings>,
+    ): FaucetGameState {
+      const settings = faucetSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
       const { fillDurationMs, curtainPercent } = pickRoundCup();
       const scores: Record<string, number> = {};
@@ -205,12 +217,13 @@ export function createFaucetGame(
       }
 
       return {
+        settings,
         phase: 'FILLING',
         roundIndex: 0,
         fillDurationMs,
         curtainPercent,
         clockMs: currentNow,
-        phaseEndsAt: currentNow + FAUCET_FILL_WINDOW_MS,
+        phaseEndsAt: currentNow + settings.fillWindowSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],
@@ -389,7 +402,7 @@ export function createFaucetGame(
       return {
         phase: state.phase,
         roundIndex: state.roundIndex,
-        totalRounds: FAUCET_TOTAL_ROUNDS,
+        totalRounds: state.settings.roundCount,
         fillDurationMs: state.fillDurationMs,
         curtainPercent: state.curtainPercent,
         phaseEndsAt: state.phaseEndsAt,

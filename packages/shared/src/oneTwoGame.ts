@@ -12,6 +12,18 @@ export const ONE_TWO_COLLISION_MS = 300;
 export const ONE_TWO_WAVE_RESULT_MS = 3_500;
 export const ONE_TWO_HAND_RESULT_MS = 8_000;
 
+export const oneTwoSettingsSchema = z.object({
+  totalHands: z.union([z.literal(3), z.literal(5), z.literal(7)]).default(5),
+  waveDurationSeconds: z.union([z.literal(8), z.literal(12), z.literal(16)]).default(12),
+});
+
+export type OneTwoSettings = z.infer<typeof oneTwoSettingsSchema>;
+
+export const DEFAULT_ONE_TWO_SETTINGS: OneTwoSettings = {
+  totalHands: 5,
+  waveDurationSeconds: 12,
+};
+
 export const oneTwoGameActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('PRESS'),

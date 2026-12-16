@@ -5,9 +5,8 @@ import {
   TWO_TRUTHS_MIN_PLAYERS,
   TWO_TRUTHS_MIN_PLAYERS_TO_CONTINUE,
   TWO_TRUTHS_REVEAL_DURATION_MS,
-  TWO_TRUTHS_VOTING_DURATION_MS,
-  TWO_TRUTHS_WRITING_DURATION_MS,
   twoTruthsGameActionSchema,
+  twoTruthsSettingsSchema,
   type GameActionContext,
   type GameActionResult,
   type GameModule,
@@ -17,6 +16,7 @@ import {
   type TwoTruthsGamePrivateState,
   type TwoTruthsGamePublicState,
   type TwoTruthsRevealStatement,
+  type TwoTruthsSettings,
   type TwoTruthsTurnReveal,
 } from '@parti/shared';
 import {
@@ -47,6 +47,7 @@ export interface TwoTruthsTurn {
 }
 
 export interface TwoTruthsGameState {
+  settings: TwoTruthsSettings;
   phase: TwoTruthsGamePhase;
   clockMs: number;
   phaseEndsAt: number | null;
@@ -69,7 +70,8 @@ export function createTwoTruthsGame(
   TwoTruthsGameState,
   TwoTruthsGamePublicState,
   TwoTruthsGamePrivateState,
-  TwoTruthsGameAction
+  TwoTruthsGameAction,
+  TwoTruthsSettings
 > {
   const nextInt = resolveNextInt(deps);
   const now = resolveNow(deps);
@@ -116,7 +118,7 @@ export function createTwoTruthsGame(
       ...state,
       phase: 'VOTING',
       clockMs: currentNow,
-      phaseEndsAt: currentNow + TWO_TRUTHS_VOTING_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.votingDurationSeconds * 1_000,
       turns,
       turnIndex: 0,
       votesByVoterId: {},
@@ -211,7 +213,7 @@ export function createTwoTruthsGame(
       phase: 'VOTING',
       turnIndex: nextTurnIndex,
       clockMs: currentNow,
-      phaseEndsAt: currentNow + TWO_TRUTHS_VOTING_DURATION_MS,
+      phaseEndsAt: currentNow + state.settings.votingDurationSeconds * 1_000,
       votesByVoterId: {},
       reveal: null,
       statusMessage: null,
@@ -267,8 +269,13 @@ export function createTwoTruthsGame(
     maxPlayers: TWO_TRUTHS_MAX_PLAYERS,
     minPlayersToContinue: TWO_TRUTHS_MIN_PLAYERS_TO_CONTINUE,
     actionSchema: twoTruthsGameActionSchema,
+    settingsSchema: twoTruthsSettingsSchema,
 
-    createInitialState(players: GamePlayerInfo[]): TwoTruthsGameState {
+    createInitialState(
+      players: GamePlayerInfo[],
+      rawSettings?: Partial<TwoTruthsSettings>,
+    ): TwoTruthsGameState {
+      const settings = twoTruthsSettingsSchema.parse(rawSettings ?? {});
       const currentNow = now();
       const scores: Record<string, number> = {};
       for (const p of players) {
@@ -276,9 +283,10 @@ export function createTwoTruthsGame(
       }
 
       return {
+        settings,
         phase: 'WRITING',
         clockMs: currentNow,
-        phaseEndsAt: currentNow + TWO_TRUTHS_WRITING_DURATION_MS,
+        phaseEndsAt: currentNow + settings.writingDurationSeconds * 1_000,
         players: [...players],
         hostPlayerId: players[0]?.id ?? '',
         removedPlayerIds: [],

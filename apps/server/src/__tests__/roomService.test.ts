@@ -431,4 +431,43 @@ describe('RoomService', () => {
       expect((error as AppError).code).toBe(ERROR_CODES.GAME_ALREADY_STARTED);
     }
   });
+
+  it('20 parti oyununun ayarları RoomService üzerinden güncellenip başlatılabilir', () => {
+    const registry = createDefaultGameRegistry();
+    const service = new RoomService(registry, loadConfig());
+    const p1 = service.createRoom('Ali', 's1');
+    service.joinRoom(p1.roomCode, 'Veli', 's2');
+    service.setReady('s2', true);
+
+    const cases: Array<{ gameId: string; settings: Record<string, unknown> }> = [
+      { gameId: 'secret-counter', settings: { targetCounter: 30 } },
+      { gameId: 'sort', settings: { roundCount: 3, sortDurationSeconds: 45 } },
+      {
+        gameId: 'emoji-guess',
+        settings: { category: 'Yemek & Tatlı', roundCount: 6, guessDurationSeconds: 30 },
+      },
+      {
+        gameId: 'spoonerism',
+        settings: { difficulty: 'hard', roundCount: 6, solveDurationSeconds: 25 },
+      },
+      { gameId: 'bomb', settings: { initialLives: 5, fuseSpeed: 'fast' } },
+      { gameId: 'water-fight', settings: { maxWet: 5, planDurationSeconds: 30 } },
+      { gameId: 'one-card', settings: { totalHands: 5, turnDurationSeconds: 20 } },
+    ];
+
+    for (const c of cases) {
+      service.selectGame('s1', c.gameId);
+      service.updateGameSettings('s1', c.settings);
+      const room = service.getPublicRoomState(p1.roomCode);
+      expect(room?.gameSettings).toMatchObject(c.settings);
+    }
+
+    // Son seçili oyun başlatılabilir ve lobiye dönülebilir
+    service.startGame('s1');
+    const started = service.getPublicRoomState(p1.roomCode);
+    expect(started?.phase).toBe('playing');
+    expect(started?.selectedGameId).toBe('one-card');
+
+    service.destroy();
+  });
 });

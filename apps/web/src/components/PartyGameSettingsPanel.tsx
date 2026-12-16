@@ -1,0 +1,689 @@
+'use client';
+
+import {
+  BOMB_GAME_ID,
+  CLOSEST_GAME_ID,
+  DELAY_GAME_ID,
+  DIAL_GAME_ID,
+  EMOJI_GUESS_GAME_ID,
+  EMOJI_PUZZLE_CATEGORIES,
+  FAUCET_GAME_ID,
+  HERD_GAME_ID,
+  NAME_CITY_GAME_ID,
+  ONE_CARD_GAME_ID,
+  ONE_CLUE_GAME_ID,
+  ONE_TWO_GAME_ID,
+  SECRET_COUNTER_GAME_ID,
+  SORT_GAME_ID,
+  SPOONERISM_GAME_ID,
+  STORY_CHAIN_GAME_ID,
+  THIS_OR_THAT_GAME_ID,
+  TIMING_GAME_ID,
+  TWO_TRUTHS_GAME_ID,
+  WATER_FIGHT_GAME_ID,
+  WHO_MOST_GAME_ID,
+  WHO_SAID_GAME_ID,
+  bombSettingsSchema,
+  closestSettingsSchema,
+  delaySettingsSchema,
+  dialSettingsSchema,
+  emojiGuessSettingsSchema,
+  faucetSettingsSchema,
+  herdSettingsSchema,
+  nameCitySettingsSchema,
+  oneCardSettingsSchema,
+  oneClueSettingsSchema,
+  oneTwoSettingsSchema,
+  secretCounterSettingsSchema,
+  sortSettingsSchema,
+  spoonerismSettingsSchema,
+  storyChainSettingsSchema,
+  thisOrThatSettingsSchema,
+  timingSettingsSchema,
+  twoTruthsSettingsSchema,
+  waterFightSettingsSchema,
+  whoMostSettingsSchema,
+  whoSaidSettingsSchema,
+} from '@parti/shared';
+import { Settings2 } from 'lucide-react';
+
+interface SafeParseSchema {
+  safeParse(input: unknown): { success: true; data: unknown } | { success: false };
+}
+
+interface SettingOption {
+  value: string | number;
+  label: string;
+}
+
+interface SettingFieldDef {
+  key: string;
+  label: string;
+  options: readonly SettingOption[];
+}
+
+interface GameSettingsDefinition {
+  schema: SafeParseSchema;
+  fields: readonly SettingFieldDef[];
+}
+
+const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
+  [HERD_GAME_ID]: {
+    schema: herdSettingsSchema,
+    fields: [
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 5, label: '5 Tur' },
+          { value: 8, label: '8 Tur' },
+          { value: 12, label: '12 Tur' },
+        ],
+      },
+      {
+        key: 'chooseDurationSeconds',
+        label: 'Seçim Süresi',
+        options: [
+          { value: 20, label: '20 sn' },
+          { value: 30, label: '30 sn' },
+          { value: 45, label: '45 sn' },
+        ],
+      },
+    ],
+  },
+  [DIAL_GAME_ID]: {
+    schema: dialSettingsSchema,
+    fields: [
+      {
+        key: 'roundsPerPlayer',
+        label: 'Kişi Başı Anlatım',
+        options: [
+          { value: 1, label: '1 Kez' },
+          { value: 2, label: '2 Kez' },
+        ],
+      },
+      {
+        key: 'clueDurationSeconds',
+        label: 'İpucu Süresi',
+        options: [
+          { value: 30, label: '30 sn' },
+          { value: 45, label: '45 sn' },
+          { value: 60, label: '60 sn' },
+        ],
+      },
+      {
+        key: 'guessDurationSeconds',
+        label: 'Tahmin Süresi',
+        options: [
+          { value: 30, label: '30 sn' },
+          { value: 40, label: '40 sn' },
+          { value: 60, label: '60 sn' },
+        ],
+      },
+    ],
+  },
+  [TWO_TRUTHS_GAME_ID]: {
+    schema: twoTruthsSettingsSchema,
+    fields: [
+      {
+        key: 'writingDurationSeconds',
+        label: 'Yazma Süresi',
+        options: [
+          { value: 60, label: '60 sn' },
+          { value: 90, label: '90 sn' },
+          { value: 120, label: '120 sn' },
+        ],
+      },
+      {
+        key: 'votingDurationSeconds',
+        label: 'Oylama Süresi',
+        options: [
+          { value: 25, label: '25 sn' },
+          { value: 35, label: '35 sn' },
+          { value: 50, label: '50 sn' },
+        ],
+      },
+    ],
+  },
+  [WHO_SAID_GAME_ID]: {
+    schema: whoSaidSettingsSchema,
+    fields: [
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 4, label: '4 Tur' },
+          { value: 6, label: '6 Tur' },
+          { value: 8, label: '8 Tur' },
+        ],
+      },
+      {
+        key: 'writingDurationSeconds',
+        label: 'Yazma Süresi',
+        options: [
+          { value: 30, label: '30 sn' },
+          { value: 45, label: '45 sn' },
+          { value: 60, label: '60 sn' },
+        ],
+      },
+      {
+        key: 'matchingDurationSeconds',
+        label: 'Eşleştirme Süresi',
+        options: [
+          { value: 40, label: '40 sn' },
+          { value: 50, label: '50 sn' },
+          { value: 75, label: '75 sn' },
+        ],
+      },
+    ],
+  },
+  [CLOSEST_GAME_ID]: {
+    schema: closestSettingsSchema,
+    fields: [
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 4, label: '4 Tur' },
+          { value: 6, label: '6 Tur' },
+          { value: 8, label: '8 Tur' },
+          { value: 10, label: '10 Tur' },
+        ],
+      },
+      {
+        key: 'guessDurationSeconds',
+        label: 'Tahmin Süresi',
+        options: [
+          { value: 25, label: '25 sn' },
+          { value: 35, label: '35 sn' },
+          { value: 50, label: '50 sn' },
+        ],
+      },
+      {
+        key: 'voteDurationSeconds',
+        label: 'Oylama Süresi',
+        options: [
+          { value: 20, label: '20 sn' },
+          { value: 25, label: '25 sn' },
+          { value: 35, label: '35 sn' },
+        ],
+      },
+    ],
+  },
+  [SORT_GAME_ID]: {
+    schema: sortSettingsSchema,
+    fields: [
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 3, label: '3 Tur' },
+          { value: 5, label: '5 Tur' },
+          { value: 8, label: '8 Tur' },
+        ],
+      },
+      {
+        key: 'sortDurationSeconds',
+        label: 'Sıralama Süresi',
+        options: [
+          { value: 45, label: '45 sn' },
+          { value: 60, label: '60 sn' },
+          { value: 90, label: '90 sn' },
+        ],
+      },
+    ],
+  },
+  [DELAY_GAME_ID]: {
+    schema: delaySettingsSchema,
+    fields: [
+      {
+        key: 'durationSeconds',
+        label: 'Süre',
+        options: [
+          { value: 45, label: '45 sn' },
+          { value: 60, label: '60 sn' },
+          { value: 90, label: '90 sn' },
+        ],
+      },
+    ],
+  },
+  [SPOONERISM_GAME_ID]: {
+    schema: spoonerismSettingsSchema,
+    fields: [
+      {
+        key: 'difficulty',
+        label: 'Zorluk Seviyesi',
+        options: [
+          { value: 'easy', label: 'Kolay (1 Harf)' },
+          { value: 'medium', label: 'Orta (Hece Takası)' },
+          { value: 'hard', label: 'Zor (3 Kelime)' },
+        ],
+      },
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 6, label: '6 Tur' },
+          { value: 8, label: '8 Tur' },
+          { value: 12, label: '12 Tur' },
+        ],
+      },
+      {
+        key: 'solveDurationSeconds',
+        label: 'Çözme Süresi',
+        options: [
+          { value: 25, label: '25 sn' },
+          { value: 35, label: '35 sn' },
+          { value: 50, label: '50 sn' },
+        ],
+      },
+    ],
+  },
+  [NAME_CITY_GAME_ID]: {
+    schema: nameCitySettingsSchema,
+    fields: [
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 3, label: '3 Tur' },
+          { value: 5, label: '5 Tur' },
+          { value: 7, label: '7 Tur' },
+        ],
+      },
+      {
+        key: 'fillDurationSeconds',
+        label: 'Yazma Süresi',
+        options: [
+          { value: 60, label: '60 sn' },
+          { value: 75, label: '75 sn' },
+          { value: 90, label: '90 sn' },
+          { value: 120, label: '120 sn' },
+        ],
+      },
+      {
+        key: 'reviewDurationSeconds',
+        label: 'İnceleme Süresi',
+        options: [
+          { value: 20, label: '20 sn' },
+          { value: 30, label: '30 sn' },
+          { value: 45, label: '45 sn' },
+        ],
+      },
+    ],
+  },
+  [EMOJI_GUESS_GAME_ID]: {
+    schema: emojiGuessSettingsSchema,
+    fields: [
+      {
+        key: 'category',
+        label: 'Bulmaca Kategorisi',
+        options: [
+          { value: 'all', label: 'Karışık (Hepsi)' },
+          ...EMOJI_PUZZLE_CATEGORIES.map((cat) => ({ value: cat, label: cat })),
+        ],
+      },
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 6, label: '6 Tur' },
+          { value: 8, label: '8 Tur' },
+          { value: 12, label: '12 Tur' },
+        ],
+      },
+      {
+        key: 'guessDurationSeconds',
+        label: 'Tahmin Süresi',
+        options: [
+          { value: 30, label: '30 sn' },
+          { value: 40, label: '40 sn' },
+          { value: 60, label: '60 sn' },
+        ],
+      },
+    ],
+  },
+  [ONE_CLUE_GAME_ID]: {
+    schema: oneClueSettingsSchema,
+    fields: [
+      {
+        key: 'roundsPerPlayer',
+        label: 'Kişi Başı Tahmincilik',
+        options: [
+          { value: 1, label: '1 Kez' },
+          { value: 2, label: '2 Kez' },
+        ],
+      },
+      {
+        key: 'clueDurationSeconds',
+        label: 'İpucu Süresi',
+        options: [
+          { value: 30, label: '30 sn' },
+          { value: 40, label: '40 sn' },
+          { value: 60, label: '60 sn' },
+        ],
+      },
+      {
+        key: 'guessDurationSeconds',
+        label: 'Tahmin Süresi',
+        options: [
+          { value: 25, label: '25 sn' },
+          { value: 35, label: '35 sn' },
+          { value: 50, label: '50 sn' },
+        ],
+      },
+    ],
+  },
+  [BOMB_GAME_ID]: {
+    schema: bombSettingsSchema,
+    fields: [
+      {
+        key: 'initialLives',
+        label: 'Can Sayısı',
+        options: [
+          { value: 2, label: '2 Can' },
+          { value: 3, label: '3 Can' },
+          { value: 5, label: '5 Can' },
+        ],
+      },
+      {
+        key: 'fuseSpeed',
+        label: 'Fitil Hızı',
+        options: [
+          { value: 'fast', label: 'Hızlı (7-13 sn)' },
+          { value: 'normal', label: 'Normal (10-20 sn)' },
+          { value: 'slow', label: 'Yavaş (14-26 sn)' },
+        ],
+      },
+    ],
+  },
+  [STORY_CHAIN_GAME_ID]: {
+    schema: storyChainSettingsSchema,
+    fields: [
+      {
+        key: 'writeDurationSeconds',
+        label: 'Yazma Süresi',
+        options: [
+          { value: 45, label: '45 sn' },
+          { value: 60, label: '60 sn' },
+          { value: 90, label: '90 sn' },
+        ],
+      },
+      {
+        key: 'voteDurationSeconds',
+        label: 'Oylama Süresi',
+        options: [
+          { value: 20, label: '20 sn' },
+          { value: 30, label: '30 sn' },
+          { value: 45, label: '45 sn' },
+        ],
+      },
+    ],
+  },
+  [WHO_MOST_GAME_ID]: {
+    schema: whoMostSettingsSchema,
+    fields: [
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 5, label: '5 Tur' },
+          { value: 8, label: '8 Tur' },
+          { value: 12, label: '12 Tur' },
+        ],
+      },
+      {
+        key: 'voteDurationSeconds',
+        label: 'Oylama Süresi',
+        options: [
+          { value: 25, label: '25 sn' },
+          { value: 35, label: '35 sn' },
+          { value: 50, label: '50 sn' },
+        ],
+      },
+    ],
+  },
+  [THIS_OR_THAT_GAME_ID]: {
+    schema: thisOrThatSettingsSchema,
+    fields: [
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 6, label: '6 Tur' },
+          { value: 10, label: '10 Tur' },
+          { value: 15, label: '15 Tur' },
+        ],
+      },
+      {
+        key: 'chooseDurationSeconds',
+        label: 'Seçim Süresi',
+        options: [
+          { value: 15, label: '15 sn' },
+          { value: 25, label: '25 sn' },
+          { value: 40, label: '40 sn' },
+        ],
+      },
+    ],
+  },
+  [TIMING_GAME_ID]: {
+    schema: timingSettingsSchema,
+    fields: [
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 4, label: '4 Tur' },
+          { value: 6, label: '6 Tur' },
+          { value: 8, label: '8 Tur' },
+        ],
+      },
+    ],
+  },
+  [FAUCET_GAME_ID]: {
+    schema: faucetSettingsSchema,
+    fields: [
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 4, label: '4 Tur' },
+          { value: 6, label: '6 Tur' },
+          { value: 8, label: '8 Tur' },
+        ],
+      },
+      {
+        key: 'fillWindowSeconds',
+        label: 'Doldurma Süresi',
+        options: [
+          { value: 20, label: '20 sn' },
+          { value: 25, label: '25 sn' },
+          { value: 35, label: '35 sn' },
+        ],
+      },
+    ],
+  },
+  [ONE_TWO_GAME_ID]: {
+    schema: oneTwoSettingsSchema,
+    fields: [
+      {
+        key: 'totalHands',
+        label: 'El Sayısı',
+        options: [
+          { value: 3, label: '3 El' },
+          { value: 5, label: '5 El' },
+          { value: 7, label: '7 El' },
+        ],
+      },
+      {
+        key: 'waveDurationSeconds',
+        label: 'Dalga Süresi',
+        options: [
+          { value: 8, label: '8 sn' },
+          { value: 12, label: '12 sn' },
+          { value: 16, label: '16 sn' },
+        ],
+      },
+    ],
+  },
+  [WATER_FIGHT_GAME_ID]: {
+    schema: waterFightSettingsSchema,
+    fields: [
+      {
+        key: 'maxWet',
+        label: 'Eleme Sınırı (Islanma)',
+        options: [
+          { value: 2, label: '2 Islanma' },
+          { value: 3, label: '3 Islanma' },
+          { value: 5, label: '5 Islanma' },
+        ],
+      },
+      {
+        key: 'planDurationSeconds',
+        label: 'Hamle Süresi',
+        options: [
+          { value: 15, label: '15 sn' },
+          { value: 20, label: '20 sn' },
+          { value: 30, label: '30 sn' },
+        ],
+      },
+    ],
+  },
+  [ONE_CARD_GAME_ID]: {
+    schema: oneCardSettingsSchema,
+    fields: [
+      {
+        key: 'totalHands',
+        label: 'El Sayısı',
+        options: [
+          { value: 1, label: '1 El' },
+          { value: 3, label: '3 El' },
+          { value: 5, label: '5 El' },
+        ],
+      },
+      {
+        key: 'turnDurationSeconds',
+        label: 'Tur Süresi',
+        options: [
+          { value: 20, label: '20 sn' },
+          { value: 30, label: '30 sn' },
+          { value: 45, label: '45 sn' },
+        ],
+      },
+    ],
+  },
+  [SECRET_COUNTER_GAME_ID]: {
+    schema: secretCounterSettingsSchema,
+    fields: [
+      {
+        key: 'targetCounter',
+        label: 'Hedef Sayaç',
+        options: [
+          { value: 10, label: '10' },
+          { value: 20, label: '20' },
+          { value: 30, label: '30' },
+          { value: 50, label: '50' },
+        ],
+      },
+    ],
+  },
+};
+
+interface PartyGameSettingsPanelProps {
+  gameId: string;
+  rawSettings: unknown;
+  isHost: boolean;
+  isActionPending: boolean;
+  onUpdateGameSettings: (settings: unknown) => Promise<void>;
+}
+
+export function PartyGameSettingsPanel({
+  gameId,
+  rawSettings,
+  isHost,
+  isActionPending,
+  onUpdateGameSettings,
+}: PartyGameSettingsPanelProps) {
+  const def = PARTY_GAME_SETTINGS_MAP[gameId];
+  if (!def) {
+    return null;
+  }
+
+  const parsed = def.schema.safeParse(rawSettings ?? {});
+  const fallback = def.schema.safeParse({});
+  const currentValues = (
+    parsed.success ? parsed.data : fallback.success ? fallback.data : {}
+  ) as Record<string, string | number>;
+
+  return (
+    <section className="party-card flex flex-col gap-4 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Settings2 className="h-4 w-4 text-amber-300" />
+          <h2 className="font-display text-base font-bold text-white">Oyun Ayarları</h2>
+        </div>
+        {!isHost ? (
+          <span className="rounded-md bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-200/80">
+            Salt okunur
+          </span>
+        ) : null}
+      </div>
+
+      {isHost ? (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {def.fields.map((field) => {
+            const currentVal = currentValues[field.key];
+            return (
+              <div key={field.key} className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold text-indigo-200/80">{field.label}</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {field.options.map((opt) => {
+                    const isSelected = currentVal === opt.value;
+                    return (
+                      <button
+                        key={String(opt.value)}
+                        type="button"
+                        disabled={isActionPending}
+                        onClick={() =>
+                          void onUpdateGameSettings({
+                            ...currentValues,
+                            [field.key]: opt.value,
+                          })
+                        }
+                        className={`h-10 flex-1 min-w-[78px] rounded-xl border px-3 text-xs font-bold transition ${
+                          isSelected
+                            ? 'border-amber-300/80 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-md shadow-amber-500/20'
+                            : 'border-indigo-400/20 bg-[#0b0820]/85 text-indigo-100/80 hover:border-indigo-300/45 hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          {def.fields.map((field) => {
+            const currentVal = currentValues[field.key];
+            const matchedOpt = field.options.find((opt) => opt.value === currentVal);
+            return (
+              <div
+                key={field.key}
+                className="rounded-xl border border-indigo-400/15 bg-[#0b0820]/80 p-3 text-center"
+              >
+                <div className="text-[11px] text-indigo-200/70">{field.label}</div>
+                <div className="mt-0.5 text-sm font-bold text-white">
+                  {matchedOpt ? matchedOpt.label : String(currentVal ?? '—')}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
