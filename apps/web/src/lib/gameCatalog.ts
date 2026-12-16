@@ -435,7 +435,7 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
     accentGradient: 'from-cyan-400 via-violet-500 to-purple-500',
     glowShadow: 'hover:shadow-violet-500/25',
     badgeClass: 'bg-violet-500/20 text-violet-200 border-violet-400/30',
-    featuredOnHome: false,
+    featuredOnHome: true,
   },
 };
 

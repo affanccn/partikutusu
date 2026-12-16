@@ -258,7 +258,7 @@ export default function HomePage() {
                 className="party-btn-3d inline-flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-white/40 bg-white/20 px-6 text-base font-extrabold text-white backdrop-blur transition hover:bg-white/30"
               >
                 <Play className="h-5 w-5 fill-current text-amber-200" />
-                30 Oyunu Keşfet
+                {HOME_FEATURED_GAMES.length} Oyunu Keşfet
               </button>
             </div>
           </div>

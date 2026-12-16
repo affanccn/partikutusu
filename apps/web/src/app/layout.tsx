@@ -4,11 +4,12 @@ import type { ReactNode } from 'react';
 import { Gamepad2, Sparkles } from 'lucide-react';
 import { ConnectionBadge } from '../components/ConnectionBadge';
 import { PartyBackdrop } from '../components/PartyBackdrop';
+import { HOME_FEATURED_GAMES } from '../lib/gameCatalog';
 import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Parti Kutusu — Gerçek Zamanlı Parti Oyunları',
-  description: '4 haneli oda koduyla arkadaşlarınla tarayıcıdan anında 30 parti oyunu oyna.',
+  description: `4 haneli oda koduyla arkadaşlarınla tarayıcıdan anında ${HOME_FEATURED_GAMES.length} parti oyunu oyna.`,
   openGraph: {
     title: 'Parti Kutusu — Gerçek Zamanlı Parti Oyunları',
     description:
@@ -49,7 +50,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 </span>
                 <span className="hidden items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-cyan-100/85 sm:inline-flex">
                   <Gamepad2 className="h-3 w-3 text-amber-300" />
-                  30 Canlı Parti Oyunu
+                  {HOME_FEATURED_GAMES.length} Canlı Parti Oyunu
                 </span>
               </div>
             </Link>
@@ -59,7 +60,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 href="/#oyunlar"
                 className="hidden rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-extrabold text-white transition hover:bg-white/20 sm:inline-flex"
               >
-                Oyunlar (30)
+                Oyunlar ({HOME_FEATURED_GAMES.length})
               </Link>
               <ConnectionBadge />
             </div>
