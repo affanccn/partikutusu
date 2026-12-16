@@ -54,9 +54,9 @@ describe('HigherLower pure engine & data', () => {
     for (let round = 0; round < 200; round += 1) {
       expect(state.leftItem.id).not.toBe(state.rightItem.id);
       expect(state.leftItem.value).not.toBe(state.rightItem.value);
-      expect(meetsCategorySeparation(state.leftItem.value, state.rightItem.value, SAMPLE_META)).toBe(
-        true,
-      );
+      expect(
+        meetsCategorySeparation(state.leftItem.value, state.rightItem.value, SAMPLE_META),
+      ).toBe(true);
       const correct = getCorrectChoice(state.leftItem.value, state.rightItem.value);
       expect(isGuessCorrect(state.leftItem.value, state.rightItem.value, correct)).toBe(true);
       state = advanceSoloRound(state, correct, SAMPLE_ITEMS, SAMPLE_META, rng);
@@ -128,20 +128,35 @@ describe('HigherLower pure engine & data', () => {
   it('ends classic solo game on first wrong guess and keeps 3-lives game alive until 0 lives', () => {
     const rng = createSeededRng(123);
     const classic = createSoloGameState('sample', SAMPLE_ITEMS, SAMPLE_META, 'classic', rng)!;
-    const wrongClassic = getCorrectChoice(classic.leftItem.value, classic.rightItem.value) === 'higher' ? 'lower' : 'higher';
-    const afterClassicWrong = advanceSoloRound(classic, wrongClassic, SAMPLE_ITEMS, SAMPLE_META, rng);
+    const wrongClassic =
+      getCorrectChoice(classic.leftItem.value, classic.rightItem.value) === 'higher'
+        ? 'lower'
+        : 'higher';
+    const afterClassicWrong = advanceSoloRound(
+      classic,
+      wrongClassic,
+      SAMPLE_ITEMS,
+      SAMPLE_META,
+      rng,
+    );
     expect(afterClassicWrong.isGameOver).toBe(true);
     expect(afterClassicWrong.lives).toBe(0);
 
     let threeLives = createSoloGameState('sample', SAMPLE_ITEMS, SAMPLE_META, 'three-lives', rng)!;
     expect(threeLives.lives).toBe(3);
     for (let miss = 1; miss <= 2; miss += 1) {
-      const wrong = getCorrectChoice(threeLives.leftItem.value, threeLives.rightItem.value) === 'higher' ? 'lower' : 'higher';
+      const wrong =
+        getCorrectChoice(threeLives.leftItem.value, threeLives.rightItem.value) === 'higher'
+          ? 'lower'
+          : 'higher';
       threeLives = advanceSoloRound(threeLives, wrong, SAMPLE_ITEMS, SAMPLE_META, rng);
       expect(threeLives.lives).toBe(3 - miss);
       expect(threeLives.isGameOver).toBe(false);
     }
-    const finalWrong = getCorrectChoice(threeLives.leftItem.value, threeLives.rightItem.value) === 'higher' ? 'lower' : 'higher';
+    const finalWrong =
+      getCorrectChoice(threeLives.leftItem.value, threeLives.rightItem.value) === 'higher'
+        ? 'lower'
+        : 'higher';
     threeLives = advanceSoloRound(threeLives, finalWrong, SAMPLE_ITEMS, SAMPLE_META, rng);
     expect(threeLives.lives).toBe(0);
     expect(threeLives.isGameOver).toBe(true);

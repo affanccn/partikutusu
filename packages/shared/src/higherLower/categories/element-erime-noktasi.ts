@@ -1,7 +1,13 @@
 import type { HigherLowerItem } from '../types';
 
 export const ITEMS: readonly HigherLowerItem[] = [
-  { id: 'tungsten', name: 'Tungsten (W)', value: 3_422, emoji: '💡', note: 'En yüksek erime noktalı metal' },
+  {
+    id: 'tungsten',
+    name: 'Tungsten (W)',
+    value: 3_422,
+    emoji: '💡',
+    note: 'En yüksek erime noktalı metal',
+  },
   { id: 'renyum', name: 'Renyum (Re)', value: 3_186, emoji: '⚙️', note: 'Geçiş metali' },
   { id: 'osmiyum', name: 'Osmiyum (Os)', value: 3_033, emoji: '⚙️', note: 'En yoğun element' },
   { id: 'tantal', name: 'Tantal (Ta)', value: 3_017, emoji: '⚙️', note: 'Geçiş metali' },
@@ -13,7 +19,13 @@ export const ITEMS: readonly HigherLowerItem[] = [
   { id: 'krom', name: 'Krom (Cr)', value: 1_907, emoji: '🪞', note: 'Geçiş metali' },
   { id: 'zirkonyum', name: 'Zirkonyum (Zr)', value: 1_855, emoji: '💎', note: 'Geçiş metali' },
   { id: 'platin', name: 'Platin (Pt)', value: 1_768, emoji: '💍', note: 'Soy metal' },
-  { id: 'titanyum', name: 'Titanyum (Ti)', value: 1_668, emoji: '✈️', note: 'Hafif ve dayanıklı metal' },
+  {
+    id: 'titanyum',
+    name: 'Titanyum (Ti)',
+    value: 1_668,
+    emoji: '✈️',
+    note: 'Hafif ve dayanıklı metal',
+  },
   { id: 'paladyum', name: 'Paladyum (Pd)', value: 1_555, emoji: '⚙️', note: 'Platin grubu' },
   { id: 'demir', name: 'Demir (Fe)', value: 1_538, emoji: '🧲', note: 'Çelik üretiminin temeli' },
   { id: 'kobalt', name: 'Kobalt (Co)', value: 1_495, emoji: '🔵', note: 'Geçiş metali' },

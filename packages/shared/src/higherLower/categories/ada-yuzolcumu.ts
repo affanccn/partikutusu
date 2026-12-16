@@ -1,15 +1,33 @@
 import type { HigherLowerItem } from '../types';
 
 export const ITEMS: readonly HigherLowerItem[] = [
-  { id: 'gronland', name: 'Grönland', value: 2_166_086, emoji: '🧊', note: 'Dünyanın en büyük adası' },
+  {
+    id: 'gronland',
+    name: 'Grönland',
+    value: 2_166_086,
+    emoji: '🧊',
+    note: 'Dünyanın en büyük adası',
+  },
   { id: 'yeni-gine', name: 'Yeni Gine', value: 785_753, emoji: '🏝️', note: 'Okyanusya' },
   { id: 'borneo', name: 'Borneo', value: 748_168, emoji: '🌴', note: 'Güneydoğu Asya' },
   { id: 'madagaskar', name: 'Madagaskar', value: 587_041, emoji: '🦎', note: 'Hint Okyanusu' },
   { id: 'baffin', name: 'Baffin Adası', value: 507_451, emoji: '🧊', note: 'Kanada' },
   { id: 'sumatra', name: 'Sumatra', value: 443_065, emoji: '🌴', note: 'Endonezya' },
   { id: 'honshu', name: 'Honşu', value: 227_898, emoji: '🇯🇵', note: 'Japonya’nın ana adası' },
-  { id: 'buyuk-britanya', name: 'Büyük Britanya', value: 209_331, emoji: '🇬🇧', note: 'Avrupa’nın en büyük adası' },
-  { id: 'guney-adasi', name: 'Güney Adası (Yeni Zelanda)', value: 150_437, emoji: '🇳🇿', note: 'Yeni Zelanda' },
+  {
+    id: 'buyuk-britanya',
+    name: 'Büyük Britanya',
+    value: 209_331,
+    emoji: '🇬🇧',
+    note: 'Avrupa’nın en büyük adası',
+  },
+  {
+    id: 'guney-adasi',
+    name: 'Güney Adası (Yeni Zelanda)',
+    value: 150_437,
+    emoji: '🇳🇿',
+    note: 'Yeni Zelanda',
+  },
   { id: 'cava', name: 'Cava (Java)', value: 138_794, emoji: '🇮🇩', note: 'Endonezya' },
   { id: 'kuba', name: 'Küba', value: 105_806, emoji: '🇨🇺', note: 'Karayipler' },
   { id: 'izlanda', name: 'İzlanda', value: 101_826, emoji: '🇮🇸', note: 'Kuzey Atlantik' },

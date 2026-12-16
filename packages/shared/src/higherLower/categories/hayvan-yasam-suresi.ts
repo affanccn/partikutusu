@@ -1,11 +1,35 @@
 import type { HigherLowerItem } from '../types';
 
 export const ITEMS: readonly HigherLowerItem[] = [
-  { id: 'gronland-kopekbaligi', name: 'Grönland Köpekbalığı', value: 270, emoji: '🦈', note: 'En uzun yaşayan omurgalı' },
-  { id: 'kutup-balinasi', name: 'Grönland (Kutup) Balinası', value: 200, emoji: '🐋', note: 'Arktik sular' },
-  { id: 'galapagos-kaplumbaga', name: 'Galapagos Dev Kaplumbağası', value: 120, emoji: '🐢', note: 'Doğada ortalama üstü' },
+  {
+    id: 'gronland-kopekbaligi',
+    name: 'Grönland Köpekbalığı',
+    value: 270,
+    emoji: '🦈',
+    note: 'En uzun yaşayan omurgalı',
+  },
+  {
+    id: 'kutup-balinasi',
+    name: 'Grönland (Kutup) Balinası',
+    value: 200,
+    emoji: '🐋',
+    note: 'Arktik sular',
+  },
+  {
+    id: 'galapagos-kaplumbaga',
+    name: 'Galapagos Dev Kaplumbağası',
+    value: 120,
+    emoji: '🐢',
+    note: 'Doğada ortalama üstü',
+  },
   { id: 'mavi-balina', name: 'Mavi Balina', value: 85, emoji: '🐋', note: 'Okyanuslar' },
-  { id: 'insan', name: 'İnsan (küresel ortalama)', value: 73, emoji: '🧑', note: 'Dünya ortalaması' },
+  {
+    id: 'insan',
+    name: 'İnsan (küresel ortalama)',
+    value: 73,
+    emoji: '🧑',
+    note: 'Dünya ortalaması',
+  },
   { id: 'afrika-fili', name: 'Afrika Fili', value: 65, emoji: '🐘', note: 'Doğada' },
   { id: 'nil-timsahi', name: 'Nil Timsahı', value: 60, emoji: '🐊', note: 'Afrika' },
   { id: 'kakadu', name: 'Büyük Sarı Tepeli Kakadu', value: 55, emoji: '🦜', note: 'Papağan türü' },
@@ -18,7 +42,13 @@ export const ITEMS: readonly HigherLowerItem[] = [
   { id: 'zurafa', name: 'Zürafa', value: 25, emoji: '🦒', note: 'Doğada' },
   { id: 'boz-ayi', name: 'Boz Ayı', value: 25, emoji: '🐻', note: 'Doğada' },
   { id: 'dev-panda', name: 'Dev Panda', value: 20, emoji: '🐼', note: 'Doğada' },
-  { id: 'imparator-penguen', name: 'İmparator Penguen', value: 20, emoji: '🐧', note: 'Antarktika' },
+  {
+    id: 'imparator-penguen',
+    name: 'İmparator Penguen',
+    value: 20,
+    emoji: '🐧',
+    note: 'Antarktika',
+  },
   { id: 'ev-kedisi', name: 'Ev Kedisi', value: 15, emoji: '🐈', note: 'Evde bakım' },
   { id: 'kopek', name: 'Evcil Köpek', value: 12, emoji: '🐕', note: 'Ortalama ırklar' },
   { id: 'aslan', name: 'Aslan (doğada)', value: 13, emoji: '🦁', note: 'Afrika savanı' },
@@ -32,5 +62,11 @@ export const ITEMS: readonly HigherLowerItem[] = [
   { id: 'ev-faresi', name: 'Ev Faresi', value: 2, emoji: '🐭', note: 'Kemirgen' },
   { id: 'ahtapot', name: 'Sıradan Ahtapot', value: 1.5, emoji: '🐙', note: 'Deniz canlısı' },
   { id: 'bukalemun', name: 'Panter Bukalemun', value: 5, emoji: '🦎', note: 'Madagaskar' },
-  { id: 'bal-arisi-isci', name: 'İşçi Bal Arısı (yaz dönemi)', value: 0.15, emoji: '🐝', note: 'Yaklaşık 6 hafta' },
+  {
+    id: 'bal-arisi-isci',
+    name: 'İşçi Bal Arısı (yaz dönemi)',
+    value: 0.15,
+    emoji: '🐝',
+    note: 'Yaklaşık 6 hafta',
+  },
 ];

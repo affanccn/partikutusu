@@ -157,7 +157,8 @@ export function createHigherLowerGame(
   const computeWinnerIds = (state: HigherLowerGameState): string[] => {
     const nonRemoved = state.players.filter((p) => !state.removedPlayerIds.includes(p.id));
     const alive = nonRemoved.filter((p) => (state.lives[p.id] ?? 0) > 0);
-    const candidates = alive.length > 0 ? alive : nonRemoved.length > 0 ? nonRemoved : state.players;
+    const candidates =
+      alive.length > 0 ? alive : nonRemoved.length > 0 ? nonRemoved : state.players;
     if (candidates.length === 0) {
       return [];
     }
@@ -354,9 +355,7 @@ export function createHigherLowerGame(
     if (connectedAlive.length === 0) {
       return state;
     }
-    const allSubmitted = connectedAlive.every(
-      (p) => state.choicesByPlayerId[p.id] !== undefined,
-    );
+    const allSubmitted = connectedAlive.every((p) => state.choicesByPlayerId[p.id] !== undefined);
     if (!allSubmitted) {
       return state;
     }
@@ -444,7 +443,10 @@ export function createHigherLowerGame(
         };
       }
 
-      if (!state.players.some((p) => p.id === playerId) || state.removedPlayerIds.includes(playerId)) {
+      if (
+        !state.players.some((p) => p.id === playerId) ||
+        state.removedPlayerIds.includes(playerId)
+      ) {
         return {
           ok: false,
           code: ERROR_CODES.INVALID_ACTION,

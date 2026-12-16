@@ -63,7 +63,9 @@ export default async function HigherLowerCategoryPage({ params }: PageProps) {
     notFound();
   }
 
-  const title = isMixed ? 'Karışık Mod — Yüksek mi Düşük mü?' : `${meta!.title} — Yüksek mi Düşük mü?`;
+  const title = isMixed
+    ? 'Karışık Mod — Yüksek mi Düşük mü?'
+    : `${meta!.title} — Yüksek mi Düşük mü?`;
   const description = isMixed
     ? `Her turda ${HIGHER_LOWER_CATEGORIES_META.length} kategoriden rastgele bir karşılaştırma gelir.`
     : `${meta!.question} Kaynak: ${meta!.sourceLabel} (${meta!.asOf}).`;

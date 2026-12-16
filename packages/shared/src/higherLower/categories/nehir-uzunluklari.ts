@@ -18,7 +18,13 @@ export const ITEMS: readonly HigherLowerItem[] = [
   { id: 'colorado', name: 'Colorado Nehri', value: 2_330, emoji: '🏜️', note: 'ABD / Meksika' },
   { id: 'dinyeper', name: 'Dinyeper Nehri', value: 2_201, emoji: '🌊', note: 'Doğu Avrupa' },
   { id: 'dicle', name: 'Dicle Nehri', value: 1_900, emoji: '🌊', note: 'Türkiye / Irak' },
-  { id: 'kizilirmak', name: 'Kızılırmak', value: 1_355, emoji: '🇹🇷', note: 'Türkiye sınırlarındaki en uzun nehir' },
+  {
+    id: 'kizilirmak',
+    name: 'Kızılırmak',
+    value: 1_355,
+    emoji: '🇹🇷',
+    note: 'Türkiye sınırlarındaki en uzun nehir',
+  },
   { id: 'ren', name: 'Ren Nehri', value: 1_233, emoji: '🌊', note: 'Batı Avrupa' },
   { id: 'elbe', name: 'Elbe Nehri', value: 1_094, emoji: '🌊', note: 'Orta Avrupa' },
   { id: 'aras', name: 'Aras Nehri', value: 1_072, emoji: '🌊', note: 'Kafkasya / Türkiye' },
@@ -32,5 +38,11 @@ export const ITEMS: readonly HigherLowerItem[] = [
   { id: 'tiber', name: 'Tiber Nehri', value: 406, emoji: '🇮🇹', note: 'Roma, İtalya' },
   { id: 'thames', name: 'Thames Nehri', value: 346, emoji: '🇬🇧', note: 'Londra, Birleşik Krallık' },
   { id: 'manavgat', name: 'Manavgat Çayı', value: 93, emoji: '🇹🇷', note: 'Antalya, Türkiye' },
-  { id: 'halic', name: 'Haliç (Altın Boynuz)', value: 8, emoji: '🌉', note: 'İstanbul’daki doğal haliç' },
+  {
+    id: 'halic',
+    name: 'Haliç (Altın Boynuz)',
+    value: 8,
+    emoji: '🌉',
+    note: 'İstanbul’daki doğal haliç',
+  },
 ];

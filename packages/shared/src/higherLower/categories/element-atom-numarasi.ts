@@ -45,5 +45,11 @@ export const ITEMS: readonly HigherLowerItem[] = [
   { id: 'th', name: 'Toryum (Th)', value: 90, emoji: '☢️', note: 'Aktinit' },
   { id: 'u', name: 'Uranyum (U)', value: 92, emoji: '☢️', note: 'Aktinit' },
   { id: 'pu', name: 'Plütonyum (Pu)', value: 94, emoji: '☢️', note: 'Aktinit' },
-  { id: 'og', name: 'Oganesson (Og)', value: 118, emoji: '⚛️', note: 'Periyodik tablonun son elementi' },
+  {
+    id: 'og',
+    name: 'Oganesson (Og)',
+    value: 118,
+    emoji: '⚛️',
+    note: 'Periyodik tablonun son elementi',
+  },
 ];

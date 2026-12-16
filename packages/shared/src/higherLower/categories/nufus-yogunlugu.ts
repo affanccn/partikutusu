@@ -33,5 +33,11 @@ export const ITEMS: readonly HigherLowerItem[] = [
   { id: 'canada', name: 'Kanada', value: 4.3, flag: '🇨🇦', note: 'Kuzey Amerika' },
   { id: 'iceland', name: 'İzlanda', value: 3.9, flag: '🇮🇸', note: 'Kuzey Atlantik' },
   { id: 'australia', name: 'Avustralya', value: 3.5, flag: '🇦🇺', note: 'Okyanusya' },
-  { id: 'mongolia', name: 'Moğolistan', value: 2.2, flag: '🇲🇳', note: 'Dünyanın en seyrek ülkelerinden' },
+  {
+    id: 'mongolia',
+    name: 'Moğolistan',
+    value: 2.2,
+    flag: '🇲🇳',
+    note: 'Dünyanın en seyrek ülkelerinden',
+  },
 ];

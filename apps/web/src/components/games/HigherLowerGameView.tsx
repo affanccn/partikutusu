@@ -97,9 +97,7 @@ export function HigherLowerGameView({
                   <div className="flex items-center gap-3">
                     <span
                       className={`flex h-8 w-8 items-center justify-center rounded-xl text-sm font-black ${
-                        isWinner
-                          ? 'bg-amber-300 text-slate-950'
-                          : 'bg-white/10 text-slate-200'
+                        isWinner ? 'bg-amber-300 text-slate-950' : 'bg-white/10 text-slate-200'
                       }`}
                     >
                       {idx + 1}
@@ -219,17 +217,15 @@ export function HigherLowerGameView({
                 <span className="shrink-0 font-black text-emerald-300">{player.score}p</span>
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span
-                  className="inline-flex items-center gap-0.5"
-                  aria-label={`${player.lives} / ${player.maxLives} can`}
-                >
+                <span className="inline-flex items-center gap-0.5">
+                  <span className="sr-only">
+                    {player.lives} / {player.maxLives} can
+                  </span>
                   {Array.from({ length: player.maxLives }).map((_, idx) => (
                     <Heart
                       key={idx}
                       className={`h-3.5 w-3.5 ${
-                        idx < player.lives
-                          ? 'fill-pink-400 text-pink-400'
-                          : 'text-slate-600'
+                        idx < player.lives ? 'fill-pink-400 text-pink-400' : 'text-slate-600'
                       }`}
                       aria-hidden="true"
                     />
@@ -252,9 +248,9 @@ export function HigherLowerGameView({
       </section>
 
       {/* Soru */}
-      <p className="text-center font-display text-lg font-black text-white sm:text-xl">
+      <h2 className="text-center font-display text-lg font-black text-white sm:text-xl">
         {publicState.question}
-      </p>
+      </h2>
 
       {/* İki Karşılaştırma Kartı */}
       <div className="relative grid gap-4 md:grid-cols-2">
@@ -378,14 +374,21 @@ export function HigherLowerGameView({
               >
                 <div className="flex items-center gap-2">
                   {entry.isCorrect ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                    <CheckCircle2
+                      className="h-4 w-4 shrink-0 text-emerald-300"
+                      aria-hidden="true"
+                    />
                   ) : (
                     <XCircle className="h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
                   )}
                   <div>
                     <p className="font-extrabold text-white">{entry.nickname}</p>
                     <p className="text-[11px] text-slate-200">
-                      {getChoiceLabel(entry.choice, publicState.higherLabel, publicState.lowerLabel)}
+                      {getChoiceLabel(
+                        entry.choice,
+                        publicState.higherLabel,
+                        publicState.lowerLabel,
+                      )}
                     </p>
                   </div>
                 </div>
@@ -399,11 +402,7 @@ export function HigherLowerGameView({
                         : 'bg-rose-400/20 text-rose-200'
                   }`}
                 >
-                  {entry.isCorrect
-                    ? '+1 puan'
-                    : entry.eliminatedThisRound
-                      ? 'Elendi!'
-                      : 'Can -1'}
+                  {entry.isCorrect ? '+1 puan' : entry.eliminatedThisRound ? 'Elendi!' : 'Can -1'}
                 </span>
               </div>
             ))}

@@ -395,7 +395,8 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
       'Her tur gizlice "Daha fazla" ya da "Daha az" seç; doğru bilirsen +1 puan kazanırsın.',
       'Yanlış bilen veya süresi dolan 1 can kaybeder; canı biten izleyici olur, son kalan veya en yüksek puanlı kazanır.',
     ],
-    winTip: 'İlk turlarda farklar büyüktür; seri ilerledikçe değerler birbirine yaklaşır! Tek başına da /yuksek-dusuk sayfasında rekor kırabilirsin.',
+    winTip:
+      'İlk turlarda farklar büyüktür; seri ilerledikçe değerler birbirine yaklaşır! Tek başına da /yuksek-dusuk sayfasında rekor kırabilirsin.',
     animationKind: 'herd-vote',
   },
   [SECRET_COUNTER_GAME_ID]: {

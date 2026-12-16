@@ -233,9 +233,24 @@ describe('higherLowerGame (multiplayer GameModule)', () => {
     const correct = getCorrectChoice(state.leftItem.value, state.rightItem.value);
     const wrong = correct === 'higher' ? 'lower' : 'higher';
 
-    state = (mod.handleAction(state, 'p1', { type: 'SUBMIT_GUESS', choice: correct }) as { ok: true; state: typeof state }).state;
-    state = (mod.handleAction(state, 'p2', { type: 'SUBMIT_GUESS', choice: correct }) as { ok: true; state: typeof state }).state;
-    state = (mod.handleAction(state, 'p3', { type: 'SUBMIT_GUESS', choice: wrong }) as { ok: true; state: typeof state }).state;
+    state = (
+      mod.handleAction(state, 'p1', { type: 'SUBMIT_GUESS', choice: correct }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
+    state = (
+      mod.handleAction(state, 'p2', { type: 'SUBMIT_GUESS', choice: correct }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
+    state = (
+      mod.handleAction(state, 'p3', { type: 'SUBMIT_GUESS', choice: wrong }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
     expect(state.phase).toBe('REVEAL');
 
     // REVEAL süresi dolunca 2. tura geç (p1 & p2 hayatta, p3 elendi)
@@ -265,9 +280,22 @@ describe('higherLowerGame (multiplayer GameModule)', () => {
       maxRounds: 10,
     });
 
-    const wrong = getCorrectChoice(state.leftItem.value, state.rightItem.value) === 'higher' ? 'lower' : 'higher';
-    state = (mod.handleAction(state, 'p1', { type: 'SUBMIT_GUESS', choice: wrong }) as { ok: true; state: typeof state }).state;
-    state = (mod.handleAction(state, 'p2', { type: 'SUBMIT_GUESS', choice: wrong }) as { ok: true; state: typeof state }).state;
+    const wrong =
+      getCorrectChoice(state.leftItem.value, state.rightItem.value) === 'higher'
+        ? 'lower'
+        : 'higher';
+    state = (
+      mod.handleAction(state, 'p1', { type: 'SUBMIT_GUESS', choice: wrong }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
+    state = (
+      mod.handleAction(state, 'p2', { type: 'SUBMIT_GUESS', choice: wrong }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
     expect(state.phase).toBe('REVEAL');
 
     clock += HIGHER_LOWER_REVEAL_DURATION_MS;
@@ -314,8 +342,18 @@ describe('higherLowerGame (multiplayer GameModule)', () => {
 
     // p3 geçici olarak koptu -> p1 ve p2 gönderince tur kilitlenmeden REVEAL'a geçmeli
     state = mod.onPlayerLeave!(state, 'p3', false);
-    state = (mod.handleAction(state, 'p1', { type: 'SUBMIT_GUESS', choice: 'higher' }) as { ok: true; state: typeof state }).state;
-    state = (mod.handleAction(state, 'p2', { type: 'SUBMIT_GUESS', choice: 'lower' }) as { ok: true; state: typeof state }).state;
+    state = (
+      mod.handleAction(state, 'p1', { type: 'SUBMIT_GUESS', choice: 'higher' }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
+    state = (
+      mod.handleAction(state, 'p2', { type: 'SUBMIT_GUESS', choice: 'lower' }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
     expect(state.phase).toBe('REVEAL');
 
     // p3 geri bağlanınca bağlantılı görünmeli
@@ -380,8 +418,18 @@ describe('higherLowerGame (multiplayer GameModule)', () => {
     const firstCat = state.currentCategoryId;
 
     const correct = getCorrectChoice(state.leftItem.value, state.rightItem.value);
-    state = (mod.handleAction(state, 'p1', { type: 'SUBMIT_GUESS', choice: correct }) as { ok: true; state: typeof state }).state;
-    state = (mod.handleAction(state, 'p2', { type: 'SUBMIT_GUESS', choice: correct }) as { ok: true; state: typeof state }).state;
+    state = (
+      mod.handleAction(state, 'p1', { type: 'SUBMIT_GUESS', choice: correct }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
+    state = (
+      mod.handleAction(state, 'p2', { type: 'SUBMIT_GUESS', choice: correct }) as {
+        ok: true;
+        state: typeof state;
+      }
+    ).state;
     clock += HIGHER_LOWER_REVEAL_DURATION_MS + 10;
     state = mod.onTick!(state, HIGHER_LOWER_REVEAL_DURATION_MS + 10);
 

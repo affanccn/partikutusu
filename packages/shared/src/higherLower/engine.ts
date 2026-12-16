@@ -119,7 +119,8 @@ export function selectNextRightItem(
     return null;
   }
 
-  const recentWindowSize = config.recentWindowSize ?? Math.min(8, Math.max(2, Math.floor(items.length / 4)));
+  const recentWindowSize =
+    config.recentWindowSize ?? Math.min(8, Math.max(2, Math.floor(items.length / 4)));
   const curve = config.difficultyCurve ?? DEFAULT_DIFFICULTY_CURVE;
   const { targetRatio, targetDiff } = getTargetDifficultyThresholds(streakOrRound, meta, curve);
 
@@ -212,7 +213,16 @@ export function selectInitialPair(
   }
 
   const leftItem = pickRandom(validLeftCandidates, rng);
-  const next = selectNextRightItem(items, leftItem, meta, [leftItem.id], [leftItem.id], 0, rng, config);
+  const next = selectNextRightItem(
+    items,
+    leftItem,
+    meta,
+    [leftItem.id],
+    [leftItem.id],
+    0,
+    rng,
+    config,
+  );
   if (!next) {
     return null;
   }

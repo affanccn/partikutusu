@@ -261,3 +261,109 @@ Doğrulanmayan istemci olayı: **0**.
 
 1. **Lighthouse Mobile:** Deploy sonrası canlı URL (`https://partikutusu.vercel.app`) üzerinde Chrome DevTools → Lighthouse Mobile skorlarını kontrol et.
 2. **Fiziksel Telefon Testi:** Gerçek iOS/Android cihazda `Çiz & Tahmin Et` ve `Çizim Telefonu` parmak çizimi, iki parmak/avuç içi engeli, ekran kilitleyip açma sonrası odaya dönüş ve `/oda/1234` davet linkini doğrula.
+
+---
+
+## Yüksek mi Düşük mü?
+
+`feat/higher-lower` dalında **Parti Kutusu** platformuna 31. oyun olarak hem **tek kişilik odasız rekor modu** (`/yuksek-dusuk` ve `/yuksek-dusuk/[kategori]`) hem de **2–4 kişilik sunucu-yetkili çok oyunculu oda modu** (`higher-lower`) eklendi.
+
+### 1. Mimari ve Teknik Kararlar
+
+- **Paket Ayrımı ve Dinamik Yükleme (Bundle Korunumu):**
+  - `@parti/shared` ana girişi yalnızca tipleri, Türkçe sayı biçimlendiriciyi, saf eşleştirme motorunu ve hafif kategori üst-verisini (`HIGHER_LOWER_CATEGORIES_META`) dışa aktarır; hiçbir kategori öğe dizisi ana pakete girmez.
+  - `@parti/shared/higher-lower/loader` alt-yolu her kategoriyi ayrı dinamik `import('./categories/<id>')` chunk'ı (her biri ~3,5–5,4 KB) olarak yalnız istendiğinde yükler. Karışık modda bile tüm kategoriler aynı anda indirilmez, sıradaki kategori arka planda tekil olarak önceden yüklenir.
+  - `@parti/shared/higher-lower/all` alt-yolu yalnızca senkron `GameModule.createInitialState` gerektiren `apps/server` ve `scripts/checkHigherLowerData.ts` tarafından kullanılır; `apps/web` içinden hiçbir yerde import edilmez.
+- **Tolerans Modeli (`minRatio` + `minDiff`):**
+  - Çarpımsal büyüklüklerde (nüfus, ağırlık, hasılat, alan vb.) `minRatio` 1.25–1.40 arasında tutulur.
+  - Takvim yılları (`film-yili`, `tarihi-olay-yili` vb.), IMDb puanı ve basketbolcu boyu gibi dar oranlı/eklemeli ölçeklerde `minDiff` (ör. `≥ 3–10 yıl`, `≥ 0,4 IMDb`, `≥ 6 cm`) uygulanır. Eşit değerli öğeler hiçbir zaman yan yana gelmez.
+  - Zorluk eğrisi seri/tur ilerledikçe eşiği daraltır (`DEFAULT_DIFFICULTY_CURVE`), öğeler tükenene kadar tekrar etmez ve son karşılaştırma penceresi ile güvenli döngüye girer.
+- **Spoiler ve Hile Koruması:**
+  - Çok oyunculu `GUESSING` fazında `getPublicState` sağ kartın `value`, `formattedValue` ve ipucu içerebilecek `note` alanlarını ASLA göndermez; diğer oyuncuların seçimleri gizli kalır (`submittedCount/aliveCount` hariç).
+  - Süre dolumu, çift gönderim, elenmiş oyuncu hamlesi ve host dışı `NEXT_ROUND` sunucuda `INVALID_ACTION` / `NOT_HOST` ile reddedilir.
+  - `apps/server/src/bots/botAI.ts` içine `higher-lower` bot desteği eklendi (31/31 canlı bot uyumluluğu).
+- **SEO ve Statik Üretim (SSG):**
+  - `/yuksek-dusuk` ve 45 adet `/yuksek-dusuk/[kategori]` (`karisik` + 44 kategori) sayfası `generateStaticParams` ile tamamen statik (`○` / `● SSG`) üretilir; her birinin benzersiz `Metadata`, `canonical`, `Game` JSON-LD ve `sitemap.xml` kaydı vardır.
+
+### 2. Kategori ve Veri Özeti (44 Kategori • 1.569 Öğe • 24.010 Geçerli Çift)
+
+Tüm kategoriler `pnpm data:check` (`scripts/checkHigherLowerData.ts`, CI'a eklendi) ile şema, benzersizlik, pozitif sonlu değer, minimum öğe sayısı (`≥ 25`), geçerli çift sayısı (`≥ 50`) ve her öğenin en az 1 eşleşmesi açısından otomatik doğrulanır.
+
+| Grup           | Kategori (`id`)                                     | Öğe | Tolerans           | Yaklaşık | Kaynak & Yıl                          |
+| -------------- | --------------------------------------------------- | --: | ------------------ | :------: | ------------------------------------- |
+| Coğrafya       | `ulke-nufusu` (Ülke Nüfusu)                         |  43 | `×1.35`            |   Evet   | BM / Dünya Bankası (2024)             |
+| Coğrafya       | `ulke-yuzolcumu` (Ülke Yüzölçümü)                   |  44 | `×1.25`            |  Hayır   | BM / CIA World Factbook (2024)        |
+| Coğrafya       | `dunya-sehir-nufusu` (Dünya Şehirlerinin Nüfusu)    |  36 | `×1.40`            |   Evet   | BM Kentsel Alan Tahminleri (2024)     |
+| Coğrafya       | `turkiye-il-nufusu` (Türkiye İllerinin Nüfusu)      |  41 | `×1.25`            |  Hayır   | TÜİK ADNKS (2024)                     |
+| Coğrafya       | `dag-yukseklikleri` (Dağ Yükseklikleri)             |  35 | `×1.25`            |  Hayır   | Coğrafya Kurumları (2024)             |
+| Coğrafya       | `nehir-uzunluklari` (Nehir Uzunlukları)             |  32 | `×1.25`            |   Evet   | Britannica / Atlaslar (2024)          |
+| Coğrafya       | `gol-yuzolcumu` (Göl Yüzölçümü)                     |  30 | `×1.30`            |   Evet   | Uluslararası Göl Verileri (2024)      |
+| Coğrafya       | `ada-yuzolcumu` (Ada Yüzölçümü)                     |  32 | `×1.25`            |  Hayır   | BM / Atlas Verileri (2024)            |
+| Coğrafya       | `nufus-yogunlugu` (Nüfus Yoğunluğu)                 |  33 | `×1.35`            |   Evet   | Dünya Bankası / BM (2024)             |
+| Coğrafya       | `kisi-basi-gelir` (Kişi Başı GSYH)                  |  36 | `×1.40`            |   Evet   | IMF / Dünya Bankası nominal (2024)    |
+| Mimari         | `gokdelen-yuksekligi` (Gökdelen Yüksekliği)         |  34 | `×1.25`            |  Hayır   | CTBUH (2024)                          |
+| Mimari         | `kopru-uzunlugu` (Asma Köprü Ana Açıklığı)          |  28 | `×1.25`            |  Hayır   | Resmî Mühendislik Kayıtları (2024)    |
+| Mimari         | `bina-kat-sayisi` (Bina Kat Sayısı)                 |  30 | `×1.25`            |  Hayır   | CTBUH (2024)                          |
+| Mimari         | `stadyum-kapasitesi` (Stadyum Kapasitesi)           |  37 | `×1.25`            |   Evet   | FIFA / UEFA / Kulüp Kayıtları (2024)  |
+| Hayvanlar      | `hayvan-agirligi` (Hayvan Ağırlığı)                 |  35 | `×1.40`            |   Evet   | Zooloji Ansiklopedileri (2024)        |
+| Hayvanlar      | `hayvan-hizi` (Hayvan Hızı)                         |  32 | `×1.35`            |   Evet   | National Geographic / Biyoloji (2024) |
+| Hayvanlar      | `hayvan-yasam-suresi` (Hayvan Yaşam Süresi)         |  32 | `×1.40`            |   Evet   | Zooloji Kaynakları (2024)             |
+| Hayvanlar      | `kanat-acikligi` (Kuş Kanat Açıklığı)               |  28 | `×1.30`            |   Evet   | Ornitoloji Kaynakları (2024)          |
+| Hayvanlar      | `gebelik-suresi` (Hayvan Gebelik Süresi)            |  34 | `×1.30`            |   Evet   | Veterinerlik / Zooloji (2024)         |
+| Uzay & Bilim   | `gezegen-uydu-capi` (Gezegen ve Uydu Çapı)          |  33 | `×1.25`            |  Hayır   | NASA Planetary Fact Sheet (2024)      |
+| Uzay & Bilim   | `element-atom-numarasi` (Element Atom Numarası)     |  45 | `×1.25`, `Δ≥3`     |  Hayır   | IUPAC Periyodik Tablo (2024)          |
+| Uzay & Bilim   | `element-erime-noktasi` (Element Erime Noktası)     |  38 | `×1.25`            |  Hayır   | RSC / CRC Kimya El Kitabı (2024)      |
+| Uzay & Bilim   | `yildiz-uzakligi` (Yıldızların Dünya’ya Uzaklığı)   |  30 | `×1.35`            |   Evet   | ESA Gaia / NASA (2024)                |
+| Film & Dizi    | `film-yili` (Film Çıkış Yılı)                       |  42 | `Δ≥4 yıl`          |  Hayır   | IMDb / Vizyon Kayıtları (2024)        |
+| Film & Dizi    | `film-suresi` (Film Süresi)                         |  36 | `×1.15`, `Δ≥18 dk` |  Hayır   | IMDb sinema sürümü (2024)             |
+| Film & Dizi    | `gise-hasilati` (Film Gişe Hasılatı)                |  36 | `×1.25`            |   Evet   | Box Office Mojo enflasyonsuz (2024)   |
+| Film & Dizi    | `imdb-puani` (IMDb Puanı)                           |  36 | `Δ≥0,4`            |   Evet   | IMDb (2024)                           |
+| Film & Dizi    | `dizi-bolum-sayisi` (Dizi Bölüm Sayısı)             |  35 | `×1.25`            |  Hayır   | IMDb / Tamamlanan Diziler (2024)      |
+| Film & Dizi    | `turk-dizi-film-yili` (Türk Film ve Dizi Yılı)      |  36 | `Δ≥4 yıl`          |  Hayır   | IMDb / Türk Sinema Arşivi (2024)      |
+| Müzik          | `album-cikis-yili` (Albüm Çıkış Yılı)               |  36 | `Δ≥4 yıl`          |  Hayır   | Diskografi Kayıtları (2024)           |
+| Müzik          | `sarki-suresi` (Şarkı Süresi)                       |  32 | `×1.25`            |  Hayır   | Orijinal Albüm Sürümleri (2024)       |
+| Müzik          | `album-parca-sayisi` (Albüm Parça Sayısı)           |  30 | `×1.25`, `Δ≥2`     |  Hayır   | Standart Sürüm Diskografi (2024)      |
+| Spor           | `olimpiyat-madalyasi` (Yaz Olimpiyat Madalyaları)   |  39 | `×1.25`            |  Hayır   | IOC Paris 2024 dahil (2024)           |
+| Spor           | `futbolcu-dogum-yili` (Futbolcu Doğum Yılı)         |  41 | `Δ≥4 yıl`          |  Hayır   | FIFA / Transfermarkt (2024)           |
+| Spor           | `basketbolcu-boyu` (Basketbolcu Boyu)               |  34 | `Δ≥6 cm`           |  Hayır   | NBA / FIBA Kayıtları (2024)           |
+| Spor           | `lig-sampiyonluklari` (Kulüp Lig Şampiyonlukları)   |  33 | `×1.25`, `Δ≥3`     |  Hayır   | TFF / UEFA Arşivleri (2024)           |
+| Tarih & Kültür | `tarihi-olay-yili` (Tarihî Olayların Yılı)          |  41 | `Δ≥5 yıl`          |  Hayır   | Tarih Ansiklopedileri (2024)          |
+| Tarih & Kültür | `unlu-dogum-yili` (Tarihî Kişilerin Doğum Yılı)     |  42 | `Δ≥10 yıl`         |  Hayır   | Biyografi Ansiklopedileri (2024)      |
+| Tarih & Kültür | `kitap-yayin-yili` (Kitap Yayın Yılı)               |  40 | `Δ≥5 yıl`          |  Hayır   | Edebiyat Kaynakları (2024)            |
+| Tarih & Kültür | `video-oyunu-yili` (Video Oyunu Çıkış Yılı)         |  43 | `Δ≥3 yıl`          |  Hayır   | Yayıncı Kayıtları (2024)              |
+| Yiyecek        | `yiyecek-kalorisi` (Yiyecek Kalorisi / 100 g)       |  41 | `×1.35`            |   Evet   | USDA FoodData Central (2024)          |
+| Yiyecek        | `yiyecek-seker-orani` (Yiyecek Şeker Oranı / 100 g) |  32 | `×1.35`            |   Evet   | USDA FoodData Central (2024)          |
+| Teknoloji      | `telefon-cikis-yili` (Telefon Çıkış Yılı)           |  34 | `Δ≥3 yıl`          |  Hayır   | Üretici Lansman Kayıtları (2024)      |
+| Teknoloji      | `internet-kullanicisi` (Ülke İnternet Kullanıcısı)  |  32 | `×1.40`            |   Evet   | ITU / DataReportal (2024)             |
+
+_(40 öğe hedefi altında kalan 28–39 öğeli kategorilerde yalnızca güvenilir biçimde doğrulanabilen öğeler tutuldu; şüpheli veya tahmini değer eklenmedi.)_
+
+### 3. Bilinçli Olarak Çıkarılan / Eklenmeyen Kategoriler
+
+- **Sosyal medya takipçisi, Spotify aylık dinleyici, sporcu maaşı, marka/piyasa değeri:** Canlı API olmadan hızla eskidikleri ve uydurma/güncel olmayan değer riski taşıdıkları için tamamen çıkarıldı.
+- **Yalnızca Güneş'e uzaklık:** Sadece 8 gezegen + birkaç cüce gezegen ile 25 öğe sınırının altında kaldığından, yerine 33 gök cisimli `gezegen-uydu-capi` ve 30 yıldızlı `yildiz-uzakligi` eklendi.
+- **Yalnızca Süper Lig şampiyonlukları:** Tarihte sadece 6 şampiyon kulüp olduğu için 25 öğe eşiğini karşılamıyor; Türk kulüpleri + Avrupa kulüpleri birlikte 33 öğelik `lig-sampiyonluklari` kategorisinde birleştirildi.
+- **Ülke yaşam beklentisi:** Değerler 55–85 yıl dar bandında toplandığı için `minRatio ≥ 1.25` eşiğiyle yeterli geçerli çift üretmiyor; çıkarıldı.
+
+### 4. Doğrulama ve Bundle Ölçümleri
+
+- **`pnpm format:check`:** Geçti (0 hata).
+- **`pnpm lint`:** Geçti (0 hata, 0 uyarı).
+- **`pnpm typecheck`:** Geçti (`@parti/shared`, `@parti/server`, `@parti/web`).
+- **`pnpm data:check`:** Geçti — `44 kategori | 1569 öğe (min 28, maks 45) | 24010 geçerli çift`, 0 hata (1 bilgi uyarısı: `basketbolcu-boyu` içinde 211 cm boyunda 6 oyuncu).
+- **`pnpm test`:**
+  - Server: **45/45 dosya, 177/177 test geçti** (`higherLowerEngine.test.ts` 9, `higherLowerGame.test.ts` 9, `allGamesAudit.test.ts` 32, `botAI.test.ts` 4 dahil).
+  - Web: **3/3 dosya, 15/15 test geçti** (`HigherLowerSolo.test.tsx` 5 test + `axe-core` WCAG 0 ihlal).
+- **`pnpm smoke`:** **31/31 oyun** başlangıç, public/private state, `higher-lower` hamle gönderimi ve lobiye dönüş testinden geçti.
+- **`pnpm build` (Next.js 15.5.29 — 53/53 statik sayfa):**
+  - `/` → `6.98 kB` (`First Load JS: 177 kB`) — kategori öğe dizisi **0 eşleşme**.
+  - `/yuksek-dusuk` → `4.1 kB` (`First Load JS: 138 kB`) — kategori öğe dizisi **0 eşleşme**.
+  - `/yuksek-dusuk/[kategori]` (`● SSG`, 45 statik rota) → `7.51 kB` (`First Load JS: 142 kB`) — kategori öğe dizisi **0 eşleşme** (yalnız tıklanan kategori chunk'ı çalışma anında çekilir).
+
+### 5. Bilinen Riskler ve Elle Kontrol Adımları
+
+- **Risk — Yıllık Veri Eskimesi:** Nüfus, kişi başı GSYH, gişe hasılatı, IMDb puanı, kulüp lig şampiyonlukları ve internet kullanıcı sayısı yıldan yıla değişir. `minRatio` 1.25–1.40 tamponu küçük değişimlerin cevabı tersine çevirmesini önler; her yıl başında `asOf: 2024` kategorilerinin gözden geçirilmesi önerilir.
+- **Elle Kontrol Listesi:**
+  1. `pnpm dev` sonrası `/yuksek-dusuk` ve birkaç `/yuksek-dusuk/[kategori]` sayfasında tarayıcı Network sekmesinden yalnızca ilgili kategori chunk'ının (~4 KB) indirildiğini, `↑`/`↓` kısayollarını, mobil dikey görünümü ve `Paylaş` akışını test et.
+  2. Lobide `Yüksek mi Düşük mü?` oyununu seçip kategori açılır listesini, can/tur ayarlarını ve 2–4 oyuncu (veya bot) ile çok oyunculu can/eleme akışını doğrula.
+  3. Canlıya alındıktan sonra `/yuksek-dusuk` üzerinde mobil Lighthouse çalıştırıp Performance/Accessibility/SEO skorlarını teyit et ve `feat/higher-lower` dalını `main`'e merge et.

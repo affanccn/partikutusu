@@ -1,8 +1,5 @@
 import type { MetadataRoute } from 'next';
-import {
-  HIGHER_LOWER_CATEGORIES_META,
-  HIGHER_LOWER_MIXED_CATEGORY_ID,
-} from '@parti/shared';
+import { HIGHER_LOWER_CATEGORIES_META, HIGHER_LOWER_MIXED_CATEGORY_ID } from '@parti/shared';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://partikutusu.vercel.app').replace(

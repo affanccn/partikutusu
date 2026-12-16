@@ -18,9 +18,7 @@ function main(): void {
   const seenCategoryTitles = new Set<string>();
 
   if (HIGHER_LOWER_CATEGORIES_META.length < 35) {
-    errors.push(
-      `En az 35 kategori gerekli, mevcut: ${HIGHER_LOWER_CATEGORIES_META.length}`,
-    );
+    errors.push(`En az 35 kategori gerekli, mevcut: ${HIGHER_LOWER_CATEGORIES_META.length}`);
   }
 
   const allKeys = new Set(Object.keys(HIGHER_LOWER_ALL_ITEMS));
@@ -129,9 +127,7 @@ function main(): void {
     const validPairs = countValidPairs(items, meta);
     totalValidPairs += validPairs;
     if (validPairs < 50) {
-      errors.push(
-        `[${meta.id}] Geçerli çift sayısı çok düşük: ${validPairs} (en az 50 olmalı).`,
-      );
+      errors.push(`[${meta.id}] Geçerli çift sayısı çok düşük: ${validPairs} (en az 50 olmalı).`);
     }
   }
 

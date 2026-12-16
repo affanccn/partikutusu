@@ -189,13 +189,11 @@ export function HigherLowerSoloGame({
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const param = new URLSearchParams(window.location.search).get('mod');
-      if (param === '3can' && mode !== 'three-lives') {
+      if (param === '3can') {
         setMode('three-lives');
       }
     }
     setHydratedMode(true);
-    // Yalnızca ilk açılışta URL ?mod=3can parametresini oku
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -394,7 +392,9 @@ export function HigherLowerSoloGame({
   }, [handleGuess, isGameOver, loading, reveal]);
 
   const handleShare = async () => {
-    const titleText = isMixed ? 'Karışık Mod' : (round?.meta.title ?? initialMeta?.title ?? 'Yüksek mi Düşük mü?');
+    const titleText = isMixed
+      ? 'Karışık Mod'
+      : (round?.meta.title ?? initialMeta?.title ?? 'Yüksek mi Düşük mü?');
     const modeLabel = mode === 'three-lives' ? '3 Canlı Mod' : 'Klasik';
     const shareText = `Parti Kutusu — Yüksek mi Düşük mü? (${titleText}, ${modeLabel}) oyununda ${streak} seri yaptım! Sen geçebilir misin?`;
     const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
@@ -509,10 +509,10 @@ export function HigherLowerSoloGame({
           </div>
 
           {mode === 'three-lives' && (
-            <div
-              className="inline-flex items-center gap-1 rounded-xl border border-pink-400/30 bg-pink-500/15 px-3 py-2 text-xs font-extrabold text-pink-200"
-              aria-label={`Kalan can: ${lives} / ${maxLives}`}
-            >
+            <div className="inline-flex items-center gap-1 rounded-xl border border-pink-400/30 bg-pink-500/15 px-3 py-2 text-xs font-extrabold text-pink-200">
+              <span className="sr-only">
+                Kalan can: {lives} / {maxLives}
+              </span>
               {Array.from({ length: maxLives }).map((_, i) => (
                 <Heart
                   key={i}
@@ -656,7 +656,9 @@ export function HigherLowerSoloGame({
           >
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-black/30 text-3xl font-black text-white shadow-inner">
               <span aria-hidden="true">
-                {round.leftItem.flag ?? round.leftItem.emoji ?? getItemInitials(round.leftItem.name)}
+                {round.leftItem.flag ??
+                  round.leftItem.emoji ??
+                  getItemInitials(round.leftItem.name)}
               </span>
             </div>
 

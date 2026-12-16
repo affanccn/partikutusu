@@ -1,8 +1,20 @@
 import type { HigherLowerItem } from '../types';
 
 export const ITEMS: readonly HigherLowerItem[] = [
-  { id: 'gezgin-albatros', name: 'Gezgin Albatros', value: 310, emoji: '🦅', note: 'En geniş kanat açıklığına sahip kuş' },
-  { id: 'and-akbabasi', name: 'And Akbabası (Kondor)', value: 300, emoji: '🦅', note: 'Güney Amerika' },
+  {
+    id: 'gezgin-albatros',
+    name: 'Gezgin Albatros',
+    value: 310,
+    emoji: '🦅',
+    note: 'En geniş kanat açıklığına sahip kuş',
+  },
+  {
+    id: 'and-akbabasi',
+    name: 'And Akbabası (Kondor)',
+    value: 300,
+    emoji: '🦅',
+    note: 'Güney Amerika',
+  },
   { id: 'ak-pelikan', name: 'Ak Pelikan', value: 290, emoji: '🦢', note: 'Sulak alanlar' },
   { id: 'kara-akbaba', name: 'Kara Akbaba', value: 270, emoji: '🦅', note: 'Avrasya / Türkiye' },
   { id: 'sessiz-kugu', name: 'Sessiz Kuğu', value: 225, emoji: '🦢', note: 'Avrupa / Asya' },
@@ -11,7 +23,13 @@ export const ITEMS: readonly HigherLowerItem[] = [
   { id: 'leylek', name: 'Ak Leylek', value: 195, emoji: '🦩', note: 'Göçmen kuş' },
   { id: 'gri-balikcil', name: 'Gri Balıkçıl', value: 185, emoji: '🐦', note: 'Sulak alanlar' },
   { id: 'puhu', name: 'Büyük Puhu Baykuşu', value: 170, emoji: '🦉', note: 'Avrasya' },
-  { id: 'ucan-tilki', name: 'Dev Meyve Yarasası (Uçan Tilki)', value: 155, emoji: '🦇', note: 'Güneydoğu Asya' },
+  {
+    id: 'ucan-tilki',
+    name: 'Dev Meyve Yarasası (Uçan Tilki)',
+    value: 155,
+    emoji: '🦇',
+    note: 'Güneydoğu Asya',
+  },
   { id: 'flamingo', name: 'Büyük Flamingo', value: 150, emoji: '🦩', note: 'Tuz Gölü / Akdeniz' },
   { id: 'gumus-marti', name: 'Gümüş Martı', value: 140, emoji: '🐦', note: 'Kıyılar' },
   { id: 'kuzgun', name: 'Bayağı Kuzgun', value: 130, emoji: '🐦‍⬛', note: 'Kuzey Yarımküre' },
@@ -25,8 +43,20 @@ export const ITEMS: readonly HigherLowerItem[] = [
   { id: 'agackakan', name: 'Orman Ağaçkakanı', value: 40, emoji: '🐦', note: 'Ormanlar' },
   { id: 'kirlangic', name: 'Kır Kırlangıcı', value: 33, emoji: '🐦', note: 'Göçmen kuş' },
   { id: 'serce', name: 'Ev Serçesi', value: 23, emoji: '🐦', note: 'Şehirler' },
-  { id: 'muhabbet-kusu', name: 'Muhabbet Kuşu', value: 28, emoji: '🦜', note: 'Avustralya kökenli' },
+  {
+    id: 'muhabbet-kusu',
+    name: 'Muhabbet Kuşu',
+    value: 28,
+    emoji: '🦜',
+    note: 'Avustralya kökenli',
+  },
   { id: 'atlas-guvesi', name: 'Atlas Güvesi', value: 24, emoji: '🦋', note: 'Dev kelebek/güve' },
   { id: 'kral-kelebegi', name: 'Kral Kelebeği', value: 10, emoji: '🦋', note: 'Kuzey Amerika' },
-  { id: 'ari-kusu-sinek', name: 'Arı Sinek Kuşu', value: 7, emoji: '🐦', note: 'Dünyanın en küçük kuşu' },
+  {
+    id: 'ari-kusu-sinek',
+    name: 'Arı Sinek Kuşu',
+    value: 7,
+    emoji: '🐦',
+    note: 'Dünyanın en küçük kuşu',
+  },
 ];

@@ -1,8 +1,20 @@
 import type { HigherLowerItem } from '../types';
 
 export const ITEMS: readonly HigherLowerItem[] = [
-  { id: 'usa', name: 'ABD', value: 2_755, flag: '🇺🇸', note: '1896–2024 toplam Yaz Olimpiyat madalyası' },
-  { id: 'urs', name: 'Sovyetler Birliği (tarihî)', value: 1_010, flag: '🏅', note: '1952–1988 arası' },
+  {
+    id: 'usa',
+    name: 'ABD',
+    value: 2_755,
+    flag: '🇺🇸',
+    note: '1896–2024 toplam Yaz Olimpiyat madalyası',
+  },
+  {
+    id: 'urs',
+    name: 'Sovyetler Birliği (tarihî)',
+    value: 1_010,
+    flag: '🏅',
+    note: '1952–1988 arası',
+  },
   { id: 'gbr', name: 'Büyük Britanya', value: 981, flag: '🇬🇧', note: '1896–2024' },
   { id: 'fra', name: 'Fransa', value: 815, flag: '🇫🇷', note: '1896–2024' },
   { id: 'chn', name: 'Çin', value: 727, flag: '🇨🇳', note: '1984–2024' },

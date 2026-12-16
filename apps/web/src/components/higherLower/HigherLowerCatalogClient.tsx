@@ -9,10 +9,7 @@ import {
   HIGHER_LOWER_MIXED_CATEGORY_ID,
   type HigherLowerGroupId,
 } from '@parti/shared';
-import {
-  readAllHigherLowerBests,
-  type HigherLowerSoloMode,
-} from '../../lib/higherLowerStorage';
+import { readAllHigherLowerBests, type HigherLowerSoloMode } from '../../lib/higherLowerStorage';
 
 export function HigherLowerCatalogClient() {
   const [mode, setMode] = useState<HigherLowerSoloMode>('classic');
@@ -191,11 +188,7 @@ export function HigherLowerCatalogClient() {
           />
         </div>
 
-        <div
-          role="group"
-          aria-label="Kategori grubu filtresi"
-          className="flex flex-wrap gap-2"
-        >
+        <div role="group" aria-label="Kategori grubu filtresi" className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setActiveGroup('all')}
