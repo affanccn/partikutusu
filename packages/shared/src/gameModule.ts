@@ -1,9 +1,13 @@
 import { z, type ZodType, type ZodTypeDef } from 'zod';
+import type { PlayerAvatarId, PlayerColorId } from './appearance';
 import type { ErrorCode } from './errors';
+import type { GameFinalStanding, GameMatchFormat } from './tournament';
 
 export interface GamePlayerInfo {
   id: string;
   nickname: string;
+  avatar?: PlayerAvatarId;
+  color?: PlayerColorId;
 }
 
 export interface GameActionContext {
@@ -30,6 +34,7 @@ export interface GameModule<
   readonly minPlayers: number;
   readonly maxPlayers: number;
   readonly minPlayersToContinue?: number;
+  readonly matchFormat?: GameMatchFormat;
   readonly actionSchema: ZodType<TAction, ZodTypeDef, unknown>;
   readonly settingsSchema?: ZodType<TSettings, ZodTypeDef, unknown>;
   readonly streamSchema?: ZodType<TStream, ZodTypeDef, unknown>;
@@ -48,6 +53,7 @@ export interface GameModule<
   getPublicState(state: TState): TPublicState;
   getPrivateState(state: TState, playerId: string): TPrivateState | null;
   isFinished(state: TState): boolean;
+  getFinalStandings(state: TState): GameFinalStanding[];
 
   onTick?(state: TState, dtMs: number): TState;
   onPlayerLeave?(state: TState, playerId: string, permanent?: boolean): TState;

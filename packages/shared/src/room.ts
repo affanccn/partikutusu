@@ -1,29 +1,20 @@
+import type { PlayerAvatarId, PlayerColorId } from './appearance';
 import type { ErrorPayload } from './errors';
+import type { GameTag } from './gameMetadata';
+import type { GameMatchFormat, PublicTournamentState } from './tournament';
+
+export { PLAYER_COLOR_IDS, type PlayerColorId } from './appearance';
 
 export const DEFAULT_MAX_PLAYERS = 12;
 export const MIN_NICKNAME_LENGTH = 2;
 export const MAX_NICKNAME_LENGTH = 16;
-
-export const PLAYER_COLOR_IDS = [
-  'amber',
-  'rose',
-  'violet',
-  'emerald',
-  'cyan',
-  'fuchsia',
-  'orange',
-  'sky',
-  'lime',
-  'pink',
-] as const;
-
-export type PlayerColorId = (typeof PLAYER_COLOR_IDS)[number];
 
 export type RoomPhase = 'lobby' | 'playing';
 
 export interface PublicPlayer {
   id: string;
   nickname: string;
+  avatar: PlayerAvatarId;
   color: PlayerColorId;
   isHost: boolean;
   isReady: boolean;
@@ -37,6 +28,9 @@ export interface GameSummary {
   description: string;
   minPlayers: number;
   maxPlayers: number;
+  tags: readonly GameTag[];
+  estimatedMinutes: number;
+  matchFormat: GameMatchFormat;
 }
 
 export interface PublicRoomState {
@@ -45,10 +39,12 @@ export interface PublicRoomState {
   hostPlayerId: string;
   maxPlayers: number;
   selectedGameId: string;
+  lastPlayedGameId?: string | null;
   gameSettings: unknown;
   profanityFilterEnabled?: boolean;
   availableGames: GameSummary[];
   players: PublicPlayer[];
+  tournament: PublicTournamentState | null;
 }
 
 export type AckResponse<T = undefined> = { ok: true; data: T } | { ok: false; error: ErrorPayload };
@@ -64,11 +60,13 @@ export interface GamePublicStatePayload<TPublic = unknown> {
   gameId: string;
   state: TPublic;
   isFinished: boolean;
+  activePlayerIds?: string[];
 }
 
 export interface GamePrivateStatePayload<TPrivate = unknown> {
   gameId: string;
   state: TPrivate;
+  isSpectator?: boolean;
 }
 
 export interface GameStreamPayload<TStream = unknown> {
