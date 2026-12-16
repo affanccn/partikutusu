@@ -299,6 +299,39 @@ export function GameHost({
 
   const visual = getGameVisualMeta(gamePublic.gameId);
 
+  const publicStateRecord =
+    gamePublic.state && typeof gamePublic.state === 'object'
+      ? (gamePublic.state as Record<string, unknown>)
+      : null;
+  const rawPhase = typeof publicStateRecord?.phase === 'string' ? publicStateRecord.phase : '';
+  const rawStatusMessage =
+    typeof publicStateRecord?.statusMessage === 'string' ? publicStateRecord.statusMessage : '';
+  const phaseAnnouncementMap: Record<string, string> = {
+    ROLE_REVEAL: 'Roller dağıtıldı',
+    QUESTION_INTRO: 'Yeni soru hazır',
+    QUESTIONING: 'Soru sorma aşaması başladı',
+    WRITING: 'Yazma aşaması başladı',
+    SELECTING: 'Seçim aşaması başladı',
+    MATCHING: 'Eşleştirme aşaması başladı',
+    DRAWING: 'Çizim aşaması başladı',
+    VOTING: 'Oylama başladı',
+    NIGHT: 'Gece aşaması başladı',
+    MORNING: 'Sabah oldu',
+    DISCUSSION: 'Tartışma aşaması başladı',
+    REVEAL: 'Sonuçlar açıldı',
+    ROUND_RESULT: 'Tur sonucu açıklandı',
+    TURN_RESULT: 'Sıra sonucu açıklandı',
+    DAY_RESULT: 'Gündüz sonucu açıklandı',
+    GAME_OVER: 'Oyun sona erdi',
+  };
+  const liveAnnouncement = [
+    visual.name,
+    phaseAnnouncementMap[rawPhase] ?? '',
+    rawStatusMessage,
+  ]
+    .filter(Boolean)
+    .join(' — ');
+
   const toggleFeedback = () => {
     const next = !feedbackOn;
     setFeedbackOn(next);
@@ -731,9 +764,16 @@ export function GameHost({
 
   return (
     <div className="flex flex-col gap-3.5">
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
       <div className="flex items-center gap-3 overflow-hidden rounded-2xl border border-indigo-400/20 bg-[#130f32]/95 p-2.5 shadow-lg">
-        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#09071a]">
-          <GameCoverImage src={visual.coverImage} alt={visual.name} sizes="48px" />
+        <div className="relative aspect-[4/3] w-14 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#0d0a24]">
+          <GameCoverImage
+            src={visual.coverImage}
+            alt={`${visual.name} oyun kapağı`}
+            sizes="56px"
+          />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-2">

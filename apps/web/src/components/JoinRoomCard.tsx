@@ -164,6 +164,7 @@ export function JoinRoomCard({
         {errorMessage ? (
           <div
             role="alert"
+            aria-live="polite"
             className="rounded-2xl border border-rose-400/40 bg-rose-500/20 px-4 py-3 text-sm font-medium text-rose-100"
           >
             {errorMessage}

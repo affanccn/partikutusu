@@ -68,8 +68,18 @@ export function PartyGameOverCard({
   const sorted = [...players].sort((a, b) => b.score - a.score);
   const topScore = sorted[0]?.score ?? 0;
 
+  const winnerNames = sorted
+    .filter((p) => p.score === topScore && topScore > 0)
+    .map((p) => p.nickname)
+    .join(', ');
+
   return (
     <div className="flex flex-col gap-5 pb-8">
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {title}
+        {winnerNames ? ` — Kazanan: ${winnerNames} (${formatScore(topScore)} puan)` : ''}
+        {subtitle ? ` — ${subtitle}` : ''}
+      </div>
       <section className="flex flex-col items-center gap-2 rounded-2xl border border-amber-400/35 bg-gradient-to-b from-amber-500/15 via-[#171238] to-[#110d2a] p-6 text-center shadow-xl">
         <Trophy className="h-11 w-11 text-amber-300" />
         <h2 className="font-display text-2xl font-extrabold text-white">{title}</h2>

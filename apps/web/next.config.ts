@@ -1,17 +1,12 @@
 import path from 'node:path';
+import createBundleAnalyzer from '@next/bundle-analyzer';
 import type { NextConfig } from 'next';
+import { buildContentSecurityPolicy } from './src/lib/csp';
 
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self' https: wss: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join('; ');
+const CONTENT_SECURITY_POLICY = buildContentSecurityPolicy(
+  process.env.NEXT_PUBLIC_SERVER_URL,
+  process.env.NODE_ENV === 'production',
+);
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@parti/shared'],
@@ -49,4 +44,9 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+const withBundleAnalyzer = createBundleAnalyzer({
+  enabled: process.env.ANALYZE === 'true',
+  openAnalyzer: false,
+});
+
+export default withBundleAnalyzer(nextConfig);
