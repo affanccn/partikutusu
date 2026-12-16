@@ -367,3 +367,91 @@ _(40 öğe hedefi altında kalan 28–39 öğeli kategorilerde yalnızca güveni
   1. `pnpm dev` sonrası `/yuksek-dusuk` ve birkaç `/yuksek-dusuk/[kategori]` sayfasında tarayıcı Network sekmesinden yalnızca ilgili kategori chunk'ının (~4 KB) indirildiğini, `↑`/`↓` kısayollarını, mobil dikey görünümü ve `Paylaş` akışını test et.
   2. Lobide `Yüksek mi Düşük mü?` oyununu seçip kategori açılır listesini, can/tur ayarlarını ve 2–4 oyuncu (veya bot) ile çok oyunculu can/eleme akışını doğrula.
   3. Canlıya alındıktan sonra `/yuksek-dusuk` üzerinde mobil Lighthouse çalıştırıp Performance/Accessibility/SEO skorlarını teyit et ve `feat/higher-lower` dalını `main`'e merge et.
+
+---
+
+## Sosyal özellikler ve Turnuva
+
+Dal: `feat/social-tournament` (taban: `main` / `5448adf`)
+
+### 1. Eklenen 4 Platform Altyapı Özelliği
+
+1. **Avatar & Renk Seçimi (`@parti/shared`, `apps/server`, `apps/web`)**
+   - `PLAYER_AVATARS` (40 adet Unicode <=13 güvenli emoji — hayvan, yiyecek ve nesne) ve `PLAYER_COLORS` (12 Türkçe adlı renk: Altın, Mercan, Mor, Zümrüt, Turkuaz, Fuşya, Turuncu, Gökyüzü, Limon, Şeker, Deniz, Çivit). Tüm 12 rengin arka plan/metin kontrastı WCAG AA (`>= 4.5:1`) matematiksel testle doğrulandı.
+   - `room:create` ve `room:join` opsiyonel `avatar` / `color` alır; eksik, geçersiz veya odada alınmış renk gönderildiğinde sunucu otomatik olarak kullanılmayan benzersiz renk ve tercih edilen/kullanılmayan avatar atar.
+   - `lobby:setAppearance` lobide ve turnuva `INTRO`/`BETWEEN_GAMES` fazlarında kabul edilir, aktif oyunda `GAME_ALREADY_STARTED`, alınmış renkte `COLOR_TAKEN` ile reddedilir. Geliştirme botları benzersiz renk/avatar alır; yeniden bağlanmada ve eski oturumlarda varsayılan koruma çalışır.
+   - `AppearancePicker` (`radiogroup`, ok tuşlarıyla gezinme, 44px dokunma hedefi, `localStorage` kalıcılığı) ve ortak `PlayerBadge` / `PlayerList` bileşenleri (`RoomPlayersContext` ile beslenen) lobiye ve 31 oyunun tamamının skor tablosu / oyuncu listesi / sıra göstergelerine geçirildi (oyun mantığına dokunulmadı).
+
+2. **Oda İçi Emoji Tepkileri**
+   - Sabit 8 emoji seti: `😂 🔥 👏 😮 😭 ❤️ 🤔 🎉`.
+   - `room:reactionSend` → `room:reaction` (`{ playerId, emoji, ts }`) sunucuda doğrulanır, elenenler/izleyiciler dahil odadaki herkese açıktır, oyun durumunu değiştirmez ve bellekte saklanmaz.
+   - `ReactionRateLimiter`: oyuncu başına en az 300 ms aralık ve 10 saniyede en fazla 8 tepki; fazlası ve geçersiz emoji sessizce düşürülür.
+   - İstemci `RoomReactionsLayer`: oda üst çubuğunda izole bileşen olarak çalışır (oyun ağacını yeniden çizmez, canvas/kontrolleri örtmez). GPU-only `transform`/`opacity` animasyonu, aynı anda en fazla 10 baloncuk (`aria-hidden`), `prefers-reduced-motion` için 1,5 sn hareketsiz etiket ve `localStorage` kalıcılı `"Tepkileri gizle"` anahtarı içerir.
+
+3. **Rastgele Oyun Seç (`lobby:randomPick`)**
+   - 31 oyunun tamamına `packages/shared/src/gameMetadata.ts` içinde `tags` ve `estimatedMinutes` tanımlandı ve `GameSummary` ile istemciye taşındı.
+   - Host lobiden süre (`Kısa <=5 dk` / `Orta 6–9 dk` / `Uzun 10+ dk` / `Tümü`) ve tür etiketi filtresiyle `lobby:randomPick` çağırır; sunucu mevcut bağlı oyuncu sayısına uyan, çok oyunculu ve son oynanan oyun (`lastPlayedGameId`) dışındaki adaylardan rastgele seçip tüm odaya yayınlar.
+   - Dinamik import ile yüklenen `RandomGameWheelModal` (~2 sn yavaşlayan çark, `prefers-reduced-motion` ile anlık) host için **Başlat / Tekrar Çevir / Vazgeç** aksiyonları sunar.
+
+4. **Turnuva Modu**
+   - `GameModule` arayüzüne `getFinalStandings(state): GameFinalStanding[]` (zorunlu) ve `matchFormat?: 'all-players' | 'two-player-match'` (opsiyonel, varsayılan `'all-players'`) eklendi; kayıtlı 31 oyunun tamamı `getFinalStandings` uyguladı ve 2/3/4 (+Mafya 5) oyuncuyla doğrulandı.
+   - `two-player-match` altyapısı: 2 kişide 1 maç, 3 kişide 3 maç (`A-B, A-C, B-C`), 4 kişide 4 maç (`A-B, C-D, A-C, B-D`), galibiyet 1 / beraberlik 0,5 / mağlubiyet 0; maçta olmayan oyuncular izleyici olur ve aksiyon/akış gönderemez; aktif maçtan kalıcı ayrılmada rakip hükmen kazanır. Sahte 2 kişilik oyun modülü ile 2, 3 ve 4 kişide test edildi.
+   - Sunucu yetkili durum makinesi: `INTRO` → `PLAYING_GAME` → `BETWEEN_GAMES` (10 sn otomatik ilerleme veya host Devam Et) → … → `FINAL`. Puanlama `N - sıra + 1` ve eşitlikte ortalama (`.5` destekli); eşitlik bozma sırası: toplam puan → oyun galibiyet sayısı → son oyun sırası.
+   - Kalıcı ayrılan oyuncu önceki puanlarını korur, kalan oyunlarda 0 alır; sıradaki oyun mevcut oyuncu sayısıyla oynanamıyorsa `room:notice` bildirimiyle otomatik atlanır; yeniden bağlanma turnuva ve aktif oyun durumunu geri yükler.
+   - Web UI: `TournamentSetupPanel` (3–7 oyun seçimi, uyumsuz oyunlarda Türkçe sebep metni, yukarı/aşağı sıralama, tür karışımlı `"Rastgele Doldur"`, tahmini toplam süre) ve dinamik import'lu `TournamentStageView` (ara skor, sayfa içi erken bitirme onay penceresi — `window.confirm` yok — final podyumu, hafif CSS konfeti, **Rövanş** ve **Lobiye Dön**).
+
+### 2. 31 Oyunun Etiket ve Tahmini Süre Tablosu
+
+| #   | Oyun ID          | Etiketler (`tags`)         | Tahmini Süre (dk) |
+| --- | ---------------- | -------------------------- | ----------------- |
+| 1   | `secret-counter` | `sosyal`                   | 2                 |
+| 2   | `spy-game`       | `blof`, `sosyal`           | 10                |
+| 3   | `bluff-game`     | `blof`, `yazi`, `bilgi`    | 8                 |
+| 4   | `draw-game`      | `cizim`, `kelime`          | 8                 |
+| 5   | `mafia-game`     | `blof`, `sosyal`           | 12                |
+| 6   | `word-chain`     | `kelime`, `refleks`        | 5                 |
+| 7   | `telephone-game` | `cizim`, `yazi`, `sosyal`  | 12                |
+| 8   | `herd`           | `sosyal`, `bilgi`          | 5                 |
+| 9   | `dial`           | `sosyal`, `kelime`         | 6                 |
+| 10  | `two-truths`     | `blof`, `yazi`, `sosyal`   | 6                 |
+| 11  | `who-said`       | `yazi`, `sosyal`           | 6                 |
+| 12  | `closest`        | `bilgi`, `blof`            | 6                 |
+| 13  | `sort`           | `bilgi`                    | 5                 |
+| 14  | `delay`          | `refleks`, `bilgi`, `yazi` | 2                 |
+| 15  | `spoonerism`     | `kelime`, `refleks`        | 5                 |
+| 16  | `name-city`      | `kelime`, `yazi`           | 8                 |
+| 17  | `emoji-guess`    | `bilgi`, `kelime`          | 6                 |
+| 18  | `one-clue`       | `kelime`, `sosyal`         | 6                 |
+| 19  | `bomb`           | `kelime`, `refleks`        | 4                 |
+| 20  | `story-chain`    | `yazi`, `sosyal`           | 12                |
+| 21  | `who-most`       | `sosyal`                   | 6                 |
+| 22  | `this-or-that`   | `sosyal`                   | 5                 |
+| 23  | `timing`         | `refleks`                  | 4                 |
+| 24  | `faucet`         | `refleks`                  | 4                 |
+| 25  | `one-two`        | `refleks`, `blof`          | 5                 |
+| 26  | `water-fight`    | `refleks`, `sosyal`        | 6                 |
+| 27  | `one-card`       | `kart`, `refleks`          | 6                 |
+| 28  | `where-is`       | `harita`, `bilgi`          | 7                 |
+| 29  | `eyeball`        | `refleks`, `bilgi`         | 6                 |
+| 30  | `who-am-i`       | `blof`, `sosyal`, `bilgi`  | 8                 |
+| 31  | `higher-lower`   | `bilgi`                    | 5                 |
+
+### 3. Mimari Kararlar
+
+- **Sıfır oyun mantığı değişikliği:** `PlayerBadge`, oyuncu `avatar`/`color`/`isHost`/`isConnected` bilgisini `RoomPlayersContext` üzerinden `playerId` ile okur; 31 oyunun iç durum şemaları ve kuralları değiştirilmedi.
+- **İzole tepki katmanı ve dinamik import:** `RoomReactionsLayer` kendi socket dinleyicisine ve state'ine sahiptir; `RandomGameWheelModal` ile `TournamentStageView` yalnızca ihtiyaç anında `next/dynamic` ile yüklenir.
+- **Gelecek 2 kişilik oyunlara hazır turnuva altyapısı:** `GameModule.matchFormat: 'two-player-match'` sözleşmesi, alt-maç zamanlayıcısı, seyirci yönlendirmesi ve hükmen ayrılma akışı bugünden entegre edilip sahte modülle doğrulandı.
+
+### 4. Doğrulama Sonuçları
+
+- `pnpm format:check`: **Başarılı** (0 biçimlendirme hatası).
+- `pnpm lint`: **Başarılı** (0 hata, 0 uyarı).
+- `pnpm typecheck`: **Başarılı** (`@parti/shared`, `@parti/server`, `@parti/web`).
+- `pnpm test`: **50/50 test dosyası, 207/207 test geçti** (`apps/server`: 46 dosya / 185 test; `apps/web`: 4 dosya / 22 test — `axe-core` 0 erişilebilirlik ihlali, 12 rengin tamamı WCAG AA `>= 4.5:1`).
+- `pnpm build`: **Başarılı** — Next.js rota boyutları: `/` `7.24 kB` (First Load `184 kB`), `/oda/[code]` `29.5 kB` (First Load `206 kB`), `/yuksek-dusuk` `4.1 kB` (First Load `140 kB`), paylaşılan çekirdek `104 kB`.
+- `pnpm smoke`: **Başarılı** — `31/31` oyun + avatar/renk değişikliği, alınmış renk reddi, emoji tepki yayını, rastgele oyun seçimi ve 3 oyunluk mini turnuva uçtan uca geçti.
+
+### 5. Elle Yapılacak Son Adımlar
+
+- `feat/social-tournament` dalını gözden geçirip `main`'e merge et ve push'la.
+- Canlı ortamda mobil (320–412 px) görünümde avatar/renk seçici, emoji tepki baloncukları, rastgele çark ve turnuva podyumu üzerinde son göz kontrolü ve mobil Lighthouse ölçümü yap.

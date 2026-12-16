@@ -38,7 +38,6 @@ import {
   type RoomReactionEmoji,
   type TournamentGameEntry,
   type TournamentParticipantState,
-  type TournamentSubMatchSummary,
 } from '@parti/shared';
 import { decideBotDecision } from '../bots/botAI';
 import { BOT_DISPLAY_NAMES } from '../bots/botContent';
@@ -1143,10 +1142,7 @@ export class RoomService {
       throw new AppError(ERROR_CODES.INVALID_ACTION, 'Şu anda aktif bir oyun yok.');
     }
 
-    if (
-      room.tournament?.activePlayerIds &&
-      !room.tournament.activePlayerIds.includes(player.id)
-    ) {
+    if (room.tournament?.activePlayerIds && !room.tournament.activePlayerIds.includes(player.id)) {
       throw new AppError(ERROR_CODES.INVALID_ACTION, 'Bu eşleşmede izleyici modundasın.');
     }
 
@@ -1215,10 +1211,7 @@ export class RoomService {
       this.recordDroppedStream();
       return false;
     }
-    if (
-      room.tournament?.activePlayerIds &&
-      !room.tournament.activePlayerIds.includes(player.id)
-    ) {
+    if (room.tournament?.activePlayerIds && !room.tournament.activePlayerIds.includes(player.id)) {
       this.recordDroppedStream();
       return false;
     }
@@ -1794,7 +1787,10 @@ export class RoomService {
     room.gameState = null;
     room.lastEmittedSnapshotKey = null;
 
-    if ((mod.matchFormat ?? 'all-players') === 'two-player-match' && t.subMatchSchedule.length > 0) {
+    if (
+      (mod.matchFormat ?? 'all-players') === 'two-player-match' &&
+      t.subMatchSchedule.length > 0
+    ) {
       this.resolveTournamentSubMatch(room, standings);
       return;
     }

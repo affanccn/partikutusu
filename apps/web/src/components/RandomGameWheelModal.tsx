@@ -61,7 +61,7 @@ export function RandomGameWheelModal({
       const nextId = pick.candidates[step % pick.candidates.length]!;
       setDisplayGameId(nextId);
       // Yavaşlayan slot ritmi (toplam ~2.0 saniye)
-      const delayMs = 60 + Math.floor((step * step) * 0.9);
+      const delayMs = 60 + Math.floor(step * step * 0.9);
       timer = setTimeout(runStep, delayMs);
     };
 

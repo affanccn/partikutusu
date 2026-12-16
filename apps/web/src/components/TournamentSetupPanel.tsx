@@ -6,16 +6,7 @@ import {
   TOURNAMENT_MIN_GAMES,
   type GameSummary,
 } from '@parti/shared';
-import {
-  ArrowDown,
-  ArrowUp,
-  Clock,
-  Dices,
-  Plus,
-  Trash2,
-  Trophy,
-  Users,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, Clock, Dices, Plus, Trash2, Trophy, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 interface TournamentSetupPanelProps {
@@ -27,10 +18,7 @@ interface TournamentSetupPanelProps {
   onStartTournament: (gameIds: string[]) => Promise<void>;
 }
 
-function getGameCompatibilityReason(
-  game: GameSummary,
-  connectedCount: number,
-): string | null {
+function getGameCompatibilityReason(game: GameSummary, connectedCount: number): string | null {
   if (game.matchFormat === 'two-player-match') {
     if (connectedCount < 2) {
       return 'Bu oyun en az 2 kişi ister';
@@ -56,16 +44,11 @@ export function TournamentSetupPanel({
 }: TournamentSetupPanelProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const gamesById = useMemo(
-    () => new Map(availableGames.map((g) => [g.id, g])),
-    [availableGames],
-  );
+  const gamesById = useMemo(() => new Map(availableGames.map((g) => [g.id, g])), [availableGames]);
 
   const selectedGames = useMemo(
     () =>
-      selectedIds
-        .map((id) => gamesById.get(id))
-        .filter((g): g is GameSummary => g !== undefined),
+      selectedIds.map((id) => gamesById.get(id)).filter((g): g is GameSummary => g !== undefined),
     [selectedIds, gamesById],
   );
 
@@ -114,8 +97,7 @@ export function TournamentSetupPanel({
   const handleRandomFill = () => {
     const eligible = availableGames.filter(
       (g) =>
-        getGameCompatibilityReason(g, connectedPlayerCount) === null &&
-        g.id !== 'secret-counter',
+        getGameCompatibilityReason(g, connectedPlayerCount) === null && g.id !== 'secret-counter',
     );
     const targetCount = Math.min(5, Math.max(TOURNAMENT_MIN_GAMES, eligible.length));
     const current = selectedIds.filter((id) => eligible.some((g) => g.id === id));
@@ -229,9 +211,7 @@ export function TournamentSetupPanel({
                 <li
                   key={game.id}
                   className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 ${
-                    reason
-                      ? 'border-rose-400/50 bg-rose-500/10'
-                      : 'border-white/15 bg-[#0e0b22]/90'
+                    reason ? 'border-rose-400/50 bg-rose-500/10' : 'border-white/15 bg-[#0e0b22]/90'
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -340,7 +320,9 @@ export function TournamentSetupPanel({
       {isHost ? (
         <div className="flex flex-col gap-2">
           {startDisabledReason ? (
-            <p className="text-center text-xs font-semibold text-amber-200">{startDisabledReason}</p>
+            <p className="text-center text-xs font-semibold text-amber-200">
+              {startDisabledReason}
+            </p>
           ) : null}
           <button
             type="button"

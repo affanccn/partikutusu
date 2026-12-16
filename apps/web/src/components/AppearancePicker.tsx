@@ -146,7 +146,9 @@ export function AppearancePicker({
                           : 'opacity-90 hover:scale-105 hover:opacity-100'
                     }`}
                   >
-                    {isSelected ? <Check className="h-4 w-4 stroke-[3]" aria-hidden="true" /> : null}
+                    {isSelected ? (
+                      <Check className="h-4 w-4 stroke-[3]" aria-hidden="true" />
+                    ) : null}
                   </button>
                 );
               })}

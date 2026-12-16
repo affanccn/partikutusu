@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  DEFAULT_PLAYER_AVATAR,
-  type PlayerAvatarId,
-  type PlayerColorId,
-} from '@parti/shared';
+import { DEFAULT_PLAYER_AVATAR, type PlayerAvatarId, type PlayerColorId } from '@parti/shared';
 import { Bot, Eye, Skull, WifiOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PlayerAvatar } from './PlayerAvatar';

@@ -1,12 +1,17 @@
 import {
   CLIENT_EVENTS,
   HIGHER_LOWER_GAME_ID,
+  PLAYER_AVATARS,
+  PLAYER_COLORS,
+  ROOM_REACTION_EMOJIS,
   SECRET_COUNTER_GAME_ID,
   SERVER_EVENTS,
   type AckResponse,
   type CreateOrJoinRoomAckData,
   type GamePrivateStatePayload,
   type GamePublicStatePayload,
+  type LobbyRandomPickPayload,
+  type RoomReactionPayload,
   type SecretCounterPrivateState,
 } from '@parti/shared';
 import { io as createClient, type Socket } from 'socket.io-client';
@@ -332,6 +337,112 @@ async function runFullLocalSmoke(): Promise<void> {
 
     console.log(
       `[smoke] ${summaries.length}/${summaries.length} oyunun tamamı başlangıç, state ve lobiye dönüş testinden geçti.`,
+    );
+
+    // Sosyal özellikler & 3 oyunluk mini turnuva duman testi
+    const g1 = clients[1]!;
+    const g2 = clients[2]!;
+    const socialCreate = await emitAck<CreateOrJoinRoomAckData>(host, CLIENT_EVENTS.ROOM_CREATE, {
+      nickname: 'TurnuvaHost',
+      avatar: PLAYER_AVATARS[2],
+      color: PLAYER_COLORS[0].id,
+    });
+    if (!socialCreate.ok) {
+      throw new Error(`Sosyal smoke oda kurulumu başarısız: ${socialCreate.error.message}`);
+    }
+    const socialRoomCode = socialCreate.data.roomCode;
+    const g1Join = await emitAck<CreateOrJoinRoomAckData>(g1, CLIENT_EVENTS.ROOM_JOIN, {
+      roomCode: socialRoomCode,
+      nickname: 'Turnuva2',
+    });
+    const g2Join = await emitAck<CreateOrJoinRoomAckData>(g2, CLIENT_EVENTS.ROOM_JOIN, {
+      roomCode: socialRoomCode,
+      nickname: 'Turnuva3',
+    });
+    if (!g1Join.ok || !g2Join.ok) {
+      throw new Error('Sosyal smoke oyuncuları odaya katılamadı.');
+    }
+
+    // 1) Avatar & renk değişikliği + alınmış renk reddi
+    const takenColorRes = await emitAck(g1, CLIENT_EVENTS.LOBBY_SET_APPEARANCE, {
+      color: PLAYER_COLORS[0].id,
+    });
+    if (takenColorRes.ok) {
+      throw new Error('Alınmış renk reddedilmeliydi.');
+    }
+    const okAppearRes = await emitAck(g1, CLIENT_EVENTS.LOBBY_SET_APPEARANCE, {
+      avatar: PLAYER_AVATARS[8],
+      color: PLAYER_COLORS[4].id,
+    });
+    if (!okAppearRes.ok) {
+      throw new Error(`Görünüm güncellenemedi: ${okAppearRes.error.message}`);
+    }
+
+    // 2) Oda içi emoji tepkisi
+    const reactionReceived = new Promise<RoomReactionPayload>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('Tepki yayını zaman aşımı')), 3_000);
+      host.once(SERVER_EVENTS.ROOM_REACTION, (payload: RoomReactionPayload) => {
+        clearTimeout(t);
+        resolve(payload);
+      });
+    });
+    g1.emit(CLIENT_EVENTS.ROOM_REACTION_SEND, { emoji: ROOM_REACTION_EMOJIS[0] });
+    const rx = await reactionReceived;
+    if (rx.emoji !== ROOM_REACTION_EMOJIS[0]) {
+      throw new Error('Beklenmeyen tepki emojisi alındı.');
+    }
+
+    // 3) Rastgele oyun seçimi
+    const randomPickRes = await emitAck<LobbyRandomPickPayload>(
+      host,
+      CLIENT_EVENTS.LOBBY_RANDOM_PICK,
+      { duration: 'short', tag: 'any' },
+    );
+    if (!randomPickRes.ok || !randomPickRes.data.pickedGameId) {
+      throw new Error('Rastgele oyun seçimi başarısız oldu.');
+    }
+
+    // 4) 3 oyunluk mini turnuva (INTRO -> 3x PLAYING_GAME -> BETWEEN_GAMES -> FINAL -> Lobi)
+    await emitAck(host, CLIENT_EVENTS.LOBBY_SET_READY, { isReady: true });
+    await emitAck(g1, CLIENT_EVENTS.LOBBY_SET_READY, { isReady: true });
+    await emitAck(g2, CLIENT_EVENTS.LOBBY_SET_READY, { isReady: true });
+    const tStart = await emitAck(host, CLIENT_EVENTS.TOURNAMENT_START, {
+      gameIds: [SECRET_COUNTER_GAME_ID, SECRET_COUNTER_GAME_ID, SECRET_COUNTER_GAME_ID],
+    });
+    if (!tStart.ok) {
+      throw new Error(`Turnuva başlatılamadı: ${tStart.error.message}`);
+    }
+
+    for (let idx = 0; idx < 3; idx += 1) {
+      const cont = await emitAck(host, CLIENT_EVENTS.TOURNAMENT_CONTINUE, {});
+      if (!cont.ok) {
+        throw new Error(`Turnuva oyun #${idx + 1} devam ettirilemedi: ${cont.error.message}`);
+      }
+      const inc = await emitAck(host, CLIENT_EVENTS.GAME_ACTION, {
+        action: { type: 'INCREMENT' },
+      });
+      const end = await emitAck(host, CLIENT_EVENTS.GAME_ACTION, {
+        action: { type: 'END_GAME' },
+      });
+      if (!inc.ok || !end.ok) {
+        throw new Error(`Turnuva oyun #${idx + 1} tamamlanamadı.`);
+      }
+    }
+
+    const finalRoom = app.roomService.getPublicRoomState(socialRoomCode);
+    if (finalRoom?.tournament?.phase !== 'FINAL') {
+      throw new Error(`Turnuva FINAL fazına ulaşmadı: ${finalRoom?.tournament?.phase}`);
+    }
+
+    const backToLobby = await emitAck(host, CLIENT_EVENTS.GAME_RETURN_TO_LOBBY, {});
+    if (!backToLobby.ok) {
+      throw new Error(`Turnuva sonrası lobiye dönülemedi: ${backToLobby.error.message}`);
+    }
+    await emitAck(g2, CLIENT_EVENTS.ROOM_LEAVE, {});
+    await emitAck(g1, CLIENT_EVENTS.ROOM_LEAVE, {});
+    await emitAck(host, CLIENT_EVENTS.ROOM_LEAVE, {});
+    console.log(
+      '[smoke] ✓ Sosyal özellikler (avatar/renk, tepki, rastgele oyun) ve 3 oyunluk mini turnuva OK',
     );
   } finally {
     for (const c of clients) {

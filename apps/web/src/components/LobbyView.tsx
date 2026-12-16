@@ -87,10 +87,7 @@ interface LobbyViewProps {
   isActionPending: boolean;
   onToggleReady: (nextReady: boolean) => Promise<void>;
   onSelectColor: (color: PlayerColorId) => Promise<void>;
-  onSelectAppearance?: (input: {
-    avatar?: PlayerAvatarId;
-    color?: PlayerColorId;
-  }) => Promise<void>;
+  onSelectAppearance?: (input: { avatar?: PlayerAvatarId; color?: PlayerColorId }) => Promise<void>;
   onSelectGame: (gameId: string) => Promise<void>;
   onPickRandomGame?: (filter?: {
     duration?: GameDurationFilter;
@@ -737,7 +734,6 @@ export function LobbyView({
                       ) : null}
                     </div>
                   </div>
-
                 </li>
               );
             })}
@@ -851,9 +847,7 @@ export function LobbyView({
             <button
               type="button"
               disabled={isActionPending || connectedPlayers.length < 2}
-              onClick={() =>
-                void onPickRandomGame({ duration: randomDuration, tag: randomTag })
-              }
+              onClick={() => void onPickRandomGame({ duration: randomDuration, tag: randomTag })}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-violet-300/50 bg-violet-500/20 px-4 text-xs font-extrabold text-violet-100 transition hover:bg-violet-500/35 disabled:opacity-40"
             >
               <Dices className="h-4 w-4 text-amber-300" aria-hidden="true" />
@@ -877,1026 +871,1034 @@ export function LobbyView({
       {/* Seçili Oyun Kontrol Şeridi + Nasıl Oynanır (Yan Yana Komut Paneli) */}
       {lobbyMode === 'single' ? (
         <>
-        <div className="grid items-stretch gap-5 xl:grid-cols-12">
-        <section className="party-card flex flex-col justify-between gap-4 border-white/15 bg-gradient-to-br from-[#221a33]/95 via-[#151228]/95 to-[#181430]/95 p-4 sm:flex-row sm:items-center sm:p-5 xl:col-span-6">
-          <div className="flex items-center gap-3.5">
-            <div className="relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0d0a24] shadow-md">
-              <GameCoverImage
-                src={selectedVisual.coverImage}
-                alt={`${selectedGame?.name ?? selectedVisual.name} oyun kapağı`}
-                sizes="80px"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-md bg-amber-300/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-200">
-                  <Gamepad2 className="h-3 w-3" />
-                  Seçili Oyun
-                </span>
-                {selectedGame ? (
-                  <span className="text-xs font-bold text-white/80">
-                    {selectedGame.minPlayers}-{selectedGame.maxPlayers} Oyuncu
-                  </span>
-                ) : null}
-              </div>
-              <h3 className="truncate font-display text-lg font-bold text-white sm:text-xl">
-                {selectedGame?.name ?? selectedVisual.name}
-              </h3>
-              <p className="line-clamp-2 text-xs text-white/80">
-                {selectedGame?.description ?? selectedVisual.tagline}
-              </p>
-            </div>
-          </div>
-
-          {isHost ? (
-            <div className="flex shrink-0 flex-col items-stretch gap-1.5 sm:items-end">
-              <button
-                type="button"
-                disabled={isActionPending || startDisabledReason !== null}
-                onClick={() => void onStartGame()}
-                className="party-btn-3d party-shimmer party-glow-orange inline-flex h-12 min-w-[180px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-5 text-sm font-extrabold text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                Oyunu Başlat
-              </button>
-              {isHost && onSetProfanityFilter ? (
-                <button
-                  type="button"
-                  disabled={isActionPending}
-                  onClick={() => void onSetProfanityFilter(!(room.profanityFilterEnabled ?? true))}
-                  className={`inline-flex h-8 w-fit items-center gap-1.5 rounded-xl border px-3 text-[11px] font-bold transition ${
-                    (room.profanityFilterEnabled ?? true)
-                      ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
-                      : 'border-white/15 bg-white/5 text-slate-300'
-                  }`}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Küfür Filtresi: {(room.profanityFilterEnabled ?? true) ? 'Açık' : 'Kapalı'}
-                </button>
-              ) : null}
-              {startDisabledReason ? (
-                <p className="text-center text-xs font-bold text-amber-200 sm:text-right">
-                  {startDisabledReason}
-                </p>
-              ) : null}
-            </div>
-          ) : (
-            <div className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              <span>
-                {currentPlayer?.isReady
-                  ? 'Hazırsın! Host bekleniyor.'
-                  : 'Kartından "Hazırım!"a bas.'}
-              </span>
-            </div>
-          )}
-        </section>
-
-        <div className="xl:col-span-6">
-          <GameHowToPlayCard
-            gameId={room.selectedGameId}
-            gameName={selectedGame?.name ?? selectedVisual.name}
-          />
-        </div>
-      </div>
-
-      {/* Ajan Kim? Oyun Ayarları */}
-      {isSpyGame ? (
-        <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-violet-400" />
-              <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
-            </div>
-            {!isHost ? (
-              <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
-                Salt okunur
-              </span>
-            ) : null}
-          </div>
-
-          {isHost ? (
-            <div className="flex flex-col gap-3.5">
-              {/* Tur Sayısı */}
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Tur Sayısı</span>
-                <div className="grid grid-cols-5 gap-2">
-                  {[1, 2, 3, 4, 5].map((count) => (
-                    <button
-                      key={count}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateSpyField({ roundCount: count })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        spySettings.roundCount === count
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {count}
-                    </button>
-                  ))}
+          <div className="grid items-stretch gap-5 xl:grid-cols-12">
+            <section className="party-card flex flex-col justify-between gap-4 border-white/15 bg-gradient-to-br from-[#221a33]/95 via-[#151228]/95 to-[#181430]/95 p-4 sm:flex-row sm:items-center sm:p-5 xl:col-span-6">
+              <div className="flex items-center gap-3.5">
+                <div className="relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0d0a24] shadow-md">
+                  <GameCoverImage
+                    src={selectedVisual.coverImage}
+                    alt={`${selectedGame?.name ?? selectedVisual.name} oyun kapağı`}
+                    sizes="80px"
+                  />
                 </div>
-              </div>
-
-              {/* Soru Turu Süresi */}
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Soru Turu Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([3, 5, 8] as const).map((minutes) => (
-                    <button
-                      key={minutes}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateSpyField({ questionDurationMinutes: minutes })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        spySettings.questionDurationMinutes === minutes
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {minutes} dk
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Ajan Sayısı */}
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Ajan Sayısı</span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={isActionPending}
-                    onClick={() => updateSpyField({ spyCount: 1 })}
-                    className={`h-11 rounded-xl border text-sm font-bold transition ${
-                      spySettings.spyCount === 1
-                        ? 'border-violet-500 bg-violet-600 text-white'
-                        : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                    }`}
-                  >
-                    1 Ajan
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isActionPending || (!canSelectTwoSpies && spySettings.spyCount !== 2)}
-                    onClick={() => updateSpyField({ spyCount: 2 })}
-                    className={`h-11 rounded-xl border text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                      spySettings.spyCount === 2
-                        ? 'border-violet-500 bg-violet-600 text-white'
-                        : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                    }`}
-                  >
-                    2 Ajan (9+ kişi)
-                  </button>
-                </div>
-              </div>
-
-              {/* Oylama Süresi */}
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([20, 30, 45] as const).map((seconds) => (
-                    <button
-                      key={seconds}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateSpyField({ voteDurationSeconds: seconds })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        spySettings.voteDurationSeconds === seconds
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {seconds} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Tur</div>
-                <div className="mt-0.5 text-sm font-bold text-white">{spySettings.roundCount}</div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Süre</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {spySettings.questionDurationMinutes} dk
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Ajan</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {spySettings.spyCount} Ajan
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Oylama</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {spySettings.voteDurationSeconds} sn
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {/* Yalan Makinesi Oyun Ayarları */}
-      {isBluffGame ? (
-        <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-violet-400" />
-              <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
-            </div>
-            {!isHost ? (
-              <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
-                Salt okunur
-              </span>
-            ) : null}
-          </div>
-
-          {isHost ? (
-            <div className="flex flex-col gap-3.5">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Soru Sayısı</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([5, 7, 10] as const).map((count) => (
-                    <button
-                      key={count}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateBluffField({ questionCount: count })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        bluffSettings.questionCount === count
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {count} Soru
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Yazma Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([30, 45, 60] as const).map((seconds) => (
-                    <button
-                      key={seconds}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateBluffField({ writingDurationSeconds: seconds })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        bluffSettings.writingDurationSeconds === seconds
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {seconds} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Seçim Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([20, 30, 45] as const).map((seconds) => (
-                    <button
-                      key={seconds}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateBluffField({ selectingDurationSeconds: seconds })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        bluffSettings.selectingDurationSeconds === seconds
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {seconds} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Soru Sayısı</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {bluffSettings.questionCount} Soru
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Yazma Süresi</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {bluffSettings.writingDurationSeconds} sn
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Seçim Süresi</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {bluffSettings.selectingDurationSeconds} sn
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {/* Çiz & Tahmin Et Oyun Ayarları */}
-      {isDrawGame ? (
-        <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-violet-400" />
-              <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
-            </div>
-            {!isHost ? (
-              <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
-                Salt okunur
-              </span>
-            ) : null}
-          </div>
-
-          {isHost ? (
-            <div className="flex flex-col gap-3.5">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">
-                  Tur Sayısı (Herkes 1 Kez Çizer)
-                </span>
-                <div className="grid grid-cols-4 gap-2">
-                  {([1, 2, 3, 4] as const).map((count) => (
-                    <button
-                      key={count}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateDrawField({ roundCount: count })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        drawSettings.roundCount === count
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {count} Tur
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Çizim Süresi</span>
-                <div className="grid grid-cols-5 gap-2">
-                  {([45, 60, 80, 100, 120] as const).map((seconds) => (
-                    <button
-                      key={seconds}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateDrawField({ drawDurationSeconds: seconds })}
-                      className={`h-11 rounded-xl border text-xs font-bold transition sm:text-sm ${
-                        drawSettings.drawDurationSeconds === seconds
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {seconds} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 text-center">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Tur Sayısı</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {drawSettings.roundCount} Tur
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Çizim Süresi</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {drawSettings.drawDurationSeconds} sn
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {/* Mafya / Kasaba Oyun Ayarları */}
-      {isMafiaGame ? (
-        <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-violet-400" />
-              <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
-            </div>
-            {!isHost ? (
-              <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
-                Salt okunur
-              </span>
-            ) : null}
-          </div>
-
-          {isHost ? (
-            <div className="flex flex-col gap-3.5">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Tartışma Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([60, 120, 180] as const).map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateMafiaField({ discussionDurationSeconds: sec })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        mafiaSettings.discussionDurationSeconds === sec
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {sec} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([20, 30, 45] as const).map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        mafiaSettings.votingDurationSeconds === sec
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {sec} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Gece Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([30, 45, 60] as const).map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateMafiaField({ nightDurationSeconds: sec })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        mafiaSettings.nightDurationSeconds === sec
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {sec} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([20, 30, 45] as const).map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        mafiaSettings.votingDurationSeconds === sec
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {sec} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={isActionPending}
-                  onClick={() =>
-                    updateMafiaField({ enableSpecialRoles: !mafiaSettings.enableSpecialRoles })
-                  }
-                  className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                    mafiaSettings.enableSpecialRoles
-                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                      : 'border-zinc-700 bg-zinc-950 text-zinc-400'
-                  }`}
-                >
-                  <span>Doktor & Dedektif</span>
-                  <span className="mt-0.5 text-[11px] opacity-80">
-                    {mafiaSettings.enableSpecialRoles ? 'Açık' : 'Kapalı'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isActionPending}
-                  onClick={() =>
-                    updateMafiaField({ revealRoleOnDeath: !mafiaSettings.revealRoleOnDeath })
-                  }
-                  className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                    mafiaSettings.revealRoleOnDeath
-                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                      : 'border-zinc-700 bg-zinc-950 text-zinc-400'
-                  }`}
-                >
-                  <span>Ölünce Rolü Göster</span>
-                  <span className="mt-0.5 text-[11px] opacity-80">
-                    {mafiaSettings.revealRoleOnDeath ? 'Açık' : 'Kapalı'}
-                  </span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Tartışma</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {mafiaSettings.discussionDurationSeconds} sn
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Gece</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {mafiaSettings.nightDurationSeconds} sn
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Oylama</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {mafiaSettings.votingDurationSeconds} sn
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Özel Roller</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {mafiaSettings.enableSpecialRoles ? 'Açık' : 'Kapalı'}
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Ölünce Rol</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {mafiaSettings.revealRoleOnDeath ? 'Açık' : 'Kapalı'}
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {/* Kelime Zinciri Oyun Ayarları */}
-      {isWordChainGame ? (
-        <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-violet-400" />
-              <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
-            </div>
-            {!isHost ? (
-              <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
-                Salt okunur
-              </span>
-            ) : null}
-          </div>
-
-          {isHost ? (
-            <div className="flex flex-col gap-3.5">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Başlangıç Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {WORD_CHAIN_INITIAL_DURATION_OPTIONS.map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateWordChainField({ initialDurationSeconds: sec })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        wordChainSettings.initialDurationSeconds === sec
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {sec} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([20, 30, 45] as const).map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        mafiaSettings.votingDurationSeconds === sec
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {sec} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Tur Sayısı</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {WORD_CHAIN_ROUND_COUNT_OPTIONS.map((count) => (
-                    <button
-                      key={count}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateWordChainField({ roundCount: count })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        wordChainSettings.roundCount === count
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {count} Tur
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={isActionPending}
-                onClick={() => updateWordChainField({ speedUp: !wordChainSettings.speedUp })}
-                className={`flex min-h-[48px] items-center justify-between rounded-xl border px-4 py-2 text-xs font-bold transition ${
-                  wordChainSettings.speedUp
-                    ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                    : 'border-zinc-700 bg-zinc-950 text-zinc-400'
-                }`}
-              >
-                <span>Hızlanma (Her 10 kelimede -1 sn, min 7 sn)</span>
-                <span className="rounded-md bg-black/25 px-2 py-0.5 text-[11px]">
-                  {wordChainSettings.speedUp ? 'Açık' : 'Kapalı'}
-                </span>
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Süre</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {wordChainSettings.initialDurationSeconds} sn
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Tur</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {wordChainSettings.roundCount}
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Hızlanma</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {wordChainSettings.speedUp ? 'Açık' : 'Kapalı'}
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {/* Çizim Telefonu Oyun Ayarları */}
-      {isTelephoneGame ? (
-        <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-violet-400" />
-              <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
-            </div>
-            {!isHost ? (
-              <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
-                Salt okunur
-              </span>
-            ) : null}
-          </div>
-
-          {isHost ? (
-            <div className="flex flex-col gap-3.5">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Zincir Uzunluğu</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['short', 'medium', 'long'] as const).map((len) => (
-                    <button
-                      key={len}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateTelephoneField({ chainLength: len })}
-                      className={`h-11 rounded-xl border text-xs font-bold transition ${
-                        telephoneSettings.chainLength === len
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {CHAIN_LENGTH_LABELS[len]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Yazma Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {TELEPHONE_WRITE_DURATION_OPTIONS.map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateTelephoneField({ writeDurationSeconds: sec })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        telephoneSettings.writeDurationSeconds === sec
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {sec} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {([20, 30, 45] as const).map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        mafiaSettings.votingDurationSeconds === sec
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {sec} sn
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-zinc-400">Çizim Süresi</span>
-                  <span className="text-xs font-bold text-violet-300">
-                    {formatDurationSummary(telephoneSettings.drawDurationSeconds)}
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {TELEPHONE_DRAW_DURATION_OPTIONS.map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      disabled={isActionPending}
-                      onClick={() => updateTelephoneField({ drawDurationSeconds: sec })}
-                      className={`h-11 rounded-xl border text-sm font-bold transition ${
-                        telephoneSettings.drawDurationSeconds === sec
-                          ? 'border-violet-500 bg-violet-600 text-white'
-                          : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                      }`}
-                    >
-                      {sec} sn
-                    </button>
-                  ))}
-                </div>
-
-                <div className="mt-1 flex flex-col gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                  <span className="text-[11px] font-medium text-zinc-400">
-                    Özel Süre ({TELEPHONE_MIN_DRAW_DURATION_SECONDS}–
-                    {TELEPHONE_MAX_DRAW_DURATION_SECONDS} sn)
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={
-                        isActionPending ||
-                        telephoneSettings.drawDurationSeconds <= TELEPHONE_MIN_DRAW_DURATION_SECONDS
-                      }
-                      onClick={() => handleStepTelephoneDrawDuration(-15)}
-                      className="h-10 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-xs font-bold text-zinc-200 transition hover:border-zinc-500 disabled:opacity-40"
-                    >
-                      -15
-                    </button>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={TELEPHONE_MIN_DRAW_DURATION_SECONDS}
-                      max={TELEPHONE_MAX_DRAW_DURATION_SECONDS}
-                      value={customDrawInput}
-                      disabled={isActionPending}
-                      onChange={(e) => setCustomDrawInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleApplyCustomDrawDuration();
-                        }
-                      }}
-                      aria-label="Özel çizim süresi (saniye)"
-                      className="h-11 min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-center text-base font-bold text-white outline-none focus:border-violet-500"
-                    />
-                    <button
-                      type="button"
-                      disabled={
-                        isActionPending ||
-                        telephoneSettings.drawDurationSeconds >= TELEPHONE_MAX_DRAW_DURATION_SECONDS
-                      }
-                      onClick={() => handleStepTelephoneDrawDuration(15)}
-                      className="h-10 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-xs font-bold text-zinc-200 transition hover:border-zinc-500 disabled:opacity-40"
-                    >
-                      +15
-                    </button>
-                    <button
-                      type="button"
-                      disabled={
-                        isActionPending ||
-                        !isCustomDrawValid ||
-                        parsedCustomDraw === telephoneSettings.drawDurationSeconds
-                      }
-                      onClick={handleApplyCustomDrawDuration}
-                      className="h-10 rounded-lg bg-violet-600 px-3 text-xs font-bold text-white transition hover:bg-violet-500 disabled:opacity-40"
-                    >
-                      Uygula
-                    </button>
-                  </div>
-                  {customDrawInput.trim().length > 0 && !isCustomDrawValid ? (
-                    <span className="text-[11px] font-medium text-rose-400">
-                      Süre {TELEPHONE_MIN_DRAW_DURATION_SECONDS} ile{' '}
-                      {TELEPHONE_MAX_DRAW_DURATION_SECONDS} arasında tam sayı olmalıdır.
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-300/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-200">
+                      <Gamepad2 className="h-3 w-3" />
+                      Seçili Oyun
                     </span>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Zincir</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {CHAIN_LENGTH_LABELS[telephoneSettings.chainLength]}
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Yazma</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {telephoneSettings.writeDurationSeconds} sn
-                </div>
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
-                <div className="text-[11px] text-zinc-400">Çizim</div>
-                <div className="mt-0.5 text-sm font-bold text-white">
-                  {formatDurationSummary(telephoneSettings.drawDurationSeconds)}
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {/* 20 Parti Oyunu Ayarları */}
-      <PartyGameSettingsPanel
-        gameId={room.selectedGameId}
-        rawSettings={room.gameSettings}
-        isHost={isHost}
-        isActionPending={isActionPending}
-        onUpdateGameSettings={onUpdateGameSettings}
-      />
-
-      {/* Oyun Seçimi — Tam Genişlik 4'lü Sıra */}
-      <section className="party-card flex flex-col gap-4 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <h2 className="font-display text-xl font-bold text-white">Oyun Seçimi</h2>
-            <span className="rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-xs font-extrabold text-amber-200">
-              {filteredGames.length} Oyun
-            </span>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {GAME_FILTER_TABS.map((tab) => {
-              const isTabSelected = activeFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveFilter(tab.id)}
-                  className={`rounded-full border px-3 py-1 text-xs font-extrabold transition duration-150 ${
-                    isTabSelected
-                      ? 'border-amber-200 bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950 shadow-sm shadow-amber-400/25'
-                      : 'border-white/15 bg-[#120f24] text-slate-200 hover:border-white/30 hover:bg-[#1a1632]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredGames.map((game) => {
-            const isSelected = game.id === room.selectedGameId;
-            const visual = getGameVisualMeta(game.id);
-            return (
-              <div key={game.id} className="relative flex flex-col">
-                <button
-                  type="button"
-                  disabled={!isHost || isActionPending}
-                  onClick={() => void onSelectGame(game.id)}
-                  className={`group flex flex-1 flex-col overflow-hidden rounded-2xl border text-left transition-[transform,border-color] duration-200 ${
-                    isSelected
-                      ? 'border-amber-300 bg-gradient-to-b from-[#2a2146] to-[#17132c] text-white shadow-xl shadow-amber-400/15 ring-2 ring-amber-300/50'
-                      : 'party-card-interactive border-white/10 bg-[#151228]/95 text-slate-100 hover:border-amber-300/50'
-                  } disabled:cursor-default`}
-                >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl border-b border-white/10 bg-[#0d0a24] shadow-inner">
-                    <GameCoverImage
-                      src={visual.coverImage}
-                      alt={`${game.name} oyun kapağı`}
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                      loading="lazy"
-                      className="object-cover transition duration-300 group-hover:scale-105"
-                    />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#151228] via-transparent to-transparent" />
-                    <span
-                      className={`absolute left-2.5 top-2.5 rounded-full border bg-[#100d20]/90 px-2 py-0.5 text-[10px] font-bold ${visual.badgeClass}`}
-                    >
-                      {visual.category}
-                    </span>
-                    {isSelected ? (
-                      <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-md">
-                        <Check className="h-3 w-3 stroke-[3]" />
-                        Seçili
+                    {selectedGame ? (
+                      <span className="text-xs font-bold text-white/80">
+                        {selectedGame.minPlayers}-{selectedGame.maxPlayers} Oyuncu
                       </span>
                     ) : null}
                   </div>
+                  <h3 className="truncate font-display text-lg font-bold text-white sm:text-xl">
+                    {selectedGame?.name ?? selectedVisual.name}
+                  </h3>
+                  <p className="line-clamp-2 text-xs text-white/80">
+                    {selectedGame?.description ?? selectedVisual.tagline}
+                  </p>
+                </div>
+              </div>
 
-                  <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5 pt-1.5">
-                    <div className="flex flex-col gap-1">
-                      <span className="truncate font-display text-base font-bold text-white">
-                        {game.name}
-                      </span>
-                      <p className="line-clamp-2 text-[11px] leading-snug text-indigo-200/75">
-                        {game.description}
-                      </p>
-                    </div>
+              {isHost ? (
+                <div className="flex shrink-0 flex-col items-stretch gap-1.5 sm:items-end">
+                  <button
+                    type="button"
+                    disabled={isActionPending || startDisabledReason !== null}
+                    onClick={() => void onStartGame()}
+                    className="party-btn-3d party-shimmer party-glow-orange inline-flex h-12 min-w-[180px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-5 text-sm font-extrabold text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                    Oyunu Başlat
+                  </button>
+                  {isHost && onSetProfanityFilter ? (
+                    <button
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() =>
+                        void onSetProfanityFilter(!(room.profanityFilterEnabled ?? true))
+                      }
+                      className={`inline-flex h-8 w-fit items-center gap-1.5 rounded-xl border px-3 text-[11px] font-bold transition ${
+                        (room.profanityFilterEnabled ?? true)
+                          ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                          : 'border-white/15 bg-white/5 text-slate-300'
+                      }`}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      Küfür Filtresi: {(room.profanityFilterEnabled ?? true) ? 'Açık' : 'Kapalı'}
+                    </button>
+                  ) : null}
+                  {startDisabledReason ? (
+                    <p className="text-center text-xs font-bold text-amber-200 sm:text-right">
+                      {startDisabledReason}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                  <span>
+                    {currentPlayer?.isReady
+                      ? 'Hazırsın! Host bekleniyor.'
+                      : 'Kartından "Hazırım!"a bas.'}
+                  </span>
+                </div>
+              )}
+            </section>
 
-                    <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px] font-bold text-indigo-200/80">
-                      <span>
-                        {game.minPlayers}-{game.maxPlayers} kişi
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3 text-amber-300" />
-                        {visual.estimatedDuration}
-                      </span>
+            <div className="xl:col-span-6">
+              <GameHowToPlayCard
+                gameId={room.selectedGameId}
+                gameName={selectedGame?.name ?? selectedVisual.name}
+              />
+            </div>
+          </div>
+
+          {/* Ajan Kim? Oyun Ayarları */}
+          {isSpyGame ? (
+            <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Settings2 className="h-4 w-4 text-violet-400" />
+                  <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
+                </div>
+                {!isHost ? (
+                  <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
+                    Salt okunur
+                  </span>
+                ) : null}
+              </div>
+
+              {isHost ? (
+                <div className="flex flex-col gap-3.5">
+                  {/* Tur Sayısı */}
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Tur Sayısı</span>
+                    <div className="grid grid-cols-5 gap-2">
+                      {[1, 2, 3, 4, 5].map((count) => (
+                        <button
+                          key={count}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateSpyField({ roundCount: count })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            spySettings.roundCount === count
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {count}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                </button>
 
-                <button
-                  type="button"
-                  onClick={() => setGuideModalGameId(game.id)}
-                  title={`${game.name} nasıl oynanır?`}
-                  aria-label={`${game.name} nasıl oynanır?`}
-                  className="absolute right-2.5 top-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/60 bg-[#0e0b1e]/95 text-amber-300 shadow-lg transition hover:scale-110 hover:bg-amber-400 hover:text-slate-950"
-                >
-                  <HelpCircle className="h-4 w-4" />
-                </button>
+                  {/* Soru Turu Süresi */}
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Soru Turu Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([3, 5, 8] as const).map((minutes) => (
+                        <button
+                          key={minutes}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateSpyField({ questionDurationMinutes: minutes })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            spySettings.questionDurationMinutes === minutes
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {minutes} dk
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Ajan Sayısı */}
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Ajan Sayısı</span>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={isActionPending}
+                        onClick={() => updateSpyField({ spyCount: 1 })}
+                        className={`h-11 rounded-xl border text-sm font-bold transition ${
+                          spySettings.spyCount === 1
+                            ? 'border-violet-500 bg-violet-600 text-white'
+                            : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                        }`}
+                      >
+                        1 Ajan
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          isActionPending || (!canSelectTwoSpies && spySettings.spyCount !== 2)
+                        }
+                        onClick={() => updateSpyField({ spyCount: 2 })}
+                        className={`h-11 rounded-xl border text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                          spySettings.spyCount === 2
+                            ? 'border-violet-500 bg-violet-600 text-white'
+                            : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                        }`}
+                      >
+                        2 Ajan (9+ kişi)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Oylama Süresi */}
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([20, 30, 45] as const).map((seconds) => (
+                        <button
+                          key={seconds}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateSpyField({ voteDurationSeconds: seconds })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            spySettings.voteDurationSeconds === seconds
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {seconds} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Tur</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {spySettings.roundCount}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Süre</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {spySettings.questionDurationMinutes} dk
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Ajan</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {spySettings.spyCount} Ajan
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Oylama</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {spySettings.voteDurationSeconds} sn
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {/* Yalan Makinesi Oyun Ayarları */}
+          {isBluffGame ? (
+            <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Settings2 className="h-4 w-4 text-violet-400" />
+                  <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
+                </div>
+                {!isHost ? (
+                  <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
+                    Salt okunur
+                  </span>
+                ) : null}
               </div>
-            );
-          })}
-        </div>
-      </section>
-      </>
+
+              {isHost ? (
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Soru Sayısı</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([5, 7, 10] as const).map((count) => (
+                        <button
+                          key={count}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateBluffField({ questionCount: count })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            bluffSettings.questionCount === count
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {count} Soru
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Yazma Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([30, 45, 60] as const).map((seconds) => (
+                        <button
+                          key={seconds}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateBluffField({ writingDurationSeconds: seconds })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            bluffSettings.writingDurationSeconds === seconds
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {seconds} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Seçim Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([20, 30, 45] as const).map((seconds) => (
+                        <button
+                          key={seconds}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateBluffField({ selectingDurationSeconds: seconds })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            bluffSettings.selectingDurationSeconds === seconds
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {seconds} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Soru Sayısı</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {bluffSettings.questionCount} Soru
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Yazma Süresi</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {bluffSettings.writingDurationSeconds} sn
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Seçim Süresi</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {bluffSettings.selectingDurationSeconds} sn
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {/* Çiz & Tahmin Et Oyun Ayarları */}
+          {isDrawGame ? (
+            <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Settings2 className="h-4 w-4 text-violet-400" />
+                  <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
+                </div>
+                {!isHost ? (
+                  <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
+                    Salt okunur
+                  </span>
+                ) : null}
+              </div>
+
+              {isHost ? (
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">
+                      Tur Sayısı (Herkes 1 Kez Çizer)
+                    </span>
+                    <div className="grid grid-cols-4 gap-2">
+                      {([1, 2, 3, 4] as const).map((count) => (
+                        <button
+                          key={count}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateDrawField({ roundCount: count })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            drawSettings.roundCount === count
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {count} Tur
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Çizim Süresi</span>
+                    <div className="grid grid-cols-5 gap-2">
+                      {([45, 60, 80, 100, 120] as const).map((seconds) => (
+                        <button
+                          key={seconds}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateDrawField({ drawDurationSeconds: seconds })}
+                          className={`h-11 rounded-xl border text-xs font-bold transition sm:text-sm ${
+                            drawSettings.drawDurationSeconds === seconds
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {seconds} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 text-center">
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Tur Sayısı</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {drawSettings.roundCount} Tur
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Çizim Süresi</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {drawSettings.drawDurationSeconds} sn
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {/* Mafya / Kasaba Oyun Ayarları */}
+          {isMafiaGame ? (
+            <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Settings2 className="h-4 w-4 text-violet-400" />
+                  <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
+                </div>
+                {!isHost ? (
+                  <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
+                    Salt okunur
+                  </span>
+                ) : null}
+              </div>
+
+              {isHost ? (
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Tartışma Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([60, 120, 180] as const).map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateMafiaField({ discussionDurationSeconds: sec })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            mafiaSettings.discussionDurationSeconds === sec
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {sec} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([20, 30, 45] as const).map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            mafiaSettings.votingDurationSeconds === sec
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {sec} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Gece Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([30, 45, 60] as const).map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateMafiaField({ nightDurationSeconds: sec })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            mafiaSettings.nightDurationSeconds === sec
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {sec} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([20, 30, 45] as const).map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            mafiaSettings.votingDurationSeconds === sec
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {sec} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() =>
+                        updateMafiaField({ enableSpecialRoles: !mafiaSettings.enableSpecialRoles })
+                      }
+                      className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        mafiaSettings.enableSpecialRoles
+                          ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
+                          : 'border-zinc-700 bg-zinc-950 text-zinc-400'
+                      }`}
+                    >
+                      <span>Doktor & Dedektif</span>
+                      <span className="mt-0.5 text-[11px] opacity-80">
+                        {mafiaSettings.enableSpecialRoles ? 'Açık' : 'Kapalı'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() =>
+                        updateMafiaField({ revealRoleOnDeath: !mafiaSettings.revealRoleOnDeath })
+                      }
+                      className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        mafiaSettings.revealRoleOnDeath
+                          ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
+                          : 'border-zinc-700 bg-zinc-950 text-zinc-400'
+                      }`}
+                    >
+                      <span>Ölünce Rolü Göster</span>
+                      <span className="mt-0.5 text-[11px] opacity-80">
+                        {mafiaSettings.revealRoleOnDeath ? 'Açık' : 'Kapalı'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Tartışma</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {mafiaSettings.discussionDurationSeconds} sn
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Gece</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {mafiaSettings.nightDurationSeconds} sn
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Oylama</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {mafiaSettings.votingDurationSeconds} sn
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Özel Roller</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {mafiaSettings.enableSpecialRoles ? 'Açık' : 'Kapalı'}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Ölünce Rol</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {mafiaSettings.revealRoleOnDeath ? 'Açık' : 'Kapalı'}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {/* Kelime Zinciri Oyun Ayarları */}
+          {isWordChainGame ? (
+            <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Settings2 className="h-4 w-4 text-violet-400" />
+                  <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
+                </div>
+                {!isHost ? (
+                  <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
+                    Salt okunur
+                  </span>
+                ) : null}
+              </div>
+
+              {isHost ? (
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Başlangıç Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {WORD_CHAIN_INITIAL_DURATION_OPTIONS.map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateWordChainField({ initialDurationSeconds: sec })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            wordChainSettings.initialDurationSeconds === sec
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {sec} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([20, 30, 45] as const).map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            mafiaSettings.votingDurationSeconds === sec
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {sec} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Tur Sayısı</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {WORD_CHAIN_ROUND_COUNT_OPTIONS.map((count) => (
+                        <button
+                          key={count}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateWordChainField({ roundCount: count })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            wordChainSettings.roundCount === count
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {count} Tur
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isActionPending}
+                    onClick={() => updateWordChainField({ speedUp: !wordChainSettings.speedUp })}
+                    className={`flex min-h-[48px] items-center justify-between rounded-xl border px-4 py-2 text-xs font-bold transition ${
+                      wordChainSettings.speedUp
+                        ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
+                        : 'border-zinc-700 bg-zinc-950 text-zinc-400'
+                    }`}
+                  >
+                    <span>Hızlanma (Her 10 kelimede -1 sn, min 7 sn)</span>
+                    <span className="rounded-md bg-black/25 px-2 py-0.5 text-[11px]">
+                      {wordChainSettings.speedUp ? 'Açık' : 'Kapalı'}
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Süre</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {wordChainSettings.initialDurationSeconds} sn
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Tur</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {wordChainSettings.roundCount}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Hızlanma</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {wordChainSettings.speedUp ? 'Açık' : 'Kapalı'}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {/* Çizim Telefonu Oyun Ayarları */}
+          {isTelephoneGame ? (
+            <section className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Settings2 className="h-4 w-4 text-violet-400" />
+                  <h2 className="text-base font-bold text-white">Oyun Ayarları</h2>
+                </div>
+                {!isHost ? (
+                  <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">
+                    Salt okunur
+                  </span>
+                ) : null}
+              </div>
+
+              {isHost ? (
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Zincir Uzunluğu</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(['short', 'medium', 'long'] as const).map((len) => (
+                        <button
+                          key={len}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateTelephoneField({ chainLength: len })}
+                          className={`h-11 rounded-xl border text-xs font-bold transition ${
+                            telephoneSettings.chainLength === len
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {CHAIN_LENGTH_LABELS[len]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Yazma Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {TELEPHONE_WRITE_DURATION_OPTIONS.map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateTelephoneField({ writeDurationSeconds: sec })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            telephoneSettings.writeDurationSeconds === sec
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {sec} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([20, 30, 45] as const).map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            mafiaSettings.votingDurationSeconds === sec
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {sec} sn
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-zinc-400">Çizim Süresi</span>
+                      <span className="text-xs font-bold text-violet-300">
+                        {formatDurationSummary(telephoneSettings.drawDurationSeconds)}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {TELEPHONE_DRAW_DURATION_OPTIONS.map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => updateTelephoneField({ drawDurationSeconds: sec })}
+                          className={`h-11 rounded-xl border text-sm font-bold transition ${
+                            telephoneSettings.drawDurationSeconds === sec
+                              ? 'border-violet-500 bg-violet-600 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
+                          }`}
+                        >
+                          {sec} sn
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="mt-1 flex flex-col gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                      <span className="text-[11px] font-medium text-zinc-400">
+                        Özel Süre ({TELEPHONE_MIN_DRAW_DURATION_SECONDS}–
+                        {TELEPHONE_MAX_DRAW_DURATION_SECONDS} sn)
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={
+                            isActionPending ||
+                            telephoneSettings.drawDurationSeconds <=
+                              TELEPHONE_MIN_DRAW_DURATION_SECONDS
+                          }
+                          onClick={() => handleStepTelephoneDrawDuration(-15)}
+                          className="h-10 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-xs font-bold text-zinc-200 transition hover:border-zinc-500 disabled:opacity-40"
+                        >
+                          -15
+                        </button>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={TELEPHONE_MIN_DRAW_DURATION_SECONDS}
+                          max={TELEPHONE_MAX_DRAW_DURATION_SECONDS}
+                          value={customDrawInput}
+                          disabled={isActionPending}
+                          onChange={(e) => setCustomDrawInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleApplyCustomDrawDuration();
+                            }
+                          }}
+                          aria-label="Özel çizim süresi (saniye)"
+                          className="h-11 min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-center text-base font-bold text-white outline-none focus:border-violet-500"
+                        />
+                        <button
+                          type="button"
+                          disabled={
+                            isActionPending ||
+                            telephoneSettings.drawDurationSeconds >=
+                              TELEPHONE_MAX_DRAW_DURATION_SECONDS
+                          }
+                          onClick={() => handleStepTelephoneDrawDuration(15)}
+                          className="h-10 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-xs font-bold text-zinc-200 transition hover:border-zinc-500 disabled:opacity-40"
+                        >
+                          +15
+                        </button>
+                        <button
+                          type="button"
+                          disabled={
+                            isActionPending ||
+                            !isCustomDrawValid ||
+                            parsedCustomDraw === telephoneSettings.drawDurationSeconds
+                          }
+                          onClick={handleApplyCustomDrawDuration}
+                          className="h-10 rounded-lg bg-violet-600 px-3 text-xs font-bold text-white transition hover:bg-violet-500 disabled:opacity-40"
+                        >
+                          Uygula
+                        </button>
+                      </div>
+                      {customDrawInput.trim().length > 0 && !isCustomDrawValid ? (
+                        <span className="text-[11px] font-medium text-rose-400">
+                          Süre {TELEPHONE_MIN_DRAW_DURATION_SECONDS} ile{' '}
+                          {TELEPHONE_MAX_DRAW_DURATION_SECONDS} arasında tam sayı olmalıdır.
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Zincir</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {CHAIN_LENGTH_LABELS[telephoneSettings.chainLength]}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Yazma</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {telephoneSettings.writeDurationSeconds} sn
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5">
+                    <div className="text-[11px] text-zinc-400">Çizim</div>
+                    <div className="mt-0.5 text-sm font-bold text-white">
+                      {formatDurationSummary(telephoneSettings.drawDurationSeconds)}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {/* 20 Parti Oyunu Ayarları */}
+          <PartyGameSettingsPanel
+            gameId={room.selectedGameId}
+            rawSettings={room.gameSettings}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onUpdateGameSettings={onUpdateGameSettings}
+          />
+
+          {/* Oyun Seçimi — Tam Genişlik 4'lü Sıra */}
+          <section className="party-card flex flex-col gap-4 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <h2 className="font-display text-xl font-bold text-white">Oyun Seçimi</h2>
+                <span className="rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-xs font-extrabold text-amber-200">
+                  {filteredGames.length} Oyun
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {GAME_FILTER_TABS.map((tab) => {
+                  const isTabSelected = activeFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveFilter(tab.id)}
+                      className={`rounded-full border px-3 py-1 text-xs font-extrabold transition duration-150 ${
+                        isTabSelected
+                          ? 'border-amber-200 bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950 shadow-sm shadow-amber-400/25'
+                          : 'border-white/15 bg-[#120f24] text-slate-200 hover:border-white/30 hover:bg-[#1a1632]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {filteredGames.map((game) => {
+                const isSelected = game.id === room.selectedGameId;
+                const visual = getGameVisualMeta(game.id);
+                return (
+                  <div key={game.id} className="relative flex flex-col">
+                    <button
+                      type="button"
+                      disabled={!isHost || isActionPending}
+                      onClick={() => void onSelectGame(game.id)}
+                      className={`group flex flex-1 flex-col overflow-hidden rounded-2xl border text-left transition-[transform,border-color] duration-200 ${
+                        isSelected
+                          ? 'border-amber-300 bg-gradient-to-b from-[#2a2146] to-[#17132c] text-white shadow-xl shadow-amber-400/15 ring-2 ring-amber-300/50'
+                          : 'party-card-interactive border-white/10 bg-[#151228]/95 text-slate-100 hover:border-amber-300/50'
+                      } disabled:cursor-default`}
+                    >
+                      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl border-b border-white/10 bg-[#0d0a24] shadow-inner">
+                        <GameCoverImage
+                          src={visual.coverImage}
+                          alt={`${game.name} oyun kapağı`}
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                          loading="lazy"
+                          className="object-cover transition duration-300 group-hover:scale-105"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#151228] via-transparent to-transparent" />
+                        <span
+                          className={`absolute left-2.5 top-2.5 rounded-full border bg-[#100d20]/90 px-2 py-0.5 text-[10px] font-bold ${visual.badgeClass}`}
+                        >
+                          {visual.category}
+                        </span>
+                        {isSelected ? (
+                          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-md">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                            Seçili
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5 pt-1.5">
+                        <div className="flex flex-col gap-1">
+                          <span className="truncate font-display text-base font-bold text-white">
+                            {game.name}
+                          </span>
+                          <p className="line-clamp-2 text-[11px] leading-snug text-indigo-200/75">
+                            {game.description}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px] font-bold text-indigo-200/80">
+                          <span>
+                            {game.minPlayers}-{game.maxPlayers} kişi
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="h-3 w-3 text-amber-300" />
+                            {visual.estimatedDuration}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setGuideModalGameId(game.id)}
+                      title={`${game.name} nasıl oynanır?`}
+                      aria-label={`${game.name} nasıl oynanır?`}
+                      className="absolute right-2.5 top-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/60 bg-[#0e0b1e]/95 text-amber-300 shadow-lg transition hover:scale-110 hover:bg-amber-400 hover:text-slate-950"
+                    >
+                      <HelpCircle className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </>
       ) : null}
 
       {guideModalGameId ? (

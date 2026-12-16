@@ -70,7 +70,10 @@ export const sendReactionSchema = z.object({
 export const randomPickSchema = z
   .object({
     duration: z.enum(GAME_DURATION_FILTERS).optional().default('any'),
-    tag: z.union([z.literal('any'), z.enum(GAME_TAGS)]).optional().default('any'),
+    tag: z
+      .union([z.literal('any'), z.enum(GAME_TAGS)])
+      .optional()
+      .default('any'),
   })
   .optional()
   .default({ duration: 'any', tag: 'any' });

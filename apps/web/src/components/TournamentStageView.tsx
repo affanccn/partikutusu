@@ -6,16 +6,7 @@ import type {
   PublicPlayer,
   PublicTournamentState,
 } from '@parti/shared';
-import {
-  ArrowRight,
-  Clock,
-  Crown,
-  Flag,
-  Medal,
-  RotateCcw,
-  Sparkles,
-  Trophy,
-} from 'lucide-react';
+import { ArrowRight, Clock, Crown, Flag, Medal, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { AppearancePicker } from './AppearancePicker';
 import { PlayerBadge } from './PlayerBadge';
@@ -31,10 +22,7 @@ interface TournamentStageViewProps {
   onEndEarly: () => Promise<void>;
   onRematch: () => Promise<void>;
   onReturnToLobby: () => Promise<void>;
-  onChangeAppearance: (input: {
-    avatar?: PlayerAvatarId;
-    color?: PlayerColorId;
-  }) => Promise<void>;
+  onChangeAppearance: (input: { avatar?: PlayerAvatarId; color?: PlayerColorId }) => Promise<void>;
 }
 
 const CONFETTI_PIECES = [
@@ -64,13 +52,9 @@ export function TournamentStageView({
   const remainingMs = useServerCountdown(tournament.serverNow, tournament.phaseEndsAt);
 
   const currentPlayer = players.find((p) => p.id === currentPlayerId);
-  const takenColors = new Set(
-    players.filter((p) => p.id !== currentPlayerId).map((p) => p.color),
-  );
+  const takenColors = new Set(players.filter((p) => p.id !== currentPlayerId).map((p) => p.color));
 
-  const lastCompletedGame = [...tournament.games]
-    .reverse()
-    .find((g) => g.status === 'completed');
+  const lastCompletedGame = [...tournament.games].reverse().find((g) => g.status === 'completed');
 
   const nextPendingGame = tournament.games[tournament.currentGameIndex];
 
@@ -79,9 +63,24 @@ export function TournamentStageView({
     const orderedPodium =
       podium.length >= 3
         ? [
-            { item: podium[1]!, place: 2, height: 'h-24', accent: 'border-slate-300/60 bg-slate-400/15' },
-            { item: podium[0]!, place: 1, height: 'h-32', accent: 'border-amber-300 bg-amber-400/20' },
-            { item: podium[2]!, place: 3, height: 'h-20', accent: 'border-orange-400/50 bg-orange-500/15' },
+            {
+              item: podium[1]!,
+              place: 2,
+              height: 'h-24',
+              accent: 'border-slate-300/60 bg-slate-400/15',
+            },
+            {
+              item: podium[0]!,
+              place: 1,
+              height: 'h-32',
+              accent: 'border-amber-300 bg-amber-400/20',
+            },
+            {
+              item: podium[2]!,
+              place: 3,
+              height: 'h-20',
+              accent: 'border-orange-400/50 bg-orange-500/15',
+            },
           ]
         : podium.map((item, idx) => ({
             item,
