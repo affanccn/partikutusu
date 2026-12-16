@@ -219,11 +219,15 @@ export function useRoom(roomCode: string): UseRoomResult {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [kickedReason, setKickedReason] = useState<string | null>(null);
+  const isReconnectingRef = useRef(false);
 
   const clearError = useCallback(() => setErrorMessage(null), []);
   const clearNotice = useCallback(() => setNoticeMessage(null), []);
 
   const attemptReconnect = useCallback(async () => {
+    if (isReconnectingRef.current) {
+      return;
+    }
     if (!roomCode) {
       setSession(null);
       setIsRestoring(false);
@@ -245,33 +249,41 @@ export function useRoom(roomCode: string): UseRoomResult {
       return;
     }
 
-    setSession(saved);
-    const res = await emitWithAck<ReconnectRoomAckData>(CLIENT_EVENTS.ROOM_RECONNECT, {
-      roomCode: saved.roomCode,
-      playerId: saved.playerId,
-      sessionToken: saved.sessionToken,
-    });
+    isReconnectingRef.current = true;
+    try {
+      setSession(saved);
+      const res = await emitWithAck<ReconnectRoomAckData>(CLIENT_EVENTS.ROOM_RECONNECT, {
+        roomCode: saved.roomCode,
+        playerId: saved.playerId,
+        sessionToken: saved.sessionToken,
+      });
 
-    if (res.ok) {
-      setRoom(res.data.room);
-      setGamePublic(res.data.gamePublic ?? null);
-      setGamePrivate(res.data.gamePrivate ?? null);
-      setGameStreamSnapshot(res.data.gameStreamSnapshot ?? null);
-      setErrorMessage(null);
-    } else {
-      clearRoomSession(roomCode);
-      setSession(null);
-      setRoom(null);
-      setGamePublic(null);
-      setGamePrivate(null);
-      setGameStreamSnapshot(null);
-      if (res.error.code === ERROR_CODES.ROOM_NOT_FOUND) {
-        setErrorMessage('Sunucu yenilendi, oda kapandı. Yeni oda kurun.');
+      if (res.ok) {
+        setRoom(res.data.room);
+        setGamePublic(res.data.gamePublic ?? null);
+        setGamePrivate(res.data.gamePrivate ?? null);
+        setGameStreamSnapshot(res.data.gameStreamSnapshot ?? null);
+        setErrorMessage(null);
       } else {
-        setErrorMessage(res.error.message);
+        clearRoomSession(roomCode);
+        setSession(null);
+        setRoom(null);
+        setGamePublic(null);
+        setGamePrivate(null);
+        setGameStreamSnapshot(null);
+        if (res.error.code === ERROR_CODES.ROOM_NOT_FOUND) {
+          setErrorMessage('Sunucu yenilendi, oda kapandı. Yeni oda kurun.');
+        } else if (res.error.code === ERROR_CODES.KICKED_FROM_ROOM) {
+          setKickedReason(res.error.message);
+          setErrorMessage(res.error.message);
+        } else {
+          setErrorMessage(res.error.message);
+        }
       }
+    } finally {
+      isReconnectingRef.current = false;
+      setIsRestoring(false);
     }
-    setIsRestoring(false);
   }, [roomCode]);
 
   useEffect(() => {

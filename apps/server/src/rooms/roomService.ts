@@ -194,6 +194,9 @@ export class RoomService {
       gameSettings: this.getDefaultGameSettings(defaultGameId),
       profanityFilterEnabled: true,
       players: new Map([[player.id, player]]),
+      kickedPlayerIds: new Set(),
+      kickedSocketIds: new Set(),
+      kickedNormalizedNicknames: new Set(),
       gameState: null,
       lastEmittedSnapshotKey: null,
       createdAt: Date.now(),
@@ -245,6 +248,9 @@ export class RoomService {
       throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Takma adda uygunsuz ifade kullanılamaz.');
     }
     const normalized = normalizeNickname(trimmedNickname);
+    if (room.kickedSocketIds.has(socketId) || room.kickedNormalizedNicknames.has(normalized)) {
+      throw new AppError(ERROR_CODES.KICKED_FROM_ROOM);
+    }
     for (const existingPlayer of room.players.values()) {
       if (existingPlayer.normalizedNickname === normalized) {
         throw new AppError(ERROR_CODES.NICKNAME_TAKEN);
@@ -294,6 +300,10 @@ export class RoomService {
     const room = this.store.get(roomCode);
     if (!room) {
       throw new AppError(ERROR_CODES.ROOM_NOT_FOUND);
+    }
+
+    if (room.kickedPlayerIds.has(playerId) || room.kickedSocketIds.has(socketId)) {
+      throw new AppError(ERROR_CODES.KICKED_FROM_ROOM);
     }
 
     const player = room.players.get(playerId);
@@ -533,8 +543,16 @@ export class RoomService {
     this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
   }
 
+  private isDevBotAllowed(): boolean {
+    return (
+      (this.config.nodeEnv === 'development' || this.config.nodeEnv === 'test') &&
+      !this.config.isProduction &&
+      process.env.NODE_ENV !== 'production'
+    );
+  }
+
   addDevBot(socketId: string): void {
-    if (this.config.isProduction) {
+    if (!this.isDevBotAllowed()) {
       throw new AppError(
         ERROR_CODES.UNAUTHORIZED,
         'Test botu özelliği yalnızca geliştirme ortamında kullanılabilir.',
@@ -564,7 +582,7 @@ export class RoomService {
   }
 
   removeDevBots(socketId: string): void {
-    if (this.config.isProduction) {
+    if (!this.isDevBotAllowed()) {
       throw new AppError(
         ERROR_CODES.UNAUTHORIZED,
         'Test botu özelliği yalnızca geliştirme ortamında kullanılabilir.',
@@ -651,8 +669,11 @@ export class RoomService {
     const targetSocketId = target.socketId;
     if (targetSocketId) {
       this.socketIndex.delete(targetSocketId);
+      room.kickedSocketIds.add(targetSocketId);
     }
 
+    room.kickedPlayerIds.add(targetPlayerId);
+    room.kickedNormalizedNicknames.add(target.normalizedNickname);
     room.players.delete(targetPlayerId);
 
     if (room.players.size === 0) {

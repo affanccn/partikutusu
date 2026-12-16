@@ -32,6 +32,9 @@ export interface ServerRoom {
   gameSettings: unknown;
   profanityFilterEnabled: boolean;
   players: Map<string, ServerPlayer>;
+  kickedPlayerIds: Set<string>;
+  kickedSocketIds: Set<string>;
+  kickedNormalizedNicknames: Set<string>;
   gameState: unknown | null;
   lastEmittedSnapshotKey: string | null;
   createdAt: number;

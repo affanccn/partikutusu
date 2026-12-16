@@ -126,14 +126,31 @@ export function registerSocketHandlers(deps: RegisterHandlersDeps): void {
     CLIENT_EVENTS.ROOM_RECONNECT,
     reconnectRoomSchema,
     (input): ReconnectRoomAckData => {
-      const result = roomService.reconnectPlayer(
-        input.roomCode,
-        input.playerId,
-        input.sessionToken,
-        socket.id,
-      );
-      syncSocketRoomMembership(result.room.code);
-      return result;
+      if (abuseGuard.isJoinBlocked(clientIp)) {
+        logger.warn('reconnect_attempt_blocked', { clientIp });
+        throw new AppError(
+          ERROR_CODES.JOIN_ATTEMPT_RATE_LIMITED,
+          DEFAULT_ERROR_MESSAGES.JOIN_ATTEMPT_RATE_LIMITED,
+        );
+      }
+      try {
+        const result = roomService.reconnectPlayer(
+          input.roomCode,
+          input.playerId,
+          input.sessionToken,
+          socket.id,
+        );
+        syncSocketRoomMembership(result.room.code);
+        return result;
+      } catch (error) {
+        if (
+          error instanceof AppError &&
+          (error.code === ERROR_CODES.ROOM_NOT_FOUND || error.code === ERROR_CODES.INVALID_SESSION)
+        ) {
+          abuseGuard.recordFailedJoin(clientIp);
+        }
+        throw error;
+      }
     },
     handlerHooks,
   );

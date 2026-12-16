@@ -167,7 +167,7 @@ describe('RoomService', () => {
       service.reconnectPlayer(p1.roomCode, p2.playerId, p2.sessionToken, 's2-new');
       expect.unreachable('Atılan oyuncu dönememeli');
     } catch (error) {
-      expect((error as AppError).code).toBe(ERROR_CODES.INVALID_SESSION);
+      expect((error as AppError).code).toBe(ERROR_CODES.KICKED_FROM_ROOM);
     }
   });
 

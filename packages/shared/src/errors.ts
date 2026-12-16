@@ -16,6 +16,7 @@ export const ERROR_CODES = {
   INVALID_ACTION: 'INVALID_ACTION',
   CANNOT_KICK_SELF: 'CANNOT_KICK_SELF',
   PLAYER_NOT_FOUND: 'PLAYER_NOT_FOUND',
+  KICKED_FROM_ROOM: 'KICKED_FROM_ROOM',
   SERVER_CAPACITY_EXHAUSTED: 'SERVER_CAPACITY_EXHAUSTED',
   TOO_MANY_CONNECTIONS: 'TOO_MANY_CONNECTIONS',
   ROOM_CREATE_RATE_LIMITED: 'ROOM_CREATE_RATE_LIMITED',
@@ -48,6 +49,7 @@ export const DEFAULT_ERROR_MESSAGES: Record<ErrorCode, string> = {
   INVALID_ACTION: 'Geçersiz oyun hamlesi.',
   CANNOT_KICK_SELF: 'Kendini odadan atamazsın.',
   PLAYER_NOT_FOUND: 'Oyuncu odada bulunamadı.',
+  KICKED_FROM_ROOM: 'Oda kurucusu tarafından bu odadan çıkarıldın.',
   SERVER_CAPACITY_EXHAUSTED:
     'Sunucu şu an maksimum oda veya oyuncu kapasitesine ulaştı. Lütfen biraz sonra tekrar dene.',
   TOO_MANY_CONNECTIONS:
