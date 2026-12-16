@@ -7,6 +7,7 @@ interface GameCoverImageProps {
   alt: string;
   sizes: string;
   priority?: boolean;
+  loading?: 'lazy' | 'eager';
   className?: string;
 }
 
@@ -15,6 +16,7 @@ export function GameCoverImage({
   alt,
   sizes,
   priority = false,
+  loading,
   className = 'object-cover',
 }: GameCoverImageProps) {
   return (
@@ -24,6 +26,8 @@ export function GameCoverImage({
       fill
       sizes={sizes}
       priority={priority}
+      loading={!priority ? loading : undefined}
+      decoding="async"
       unoptimized={src.endsWith('.svg')}
       className={className}
     />

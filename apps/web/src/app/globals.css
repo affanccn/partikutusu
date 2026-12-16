@@ -27,7 +27,8 @@
   h2,
   h3 {
     font-family:
-      ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+      var(--font-plus-jakarta), ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', 'Segoe UI',
+      system-ui, sans-serif;
   }
 }
 

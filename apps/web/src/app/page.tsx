@@ -273,23 +273,46 @@ export default function HomePage() {
         {/* Canlı Kayar Oyun Kapakları Şeridi */}
         <div className="relative mt-7 overflow-hidden rounded-2xl border border-white/10 bg-[#0e0c1e]/90 py-2.5">
           <div className="party-marquee-track gap-3 px-3">
-            {[...HOME_FEATURED_GAMES.slice(0, 8), ...HOME_FEATURED_GAMES.slice(0, 8)].map(
-              (g, idx) => (
+            <div className="flex shrink-0 items-center gap-3">
+              {HOME_FEATURED_GAMES.slice(0, 8).map((g) => (
                 <button
-                  key={`${g.id}-${idx}`}
+                  key={g.id}
                   type="button"
                   onClick={() => scrollToRoomsAndFocusCreate(g.id)}
                   className="group flex shrink-0 items-center gap-2.5 rounded-xl border border-white/10 bg-[#17132e] pr-3 transition hover:border-amber-300/60 hover:bg-[#201b3d]"
                 >
-                  <div className="relative h-10 w-16 shrink-0 overflow-hidden rounded-l-xl bg-[#0e0c1d]">
-                    <GameCoverImage src={g.coverImage} alt={g.name} sizes="64px" />
+                  <div className="relative aspect-[4/3] w-14 shrink-0 overflow-hidden rounded-l-xl border-r border-white/10 bg-[#0d0a24]">
+                    <GameCoverImage
+                      src={g.coverImage}
+                      alt={`${g.name} oyun kapağı`}
+                      sizes="56px"
+                      loading="lazy"
+                    />
                   </div>
                   <span className="text-xs font-extrabold text-slate-100 group-hover:text-amber-200">
                     {g.name}
                   </span>
                 </button>
-              ),
-            )}
+              ))}
+            </div>
+            <div className="flex shrink-0 items-center gap-3" aria-hidden="true">
+              {HOME_FEATURED_GAMES.slice(0, 8).map((g) => (
+                <div
+                  key={`${g.id}-dup`}
+                  className="flex shrink-0 items-center gap-2.5 rounded-xl border border-white/10 bg-[#17132e] pr-3"
+                >
+                  <div className="relative aspect-[4/3] w-14 shrink-0 overflow-hidden rounded-l-xl border-r border-white/10 bg-[#0d0a24]">
+                    <GameCoverImage
+                      src={g.coverImage}
+                      alt=""
+                      sizes="56px"
+                      loading="lazy"
+                    />
+                  </div>
+                  <span className="text-xs font-extrabold text-slate-100">{g.name}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -360,6 +383,7 @@ export default function HomePage() {
               {createError ? (
                 <div
                   role="alert"
+                  aria-live="polite"
                   className="rounded-2xl border border-rose-400/50 bg-rose-500/25 px-4 py-3 text-sm font-medium text-white"
                 >
                   {createError}
@@ -483,11 +507,12 @@ export default function HomePage() {
               key={game.id}
               className={`party-card-interactive group flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#151228]/95 shadow-lg shadow-black/40 ${game.glowShadow}`}
             >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0e0c1d]">
+              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-2xl border-b border-white/10 bg-[#0d0a24] shadow-inner">
                 <GameCoverImage
                   src={game.coverImage}
-                  alt={game.name}
+                  alt={`${game.name} oyun kapağı`}
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                  loading="lazy"
                   className="object-cover transition duration-300 group-hover:scale-105"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#151228] via-transparent to-transparent" />

@@ -5,8 +5,16 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        sans: [
+          'var(--font-plus-jakarta)',
+          'system-ui',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          'Segoe UI',
+          'sans-serif',
+        ],
         display: [
+          'var(--font-plus-jakarta)',
           'ui-rounded',
           'Arial Rounded MT Bold',
           'Trebuchet MS',

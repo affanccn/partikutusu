@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Gamepad2, Sparkles } from 'lucide-react';
@@ -7,6 +8,37 @@ import { PartyBackdrop } from '../components/PartyBackdrop';
 import { PwaRegister } from '../components/PwaRegister';
 import { HOME_FEATURED_GAMES } from '../lib/gameCatalog';
 import './globals.css';
+
+const plusJakarta = localFont({
+  src: [
+    { path: './fonts/plus-jakarta-sans-latin-400-normal.woff2', weight: '400', style: 'normal' },
+    {
+      path: './fonts/plus-jakarta-sans-latin-ext-400-normal.woff2',
+      weight: '400',
+      style: 'normal',
+    },
+    { path: './fonts/plus-jakarta-sans-latin-600-normal.woff2', weight: '600', style: 'normal' },
+    {
+      path: './fonts/plus-jakarta-sans-latin-ext-600-normal.woff2',
+      weight: '600',
+      style: 'normal',
+    },
+    { path: './fonts/plus-jakarta-sans-latin-700-normal.woff2', weight: '700', style: 'normal' },
+    {
+      path: './fonts/plus-jakarta-sans-latin-ext-700-normal.woff2',
+      weight: '700',
+      style: 'normal',
+    },
+    { path: './fonts/plus-jakarta-sans-latin-800-normal.woff2', weight: '800', style: 'normal' },
+    {
+      path: './fonts/plus-jakarta-sans-latin-ext-800-normal.woff2',
+      weight: '800',
+      style: 'normal',
+    },
+  ],
+  display: 'swap',
+  variable: '--font-plus-jakarta',
+});
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://partikutusu.vercel.app').replace(
   /\/+$/,
@@ -75,7 +107,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="tr" className="dark">
+    <html lang="tr" className={`dark ${plusJakarta.variable}`}>
       <body className="relative min-h-dvh overflow-x-hidden bg-[#0b0917] font-sans text-slate-100">
         <script type="application/ld+json">{JSON.stringify(WEB_APP_JSON_LD)}</script>
         <a

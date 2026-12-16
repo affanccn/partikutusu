@@ -765,11 +765,11 @@ export function LobbyView({
       <div className="grid items-stretch gap-5 xl:grid-cols-12">
         <section className="party-card flex flex-col justify-between gap-4 border-white/15 bg-gradient-to-br from-[#221a33]/95 via-[#151228]/95 to-[#181430]/95 p-4 sm:flex-row sm:items-center sm:p-5 xl:col-span-6">
           <div className="flex items-center gap-3.5">
-            <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0e0b1e] shadow-md">
+            <div className="relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0d0a24] shadow-md">
               <GameCoverImage
                 src={selectedVisual.coverImage}
-                alt={selectedGame?.name ?? selectedVisual.name}
-                sizes="96px"
+                alt={`${selectedGame?.name ?? selectedVisual.name} oyun kapağı`}
+                sizes="80px"
               />
             </div>
             <div className="flex min-w-0 flex-col gap-0.5">
@@ -1723,11 +1723,12 @@ export function LobbyView({
                       : 'party-card-interactive border-white/10 bg-[#151228]/95 text-slate-100 hover:border-amber-300/50'
                   } disabled:cursor-default`}
                 >
-                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0e0c1d]">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl border-b border-white/10 bg-[#0d0a24] shadow-inner">
                     <GameCoverImage
                       src={visual.coverImage}
-                      alt={game.name}
+                      alt={`${game.name} oyun kapağı`}
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      loading="lazy"
                       className="object-cover transition duration-300 group-hover:scale-105"
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#151228] via-transparent to-transparent" />
