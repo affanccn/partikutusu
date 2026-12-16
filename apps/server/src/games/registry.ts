@@ -16,6 +16,7 @@ import { nameCityGame } from './nameCityGame';
 import { oneCardGame } from './oneCardGame';
 import { oneClueGame } from './oneClueGame';
 import { oneTwoGame } from './oneTwoGame';
+import { pistiGame } from './pistiGame';
 import { secretCounterGame } from './secretCounter';
 import { sortGame } from './sortGame';
 import { spoonerismGame } from './spoonerismGame';
@@ -108,5 +109,6 @@ export function createDefaultGameRegistry(): GameRegistry {
   registry.register(whoAmIGame);
   registry.register(higherLowerGame);
   registry.register(flagCapitalGame);
+  registry.register(pistiGame);
   return registry;
 }

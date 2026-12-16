@@ -16,6 +16,7 @@ import {
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
   ONE_TWO_GAME_ID,
+  PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
   SORT_GAME_ID,
   SPOONERISM_GAME_ID,
@@ -410,6 +411,17 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     ],
     winTip: 'Klavyeden 1–4 tuşlarıyla hız bonusu kazanabilir, /bayrak-baskent sayfasında tek başına rekor kırabilirsin!',
     animationKind: 'map-pin',
+  },
+  [PISTI_GAME_ID]: {
+    id: PISTI_GAME_ID,
+    summary: 'Standart 52 kartlık desteyle klasik Türk Pişti: aynı değerle veya Vale ile yığını topla!',
+    steps: [
+      'El başında masaya 3 kapalı + 1 açık kart konur, herkese 4’er kart dağıtılır.',
+      'Masadaki üst kartla aynı değeri veya Vale (J) oynayan tüm yığını alır. Tek kartı aynı değerle almak 10 puan Pişti, tek Vale’yi Vale ile almak 20 puan Vale Pişti verir.',
+      'As ve Vale 1, Sinek 2 → 2, Karo 10 → 3, tek başına en çok kart toplayan +3 puan alır (kart sayısında eşitlikte çoğunluk bonusu verilmez).',
+    ],
+    winTip: 'Deste bitince masada kalan son kartlar son yığını alan oyuncuya gider!',
+    animationKind: 'card-match',
   },
   [SECRET_COUNTER_GAME_ID]: {
     id: SECRET_COUNTER_GAME_ID,

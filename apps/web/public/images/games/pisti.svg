@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#064e3b"/>
+      <stop offset="55%" stop-color="#0f2928"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" rx="48" fill="url(#bg)"/>
+  <rect width="800" height="600" rx="48" fill="url(#glow)"/>
+  <!-- Back card -->
+  <g transform="translate(215 165) rotate(-14)">
+    <rect width="180" height="252" rx="22" fill="#1e293b" stroke="#fbbf24" stroke-width="6"/>
+    <rect x="18" y="18" width="144" height="216" rx="14" fill="#0f172a" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="4" stroke-dasharray="10 8"/>
+  </g>
+  <!-- Front Jack card -->
+  <g transform="translate(320 135) rotate(6)">
+    <rect width="192" height="268" rx="24" fill="#ffffff" stroke="#fde68a" stroke-width="6"/>
+    <text x="26" y="64" font-family="system-ui, sans-serif" font-size="44" font-weight="900" fill="#e11d48">J</text>
+    <text x="96" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="96" fill="#e11d48">♦</text>
+    <text x="140" y="242" font-family="system-ui, sans-serif" font-size="44" font-weight="900" fill="#e11d48">J</text>
+  </g>
+  <!-- Spark burst -->
+  <g transform="translate(465 395)">
+    <rect width="195" height="66" rx="22" fill="#fbbf24"/>
+    <text x="97" y="44" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" font-weight="900" fill="#0f172a">PİŞTİ +10</text>
+  </g>
+</svg>

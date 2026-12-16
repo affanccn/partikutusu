@@ -50,6 +50,9 @@ import {
   ONE_TWO_GAME_ID,
   ONE_TWO_MAX_PLAYERS,
   ONE_TWO_MIN_PLAYERS,
+  PISTI_GAME_ID,
+  PISTI_MAX_PLAYERS,
+  PISTI_MIN_PLAYERS,
   SECRET_COUNTER_GAME_ID,
   SECRET_COUNTER_MAX_PLAYERS,
   SECRET_COUNTER_MIN_PLAYERS,
@@ -593,6 +596,21 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
     featuredOnHome: true,
     soloHref: '/bayrak-baskent',
   },
+  [PISTI_GAME_ID]: {
+    id: PISTI_GAME_ID,
+    name: 'Pişti',
+    tagline: 'Klasik 52 kartlık Türk Pişti! Aynı kartla veya Vale ile yığını kap, 10–20 puanlık pişti yap.',
+    category: 'Klasik Kart',
+    minPlayers: PISTI_MIN_PLAYERS,
+    maxPlayers: PISTI_MAX_PLAYERS,
+    playersLabel: formatPlayersLabel(PISTI_MIN_PLAYERS, PISTI_MAX_PLAYERS),
+    estimatedDuration: '5-8 dk',
+    coverImage: '/images/games/pisti.svg',
+    accentGradient: 'from-emerald-400 via-teal-500 to-amber-400',
+    glowShadow: 'hover:shadow-emerald-500/25',
+    badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30',
+    featuredOnHome: true,
+  },
   [SECRET_COUNTER_GAME_ID]: {
     id: SECRET_COUNTER_GAME_ID,
     name: 'Gizli Sayaç',
@@ -658,6 +676,7 @@ const GAME_FILTER_GROUP_MAP: Record<string, Exclude<GameFilterGroup, 'all'>> = {
   [ONE_TWO_GAME_ID]: 'realtime',
   [WATER_FIGHT_GAME_ID]: 'realtime',
   [ONE_CARD_GAME_ID]: 'realtime',
+  [PISTI_GAME_ID]: 'realtime',
 };
 
 export function getGameFilterGroup(gameId: string): Exclude<GameFilterGroup, 'all'> {

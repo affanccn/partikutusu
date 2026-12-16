@@ -21,6 +21,7 @@ import {
   ONE_CLUE_GAME_ID,
   ONE_CLUE_WORDS,
   ONE_TWO_GAME_ID,
+  PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
   SORT_GAME_ID,
   SPOONERISM_GAME_ID,
@@ -75,6 +76,8 @@ import {
   type OneClueGamePublicState,
   type OneTwoGamePrivateState,
   type OneTwoGamePublicState,
+  type PistiPrivateState,
+  type PistiPublicState,
   type SecretCounterPrivateState,
   type SecretCounterPublicState,
   type SortGamePrivateState,
@@ -1061,6 +1064,22 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       const chosen = pick(pub.options, ctx.rng) ?? pub.options[0];
       if (!chosen) return null;
       return { kind: 'action', action: { type: 'SUBMIT_ANSWER', optionId: chosen.id } };
+    }
+
+    case PISTI_GAME_ID: {
+      const pub = ctx.publicState as PistiPublicState;
+      const priv = ctx.privateState as PistiPrivateState | null;
+      if (!priv || pub.phase !== 'PLAYING' || !priv.isMyTurn || priv.hand.length === 0) return null;
+      if (!isReadyForKey(ctx, `pisti:${pub.handIndex}:${pub.lastEvent?.id ?? 0}`, 700, 1_600)) {
+        return null;
+      }
+      // Öncelik: eşleşen kart, yoksa masada 2+ kart varsa Vale, yoksa rastgele kart
+      const matching = pub.tableTopCard
+        ? priv.hand.find((c) => c.rank === pub.tableTopCard!.rank)
+        : undefined;
+      const jack = pub.tablePileCount >= 2 ? priv.hand.find((c) => c.rank === 'J') : undefined;
+      const card = matching ?? jack ?? pick(priv.hand, ctx.rng) ?? priv.hand[0]!;
+      return { kind: 'action', action: { type: 'PLAY_CARD', cardId: card.id } };
     }
 
     default:

@@ -18,6 +18,7 @@ import {
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
   ONE_TWO_GAME_ID,
+  PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
   SORT_GAME_ID,
   SPOONERISM_GAME_ID,
@@ -71,6 +72,8 @@ import {
   type OneClueGamePublicState,
   type OneTwoGamePrivateState,
   type OneTwoGamePublicState,
+  type PistiPrivateState,
+  type PistiPublicState,
   type SecretCounterPrivateState,
   type SecretCounterPublicState,
   type SortGamePrivateState,
@@ -199,6 +202,10 @@ const FlagCapitalGameView = dynamic(
   () => import('./FlagCapitalGameView').then((m) => m.FlagCapitalGameView),
   { ssr: false, loading: GameLoadingSkeleton },
 );
+const PistiGameView = dynamic(() => import('./PistiGameView').then((m) => m.PistiGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
 const SpyGameView = dynamic(() => import('./SpyGameView').then((m) => m.SpyGameView), {
   ssr: false,
   loading: GameLoadingSkeleton,
@@ -770,6 +777,19 @@ export function GameHost({
           <FlagCapitalGameView
             publicState={gamePublic.state as FlagCapitalPublicState}
             privateState={(gamePrivate?.state as FlagCapitalPrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case PISTI_GAME_ID:
+        return (
+          <PistiGameView
+            publicState={gamePublic.state as PistiPublicState}
+            privateState={(gamePrivate?.state as PistiPrivateState | null) ?? null}
             currentPlayerId={currentPlayerId}
             isHost={isHost}
             isActionPending={isActionPending}

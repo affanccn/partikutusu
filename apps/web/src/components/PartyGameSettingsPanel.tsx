@@ -24,6 +24,7 @@ import {
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
   ONE_TWO_GAME_ID,
+  PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
   SORT_GAME_ID,
   SPOONERISM_GAME_ID,
@@ -51,6 +52,7 @@ import {
   oneCardSettingsSchema,
   oneClueSettingsSchema,
   oneTwoSettingsSchema,
+  pistiSettingsSchema,
   secretCounterSettingsSchema,
   sortSettingsSchema,
   spoonerismSettingsSchema,
@@ -779,6 +781,29 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
           { value: 10, label: '10 sn' },
           { value: 15, label: '15 sn' },
           { value: 20, label: '20 sn' },
+        ],
+      },
+    ],
+  },
+  [PISTI_GAME_ID]: {
+    schema: pistiSettingsSchema,
+    fields: [
+      {
+        key: 'handCount',
+        label: 'El Sayısı',
+        options: [
+          { value: 1, label: '1 El' },
+          { value: 3, label: '3 El' },
+          { value: 5, label: '5 El' },
+        ],
+      },
+      {
+        key: 'turnDurationSeconds',
+        label: 'Hamle Süresi',
+        options: [
+          { value: 20, label: '20 sn' },
+          { value: 25, label: '25 sn' },
+          { value: 35, label: '35 sn' },
         ],
       },
     ],
