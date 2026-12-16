@@ -12,6 +12,7 @@ import {
   EYEBALL_GAME_ID,
   FAUCET_GAME_ID,
   HERD_GAME_ID,
+  HIGHER_LOWER_GAME_ID,
   MAFIA_GAME_ID,
   NAME_CITY_GAME_ID,
   ONE_CARD_COLORS,
@@ -58,6 +59,8 @@ import {
   type FaucetGamePublicState,
   type HerdGamePrivateState,
   type HerdGamePublicState,
+  type HigherLowerGamePrivateState,
+  type HigherLowerGamePublicState,
   type MafiaGamePrivateState,
   type MafiaGamePublicState,
   type NameCityGamePrivateState,
@@ -1036,6 +1039,15 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         return { kind: 'action', action: { type: 'END_TURN' } };
       }
       return { kind: 'action', action: { type: 'SUBMIT_GUESS', text: picked.name } };
+    }
+
+    case HIGHER_LOWER_GAME_ID: {
+      const pub = ctx.publicState as HigherLowerGamePublicState;
+      const priv = ctx.privateState as HigherLowerGamePrivateState | null;
+      if (!priv || pub.phase !== 'GUESSING' || !priv.isAlive || priv.hasSubmitted) return null;
+      if (!isReadyForKey(ctx, `hl:${pub.roundIndex}`, 850, 2_200)) return null;
+      const choice = ctx.rng() < 0.5 ? 'higher' : 'lower';
+      return { kind: 'action', action: { type: 'SUBMIT_GUESS', choice } };
     }
 
     default:

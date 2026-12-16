@@ -4,7 +4,7 @@ import { loadConfig } from '../config';
 import { createDefaultGameRegistry } from '../games/registry';
 import { AppError, RoomService } from '../rooms/roomService';
 
-describe('30 Oyun Modülü Otomatik Denetim Paketi', () => {
+describe('Tüm Oyun Modülleri Otomatik Denetim Paketi', () => {
   const servicesToDestroy: RoomService[] = [];
 
   afterEach(() => {
@@ -16,10 +16,10 @@ describe('30 Oyun Modülü Otomatik Denetim Paketi', () => {
   const registry = createDefaultGameRegistry();
   const summaries = registry.listSummaries();
 
-  it('kayıt defterinde tam 30 benzersiz oyun bulunur', () => {
-    expect(summaries).toHaveLength(30);
+  it('kayıt defterinde tam 31 benzersiz oyun bulunur', () => {
+    expect(summaries).toHaveLength(31);
     const ids = new Set(summaries.map((s) => s.id));
-    expect(ids.size).toBe(30);
+    expect(ids.size).toBe(31);
   });
 
   for (const summary of summaries) {

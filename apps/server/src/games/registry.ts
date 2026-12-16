@@ -9,6 +9,7 @@ import { emojiGuessGame } from './emojiGuessGame';
 import { eyeballGame } from './eyeballGame';
 import { faucetGame } from './faucetGame';
 import { herdGame } from './herdGame';
+import { higherLowerGame } from './higherLowerGame';
 import { mafiaGame } from './mafiaGame';
 import { nameCityGame } from './nameCityGame';
 import { oneCardGame } from './oneCardGame';
@@ -98,5 +99,6 @@ export function createDefaultGameRegistry(): GameRegistry {
   registry.register(whereIsGame);
   registry.register(eyeballGame);
   registry.register(whoAmIGame);
+  registry.register(higherLowerGame);
   return registry;
 }
