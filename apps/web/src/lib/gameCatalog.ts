@@ -29,6 +29,9 @@ import {
   HERD_GAME_ID,
   HERD_MAX_PLAYERS,
   HERD_MIN_PLAYERS,
+  HIGHER_LOWER_GAME_ID,
+  HIGHER_LOWER_MAX_PLAYERS,
+  HIGHER_LOWER_MIN_PLAYERS,
   MAFIA_GAME_ID,
   MAFIA_MAX_PLAYERS,
   MAFIA_MIN_PLAYERS,
@@ -105,6 +108,7 @@ export interface GameVisualMeta {
   glowShadow: string;
   badgeClass: string;
   featuredOnHome: boolean;
+  soloHref?: string;
 }
 
 function formatPlayersLabel(minPlayers: number, maxPlayers: number): string {
@@ -549,6 +553,23 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
     badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/30',
     featuredOnHome: true,
   },
+  [HIGHER_LOWER_GAME_ID]: {
+    id: HIGHER_LOWER_GAME_ID,
+    name: 'Yüksek mi Düşük mü?',
+    tagline:
+      'İki gerçek değer arasında yüksek mi düşük mü tahmin et! Doğru bilen puan alır, yanlış bilen can kaybeder.',
+    category: 'Bilgi & Tahmin',
+    minPlayers: HIGHER_LOWER_MIN_PLAYERS,
+    maxPlayers: HIGHER_LOWER_MAX_PLAYERS,
+    playersLabel: formatPlayersLabel(HIGHER_LOWER_MIN_PLAYERS, HIGHER_LOWER_MAX_PLAYERS),
+    estimatedDuration: '4-8 dk',
+    coverImage: '/images/games/higher-lower.svg',
+    accentGradient: 'from-amber-300 via-orange-400 to-fuchsia-500',
+    glowShadow: 'hover:shadow-amber-500/25',
+    badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/30',
+    featuredOnHome: true,
+    soloHref: '/yuksek-dusuk',
+  },
   [SECRET_COUNTER_GAME_ID]: {
     id: SECRET_COUNTER_GAME_ID,
     name: 'Gizli Sayaç',
@@ -599,6 +620,7 @@ const GAME_FILTER_GROUP_MAP: Record<string, Exclude<GameFilterGroup, 'all'>> = {
   [ONE_CLUE_GAME_ID]: 'word',
   [BOMB_GAME_ID]: 'word',
   [CLOSEST_GAME_ID]: 'word',
+  [HIGHER_LOWER_GAME_ID]: 'word',
   [HERD_GAME_ID]: 'social',
   [DIAL_GAME_ID]: 'social',
   [WHO_SAID_GAME_ID]: 'social',

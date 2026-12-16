@@ -11,6 +11,7 @@ import {
   EYEBALL_GAME_ID,
   FAUCET_GAME_ID,
   HERD_GAME_ID,
+  HIGHER_LOWER_GAME_ID,
   MAFIA_GAME_ID,
   NAME_CITY_GAME_ID,
   ONE_CARD_GAME_ID,
@@ -55,6 +56,8 @@ import {
   type GameStreamSnapshotPayload,
   type HerdGamePrivateState,
   type HerdGamePublicState,
+  type HigherLowerGamePrivateState,
+  type HigherLowerGamePublicState,
   type MafiaGamePrivateState,
   type MafiaGamePublicState,
   type NameCityGamePrivateState,
@@ -153,6 +156,10 @@ const HerdGameView = dynamic(() => import('./HerdGameView').then((m) => m.HerdGa
   ssr: false,
   loading: GameLoadingSkeleton,
 });
+const HigherLowerGameView = dynamic(
+  () => import('./HigherLowerGameView').then((m) => m.HigherLowerGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
 const MafiaGameView = dynamic(() => import('./MafiaGameView').then((m) => m.MafiaGameView), {
   ssr: false,
   loading: GameLoadingSkeleton,
@@ -312,6 +319,7 @@ export function GameHost({
     QUESTIONING: 'Soru sorma aşaması başladı',
     WRITING: 'Yazma aşaması başladı',
     SELECTING: 'Seçim aşaması başladı',
+    GUESSING: 'Tahmin aşaması başladı',
     MATCHING: 'Eşleştirme aşaması başladı',
     DRAWING: 'Çizim aşaması başladı',
     VOTING: 'Oylama başladı',
@@ -729,6 +737,19 @@ export function GameHost({
           <WhoAmIGameView
             publicState={gamePublic.state as WhoAmIGamePublicState}
             privateState={(gamePrivate?.state as WhoAmIGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case HIGHER_LOWER_GAME_ID:
+        return (
+          <HigherLowerGameView
+            publicState={gamePublic.state as HigherLowerGamePublicState}
+            privateState={(gamePrivate?.state as HigherLowerGamePrivateState | null) ?? null}
             currentPlayerId={currentPlayerId}
             isHost={isHost}
             isActionPending={isActionPending}

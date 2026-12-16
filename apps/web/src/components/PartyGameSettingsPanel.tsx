@@ -10,6 +10,9 @@ import {
   EYEBALL_GAME_ID,
   FAUCET_GAME_ID,
   HERD_GAME_ID,
+  HIGHER_LOWER_CATEGORIES_META,
+  HIGHER_LOWER_GAME_ID,
+  HIGHER_LOWER_MIXED_CATEGORY_ID,
   NAME_CITY_GAME_ID,
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
@@ -35,6 +38,7 @@ import {
   eyeballSettingsSchema,
   faucetSettingsSchema,
   herdSettingsSchema,
+  higherLowerSettingsSchema,
   nameCitySettingsSchema,
   oneCardSettingsSchema,
   oneClueSettingsSchema,
@@ -66,6 +70,7 @@ interface SettingOption {
 interface SettingFieldDef {
   key: string;
   label: string;
+  control?: 'buttons' | 'select';
   options: readonly SettingOption[];
 }
 
@@ -671,6 +676,56 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
       },
     ],
   },
+  [HIGHER_LOWER_GAME_ID]: {
+    schema: higherLowerSettingsSchema,
+    fields: [
+      {
+        key: 'categoryId',
+        label: 'Kategori',
+        control: 'select',
+        options: [
+          {
+            value: HIGHER_LOWER_MIXED_CATEGORY_ID,
+            label: `🎲 Karışık (${HIGHER_LOWER_CATEGORIES_META.length} Kategori)`,
+          },
+          ...HIGHER_LOWER_CATEGORIES_META.map((cat) => ({
+            value: cat.id,
+            label: `${cat.emoji} ${cat.title}`,
+          })),
+        ],
+      },
+      {
+        key: 'lives',
+        label: 'Can Sayısı',
+        options: [
+          { value: 1, label: '1 Can' },
+          { value: 2, label: '2 Can' },
+          { value: 3, label: '3 Can' },
+          { value: 5, label: '5 Can' },
+        ],
+      },
+      {
+        key: 'turnDurationSeconds',
+        label: 'Tur Süresi',
+        options: [
+          { value: 8, label: '8 sn' },
+          { value: 10, label: '10 sn' },
+          { value: 15, label: '15 sn' },
+          { value: 20, label: '20 sn' },
+        ],
+      },
+      {
+        key: 'maxRounds',
+        label: 'Maksimum Tur',
+        options: [
+          { value: 10, label: '10 Tur' },
+          { value: 15, label: '15 Tur' },
+          { value: 20, label: '20 Tur' },
+          { value: 30, label: '30 Tur' },
+        ],
+      },
+    ],
+  },
 };
 
 interface PartyGameSettingsPanelProps {
@@ -717,6 +772,34 @@ export function PartyGameSettingsPanel({
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {def.fields.map((field) => {
             const currentVal = currentValues[field.key];
+            if (field.control === 'select') {
+              const selectId = `setting-${gameId}-${field.key}`;
+              return (
+                <div key={field.key} className="flex flex-col gap-1.5">
+                  <label htmlFor={selectId} className="text-xs font-bold text-indigo-200/80">
+                    {field.label}
+                  </label>
+                  <select
+                    id={selectId}
+                    disabled={isActionPending}
+                    value={String(currentVal ?? field.options[0]?.value ?? '')}
+                    onChange={(e) =>
+                      void onUpdateGameSettings({
+                        ...currentValues,
+                        [field.key]: e.target.value,
+                      })
+                    }
+                    className="h-11 w-full rounded-xl border border-white/25 bg-[#0e0b22] px-3 text-xs font-extrabold text-white focus:border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-300/35 disabled:opacity-50"
+                  >
+                    {field.options.map((opt) => (
+                      <option key={String(opt.value)} value={String(opt.value)}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              );
+            }
             return (
               <div key={field.key} className="flex flex-col gap-1.5">
                 <span className="text-xs font-bold text-indigo-200/80">{field.label}</span>

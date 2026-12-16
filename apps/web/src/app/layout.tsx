@@ -86,7 +86,7 @@ export const metadata: Metadata = {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Parti Kutusu — 30 Canlı Türkçe Parti Oyunu',
+        alt: `Parti Kutusu — ${HOME_FEATURED_GAMES.length} Canlı Türkçe Parti Oyunu`,
       },
     ],
   },
@@ -144,6 +144,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </Link>
 
             <div className="flex items-center gap-2.5">
+              <Link
+                href="/yuksek-dusuk"
+                className="hidden rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-extrabold text-emerald-200 transition hover:bg-emerald-500/25 sm:inline-flex"
+              >
+                Tek Kişilik
+              </Link>
               <Link
                 href="/#oyunlar"
                 className="hidden rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-extrabold text-slate-200 transition hover:bg-white/10 sm:inline-flex"

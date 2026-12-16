@@ -2,12 +2,14 @@
 
 import {
   CLIENT_EVENTS,
+  HIGHER_LOWER_CATEGORIES_META,
   MAX_NICKNAME_LENGTH,
   MIN_NICKNAME_LENGTH,
   type CreateOrJoinRoomAckData,
 } from '@parti/shared';
 import {
   AlertTriangle,
+  ArrowUpDown,
   Clock,
   Gamepad2,
   HelpCircle,
@@ -17,11 +19,13 @@ import {
   RefreshCw,
   ShieldAlert,
   Sparkles,
+  Trophy,
   Type,
   Users,
   X,
   Zap,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { GameCoverImage } from '../components/GameCoverImage';
@@ -252,6 +256,14 @@ export default function HomePage() {
                 <Play className="h-5 w-5 fill-current text-amber-300" />
                 {HOME_FEATURED_GAMES.length} Oyunu Keşfet
               </button>
+
+              <Link
+                href="/yuksek-dusuk"
+                className="party-btn-3d inline-flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-emerald-400/45 bg-emerald-500/20 px-6 text-base font-extrabold text-emerald-100 transition hover:bg-emerald-500/30"
+              >
+                <ArrowUpDown className="h-5 w-5 text-emerald-300" aria-hidden="true" />
+                Tek Başına Oyna
+              </Link>
             </div>
           </div>
 
@@ -408,6 +420,75 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* TEK BAŞINA OYNA: YÜKSEK Mİ DÜŞÜK MÜ? */}
+      <section
+        aria-labelledby="solo-higher-lower-heading"
+        className="relative overflow-hidden rounded-3xl border border-emerald-400/35 bg-gradient-to-br from-[#13292b]/95 via-[#15122b]/95 to-[#281538]/95 p-5 shadow-xl shadow-black/45 sm:p-7"
+      >
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/45 bg-emerald-500/20 px-3 py-1 text-xs font-extrabold text-emerald-200">
+                <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                Tek Kişilik • Odasız Rekor Modu
+              </span>
+              <span className="rounded-full border border-amber-300/35 bg-amber-400/15 px-3 py-1 text-xs font-extrabold text-amber-200">
+                {HIGHER_LOWER_CATEGORIES_META.length} Türkçe Kategori
+              </span>
+            </div>
+
+            <h2
+              id="solo-higher-lower-heading"
+              className="font-display text-2xl font-black text-white sm:text-3xl"
+            >
+              Tek Başına Oyna: Yüksek mi Düşük mü?
+            </h2>
+
+            <p className="max-w-2xl text-sm leading-relaxed text-slate-200">
+              Arkadaşlarını beklerken ya da tek başına vakit geçirirken oda kurmadan hemen başla!
+              Ülke nüfusu, Türkiye illeri, filmler, hayvanlar, uzay, spor ve tarih dahil{' '}
+              {HIGHER_LOWER_CATEGORIES_META.length} kategoride kişisel rekorunu kır.
+            </p>
+
+            <div className="mt-1 flex flex-wrap gap-2">
+              {[
+                { id: 'karisik', label: '🎲 Karışık' },
+                { id: 'turkiye-il-nufusu', label: '🇹🇷 Türkiye İlleri' },
+                { id: 'ulke-nufusu', label: '🌍 Ülke Nüfusu' },
+                { id: 'film-yili', label: '🎬 Film Yılı' },
+                { id: 'hayvan-agirligi', label: '🐘 Hayvan Ağırlığı' },
+              ].map((quick) => (
+                <Link
+                  key={quick.id}
+                  href={`/yuksek-dusuk/${quick.id}`}
+                  className="inline-flex min-h-10 items-center rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-slate-100 transition hover:border-emerald-300/50 hover:bg-emerald-500/15"
+                >
+                  {quick.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
+            <Link
+              href="/yuksek-dusuk"
+              className="party-btn-3d inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-300 via-teal-300 to-amber-300 px-6 text-base font-black text-slate-950 shadow-lg transition hover:brightness-110"
+            >
+              <ArrowUpDown className="h-5 w-5" aria-hidden="true" />
+              Hemen Tek Başına Oyna
+            </Link>
+            <button
+              type="button"
+              onClick={() => scrollToRoomsAndFocusCreate('higher-lower')}
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 text-xs font-extrabold text-slate-200 transition hover:bg-white/10"
+            >
+              <Users className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              2-4 Kişilik Oda Kur
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* Kategori Hızlı Vitrin Şeridi */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {(
@@ -511,11 +592,18 @@ export default function HomePage() {
                   className="object-cover transition duration-300 group-hover:scale-105"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#151228] via-transparent to-transparent" />
-                <span
-                  className={`absolute left-3 top-3 rounded-full border bg-[#100d20]/90 px-2.5 py-1 text-[11px] font-bold ${game.badgeClass}`}
-                >
-                  {game.category}
-                </span>
+                <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`rounded-full border bg-[#100d20]/90 px-2.5 py-1 text-[11px] font-bold ${game.badgeClass}`}
+                  >
+                    {game.category}
+                  </span>
+                  {game.soloHref ? (
+                    <span className="rounded-full border border-emerald-300/50 bg-emerald-950/90 px-2.5 py-1 text-[11px] font-extrabold text-emerald-200">
+                      Tek Kişilik
+                    </span>
+                  ) : null}
+                </div>
                 <button
                   type="button"
                   onClick={() => setGuideModalGameId(game.id)}
@@ -548,14 +636,24 @@ export default function HomePage() {
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => scrollToRoomsAndFocusCreate(game.id)}
-                    className={`party-btn-3d inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r ${game.accentGradient} text-xs font-extrabold text-slate-950 transition hover:brightness-110`}
-                  >
-                    <Play className="h-3.5 w-3.5 fill-current" />
-                    Bu Oyunla Oda Kur
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => scrollToRoomsAndFocusCreate(game.id)}
+                      className={`party-btn-3d inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r ${game.accentGradient} px-3 text-xs font-extrabold text-slate-950 transition hover:brightness-110`}
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      {game.soloHref ? 'Oda Kur' : 'Bu Oyunla Oda Kur'}
+                    </button>
+                    {game.soloHref ? (
+                      <Link
+                        href={game.soloHref}
+                        className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-emerald-300/50 bg-emerald-500/20 px-3 text-xs font-extrabold text-emerald-100 transition hover:bg-emerald-500/30"
+                      >
+                        Tek Kişilik
+                      </Link>
+                    ) : null}
+                  </div>
                 </div>
               </div>
             </article>

@@ -1,5 +1,6 @@
 import {
   CLIENT_EVENTS,
+  HIGHER_LOWER_GAME_ID,
   SECRET_COUNTER_GAME_ID,
   SERVER_EVENTS,
   type AckResponse,
@@ -202,7 +203,7 @@ async function runRemoteSmoke(rawUrl: string): Promise<void> {
   }
 }
 
-async function runFull30GameLocalSmoke(): Promise<void> {
+async function runFullLocalSmoke(): Promise<void> {
   const registry = createDefaultGameRegistry();
   const summaries = registry.listSummaries();
   const app = createAppServer(
@@ -294,6 +295,13 @@ async function runFull30GameLocalSmoke(): Promise<void> {
           if (!act.ok) {
             throw new Error(`SecretCounter aksiyon hatası: ${act.error.message}`);
           }
+        } else if (summary.id === HIGHER_LOWER_GAME_ID) {
+          const act = await emitAck(host, CLIENT_EVENTS.GAME_ACTION, {
+            action: { type: 'SUBMIT_GUESS', choice: 'higher' },
+          });
+          if (!act.ok) {
+            throw new Error(`HigherLower aksiyon hatası: ${act.error.message}`);
+          }
         }
 
         const retRes = await emitAck(host, CLIENT_EVENTS.GAME_RETURN_TO_LOBBY, {});
@@ -322,7 +330,9 @@ async function runFull30GameLocalSmoke(): Promise<void> {
       );
     }
 
-    console.log(`[smoke] 30/30 oyunun tamamı başlangıç, state ve lobiye dönüş testinden geçti.`);
+    console.log(
+      `[smoke] ${summaries.length}/${summaries.length} oyunun tamamı başlangıç, state ve lobiye dönüş testinden geçti.`,
+    );
   } finally {
     for (const c of clients) {
       c.disconnect();
@@ -338,7 +348,7 @@ if (arg && /^https?:\/\//i.test(arg.trim())) {
     process.exit(1);
   });
 } else {
-  runFull30GameLocalSmoke().catch((error) => {
+  runFullLocalSmoke().catch((error) => {
     console.error('[smoke] BAŞARISIZ:', error instanceof Error ? error.message : error);
     process.exit(1);
   });

@@ -9,6 +9,7 @@ import {
   EYEBALL_GAME_ID,
   FAUCET_GAME_ID,
   HERD_GAME_ID,
+  HIGHER_LOWER_GAME_ID,
   MAFIA_GAME_ID,
   NAME_CITY_GAME_ID,
   ONE_CARD_GAME_ID,
@@ -384,6 +385,18 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     ],
     winTip: '"Tek Kart!" uyarısını unutursan ceza kartı çekersin!',
     animationKind: 'card-match',
+  },
+  [HIGHER_LOWER_GAME_ID]: {
+    id: HIGHER_LOWER_GAME_ID,
+    summary:
+      'Soldaki bilinen değere bakıp sağdaki gizli değerin daha yüksek mi daha düşük mü olduğunu tahmin et!',
+    steps: [
+      '44 doğrulanmış Türkçe kategori veya Karışık mod seçilerek oyun başlar.',
+      'Her tur gizlice "Daha fazla" ya da "Daha az" seç; doğru bilirsen +1 puan kazanırsın.',
+      'Yanlış bilen veya süresi dolan 1 can kaybeder; canı biten izleyici olur, son kalan veya en yüksek puanlı kazanır.',
+    ],
+    winTip: 'İlk turlarda farklar büyüktür; seri ilerledikçe değerler birbirine yaklaşır! Tek başına da /yuksek-dusuk sayfasında rekor kırabilirsin.',
+    animationKind: 'herd-vote',
   },
   [SECRET_COUNTER_GAME_ID]: {
     id: SECRET_COUNTER_GAME_ID,
