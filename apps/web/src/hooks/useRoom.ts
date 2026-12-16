@@ -196,7 +196,7 @@ export interface UseRoomResult {
   kickPlayer: (targetPlayerId: string) => Promise<void>;
   transferHost: (targetPlayerId: string) => Promise<void>;
   setProfanityFilter: (enabled: boolean) => Promise<void>;
-  addDevBot: () => Promise<void>;
+  addDevBot: (count?: number) => Promise<void>;
   removeDevBots: () => Promise<void>;
   startGame: (settings?: unknown) => Promise<void>;
   sendGameAction: (action: unknown) => Promise<void>;
@@ -499,9 +499,12 @@ export function useRoom(roomCode: string): UseRoomResult {
     [runAck],
   );
 
-  const addDevBot = useCallback(async () => {
-    await runAck<undefined>(CLIENT_EVENTS.LOBBY_DEV_ADD_BOT, {});
-  }, [runAck]);
+  const addDevBot = useCallback(
+    async (count = 1) => {
+      await runAck<undefined>(CLIENT_EVENTS.LOBBY_DEV_ADD_BOT, { count });
+    },
+    [runAck],
+  );
 
   const removeDevBots = useCallback(async () => {
     await runAck<undefined>(CLIENT_EVENTS.LOBBY_DEV_REMOVE_BOTS, {});

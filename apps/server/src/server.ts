@@ -107,7 +107,11 @@ export function createAppServer(
       }
     },
     onGameStream: (roomCode, senderSocketId, payload) => {
-      io.to(roomCode).except(senderSocketId).emit(SERVER_EVENTS.GAME_STREAM, payload);
+      if (senderSocketId) {
+        io.to(roomCode).except(senderSocketId).emit(SERVER_EVENTS.GAME_STREAM, payload);
+      } else {
+        io.to(roomCode).emit(SERVER_EVENTS.GAME_STREAM, payload);
+      }
     },
     onGameStreamSnapshot: (targetSocketId, payload) => {
       io.to(targetSocketId).emit(SERVER_EVENTS.GAME_STREAM_SNAPSHOT, payload);

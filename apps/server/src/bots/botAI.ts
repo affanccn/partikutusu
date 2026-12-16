@@ -1,0 +1,1044 @@
+import {
+  BLUFF_GAME_ID,
+  BOMB_GAME_ID,
+  CLOSEST_GAME_ID,
+  DELAY_GAME_ID,
+  DELAY_QUESTIONS,
+  DIAL_GAME_ID,
+  DRAW_GAME_ID,
+  DRAW_WORDS,
+  EMOJI_GUESS_GAME_ID,
+  EMOJI_PUZZLES,
+  EYEBALL_GAME_ID,
+  FAUCET_GAME_ID,
+  HERD_GAME_ID,
+  MAFIA_GAME_ID,
+  NAME_CITY_GAME_ID,
+  ONE_CARD_COLORS,
+  ONE_CARD_GAME_ID,
+  ONE_CLUE_GAME_ID,
+  ONE_CLUE_WORDS,
+  ONE_TWO_GAME_ID,
+  SECRET_COUNTER_GAME_ID,
+  SORT_GAME_ID,
+  SPOONERISM_GAME_ID,
+  SPOONERISM_ITEMS,
+  SPY_GAME_ID,
+  STORY_CHAIN_GAME_ID,
+  TELEPHONE_GAME_ID,
+  TELEPHONE_PROMPTS,
+  THIS_OR_THAT_GAME_ID,
+  TIMING_GAME_ID,
+  TURKEY_MAP_BOUNDS,
+  TWO_TRUTHS_GAME_ID,
+  WATER_FIGHT_GAME_ID,
+  WHERE_IS_GAME_ID,
+  WHO_AM_I_CHARACTERS,
+  WHO_AM_I_GAME_ID,
+  WHO_MOST_GAME_ID,
+  WHO_SAID_GAME_ID,
+  WORD_CHAIN_GAME_ID,
+  type BluffGamePrivateState,
+  type BluffGamePublicState,
+  type BombGamePrivateState,
+  type BombGamePublicState,
+  type ClosestGamePrivateState,
+  type ClosestGamePublicState,
+  type DelayGamePrivateState,
+  type DelayGamePublicState,
+  type DialGamePrivateState,
+  type DialGamePublicState,
+  type DrawGamePrivateState,
+  type DrawGamePublicState,
+  type EmojiGuessGamePrivateState,
+  type EmojiGuessGamePublicState,
+  type EyeballGamePrivateState,
+  type EyeballGamePublicState,
+  type FaucetGamePrivateState,
+  type FaucetGamePublicState,
+  type HerdGamePrivateState,
+  type HerdGamePublicState,
+  type MafiaGamePrivateState,
+  type MafiaGamePublicState,
+  type NameCityGamePrivateState,
+  type NameCityGamePublicState,
+  type OneCardColor,
+  type OneCardGamePrivateState,
+  type OneCardGamePublicState,
+  type OneClueGamePrivateState,
+  type OneClueGamePublicState,
+  type OneTwoGamePrivateState,
+  type OneTwoGamePublicState,
+  type SecretCounterPrivateState,
+  type SecretCounterPublicState,
+  type SortGamePrivateState,
+  type SortGamePublicState,
+  type SpoonerismGamePrivateState,
+  type SpoonerismGamePublicState,
+  type SpyGamePrivateState,
+  type SpyGamePublicState,
+  type StoryChainGamePrivateState,
+  type StoryChainGamePublicState,
+  type TelephoneGamePrivateState,
+  type TelephoneGamePublicState,
+  type ThisOrThatGamePrivateState,
+  type ThisOrThatGamePublicState,
+  type TimingGamePrivateState,
+  type TimingGamePublicState,
+  type TwoTruthsGamePrivateState,
+  type TwoTruthsGamePublicState,
+  type WaterFightGamePrivateState,
+  type WaterFightGamePublicState,
+  type WhereIsGamePrivateState,
+  type WhereIsGamePublicState,
+  type WhoAmIGamePrivateState,
+  type WhoAmIGamePublicState,
+  type WhoMostGamePrivateState,
+  type WhoMostGamePublicState,
+  type WhoSaidGamePrivateState,
+  type WhoSaidGamePublicState,
+  type WordChainPrivateState,
+  type WordChainPublicState,
+} from '@parti/shared';
+import {
+  BOT_BLUFF_LIES,
+  BOT_DOODLE_TEMPLATES,
+  BOT_NAME_CITY_BY_LETTER,
+  BOT_ONE_CLUE_HINTS,
+  BOT_STORY_SENTENCES,
+  BOT_TURKISH_WORDS,
+  BOT_TWO_TRUTHS_TRIOS,
+  BOT_WHO_SAID_ANSWERS,
+} from './botContent';
+
+export interface BotDecisionContext {
+  gameId: string;
+  botId: string;
+  publicState: unknown;
+  privateState: unknown;
+  now: number;
+  memory: Map<string, unknown>;
+  rng: () => number;
+  fastMode?: boolean;
+}
+
+export type BotDecision =
+  | { kind: 'action'; action: unknown }
+  | { kind: 'stream'; payloads: unknown[]; thenAction?: unknown };
+
+function pick<T>(items: readonly T[], rng: () => number): T | undefined {
+  if (items.length === 0) {
+    return undefined;
+  }
+  const idx = Math.min(items.length - 1, Math.floor(rng() * items.length));
+  return items[idx];
+}
+
+function randBetween(min: number, max: number, rng: () => number): number {
+  return min + rng() * (max - min);
+}
+
+function randInt(min: number, max: number, rng: () => number): number {
+  return Math.floor(randBetween(min, max + 1, rng));
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function shuffle<T>(items: readonly T[], rng: () => number): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = arr[i]!;
+    arr[i] = arr[j]!;
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+/**
+ * Her botun belirli bir faz/tur anahtarı için gerçekçi bir bekleme süresi (insan benzeri gecikme)
+ * geçirmeden hamle yapmamasını sağlar. fastMode: true iken bekleme atlanır.
+ */
+function isReadyForKey(
+  ctx: BotDecisionContext,
+  key: string,
+  minDelayMs: number,
+  maxDelayMs: number,
+): boolean {
+  if (ctx.fastMode) {
+    return true;
+  }
+  const memKey = `wait:${ctx.botId}:${key}`;
+  let readyAt = ctx.memory.get(memKey) as number | undefined;
+  if (readyAt === undefined) {
+    readyAt = ctx.now + randBetween(minDelayMs, maxDelayMs, ctx.rng);
+    ctx.memory.set(memKey, readyAt);
+  }
+  return ctx.now >= readyAt;
+}
+
+function nextAttempt(ctx: BotDecisionContext, key: string): number {
+  const memKey = `att:${ctx.botId}:${key}`;
+  const current = (ctx.memory.get(memKey) as number | undefined) ?? 0;
+  ctx.memory.set(memKey, current + 1);
+  return current;
+}
+
+function normalizeTrSimple(value: string): string {
+  return value
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+    .replace(/\u0307/g, '')
+    .replace(/â/g, 'a')
+    .replace(/î/g, 'i')
+    .replace(/û/g, 'u');
+}
+
+export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
+  switch (ctx.gameId) {
+    case SECRET_COUNTER_GAME_ID: {
+      const pub = ctx.publicState as SecretCounterPublicState;
+      const _priv = ctx.privateState as SecretCounterPrivateState | null;
+      void _priv;
+      if (pub.finished) return null;
+      const stepKey = `sc:${pub.sharedCounter}`;
+      if (!isReadyForKey(ctx, stepKey, 1_800, 3_600)) return null;
+      return { kind: 'action', action: { type: 'INCREMENT' } };
+    }
+
+    case SPY_GAME_ID: {
+      const pub = ctx.publicState as SpyGamePublicState;
+      const priv = ctx.privateState as SpyGamePrivateState | null;
+      if (!priv) return null;
+
+      if (pub.phase === 'QUESTIONING' && pub.currentQuestionerId === ctx.botId) {
+        const key = `spy:q:${pub.currentRound}:${pub.currentAnswererId ?? 'none'}:${pub.serverNow}`;
+        if (!isReadyForKey(ctx, key.slice(0, 24), 1_600, 3_000)) return null;
+        const targets = pub.players.filter(
+          (p) =>
+            p.id !== ctx.botId &&
+            p.id !== pub.disallowedTargetIdForQuestioner &&
+            !p.isRemoved &&
+            p.isConnected,
+        );
+        const target = pick(targets, ctx.rng);
+        if (!target) return null;
+        // Bir sonraki soruda yeni gecikme oluşsun
+        ctx.memory.delete(`wait:${ctx.botId}:${key.slice(0, 24)}`);
+        return { kind: 'action', action: { type: 'ASK_QUESTION', targetPlayerId: target.id } };
+      }
+
+      if (pub.phase === 'VOTING' && !priv.myVoteTargetId) {
+        if (!isReadyForKey(ctx, `spy:v:${pub.currentRound}`, 900, 2_400)) return null;
+        const candidates = pub.players.filter(
+          (p) =>
+            p.id !== ctx.botId &&
+            !p.isRemoved &&
+            (!priv.isSpy || !priv.fellowSpyIds.includes(p.id)),
+        );
+        const target = pick(candidates, ctx.rng);
+        if (!target) return null;
+        return { kind: 'action', action: { type: 'CAST_VOTE', targetPlayerId: target.id } };
+      }
+
+      if (pub.phase === 'GUESS' && pub.guessingSpyId === ctx.botId) {
+        if (!isReadyForKey(ctx, `spy:g:${pub.currentRound}`, 1_200, 2_500)) return null;
+        const loc = pick(pub.locations, ctx.rng);
+        if (!loc) return null;
+        return { kind: 'action', action: { type: 'SUBMIT_GUESS', location: loc } };
+      }
+
+      return null;
+    }
+
+    case BLUFF_GAME_ID: {
+      const pub = ctx.publicState as BluffGamePublicState;
+      const priv = ctx.privateState as BluffGamePrivateState | null;
+      if (!priv) return null;
+
+      if (pub.phase === 'WRITING' && !priv.hasSubmittedLie) {
+        const key = `bluff:w:${pub.currentQuestionIndex}`;
+        if (!isReadyForKey(ctx, key, 1_000, 2_800)) return null;
+        const att = nextAttempt(ctx, key);
+        const baseIdx = Math.floor(ctx.rng() * BOT_BLUFF_LIES.length);
+        const text =
+          att < BOT_BLUFF_LIES.length
+            ? BOT_BLUFF_LIES[(baseIdx + att) % BOT_BLUFF_LIES.length]!
+            : `Gizli Tahmin ${att + 1}`;
+        return { kind: 'action', action: { type: 'SUBMIT_LIE', text } };
+      }
+
+      if (pub.phase === 'SELECTING' && !priv.mySelectedOptionId) {
+        if (!isReadyForKey(ctx, `bluff:s:${pub.currentQuestionIndex}`, 900, 2_500)) return null;
+        const options = pub.options.filter((o) => o.id !== priv.ownOptionId);
+        const chosen = pick(options, ctx.rng);
+        if (!chosen) return null;
+        return { kind: 'action', action: { type: 'SELECT_ANSWER', optionId: chosen.id } };
+      }
+
+      return null;
+    }
+
+    case DRAW_GAME_ID: {
+      const pub = ctx.publicState as DrawGamePublicState;
+      const priv = ctx.privateState as DrawGamePrivateState | null;
+      if (!priv) return null;
+
+      if (pub.phase === 'WORD_PICK' && priv.isDrawer && priv.wordChoices.length > 0) {
+        if (!isReadyForKey(ctx, `draw:pick:${pub.turnId}`, 700, 1_500)) return null;
+        const word = pick(priv.wordChoices, ctx.rng);
+        if (!word) return null;
+        return { kind: 'action', action: { type: 'PICK_WORD', word } };
+      }
+
+      if (pub.phase === 'DRAWING') {
+        if (priv.isDrawer) {
+          const strokeKey = `draw:strokes:${ctx.botId}:${pub.turnId}`;
+          const sentIdx = (ctx.memory.get(strokeKey) as number | undefined) ?? 0;
+          const template = BOT_DOODLE_TEMPLATES[pub.turnId % BOT_DOODLE_TEMPLATES.length]!;
+          if (sentIdx >= template.length) {
+            return null;
+          }
+          if (!isReadyForKey(ctx, `draw:s:${pub.turnId}:${sentIdx}`, 700, 1_400)) {
+            return null;
+          }
+          const stroke = template[sentIdx]!;
+          const strokeId = `bot_${pub.turnId}_${sentIdx}`;
+          ctx.memory.set(strokeKey, sentIdx + 1);
+          return {
+            kind: 'stream',
+            payloads: [
+              {
+                type: 'STROKE_START',
+                turnId: pub.turnId,
+                strokeId,
+                tool: 'pen',
+                color: stroke.color,
+                size: stroke.size,
+                points: [...stroke.points],
+              },
+              {
+                type: 'STROKE_END',
+                turnId: pub.turnId,
+                strokeId,
+              },
+            ],
+          };
+        }
+
+        if (!priv.hasGuessed) {
+          const guessIdxKey = `draw:gidx:${ctx.botId}:${pub.turnId}`;
+          const attempt = (ctx.memory.get(guessIdxKey) as number | undefined) ?? 0;
+          if (attempt >= 4) {
+            return null;
+          }
+          if (!isReadyForKey(ctx, `draw:g:${pub.turnId}:${attempt}`, 2_600, 5_200)) {
+            return null;
+          }
+          ctx.memory.set(guessIdxKey, attempt + 1);
+          const categoryWords = pub.wordCategory
+            ? DRAW_WORDS.filter((w) => w.category === pub.wordCategory)
+            : DRAW_WORDS;
+          const pool = categoryWords.length > 0 ? categoryWords : DRAW_WORDS;
+          const entry = pick(pool, ctx.rng);
+          if (!entry) return null;
+          return { kind: 'action', action: { type: 'SUBMIT_GUESS', text: entry.word } };
+        }
+      }
+
+      return null;
+    }
+
+    case MAFIA_GAME_ID: {
+      const pub = ctx.publicState as MafiaGamePublicState;
+      const priv = ctx.privateState as MafiaGamePrivateState | null;
+      if (!priv || !priv.isAlive) return null;
+
+      const alivePlayers = pub.players.filter((p) => p.isAlive && !p.isRemoved);
+
+      if (pub.phase === 'NIGHT' && !priv.hasSubmittedNightAction) {
+        if (!isReadyForKey(ctx, `mafia:n:${pub.dayNumber}`, 900, 2_200)) return null;
+        if (priv.role === 'mafia') {
+          const targets = alivePlayers.filter(
+            (p) => p.id !== ctx.botId && !priv.fellowMafiaIds.includes(p.id),
+          );
+          const target = pick(targets, ctx.rng);
+          if (!target) return null;
+          return { kind: 'action', action: { type: 'NIGHT_KILL_VOTE', targetPlayerId: target.id } };
+        }
+        if (priv.role === 'doctor') {
+          const targets = alivePlayers.filter((p) => p.id !== priv.lastProtectedPlayerId);
+          const target = pick(targets.length > 0 ? targets : alivePlayers, ctx.rng);
+          if (!target) return null;
+          return { kind: 'action', action: { type: 'NIGHT_PROTECT', targetPlayerId: target.id } };
+        }
+        if (priv.role === 'detective') {
+          const alreadyChecked = new Set(priv.investigations.map((i) => i.targetId));
+          const fresh = alivePlayers.filter((p) => p.id !== ctx.botId && !alreadyChecked.has(p.id));
+          const fallback = alivePlayers.filter((p) => p.id !== ctx.botId);
+          const target = pick(fresh.length > 0 ? fresh : fallback, ctx.rng);
+          if (!target) return null;
+          return {
+            kind: 'action',
+            action: { type: 'NIGHT_INVESTIGATE', targetPlayerId: target.id },
+          };
+        }
+        const dummy = pick(alivePlayers, ctx.rng);
+        return {
+          kind: 'action',
+          action: { type: 'NIGHT_SLEEP', targetPlayerId: dummy?.id },
+        };
+      }
+
+      if (pub.phase === 'DISCUSSION' && !priv.hasRequestedSkipVote && pub.skipVoteCount > 0) {
+        if (!isReadyForKey(ctx, `mafia:skip:${pub.dayNumber}`, 400, 1_100)) return null;
+        return { kind: 'action', action: { type: 'SKIP_TO_VOTE' } };
+      }
+
+      if (pub.phase === 'VOTING' && !priv.myDayVoteTargetId) {
+        if (!isReadyForKey(ctx, `mafia:v:${pub.dayNumber}`, 900, 2_400)) return null;
+        const confirmedMafia = priv.investigations.find(
+          (inv) => inv.result === 'mafia' && alivePlayers.some((p) => p.id === inv.targetId),
+        );
+        if (confirmedMafia) {
+          return {
+            kind: 'action',
+            action: { type: 'CAST_VOTE', targetPlayerId: confirmedMafia.targetId },
+          };
+        }
+        const suspects = alivePlayers.filter(
+          (p) =>
+            p.id !== ctx.botId && (priv.role !== 'mafia' || !priv.fellowMafiaIds.includes(p.id)),
+        );
+        const target = pick(suspects, ctx.rng);
+        if (!target) return null;
+        return { kind: 'action', action: { type: 'CAST_VOTE', targetPlayerId: target.id } };
+      }
+
+      return null;
+    }
+
+    case WORD_CHAIN_GAME_ID: {
+      const pub = ctx.publicState as WordChainPublicState;
+      const priv = ctx.privateState as WordChainPrivateState | null;
+      if (!priv || !priv.isAlive) return null;
+
+      if (pub.phase === 'PLAYING' && pub.currentTurnPlayerId === ctx.botId) {
+        if (!isReadyForKey(ctx, `wc:${pub.round}:${pub.totalWordCount}`, 1_100, 2_600)) return null;
+        const used = new Set(pub.chain.map((e) => normalizeTrSimple(e.word)));
+        const req = normalizeTrSimple(pub.requiredLetter);
+        const matching = BOT_TURKISH_WORDS.filter((w) => {
+          const norm = normalizeTrSimple(w);
+          return norm.startsWith(req) && !used.has(norm);
+        });
+        const chosen = pick(matching, ctx.rng);
+        if (!chosen) return null;
+        return { kind: 'action', action: { type: 'SUBMIT_WORD', word: chosen } };
+      }
+
+      if (pub.phase === 'CHALLENGE_VOTE' && priv.isEligibleVoter && priv.myChallengeVote === null) {
+        if (!isReadyForKey(ctx, `wc:cv:${pub.round}:${pub.totalWordCount}`, 600, 1_500)) {
+          return null;
+        }
+        return {
+          kind: 'action',
+          action: { type: 'VOTE_CHALLENGE', vote: ctx.rng() < 0.75 ? 'valid' : 'invalid' },
+        };
+      }
+
+      return null;
+    }
+
+    case TELEPHONE_GAME_ID: {
+      const pub = ctx.publicState as TelephoneGamePublicState;
+      const priv = ctx.privateState as TelephoneGamePrivateState | null;
+      if (!priv || priv.isDone) return null;
+
+      if (pub.phase === 'WRITE_FIRST' || pub.phase === 'GUESS') {
+        if (!isReadyForKey(ctx, `tel:txt:${pub.stepId}`, 1_000, 2_500)) return null;
+        const prompt = pick(TELEPHONE_PROMPTS, ctx.rng) ?? 'Kedi şemsiye taşıyor';
+        return { kind: 'action', action: { type: 'SUBMIT_TEXT', text: prompt } };
+      }
+
+      if (pub.phase === 'DRAW') {
+        if (!isReadyForKey(ctx, `tel:draw:${pub.stepId}`, 1_200, 2_600)) return null;
+        const tplIdx = (pub.stepId + ctx.botId.charCodeAt(0)) % BOT_DOODLE_TEMPLATES.length;
+        const template = BOT_DOODLE_TEMPLATES[tplIdx]!;
+        const payloads: unknown[] = [];
+        template.forEach((stroke, idx) => {
+          const strokeId = `tbot_${pub.stepId}_${idx}`;
+          payloads.push({
+            type: 'STROKE_START',
+            stepId: pub.stepId,
+            strokeId,
+            tool: 'pen',
+            color: stroke.color,
+            size: stroke.size,
+            points: [...stroke.points],
+          });
+          payloads.push({
+            type: 'STROKE_END',
+            stepId: pub.stepId,
+            strokeId,
+          });
+        });
+        return {
+          kind: 'stream',
+          payloads,
+          thenAction: { type: 'FINISH_DRAWING' },
+        };
+      }
+
+      return null;
+    }
+
+    case HERD_GAME_ID: {
+      const pub = ctx.publicState as HerdGamePublicState;
+      const priv = ctx.privateState as HerdGamePrivateState | null;
+      if (!priv || pub.phase !== 'CHOOSING' || priv.hasSubmitted || pub.options.length === 0) {
+        return null;
+      }
+      if (!isReadyForKey(ctx, `herd:${pub.roundIndex}`, 700, 2_000)) return null;
+      return {
+        kind: 'action',
+        action: { type: 'SELECT_OPTION', optionIndex: randInt(0, pub.options.length - 1, ctx.rng) },
+      };
+    }
+
+    case DIAL_GAME_ID: {
+      const pub = ctx.publicState as DialGamePublicState;
+      const priv = ctx.privateState as DialGamePrivateState | null;
+      if (!priv) return null;
+
+      if (pub.phase === 'CLUE' && priv.isNarrator && !pub.clue) {
+        if (!isReadyForKey(ctx, `dial:c:${pub.roundIndex}`, 900, 2_000)) return null;
+        const target = priv.targetValue ?? 50;
+        const word =
+          target <= 20
+            ? 'Dip'
+            : target <= 40
+              ? 'Az'
+              : target <= 60
+                ? 'Orta'
+                : target <= 80
+                  ? 'Çok'
+                  : 'Zirve';
+        return { kind: 'action', action: { type: 'SUBMIT_CLUE', clue: word } };
+      }
+
+      if (pub.phase === 'GUESSING' && !priv.isNarrator && !priv.hasLockedGuess) {
+        if (!isReadyForKey(ctx, `dial:g:${pub.roundIndex}`, 900, 2_400)) return null;
+        return {
+          kind: 'action',
+          action: { type: 'LOCK_GUESS', value: randInt(8, 92, ctx.rng) },
+        };
+      }
+
+      return null;
+    }
+
+    case TWO_TRUTHS_GAME_ID: {
+      const pub = ctx.publicState as TwoTruthsGamePublicState;
+      const priv = ctx.privateState as TwoTruthsGamePrivateState | null;
+      if (!priv) return null;
+
+      if (pub.phase === 'WRITING' && !priv.hasSubmittedTrio) {
+        if (!isReadyForKey(ctx, `tt:w`, 1_000, 2_600)) return null;
+        const trio = pick(BOT_TWO_TRUTHS_TRIOS, ctx.rng) ?? BOT_TWO_TRUTHS_TRIOS[0]!;
+        return {
+          kind: 'action',
+          action: {
+            type: 'SUBMIT_TRIO',
+            statements: [...trio.statements],
+            lieIndex: trio.lieIndex,
+          },
+        };
+      }
+
+      if (
+        pub.phase === 'VOTING' &&
+        !priv.isCurrentAuthor &&
+        !priv.myVotedStatementId &&
+        pub.statements.length > 0
+      ) {
+        if (!isReadyForKey(ctx, `tt:v:${pub.turnIndex}`, 800, 2_200)) return null;
+        const st = pick(pub.statements, ctx.rng);
+        if (!st) return null;
+        return { kind: 'action', action: { type: 'VOTE_LIE', statementId: st.id } };
+      }
+
+      return null;
+    }
+
+    case WHO_SAID_GAME_ID: {
+      const pub = ctx.publicState as WhoSaidGamePublicState;
+      const priv = ctx.privateState as WhoSaidGamePrivateState | null;
+      if (!priv) return null;
+
+      if (pub.phase === 'WRITING' && !priv.hasSubmittedAnswer) {
+        if (!isReadyForKey(ctx, `ws:w:${pub.roundIndex}`, 1_000, 2_500)) return null;
+        const text = pick(BOT_WHO_SAID_ANSWERS, ctx.rng) ?? 'Sabahları kahvesiz uyanamamak';
+        return { kind: 'action', action: { type: 'SUBMIT_ANSWER', text } };
+      }
+
+      if (pub.phase === 'MATCHING' && !priv.hasSubmittedMatches) {
+        if (!isReadyForKey(ctx, `ws:m:${pub.roundIndex}`, 1_000, 2_600)) return null;
+        const answersToMatch = pub.answers.filter((a) => a.id !== priv.ownAnswerId);
+        const authors = priv.ownAnswerId
+          ? pub.candidateAuthors.filter((c) => c.id !== ctx.botId)
+          : pub.candidateAuthors;
+        if (answersToMatch.length === 0 || authors.length === 0) return null;
+        const shuffledAuthors = shuffle(authors, ctx.rng);
+        const matches: Record<string, string> = {};
+        answersToMatch.forEach((ans, idx) => {
+          matches[ans.id] = shuffledAuthors[idx % shuffledAuthors.length]!.id;
+        });
+        return { kind: 'action', action: { type: 'SUBMIT_MATCHES', matches } };
+      }
+
+      return null;
+    }
+
+    case CLOSEST_GAME_ID: {
+      const pub = ctx.publicState as ClosestGamePublicState;
+      const priv = ctx.privateState as ClosestGamePrivateState | null;
+      if (!priv) return null;
+
+      if (pub.phase === 'GUESSING' && !priv.hasSubmittedGuess) {
+        if (!isReadyForKey(ctx, `cl:g:${pub.roundIndex}`, 900, 2_400)) return null;
+        const u = pub.unit.toLocaleLowerCase('tr-TR');
+        let value = randInt(10, 400, ctx.rng);
+        if (u.includes('yıl') || u.includes('yil')) {
+          value = randInt(1880, 2020, ctx.rng);
+        } else if (u.includes('%') || u.includes('yüzde')) {
+          value = randInt(5, 95, ctx.rng);
+        } else if (u.includes('metre')) {
+          value = randInt(200, 5_500, ctx.rng);
+        } else if (u.includes('km')) {
+          value = randInt(50, 4_500, ctx.rng);
+        }
+        return { kind: 'action', action: { type: 'SUBMIT_GUESS', value } };
+      }
+
+      if (pub.phase === 'VOTING' && !priv.hasVoted && pub.slots.length > 0) {
+        if (!isReadyForKey(ctx, `cl:v:${pub.roundIndex}`, 800, 2_000)) return null;
+        const slot = pick(pub.slots, ctx.rng);
+        if (!slot) return null;
+        return { kind: 'action', action: { type: 'VOTE_SLOT', slotId: slot.id } };
+      }
+
+      return null;
+    }
+
+    case SORT_GAME_ID: {
+      const pub = ctx.publicState as SortGamePublicState;
+      const priv = ctx.privateState as SortGamePrivateState | null;
+      if (!priv || pub.phase !== 'SORTING' || priv.hasLocked || pub.items.length !== 5) {
+        return null;
+      }
+      if (!isReadyForKey(ctx, `sort:${pub.roundIndex}`, 1_500, 3_500)) return null;
+      const orderedIds = shuffle(
+        pub.items.map((i) => i.id),
+        ctx.rng,
+      );
+      return { kind: 'action', action: { type: 'LOCK_ORDER', orderedIds } };
+    }
+
+    case DELAY_GAME_ID: {
+      const pub = ctx.publicState as DelayGamePublicState;
+      const priv = ctx.privateState as DelayGamePrivateState | null;
+      if (!priv || pub.phase !== 'PLAYING' || priv.finishedAll || !priv.currentQuestionText) {
+        return null;
+      }
+
+      const prevQKey = `delay:prev:${ctx.botId}`;
+      const lastSeenIdxKey = `delay:idx:${ctx.botId}`;
+      const lastSeenIdx = ctx.memory.get(lastSeenIdxKey) as number | undefined;
+      const prevQuestionText = ctx.memory.get(prevQKey) as string | undefined;
+
+      if (priv.isFirstQuestion) {
+        ctx.memory.set(prevQKey, priv.currentQuestionText);
+        ctx.memory.set(lastSeenIdxKey, priv.currentQuestionIndex);
+        if (!isReadyForKey(ctx, `delay:first`, 700, 1_500)) return null;
+        return { kind: 'action', action: { type: 'ADVANCE_FIRST' } };
+      }
+
+      if (!isReadyForKey(ctx, `delay:q:${priv.currentQuestionIndex}`, 1_600, 3_200)) return null;
+
+      let answer = 'ankara';
+      if (prevQuestionText) {
+        const match = DELAY_QUESTIONS.find((q) => q.question === prevQuestionText);
+        if (match && ctx.rng() < 0.72) {
+          answer = match.acceptedAnswers[0] ?? '5';
+        } else {
+          const randomQ = pick(DELAY_QUESTIONS, ctx.rng);
+          answer = randomQ?.acceptedAnswers[0] ?? 'mavi';
+        }
+      }
+
+      if (lastSeenIdx !== priv.currentQuestionIndex) {
+        ctx.memory.set(prevQKey, priv.currentQuestionText);
+        ctx.memory.set(lastSeenIdxKey, priv.currentQuestionIndex);
+      }
+      return { kind: 'action', action: { type: 'SUBMIT_ANSWER', text: answer } };
+    }
+
+    case SPOONERISM_GAME_ID: {
+      const pub = ctx.publicState as SpoonerismGamePublicState;
+      const priv = ctx.privateState as SpoonerismGamePrivateState | null;
+      if (!priv || pub.phase !== 'SOLVING' || priv.hasSolved) return null;
+      // İnsana çözme şansı vermek için önce kısa bekle, sonra çöz
+      if (!isReadyForKey(ctx, `sp:${pub.roundIndex}`, 5_000, 11_000)) return null;
+      const item = SPOONERISM_ITEMS.find((s) => s.scrambled === pub.scrambled);
+      const guess = item && ctx.rng() < 0.75 ? item.answer : 'Çay Bardağı';
+      return { kind: 'action', action: { type: 'SUBMIT_GUESS', text: guess } };
+    }
+
+    case NAME_CITY_GAME_ID: {
+      const pub = ctx.publicState as NameCityGamePublicState;
+      const priv = ctx.privateState as NameCityGamePrivateState | null;
+      if (!priv) return null;
+
+      if ((pub.phase === 'FILLING' || pub.phase === 'COUNTDOWN') && !priv.hasSubmitted) {
+        // FILLING'de insanın yazmasını kesmemek için insan gönderince veya ~16 sn sonra gönder (callStop: false)
+        const minDelay = pub.phase === 'COUNTDOWN' ? 400 : pub.submittedCount > 0 ? 900 : 12_000;
+        const maxDelay =
+          pub.phase === 'COUNTDOWN' ? 1_400 : pub.submittedCount > 0 ? 2_400 : 18_000;
+        if (!isReadyForKey(ctx, `nc:sub:${pub.roundIndex}:${pub.phase}`, minDelay, maxDelay)) {
+          return null;
+        }
+        const candidates = BOT_NAME_CITY_BY_LETTER[pub.letter] ?? BOT_NAME_CITY_BY_LETTER.A!;
+        const picked = pick(candidates, ctx.rng) ?? candidates[0]!;
+        return {
+          kind: 'action',
+          action: {
+            type: 'SUBMIT_ENTRIES',
+            entries: { ...picked },
+            callStop: false,
+          },
+        };
+      }
+
+      if (pub.phase === 'REVIEW' && !priv.hasApprovedReview) {
+        if (!isReadyForKey(ctx, `nc:rev:${pub.roundIndex}`, 800, 1_800)) return null;
+        return { kind: 'action', action: { type: 'APPROVE_REVIEW' } };
+      }
+
+      return null;
+    }
+
+    case EMOJI_GUESS_GAME_ID: {
+      const pub = ctx.publicState as EmojiGuessGamePublicState;
+      const priv = ctx.privateState as EmojiGuessGamePrivateState | null;
+      if (!priv || pub.phase !== 'GUESSING' || priv.hasSolved) return null;
+      if (!isReadyForKey(ctx, `eg:${pub.roundIndex}`, 5_500, 12_000)) return null;
+      const exact = EMOJI_PUZZLES.find((p) => p.emojis === pub.emojis);
+      const fallback = pick(EMOJI_PUZZLES, ctx.rng);
+      const guess = exact && ctx.rng() < 0.7 ? exact.answer : (fallback?.answer ?? 'Titanic');
+      return { kind: 'action', action: { type: 'SUBMIT_GUESS', text: guess } };
+    }
+
+    case ONE_CLUE_GAME_ID: {
+      const pub = ctx.publicState as OneClueGamePublicState;
+      const priv = ctx.privateState as OneClueGamePrivateState | null;
+      if (!priv) return null;
+
+      if (pub.phase === 'WRITING_CLUES' && !priv.isGuesser && !priv.hasSubmittedClue) {
+        if (!isReadyForKey(ctx, `oc:c:${pub.roundIndex}`, 900, 2_300)) return null;
+        const secretNorm = normalizeTrSimple(priv.secretWord ?? '');
+        const validHints = BOT_ONE_CLUE_HINTS.filter((h) => {
+          const hn = normalizeTrSimple(h);
+          return (
+            hn.length >= 2 &&
+            (!secretNorm || (!hn.includes(secretNorm) && !secretNorm.includes(hn)))
+          );
+        });
+        const clue = pick(validHints, ctx.rng) ?? 'Parlak';
+        return { kind: 'action', action: { type: 'SUBMIT_CLUE', clue } };
+      }
+
+      if (pub.phase === 'GUESSING' && priv.isGuesser) {
+        if (!isReadyForKey(ctx, `oc:g:${pub.roundIndex}`, 1_500, 3_000)) return null;
+        if (ctx.rng() < 0.25) {
+          return { kind: 'action', action: { type: 'PASS_GUESS' } };
+        }
+        const word = pick(ONE_CLUE_WORDS, ctx.rng) ?? 'Kahve';
+        return { kind: 'action', action: { type: 'SUBMIT_GUESS', text: word } };
+      }
+
+      return null;
+    }
+
+    case BOMB_GAME_ID: {
+      const pub = ctx.publicState as BombGamePublicState;
+      const priv = ctx.privateState as BombGamePrivateState | null;
+      if (!priv || pub.phase !== 'PLAYING' || !priv.isMyTurn) return null;
+      if (!isReadyForKey(ctx, `bomb:${pub.usedWordCount}:${pub.currentSyllable}`, 900, 2_200)) {
+        return null;
+      }
+      const sylNorm = normalizeTrSimple(pub.currentSyllable);
+      const recentSet = new Set(pub.recentWords.map((w) => normalizeTrSimple(w.word)));
+      const matches = BOT_TURKISH_WORDS.filter((w) => {
+        const norm = normalizeTrSimple(w);
+        return norm.includes(sylNorm) && !recentSet.has(norm);
+      });
+      const word = pick(matches, ctx.rng);
+      if (!word) return null;
+      return { kind: 'action', action: { type: 'SUBMIT_WORD', word } };
+    }
+
+    case STORY_CHAIN_GAME_ID: {
+      const pub = ctx.publicState as StoryChainGamePublicState;
+      const priv = ctx.privateState as StoryChainGamePrivateState | null;
+      if (!priv) return null;
+
+      if (pub.phase === 'WRITING' && !priv.hasSubmitted) {
+        if (!isReadyForKey(ctx, `sc:w:${pub.stepIndex}`, 1_000, 2_600)) return null;
+        const text = pick(BOT_STORY_SENTENCES, ctx.rng) ?? BOT_STORY_SENTENCES[0]!;
+        return { kind: 'action', action: { type: 'SUBMIT_SEGMENT', text } };
+      }
+
+      if (pub.phase === 'VOTING' && !priv.myHeartStoryId) {
+        if (!isReadyForKey(ctx, `sc:v`, 800, 2_000)) return null;
+        const stories = pub.allStoriesForVoting.filter((s) => s.id !== priv.ownStoryId);
+        const picked = pick(stories, ctx.rng);
+        if (!picked) return null;
+        return { kind: 'action', action: { type: 'VOTE_HEART', storyId: picked.id } };
+      }
+
+      return null;
+    }
+
+    case WHO_MOST_GAME_ID: {
+      const pub = ctx.publicState as WhoMostGamePublicState;
+      const priv = ctx.privateState as WhoMostGamePrivateState | null;
+      if (!priv || pub.phase !== 'VOTING' || priv.hasSubmitted) return null;
+      if (!isReadyForKey(ctx, `wm:${pub.roundIndex}`, 800, 2_100)) return null;
+      const active = pub.players.filter((p) => !p.isRemoved);
+      const target = pick(active, ctx.rng);
+      const predicted = pick(active, ctx.rng);
+      if (!target || !predicted) return null;
+      return {
+        kind: 'action',
+        action: {
+          type: 'SUBMIT_VOTE',
+          voteTargetId: target.id,
+          predictedWinnerId: predicted.id,
+        },
+      };
+    }
+
+    case THIS_OR_THAT_GAME_ID: {
+      const pub = ctx.publicState as ThisOrThatGamePublicState;
+      const priv = ctx.privateState as ThisOrThatGamePrivateState | null;
+      if (!priv || pub.phase !== 'CHOOSING' || priv.hasSubmitted) return null;
+      if (!isReadyForKey(ctx, `tot:${pub.roundIndex}`, 700, 1_900)) return null;
+      return {
+        kind: 'action',
+        action: { type: 'SELECT_SIDE', side: ctx.rng() < 0.5 ? 'A' : 'B' },
+      };
+    }
+
+    case TIMING_GAME_ID: {
+      const pub = ctx.publicState as TimingGamePublicState;
+      const priv = ctx.privateState as TimingGamePrivateState | null;
+      if (!priv || pub.phase !== 'RUNNING' || priv.hasStopped || pub.startedAt === null) {
+        return null;
+      }
+      if (ctx.fastMode) {
+        return { kind: 'action', action: { type: 'STOP' } };
+      }
+      const targetKey = `timing:${ctx.botId}:${pub.roundIndex}`;
+      let botTargetAt = ctx.memory.get(targetKey) as number | undefined;
+      if (botTargetAt === undefined) {
+        const offset = randBetween(-650, 650, ctx.rng);
+        botTargetAt = pub.startedAt + Math.max(400, pub.targetMs + offset);
+        ctx.memory.set(targetKey, botTargetAt);
+      }
+      if (ctx.now < botTargetAt) return null;
+      return { kind: 'action', action: { type: 'STOP' } };
+    }
+
+    case FAUCET_GAME_ID: {
+      const pub = ctx.publicState as FaucetGamePublicState;
+      const priv = ctx.privateState as FaucetGamePrivateState | null;
+      if (!priv || pub.phase !== 'FILLING' || priv.hasFinished) return null;
+
+      if (!priv.isPouring) {
+        if (!isReadyForKey(ctx, `faucet:start:${pub.roundIndex}`, 400, 1_200)) return null;
+        return { kind: 'action', action: { type: 'START_POUR' } };
+      }
+
+      if (ctx.fastMode) {
+        return { kind: 'action', action: { type: 'STOP_POUR' } };
+      }
+
+      const stopKey = `faucet:stop:${ctx.botId}:${pub.roundIndex}`;
+      let stopAt = ctx.memory.get(stopKey) as number | undefined;
+      if (stopAt === undefined && priv.pourStartedAt !== null) {
+        const ratio = randBetween(0.78, 1.06, ctx.rng);
+        stopAt = priv.pourStartedAt + pub.fillDurationMs * ratio;
+        ctx.memory.set(stopKey, stopAt);
+      }
+      if (stopAt === undefined || ctx.now < stopAt) return null;
+      return { kind: 'action', action: { type: 'STOP_POUR' } };
+    }
+
+    case ONE_TWO_GAME_ID: {
+      const pub = ctx.publicState as OneTwoGamePublicState;
+      const priv = ctx.privateState as OneTwoGamePrivateState | null;
+      if (!priv || pub.phase !== 'ACTIVE' || priv.isEliminatedInHand || priv.hasPressedThisWave) {
+        return null;
+      }
+      if (!isReadyForKey(ctx, `ot:${pub.handIndex}:${pub.waveNumber}`, 400, 4_200)) return null;
+      return { kind: 'action', action: { type: 'PRESS' } };
+    }
+
+    case WATER_FIGHT_GAME_ID: {
+      const pub = ctx.publicState as WaterFightGamePublicState;
+      const priv = ctx.privateState as WaterFightGamePrivateState | null;
+      if (!priv || pub.phase !== 'PLANNING' || priv.hasSubmitted) return null;
+      const me = pub.players.find((p) => p.id === ctx.botId);
+      if (!me || !me.isAlive) return null;
+      if (!isReadyForKey(ctx, `wf:${pub.turnNumber}`, 700, 1_900)) return null;
+
+      const dirs = ['UP', 'DOWN', 'LEFT', 'RIGHT'] as const;
+      const moves = ['STAY', 'UP', 'DOWN', 'LEFT', 'RIGHT'] as const;
+      const move = pick(moves, ctx.rng) ?? 'STAY';
+      const shootDir = pick(dirs, ctx.rng) ?? 'RIGHT';
+      return { kind: 'action', action: { type: 'SUBMIT_MOVE', move, shootDir } };
+    }
+
+    case ONE_CARD_GAME_ID: {
+      const pub = ctx.publicState as OneCardGamePublicState;
+      const priv = ctx.privateState as OneCardGamePrivateState | null;
+      if (!priv || pub.phase !== 'PLAYING') return null;
+
+      if (pub.catchablePlayerId && pub.catchablePlayerId !== ctx.botId && ctx.rng() < 0.5) {
+        return {
+          kind: 'action',
+          action: { type: 'CATCH_ONE_CARD', targetPlayerId: pub.catchablePlayerId },
+        };
+      }
+
+      if (!priv.isMyTurn) return null;
+      const turnKey = `oc1:${pub.handIndex}:${pub.topCard.id}:${pub.drawPileCount}:${priv.hasDrawnThisTurn ? 1 : 0}`;
+      if (!isReadyForKey(ctx, turnKey, 700, 1_600)) return null;
+
+      if (priv.canCallOneCard) {
+        return { kind: 'action', action: { type: 'CALL_ONE_CARD' } };
+      }
+
+      if (priv.playableCardIds.length > 0) {
+        const cardId = priv.playableCardIds[0]!;
+        const card = priv.hand.find((c) => c.id === cardId);
+        let chosenColor: OneCardColor | undefined;
+        if (card?.color === 'wild') {
+          const counts: Record<OneCardColor, number> = { red: 0, yellow: 0, green: 0, blue: 0 };
+          for (const h of priv.hand) {
+            if (h.color !== 'wild') {
+              counts[h.color] += 1;
+            }
+          }
+          chosenColor = ONE_CARD_COLORS.reduce((best, c) => (counts[c] > counts[best] ? c : best));
+        }
+        return { kind: 'action', action: { type: 'PLAY_CARD', cardId, chosenColor } };
+      }
+
+      if (!priv.hasDrawnThisTurn) {
+        return { kind: 'action', action: { type: 'DRAW_CARD' } };
+      }
+
+      return { kind: 'action', action: { type: 'PASS_TURN' } };
+    }
+
+    case WHERE_IS_GAME_ID: {
+      const pub = ctx.publicState as WhereIsGamePublicState;
+      const priv = ctx.privateState as WhereIsGamePrivateState | null;
+      if (!priv || pub.phase !== 'PINNING' || priv.hasPlacedPin) return null;
+      if (!isReadyForKey(ctx, `wi:${pub.roundIndex}`, 1_000, 2_800)) return null;
+      const lat = clamp(
+        Number(randBetween(36.8, 41.2, ctx.rng).toFixed(4)),
+        TURKEY_MAP_BOUNDS.latMin,
+        TURKEY_MAP_BOUNDS.latMax,
+      );
+      const lng = clamp(
+        Number(randBetween(27.0, 42.8, ctx.rng).toFixed(4)),
+        TURKEY_MAP_BOUNDS.lngMin,
+        TURKEY_MAP_BOUNDS.lngMax,
+      );
+      return { kind: 'action', action: { type: 'PLACE_PIN', lat, lng } };
+    }
+
+    case EYEBALL_GAME_ID: {
+      const pub = ctx.publicState as EyeballGamePublicState;
+      const priv = ctx.privateState as EyeballGamePrivateState | null;
+      if (!priv || pub.phase !== 'PLAYING' || priv.hasSubmitted) return null;
+      if (!isReadyForKey(ctx, `eb:${pub.roundIndex}`, 1_100, 2_800)) return null;
+
+      const p = pub.prompt;
+      switch (p.kind) {
+        case 'ANGLE': {
+          const angleDeg = clamp(
+            Math.round(p.targetAngleDeg + randBetween(-18, 18, ctx.rng)),
+            0,
+            180,
+          );
+          return { kind: 'action', action: { type: 'SUBMIT_ANGLE', angleDeg } };
+        }
+        case 'MIDPOINT': {
+          const x = clamp(Math.round((p.ax + p.bx) / 2 + randBetween(-45, 45, ctx.rng)), 0, 1000);
+          const y = clamp(Math.round((p.ay + p.by) / 2 + randBetween(-45, 45, ctx.rng)), 0, 600);
+          return { kind: 'action', action: { type: 'SUBMIT_MIDPOINT', x, y } };
+        }
+        case 'CIRCLE': {
+          const r = p.targetRadius * randBetween(0.84, 1.16, ctx.rng);
+          const points = [];
+          for (let i = 0; i < 24; i += 1) {
+            const a = (i / 24) * Math.PI * 2;
+            points.push({
+              x: clamp(Math.round(p.cx + Math.cos(a) * r + randBetween(-5, 5, ctx.rng)), 0, 1000),
+              y: clamp(Math.round(p.cy + Math.sin(a) * r + randBetween(-5, 5, ctx.rng)), 0, 600),
+            });
+          }
+          return { kind: 'action', action: { type: 'SUBMIT_CIRCLE', points } };
+        }
+        case 'COUNT_DOTS': {
+          const count = clamp(Math.round(p.dots.length + randBetween(-4, 4, ctx.rng)), 1, 200);
+          return { kind: 'action', action: { type: 'SUBMIT_COUNT', count } };
+        }
+        case 'BALL_LANDING': {
+          const last = p.visiblePoints[p.visiblePoints.length - 1];
+          const base = last ? last.x + (last.x - p.startX) * 0.9 : 500;
+          const x = clamp(Math.round(base + randBetween(-90, 90, ctx.rng)), 0, 1000);
+          return { kind: 'action', action: { type: 'SUBMIT_LANDING', x } };
+        }
+      }
+      return null;
+    }
+
+    case WHO_AM_I_GAME_ID: {
+      const pub = ctx.publicState as WhoAmIGamePublicState;
+      const priv = ctx.privateState as WhoAmIGamePrivateState | null;
+      if (!priv || pub.phase !== 'PLAYING' || pub.currentTurnPlayerId !== ctx.botId) return null;
+      if (priv.isEliminated || priv.solvedRank !== null) return null;
+      const key = `wai:${pub.recentLog.length}`;
+      if (!isReadyForKey(ctx, key, 1_400, 2_800)) return null;
+
+      if (ctx.rng() < 0.6) {
+        return { kind: 'action', action: { type: 'END_TURN' } };
+      }
+      const sameCat = WHO_AM_I_CHARACTERS.filter((c) => c.category === priv.myCategory);
+      const picked = pick(sameCat.length > 0 ? sameCat : WHO_AM_I_CHARACTERS, ctx.rng);
+      if (!picked) {
+        return { kind: 'action', action: { type: 'END_TURN' } };
+      }
+      return { kind: 'action', action: { type: 'SUBMIT_GUESS', text: picked.name } };
+    }
+
+    default:
+      return null;
+  }
+}

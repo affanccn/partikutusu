@@ -224,8 +224,8 @@ export function registerSocketHandlers(deps: RegisterHandlersDeps): void {
     rateLimiter,
     CLIENT_EVENTS.LOBBY_DEV_ADD_BOT,
     devAddBotSchema,
-    () => {
-      roomService.addDevBot(socket.id);
+    (input) => {
+      roomService.addDevBot(socket.id, input.count);
       return undefined;
     },
     handlerHooks,

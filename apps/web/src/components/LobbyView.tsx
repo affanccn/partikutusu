@@ -77,7 +77,7 @@ interface LobbyViewProps {
   onKickPlayer: (targetPlayerId: string) => Promise<void>;
   onTransferHost: (targetPlayerId: string) => Promise<void>;
   onSetProfanityFilter?: (enabled: boolean) => Promise<void>;
-  onAddDevBot?: () => Promise<void>;
+  onAddDevBot?: (count?: number) => Promise<void>;
   onRemoveDevBots?: () => Promise<void>;
   onStartGame: () => Promise<void>;
   onLeaveRoom: () => Promise<void>;
@@ -548,25 +548,43 @@ export function LobbyView({
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {process.env.NODE_ENV !== 'production' && isHost && onAddDevBot ? (
+              {isHost && onAddDevBot ? (
                 <>
+                  {selectedGame && room.players.length < selectedGame.minPlayers ? (
+                    <button
+                      type="button"
+                      disabled={isActionPending || room.players.length >= room.maxPlayers}
+                      onClick={() =>
+                        void onAddDevBot(
+                          Math.min(
+                            selectedGame.minPlayers - room.players.length,
+                            room.maxPlayers - room.players.length,
+                          ),
+                        )
+                      }
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-3 text-xs font-extrabold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-40"
+                    >
+                      <Bot className="h-3.5 w-3.5" />
+                      Botlarla Doldur (+{selectedGame.minPlayers - room.players.length})
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     disabled={isActionPending || room.players.length >= room.maxPlayers}
-                    onClick={() => void onAddDevBot()}
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2.5 text-[11px] font-bold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-40"
+                    onClick={() => void onAddDevBot(1)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-3 text-xs font-bold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-40"
                   >
-                    <Bot className="h-3.5 w-3.5" />+ Test Botu
+                    <Bot className="h-3.5 w-3.5" />+ Bot Ekle
                   </button>
                   {onRemoveDevBots && room.players.some((p) => p.isBot) ? (
                     <button
                       type="button"
                       disabled={isActionPending}
                       onClick={() => void onRemoveDevBots()}
-                      className="inline-flex h-8 items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-2.5 text-[11px] font-bold text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-40"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-rose-400/35 bg-rose-500/15 px-3 text-xs font-bold text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-40"
                     >
-                      <Trash2 className="h-3 w-3" />
-                      Botları Sil
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Botları Çıkar
                     </button>
                   ) : null}
                 </>
@@ -576,6 +594,13 @@ export function LobbyView({
               </span>
             </div>
           </div>
+
+          {room.players.some((p) => p.isBot) ? (
+            <p className="rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-100">
+              Botlar seçtiğin oyunda otomatik hamle yapar. İstediğin zaman tek tek veya topluca
+              çıkarabilirsin.
+            </p>
+          ) : null}
 
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0b0820]">
             <div

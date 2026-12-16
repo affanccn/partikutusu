@@ -40,6 +40,8 @@ export interface ServerRoom {
   createdAt: number;
   emptyRoomTimer: NodeJS.Timeout | null;
   gameTickTimer: NodeJS.Timeout | null;
+  botTimer: NodeJS.Timeout | null;
+  botMemory: Map<string, unknown>;
   lastTickAt: number | null;
 }
 

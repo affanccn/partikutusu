@@ -54,7 +54,12 @@ export const setProfanityFilterSchema = z.object({
   enabled: z.boolean({ required_error: 'Filtre durumu belirtilmelidir.' }),
 });
 
-export const devAddBotSchema = z.object({}).optional().default({});
+export const devAddBotSchema = z
+  .object({
+    count: z.number().int().min(1).max(11).optional().default(1),
+  })
+  .optional()
+  .default({ count: 1 });
 export const devRemoveBotsSchema = z.object({}).optional().default({});
 
 export const selectGameSchema = z.object({

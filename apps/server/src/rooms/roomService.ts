@@ -15,6 +15,8 @@ import {
   type PublicRoomState,
   type ReconnectRoomAckData,
 } from '@parti/shared';
+import { decideBotDecision } from '../bots/botAI';
+import { BOT_DISPLAY_NAMES } from '../bots/botContent';
 import type { ServerConfig } from '../config';
 import type { AnyGameModule, GameRegistry } from '../games/registry';
 import { captureServerException } from '../monitoring';
@@ -202,6 +204,8 @@ export class RoomService {
       createdAt: Date.now(),
       emptyRoomTimer: null,
       gameTickTimer: null,
+      botTimer: null,
+      botMemory: new Map(),
       lastTickAt: null,
     };
 
@@ -464,10 +468,17 @@ export class RoomService {
       room.hostPlayerId = this.selectNextHost(room);
     }
 
-    if (room.players.size === 0) {
+    if (this.countHumanPlayers(room) === 0) {
       this.stopGameTickLoop(room);
+      this.stopBotLoop(room);
+      room.botMemory.clear();
       room.gameState = null;
       room.phase = 'lobby';
+      for (const [id, p] of room.players.entries()) {
+        if (p.isBot) {
+          room.players.delete(id);
+        }
+      }
     } else {
       this.handlePermanentPlayerRemoval(room, player.id);
     }
@@ -543,21 +554,7 @@ export class RoomService {
     this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
   }
 
-  private isDevBotAllowed(): boolean {
-    return (
-      (this.config.nodeEnv === 'development' || this.config.nodeEnv === 'test') &&
-      !this.config.isProduction &&
-      process.env.NODE_ENV !== 'production'
-    );
-  }
-
-  addDevBot(socketId: string): void {
-    if (!this.isDevBotAllowed()) {
-      throw new AppError(
-        ERROR_CODES.UNAUTHORIZED,
-        'Test botu özelliği yalnızca geliştirme ortamında kullanılabilir.',
-      );
-    }
+  addDevBot(socketId: string, count = 1): void {
     const { room } = this.requireHost(socketId);
     if (room.phase !== 'lobby') {
       throw new AppError(ERROR_CODES.GAME_ALREADY_STARTED);
@@ -565,29 +562,43 @@ export class RoomService {
     if (room.players.size >= room.maxPlayers) {
       throw new AppError(ERROR_CODES.ROOM_FULL);
     }
-
-    let botIdx = 1;
-    while (
-      Array.from(room.players.values()).some(
-        (p) => p.normalizedNickname === normalizeNickname(`Bot ${botIdx}`),
-      )
-    ) {
-      botIdx += 1;
+    if (this.getTotalPlayerCount() >= this.config.maxTotalPlayers) {
+      throw new AppError(ERROR_CODES.SERVER_CAPACITY_EXHAUSTED);
     }
 
-    const usedColors = new Set(Array.from(room.players.values()).map((p) => p.color));
-    const bot = this.createPlayer(`Bot ${botIdx}`, null, usedColors, true);
-    room.players.set(bot.id, bot);
-    this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+    const safeCount = Math.max(1, Math.min(11, Math.floor(count)));
+    let added = 0;
+
+    for (let i = 0; i < safeCount; i += 1) {
+      if (room.players.size >= room.maxPlayers) {
+        break;
+      }
+      if (this.getTotalPlayerCount() >= this.config.maxTotalPlayers) {
+        break;
+      }
+
+      const taken = new Set(Array.from(room.players.values()).map((p) => p.normalizedNickname));
+      let botName = BOT_DISPLAY_NAMES.find((name) => !taken.has(normalizeNickname(name)));
+      if (!botName) {
+        let botIdx = 1;
+        while (taken.has(normalizeNickname(`Bot ${botIdx}`))) {
+          botIdx += 1;
+        }
+        botName = `Bot ${botIdx}`;
+      }
+
+      const usedColors = new Set(Array.from(room.players.values()).map((p) => p.color));
+      const bot = this.createPlayer(botName, null, usedColors, true);
+      room.players.set(bot.id, bot);
+      added += 1;
+    }
+
+    if (added > 0) {
+      this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+    }
   }
 
   removeDevBots(socketId: string): void {
-    if (!this.isDevBotAllowed()) {
-      throw new AppError(
-        ERROR_CODES.UNAUTHORIZED,
-        'Test botu özelliği yalnızca geliştirme ortamında kullanılabilir.',
-      );
-    }
     const { room } = this.requireHost(socketId);
     if (room.phase !== 'lobby') {
       throw new AppError(ERROR_CODES.GAME_ALREADY_STARTED);
@@ -669,15 +680,21 @@ export class RoomService {
     const targetSocketId = target.socketId;
     if (targetSocketId) {
       this.socketIndex.delete(targetSocketId);
-      room.kickedSocketIds.add(targetSocketId);
+      if (!target.isBot) {
+        room.kickedSocketIds.add(targetSocketId);
+      }
     }
 
-    room.kickedPlayerIds.add(targetPlayerId);
-    room.kickedNormalizedNicknames.add(target.normalizedNickname);
+    if (!target.isBot) {
+      room.kickedPlayerIds.add(targetPlayerId);
+      room.kickedNormalizedNicknames.add(target.normalizedNickname);
+    }
     room.players.delete(targetPlayerId);
 
     if (room.players.size === 0) {
       this.stopGameTickLoop(room);
+      this.stopBotLoop(room);
+      room.botMemory.clear();
       room.gameState = null;
       room.phase = 'lobby';
     } else {
@@ -760,6 +777,7 @@ export class RoomService {
       );
     }
     room.lastEmittedSnapshotKey = null;
+    room.botMemory.clear();
     room.phase = 'playing';
 
     this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
@@ -767,6 +785,9 @@ export class RoomService {
 
     if (typeof module.onTick === 'function' && !module.isFinished(room.gameState)) {
       this.startGameTickLoop(room, module);
+    }
+    if (this.hasBots(room) && !module.isFinished(room.gameState)) {
+      this.startBotLoop(room);
     }
   }
 
@@ -818,6 +839,7 @@ export class RoomService {
     room.gameState = result.state;
     if (module.isFinished(room.gameState)) {
       this.stopGameTickLoop(room);
+      this.stopBotLoop(room);
     }
 
     this.emitGameStates(room);
@@ -880,11 +902,13 @@ export class RoomService {
     }
 
     this.stopGameTickLoop(room);
+    this.stopBotLoop(room);
+    room.botMemory.clear();
     room.gameState = null;
     room.lastEmittedSnapshotKey = null;
     room.phase = 'lobby';
     for (const player of room.players.values()) {
-      player.isReady = false;
+      player.isReady = Boolean(player.isBot);
     }
 
     this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
@@ -959,10 +983,17 @@ export class RoomService {
       room.hostPlayerId = this.selectNextHost(room);
     }
 
-    if (room.players.size === 0) {
+    if (this.countHumanPlayers(room) === 0) {
       this.stopGameTickLoop(room);
+      this.stopBotLoop(room);
+      room.botMemory.clear();
       room.gameState = null;
       room.phase = 'lobby';
+      for (const [id, p] of room.players.entries()) {
+        if (p.isBot) {
+          room.players.delete(id);
+        }
+      }
     } else {
       this.handlePermanentPlayerRemoval(room, playerId);
     }
@@ -1005,6 +1036,7 @@ export class RoomService {
           room.gameState = nextState;
           if (module.isFinished(nextState)) {
             this.stopGameTickLoop(room);
+            this.stopBotLoop(room);
           }
           this.emitGameStates(room);
         }
@@ -1020,6 +1052,8 @@ export class RoomService {
 
   private abortGameToLobby(room: ServerRoom, noticeMessage: string): void {
     this.stopGameTickLoop(room);
+    this.stopBotLoop(room);
+    room.botMemory.clear();
     room.gameState = null;
     room.lastEmittedSnapshotKey = null;
     room.phase = 'lobby';
@@ -1047,6 +1081,165 @@ export class RoomService {
       }
     }
     return count;
+  }
+
+  private countHumanPlayers(room: ServerRoom): number {
+    let count = 0;
+    for (const player of room.players.values()) {
+      if (!player.isBot) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  private hasBots(room: ServerRoom): boolean {
+    for (const player of room.players.values()) {
+      if (player.isBot) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  stepBotsNow(
+    roomCode: string,
+    options: { fastMode?: boolean; now?: number; rng?: () => number } = {},
+  ): number {
+    const room = this.store.get(roomCode);
+    if (!room || room.phase !== 'playing' || room.gameState === null) {
+      return 0;
+    }
+
+    const module = this.registry.get(room.selectedGameId);
+    if (!module || module.isFinished(room.gameState)) {
+      this.stopBotLoop(room);
+      return 0;
+    }
+
+    const now = options.now ?? Date.now();
+    const rng = options.rng ?? Math.random;
+    const fastMode = options.fastMode ?? false;
+    let executed = 0;
+
+    for (const player of room.players.values()) {
+      if (!player.isBot) {
+        continue;
+      }
+      if (
+        room.phase !== 'playing' ||
+        room.gameState === null ||
+        module.isFinished(room.gameState)
+      ) {
+        break;
+      }
+
+      try {
+        const publicState = module.getPublicState(room.gameState);
+        const privateState = module.getPrivateState(room.gameState, player.id);
+        const decision = decideBotDecision({
+          gameId: module.id,
+          botId: player.id,
+          publicState,
+          privateState,
+          now,
+          memory: room.botMemory,
+          rng,
+          fastMode,
+        });
+
+        if (!decision) {
+          continue;
+        }
+
+        if (decision.kind === 'stream') {
+          if (module.streamSchema && typeof module.handleStream === 'function') {
+            for (const rawPayload of decision.payloads) {
+              if (room.gameState === null) break;
+              const parsed = module.streamSchema.safeParse(rawPayload);
+              if (!parsed.success) continue;
+              const streamRes = module.handleStream(room.gameState, player.id, parsed.data);
+              if (streamRes.ok) {
+                room.gameState = streamRes.state;
+                executed += 1;
+                if (streamRes.broadcast !== undefined) {
+                  this.hooks.onGameStream?.(room.code, '', {
+                    gameId: module.id,
+                    payload: streamRes.broadcast,
+                  });
+                }
+              }
+            }
+          }
+          if (decision.thenAction !== undefined && room.gameState !== null) {
+            if (this.applyBotAction(room, player.id, module, decision.thenAction)) {
+              executed += 1;
+            }
+          }
+        } else if (this.applyBotAction(room, player.id, module, decision.action)) {
+          executed += 1;
+        }
+      } catch {
+        // Bot hamlesi yarış durumunda reddedilirse oyunu etkilemeden bir sonraki tick beklenir
+      }
+    }
+
+    if (room.gameState !== null && module.isFinished(room.gameState)) {
+      this.stopGameTickLoop(room);
+      this.stopBotLoop(room);
+    }
+
+    return executed;
+  }
+
+  private applyBotAction(
+    room: ServerRoom,
+    botPlayerId: string,
+    module: AnyGameModule,
+    rawAction: unknown,
+  ): boolean {
+    if (room.gameState === null) {
+      return false;
+    }
+    const parsedAction = module.actionSchema.safeParse(rawAction);
+    if (!parsedAction.success) {
+      return false;
+    }
+    const result = module.handleAction(room.gameState, botPlayerId, parsedAction.data, {
+      hostPlayerId: room.hostPlayerId,
+    });
+    if (!result.ok) {
+      return false;
+    }
+    room.gameState = result.state;
+    this.emitGameStates(room);
+    return true;
+  }
+
+  private startBotLoop(room: ServerRoom): void {
+    this.stopBotLoop(room);
+    room.botTimer = setInterval(() => {
+      const current = this.store.get(room.code);
+      if (
+        !current ||
+        current.phase !== 'playing' ||
+        current.gameState === null ||
+        !this.hasBots(current)
+      ) {
+        if (current) {
+          this.stopBotLoop(current);
+        }
+        return;
+      }
+      this.stepBotsNow(current.code);
+    }, 500);
+  }
+
+  private stopBotLoop(room: ServerRoom): void {
+    if (room.botTimer) {
+      clearInterval(room.botTimer);
+      room.botTimer = null;
+    }
   }
 
   private scheduleEmptyRoomDeletion(room: ServerRoom): void {
@@ -1109,6 +1302,7 @@ export class RoomService {
           this.emitGameStates(current);
           if (activeModule.isFinished(nextState)) {
             this.stopGameTickLoop(current);
+            this.stopBotLoop(current);
           }
         }
       } catch (error) {
@@ -1136,6 +1330,8 @@ export class RoomService {
   private clearRoomTimers(room: ServerRoom): void {
     this.cancelEmptyRoomTimer(room);
     this.stopGameTickLoop(room);
+    this.stopBotLoop(room);
+    room.botMemory.clear();
     for (const player of room.players.values()) {
       if (player.reconnectTimer) {
         clearTimeout(player.reconnectTimer);

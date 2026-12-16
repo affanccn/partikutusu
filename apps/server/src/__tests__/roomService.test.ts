@@ -55,6 +55,8 @@ describe('RoomService', () => {
         createdAt: 0,
         emptyRoomTimer: null,
         gameTickTimer: null,
+        botTimer: null,
+        botMemory: new Map(),
         lastTickAt: null,
       });
     }
@@ -556,7 +558,7 @@ describe('RoomService', () => {
     devService.startGame('s1');
     expect(devService.getPublicRoomState(p1.roomCode)?.phase).toBe('playing');
 
-    // Üretim ortamında bot ekleme reddedilir
+    // Üretim ortamında da host bot ekleyebilir; host olmayan reddedilir ve insan çıkınca botlar temizlenir
     const prodService = new RoomService(
       registry,
       loadConfig({
@@ -566,7 +568,12 @@ describe('RoomService', () => {
       }),
     );
     servicesToDestroy.push(prodService);
-    prodService.createRoom('Zeynep', 'p1');
-    expect(() => prodService.addDevBot('p1')).toThrowError(AppError);
+    const prodRoom = prodService.createRoom('Zeynep', 'p1');
+    prodService.joinRoom(prodRoom.roomCode, 'Kemal', 'p2');
+    expect(() => prodService.addDevBot('p2')).toThrowError(AppError);
+    prodService.addDevBot('p1', 2);
+    expect(prodService.getPublicRoomState(prodRoom.roomCode)?.players).toHaveLength(4);
+    prodService.removeDevBots('p1');
+    expect(prodService.getPublicRoomState(prodRoom.roomCode)?.players).toHaveLength(2);
   });
 });

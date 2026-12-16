@@ -264,32 +264,34 @@ describe('Tur 2: Dayanıklılık, güvenlik, zamanlama ve küfür filtresi testl
     }
   });
 
-  it('dev bot özelliği production ve yanlış yapılandırma altında fail-closed kapalı kalır', () => {
+  it('canlı bot ekleme host yetkisi, oda/sunucu kapasitesi ve oyun fazı sınırlarına uyar', () => {
     const prodConfig = loadConfig({
       nodeEnv: 'production',
       isProduction: true,
+      maxTotalPlayers: 3,
       allowedOrigins: ['https://partikutusu.vercel.app'],
     });
     const prodService = new RoomService(createDefaultGameRegistry(), prodConfig);
     servicesToDestroy.push(prodService);
 
-    prodService.createRoom('Host', 's1');
+    const created = prodService.createRoom('Host', 's1');
+    prodService.joinRoom(created.roomCode, 'Misafir', 's2');
+
+    // Host olmayan bot ekleyemez veya silemez
+    expect(() => prodService.addDevBot('s2')).toThrowError(AppError);
+    expect(() => prodService.removeDevBots('s2')).toThrowError(AppError);
+
+    // maxTotalPlayers = 3 olduğundan host yalnızca 1 bot ekleyebilir, ikincide kapasite hatası alır
+    prodService.addDevBot('s1', 2);
+    expect(prodService.getPublicRoomState(created.roomCode)?.players).toHaveLength(3);
+    expect(() => prodService.addDevBot('s1', 1)).toThrowError(AppError);
+
+    // Oyun başladıktan sonra bot ekleme/silme yasaktır
+    prodService.setReady('s1', true);
+    prodService.setReady('s2', true);
+    prodService.startGame('s1');
     expect(() => prodService.addDevBot('s1')).toThrowError(AppError);
     expect(() => prodService.removeDevBots('s1')).toThrowError(AppError);
-
-    // Yanlış yapılandırma: config.isProduction false gelse bile NODE_ENV=production iken kapalı olmalı
-    const devLookalikeConfig = loadConfig({ nodeEnv: 'development', isProduction: false });
-    const prevNodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production';
-    try {
-      const misconfigured = new RoomService(createDefaultGameRegistry(), devLookalikeConfig);
-      servicesToDestroy.push(misconfigured);
-      misconfigured.createRoom('Host', 's2');
-      expect(() => misconfigured.addDevBot('s2')).toThrowError(AppError);
-      expect(() => misconfigured.removeDevBots('s2')).toThrowError(AppError);
-    } finally {
-      process.env.NODE_ENV = prevNodeEnv;
-    }
   });
 
   it('küfür filtresi masum Türkçe isim ve kelimelerde yanlış pozitif üretmez', () => {
