@@ -22,6 +22,7 @@ import {
   type SortRoundReveal,
   type SortSet,
   type SortSettings,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -405,6 +406,12 @@ export function createSortGame(
 
     isFinished(state: SortGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: SortGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

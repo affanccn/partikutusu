@@ -7,6 +7,7 @@ import {
   WATER_FIGHT_MIN_PLAYERS,
   WATER_FIGHT_MIN_PLAYERS_TO_CONTINUE,
   WATER_FIGHT_RESULT_DURATION_MS,
+  buildStandingsFromScores,
   waterFightGameActionSchema,
   waterFightSettingsSchema,
   type GameActionContext,
@@ -481,6 +482,18 @@ export function createWaterFightGame(
 
     isFinished(state: WaterFightGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: WaterFightGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => {
+          const wet = state.wetCountByPlayerId[p.id] ?? 0;
+          const isAlive = wet < state.settings.maxWet && !state.removedPlayerIds.includes(p.id);
+          const elimIdx = state.eliminatedOrder.indexOf(p.id);
+          const score = isAlive ? 10_000 - wet : elimIdx >= 0 ? elimIdx + 1 : 0;
+          return { playerId: p.id, score };
+        }),
+      );
     },
   };
 }

@@ -26,6 +26,7 @@ import {
   type NameCityRevealPlayerResult,
   type NameCityReviewEntry,
   type NameCitySettings,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -610,6 +611,12 @@ export function createNameCityGame(
 
     isFinished(state: NameCityGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: NameCityGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

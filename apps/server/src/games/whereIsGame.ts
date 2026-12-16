@@ -21,6 +21,7 @@ import {
   type WhereIsRevealGuess,
   type WhereIsRoundReveal,
   type WhereIsSettings,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -407,6 +408,12 @@ export function createWhereIsGame(
 
     isFinished(state: WhereIsGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: WhereIsGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

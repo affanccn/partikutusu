@@ -21,6 +21,7 @@ import {
   type OneTwoPressRecord,
   type OneTwoSettings,
   type OneTwoWaveSummary,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import { getConnectedActivePlayers, resolveNow, type PartyPackDeps } from './partyPackHelpers';
 
@@ -454,6 +455,12 @@ export function createOneTwoGame(
 
     isFinished(state: OneTwoGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: OneTwoGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

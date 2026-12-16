@@ -20,6 +20,7 @@ import {
   type HerdRevealSelection,
   type HerdRoundReveal,
   type HerdSettings,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -384,6 +385,12 @@ export function createHerdGame(
 
     isFinished(state: HerdGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: HerdGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

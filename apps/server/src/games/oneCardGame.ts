@@ -23,6 +23,7 @@ import {
   type OneCardGamePublicState,
   type OneCardHandResult,
   type OneCardSettings,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import { resolveNextInt, resolveNow, shuffleWith, type PartyPackDeps } from './partyPackHelpers';
 
@@ -793,6 +794,12 @@ export function createOneCardGame(
 
     isFinished(state: OneCardGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: OneCardGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

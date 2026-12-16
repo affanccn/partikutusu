@@ -22,6 +22,7 @@ import {
   type GameActionResult,
   type GameModule,
   type GamePlayerInfo,
+  buildStandingsFromScores,
 } from '@parti/shared';
 
 export interface BluffGameDeps {
@@ -649,6 +650,12 @@ export function createBluffGame(
 
     isFinished(state: BluffGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: BluffGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

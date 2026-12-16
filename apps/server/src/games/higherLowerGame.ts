@@ -7,6 +7,7 @@ import {
   HIGHER_LOWER_MIN_PLAYERS_TO_CONTINUE,
   HIGHER_LOWER_MIXED_CATEGORY_ID,
   HIGHER_LOWER_REVEAL_DURATION_MS,
+  buildStandingsFromScores,
   formatHigherLowerValue,
   getCorrectChoice,
   higherLowerGameActionSchema,
@@ -679,6 +680,16 @@ export function createHigherLowerGame(
 
     isFinished(state: HigherLowerGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: HigherLowerGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({
+          playerId: p.id,
+          score: state.scores[p.id] ?? 0,
+          tieBreaker: (state.lives[p.id] ?? 0) * 1_000 + (state.bestStreaks[p.id] ?? 0),
+        })),
+      );
     },
   };
 }

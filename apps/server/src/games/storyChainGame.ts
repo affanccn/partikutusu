@@ -5,6 +5,7 @@ import {
   STORY_CHAIN_MIN_PLAYERS,
   STORY_CHAIN_MIN_PLAYERS_TO_CONTINUE,
   STORY_CHAIN_REVEAL_DURATION_MS,
+  buildStandingsFromScores,
   storyChainGameActionSchema,
   storyChainSettingsSchema,
   type GameActionContext,
@@ -498,6 +499,25 @@ export function createStoryChainGame(
 
     isFinished(state: StoryChainGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: StoryChainGameState) {
+      const heartsByOwner: Record<string, number> = {};
+      for (const story of state.stories) {
+        heartsByOwner[story.ownerId] = 0;
+      }
+      for (const votedStoryId of Object.values(state.votesByVoterId)) {
+        const story = state.stories.find((s) => s.id === votedStoryId);
+        if (story) {
+          heartsByOwner[story.ownerId] = (heartsByOwner[story.ownerId] ?? 0) + 1;
+        }
+      }
+      return buildStandingsFromScores(
+        state.players.map((p) => ({
+          playerId: p.id,
+          score: heartsByOwner[p.id] ?? 0,
+        })),
+      );
     },
   };
 }

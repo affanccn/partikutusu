@@ -18,6 +18,7 @@ import {
   type TwoTruthsRevealStatement,
   type TwoTruthsSettings,
   type TwoTruthsTurnReveal,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -527,6 +528,12 @@ export function createTwoTruthsGame(
 
     isFinished(state: TwoTruthsGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: TwoTruthsGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

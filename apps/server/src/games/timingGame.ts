@@ -20,6 +20,7 @@ import {
   type TimingGamePublicState,
   type TimingRevealEntry,
   type TimingSettings,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -394,6 +395,12 @@ export function createTimingGame(
 
     isFinished(state: TimingGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: TimingGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

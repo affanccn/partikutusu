@@ -21,6 +21,7 @@ import {
   type WhoSaidRevealAnswer,
   type WhoSaidRoundReveal,
   type WhoSaidSettings,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -529,6 +530,12 @@ export function createWhoSaidGame(
 
     isFinished(state: WhoSaidGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: WhoSaidGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

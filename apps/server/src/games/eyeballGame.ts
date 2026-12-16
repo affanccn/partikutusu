@@ -25,6 +25,7 @@ import {
   type GameActionResult,
   type GameModule,
   type GamePlayerInfo,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -624,6 +625,12 @@ export function createEyeballGame(
 
     isFinished(state: EyeballGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: EyeballGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

@@ -21,6 +21,7 @@ import {
   type WhoAmIOtherCharacter,
   type WhoAmIPublicPlayer,
   type WhoAmISettings,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   pickUniqueItems,
@@ -533,6 +534,12 @@ export function createWhoAmIGame(
 
     isFinished(state: WhoAmIGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: WhoAmIGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

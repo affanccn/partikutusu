@@ -5,6 +5,7 @@ import {
   MAFIA_GAME_ID,
   MAFIA_MORNING_MS,
   MAFIA_ROLE_REVEAL_MS,
+  buildStandingsFromScores,
   mafiaGameActionSchema,
   mafiaGameSettingsSchema,
   type GameActionResult,
@@ -985,6 +986,21 @@ export function createMafiaGame(
 
     isFinished(state: MafiaGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: MafiaGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => {
+          const role = state.rolesByPlayerId[p.id];
+          const isMafia = role === 'mafia';
+          const won =
+            state.winner === 'mafia' ? isMafia : state.winner === 'town' ? !isMafia : false;
+          return {
+            playerId: p.id,
+            score: won ? 1 : 0,
+          };
+        }),
+      );
     },
   };
 }

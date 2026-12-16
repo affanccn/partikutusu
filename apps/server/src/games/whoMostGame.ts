@@ -21,6 +21,7 @@ import {
   type WhoMostSettings,
   type WhoMostTitleAward,
   type WhoMostVoteCount,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -397,6 +398,12 @@ export function createWhoMostGame(
 
     isFinished(state: WhoMostGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: WhoMostGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

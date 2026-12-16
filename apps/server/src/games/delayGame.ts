@@ -5,6 +5,7 @@ import {
   DELAY_MIN_PLAYERS_TO_CONTINUE,
   DELAY_QUESTIONS,
   ERROR_CODES,
+  buildStandingsFromScores,
   delayGameActionSchema,
   delaySettingsSchema,
   normalizeCompactTurkishText,
@@ -321,6 +322,19 @@ export function createDelayGame(
 
     isFinished(state: DelayGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: DelayGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => {
+          const prog = state.progressByPlayerId[p.id];
+          return {
+            playerId: p.id,
+            score: prog?.correctCount ?? 0,
+            tieBreaker: -(prog?.wrongCount ?? 0),
+          };
+        }),
+      );
     },
   };
 }

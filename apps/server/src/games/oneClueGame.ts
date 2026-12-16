@@ -21,6 +21,7 @@ import {
   type OneClueRoundReveal,
   type OneClueSettings,
   type OneClueSurvivingClue,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -498,6 +499,12 @@ export function createOneClueGame(
 
     isFinished(state: OneClueGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: OneClueGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

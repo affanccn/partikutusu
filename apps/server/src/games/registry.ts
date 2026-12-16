@@ -1,4 +1,4 @@
-import type { GameModule, GameSummary } from '@parti/shared';
+import { getSharedGameMetadata, type GameModule, type GameSummary } from '@parti/shared';
 import { bluffGame } from './bluffGame';
 import { bombGame } from './bombGame';
 import { closestGame } from './closestGame';
@@ -50,13 +50,19 @@ export class GameRegistry {
   }
 
   listSummaries(): GameSummary[] {
-    return Array.from(this.modules.values()).map((mod) => ({
-      id: mod.id,
-      name: mod.name,
-      description: mod.description,
-      minPlayers: mod.minPlayers,
-      maxPlayers: mod.maxPlayers,
-    }));
+    return Array.from(this.modules.values()).map((mod) => {
+      const meta = getSharedGameMetadata(mod.id);
+      return {
+        id: mod.id,
+        name: mod.name,
+        description: mod.description,
+        minPlayers: mod.minPlayers,
+        maxPlayers: mod.maxPlayers,
+        tags: meta.tags,
+        estimatedMinutes: meta.estimatedMinutes,
+        matchFormat: mod.matchFormat ?? meta.matchFormat ?? 'all-players',
+      };
+    });
   }
 
   getDefaultGameId(): string {

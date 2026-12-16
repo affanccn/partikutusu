@@ -20,6 +20,7 @@ import {
   type SpyGameSettings,
   type SpyRoundResult,
   type SpyVoteEntry,
+  buildStandingsFromScores,
 } from '@parti/shared';
 
 export interface SpyGameDeps {
@@ -915,6 +916,12 @@ export function createSpyGame(
 
     isFinished(state: SpyGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: SpyGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

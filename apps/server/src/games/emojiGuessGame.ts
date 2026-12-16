@@ -23,6 +23,7 @@ import {
   type GameActionResult,
   type GameModule,
   type GamePlayerInfo,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -412,6 +413,12 @@ export function createEmojiGuessGame(
 
     isFinished(state: EmojiGuessGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: EmojiGuessGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

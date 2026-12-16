@@ -192,6 +192,13 @@ export function createSecretCounterGame(
     isFinished(state: SecretCounterState): boolean {
       return state.finished;
     },
+
+    getFinalStandings(state: SecretCounterState) {
+      return Object.keys(state.secretsByPlayerId).map((playerId) => ({
+        playerId,
+        rank: 1,
+      }));
+    },
   };
 }
 

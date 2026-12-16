@@ -1064,6 +1064,13 @@ export function createTelephoneGame(
     isFinished(state: TelephoneGameState): boolean {
       return state.phase === 'GAME_OVER';
     },
+
+    getFinalStandings(state: TelephoneGameState) {
+      return state.players.map((p) => ({
+        playerId: p.id,
+        rank: 1,
+      }));
+    },
   };
 }
 

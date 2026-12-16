@@ -22,6 +22,7 @@ import {
   type SpoonerismRoundReveal,
   type SpoonerismSettings,
   type SpoonerismSolverInfo,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -422,6 +423,12 @@ export function createSpoonerismGame(
 
     isFinished(state: SpoonerismGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: SpoonerismGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

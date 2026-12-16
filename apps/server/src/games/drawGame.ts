@@ -30,6 +30,7 @@ import {
   type GameModule,
   type GamePlayerInfo,
   type GameStreamResult,
+  buildStandingsFromScores,
 } from '@parti/shared';
 
 export interface DrawGameDeps {
@@ -867,6 +868,12 @@ export function createDrawGame(
 
     isFinished(state: DrawGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: DrawGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

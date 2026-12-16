@@ -22,6 +22,7 @@ import {
   type GameActionResult,
   type GameModule,
   type GamePlayerInfo,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -450,6 +451,12 @@ export function createDialGame(
 
     isFinished(state: DialGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: DialGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

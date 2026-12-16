@@ -10,6 +10,7 @@ import {
   ERROR_CODES,
   bombGameActionSchema,
   bombSettingsSchema,
+  buildStandingsFromScores,
   normalizeWordChainWord,
   type BombGameAction,
   type BombGamePhase,
@@ -523,6 +524,26 @@ export function createBombGame(
 
     isFinished(state: BombGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: BombGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => {
+          const lives = state.livesByPlayerId[p.id] ?? 0;
+          const elimIdx = state.eliminatedOrder.indexOf(p.id);
+          const isAlive = lives > 0 && !state.removedPlayerIds.includes(p.id);
+          const score = isAlive
+            ? 10_000 + lives * 100 + (state.wordsAcceptedByPlayerId[p.id] ?? 0)
+            : elimIdx >= 0
+              ? elimIdx + 1
+              : 0;
+          return {
+            playerId: p.id,
+            score,
+            tieBreaker: state.wordsAcceptedByPlayerId[p.id] ?? 0,
+          };
+        }),
+      );
     },
   };
 }

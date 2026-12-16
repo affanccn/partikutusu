@@ -6,6 +6,7 @@ import {
   THIS_OR_THAT_MIN_PLAYERS,
   THIS_OR_THAT_MIN_PLAYERS_TO_CONTINUE,
   THIS_OR_THAT_REVEAL_DURATION_MS,
+  buildStandingsFromScores,
   thisOrThatGameActionSchema,
   thisOrThatSettingsSchema,
   type GameActionContext,
@@ -394,6 +395,20 @@ export function createThisOrThatGame(
 
     isFinished(state: ThisOrThatGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: ThisOrThatGameState) {
+      const bestPercent: Record<string, number> = {};
+      for (const pair of state.allPairs) {
+        bestPercent[pair.playerAId] = Math.max(bestPercent[pair.playerAId] ?? 0, pair.percent);
+        bestPercent[pair.playerBId] = Math.max(bestPercent[pair.playerBId] ?? 0, pair.percent);
+      }
+      return buildStandingsFromScores(
+        state.players.map((p) => ({
+          playerId: p.id,
+          score: bestPercent[p.id] ?? 0,
+        })),
+      );
     },
   };
 }

@@ -18,6 +18,7 @@ import {
   type GameActionResult,
   type GameModule,
   type GamePlayerInfo,
+  buildStandingsFromScores,
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
@@ -437,6 +438,12 @@ export function createFaucetGame(
 
     isFinished(state: FaucetGameState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: FaucetGameState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }

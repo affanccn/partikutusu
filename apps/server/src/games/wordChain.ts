@@ -36,6 +36,7 @@ import {
   type WordChainRoundRanking,
   type WordChainRoundResult,
   type WordChainSettings,
+  buildStandingsFromScores,
 } from '@parti/shared';
 
 export interface WordChainDeps {
@@ -1227,6 +1228,12 @@ export function createWordChainGame(
 
     isFinished(state: WordChainState): boolean {
       return state.phase === 'GAME_OVER';
+    },
+
+    getFinalStandings(state: WordChainState) {
+      return buildStandingsFromScores(
+        state.players.map((p) => ({ playerId: p.id, score: state.scores[p.id] ?? 0 })),
+      );
     },
   };
 }
