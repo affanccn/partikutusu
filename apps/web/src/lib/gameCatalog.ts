@@ -92,6 +92,8 @@ import {
   WORD_CHAIN_GAME_ID,
   WORD_CHAIN_MAX_PLAYERS,
   WORD_CHAIN_MIN_PLAYERS,
+  getSharedGameMetadata,
+  type GameTag,
 } from '@parti/shared';
 
 export interface GameVisualMeta {
@@ -103,6 +105,8 @@ export interface GameVisualMeta {
   maxPlayers: number;
   playersLabel: string;
   estimatedDuration: string;
+  estimatedMinutes?: number;
+  tags?: readonly GameTag[];
   coverImage: string;
   accentGradient: string;
   glowShadow: string;
@@ -641,21 +645,30 @@ export function getGameFilterGroup(gameId: string): Exclude<GameFilterGroup, 'al
 }
 
 export function getGameVisualMeta(gameId: string): GameVisualMeta {
-  return (
-    GAME_CATALOG[gameId] ?? {
-      id: gameId,
-      name: gameId,
-      tagline: 'Arkadaşlarınla eğlenceli parti oyunu!',
-      category: 'Parti',
-      minPlayers: 2,
-      maxPlayers: 12,
-      playersLabel: formatPlayersLabel(2, 12),
-      estimatedDuration: '5-10 dk',
-      coverImage: '/images/games/secret-counter.jpg',
-      accentGradient: 'from-violet-500 to-pink-500',
-      glowShadow: 'hover:shadow-violet-500/25',
-      badgeClass: 'bg-violet-500/20 text-violet-200 border-violet-400/30',
-      featuredOnHome: false,
-    }
-  );
+  const shared = getSharedGameMetadata(gameId);
+  const found = GAME_CATALOG[gameId];
+  if (found) {
+    return {
+      ...found,
+      tags: shared.tags,
+      estimatedMinutes: shared.estimatedMinutes,
+    };
+  }
+  return {
+    id: gameId,
+    name: gameId,
+    tagline: 'Arkadaşlarınla eğlenceli parti oyunu!',
+    category: 'Parti',
+    minPlayers: 2,
+    maxPlayers: 12,
+    playersLabel: formatPlayersLabel(2, 12),
+    estimatedDuration: `${shared.estimatedMinutes} dk`,
+    estimatedMinutes: shared.estimatedMinutes,
+    tags: shared.tags,
+    coverImage: '/images/games/secret-counter.jpg',
+    accentGradient: 'from-violet-500 to-pink-500',
+    glowShadow: 'hover:shadow-violet-500/25',
+    badgeClass: 'bg-violet-500/20 text-violet-200 border-violet-400/30',
+    featuredOnHome: false,
+  };
 }

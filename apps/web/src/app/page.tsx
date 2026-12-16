@@ -2,10 +2,14 @@
 
 import {
   CLIENT_EVENTS,
+  DEFAULT_PLAYER_AVATAR,
   HIGHER_LOWER_CATEGORIES_META,
   MAX_NICKNAME_LENGTH,
   MIN_NICKNAME_LENGTH,
+  PLAYER_COLOR_IDS,
   type CreateOrJoinRoomAckData,
+  type PlayerAvatarId,
+  type PlayerColorId,
 } from '@parti/shared';
 import {
   AlertTriangle,
@@ -27,11 +31,13 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AppearancePicker } from '../components/AppearancePicker';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { GameHowToPlayCard } from '../components/GameHowToPlayCard';
 import { JoinRoomCard } from '../components/JoinRoomCard';
 import { useConnectionState } from '../hooks/useRoom';
+import { loadSavedAppearance, saveAppearancePreference } from '../lib/appearanceStorage';
 import {
   GAME_FILTER_TABS,
   HOME_FEATURED_GAMES,
@@ -48,7 +54,15 @@ export default function HomePage() {
     useConnectionState();
 
   const [createNickname, setCreateNickname] = useState('');
+  const [createAvatar, setCreateAvatar] = useState<PlayerAvatarId>(DEFAULT_PLAYER_AVATAR);
+  const [createColor, setCreateColor] = useState<PlayerColorId>(PLAYER_COLOR_IDS[0]);
   const [selectedPreGameId, setSelectedPreGameId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const saved = loadSavedAppearance();
+    setCreateAvatar(saved.avatar);
+    setCreateColor(saved.color);
+  }, []);
   const [activeFilter, setActiveFilter] = useState<GameFilterGroup>('all');
   const [guideModalGameId, setGuideModalGameId] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -89,8 +103,11 @@ export default function HomePage() {
     setCreateError(null);
     setIsCreating(true);
     try {
+      saveAppearancePreference({ avatar: createAvatar, color: createColor });
       const res = await emitWithAck<CreateOrJoinRoomAckData>(CLIENT_EVENTS.ROOM_CREATE, {
         nickname: createNickname.trim(),
+        avatar: createAvatar,
+        color: createColor,
       });
       if (!res.ok) {
         setCreateError(res.error.message);
@@ -113,7 +130,11 @@ export default function HomePage() {
     }
   };
 
-  const handleJoinRoom = async (roomCode: string, nickname: string) => {
+  const handleJoinRoom = async (
+    roomCode: string,
+    nickname: string,
+    appearance?: { avatar: PlayerAvatarId; color: PlayerColorId },
+  ) => {
     if (!isConnected) {
       return;
     }
@@ -123,6 +144,7 @@ export default function HomePage() {
       const res = await emitWithAck<CreateOrJoinRoomAckData>(CLIENT_EVENTS.ROOM_JOIN, {
         roomCode,
         nickname,
+        ...(appearance ? { avatar: appearance.avatar, color: appearance.color } : {}),
       });
       if (!res.ok) {
         setJoinError(res.error.message);
@@ -386,6 +408,23 @@ export default function HomePage() {
                   className="h-14 rounded-2xl border border-white/15 bg-[#0d0a1c] px-4 text-base font-semibold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
                 />
               </label>
+
+              <AppearancePicker
+                avatar={createAvatar}
+                color={createColor}
+                nicknamePreview={createNickname || 'Ece'}
+                disabled={isCreating}
+                collapsible
+                defaultOpen={false}
+                onChangeAvatar={(next) => {
+                  setCreateAvatar(next);
+                  saveAppearancePreference({ avatar: next });
+                }}
+                onChangeColor={(next) => {
+                  setCreateColor(next);
+                  saveAppearancePreference({ color: next });
+                }}
+              />
 
               {createError ? (
                 <div

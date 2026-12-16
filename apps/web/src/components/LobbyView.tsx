@@ -9,8 +9,11 @@ import {
   DEFAULT_TELEPHONE_GAME_SETTINGS,
   DEFAULT_WORD_CHAIN_SETTINGS,
   DRAW_GAME_ID,
+  GAME_DURATION_FILTERS,
+  GAME_DURATION_LABELS,
+  GAME_TAGS,
+  GAME_TAG_LABELS,
   MAFIA_GAME_ID,
-  PLAYER_COLOR_IDS,
   SPY_GAME_ID,
   TELEPHONE_DRAW_DURATION_OPTIONS,
   TELEPHONE_GAME_ID,
@@ -22,7 +25,10 @@ import {
   WORD_CHAIN_ROUND_COUNT_OPTIONS,
   type BluffGameSettings,
   type DrawGameSettings,
+  type GameDurationFilter,
+  type GameTag,
   type MafiaGameSettings,
+  type PlayerAvatarId,
   type PlayerColorId,
   type PublicRoomState,
   type SpyGameSettings,
@@ -37,10 +43,10 @@ import {
   Clock,
   Copy,
   Crown,
+  Dices,
   Gamepad2,
   HelpCircle,
   LogOut,
-  Palette,
   Play,
   QrCode,
   Settings2,
@@ -48,23 +54,32 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Trophy,
   UserX,
   Users,
-  WifiOff,
   X,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
+import { saveAppearancePreference } from '../lib/appearanceStorage';
 import {
   GAME_FILTER_TABS,
   getGameFilterGroup,
   getGameVisualMeta,
   type GameFilterGroup,
 } from '../lib/gameCatalog';
+import { AppearancePicker } from './AppearancePicker';
 import { GameCoverImage } from './GameCoverImage';
 import { GameHowToPlayCard } from './GameHowToPlayCard';
 import { PartyGameSettingsPanel } from './PartyGameSettingsPanel';
-import { PLAYER_COLOR_THEMES, PlayerAvatar } from './PlayerAvatar';
+import { PLAYER_COLOR_THEMES } from './PlayerAvatar';
+import { PlayerBadge } from './PlayerBadge';
 import { RoomQrCode } from './RoomQrCode';
+
+const TournamentSetupPanel = dynamic(
+  () => import('./TournamentSetupPanel').then((m) => m.TournamentSetupPanel),
+  { ssr: false },
+);
 
 interface LobbyViewProps {
   room: PublicRoomState;
@@ -72,7 +87,16 @@ interface LobbyViewProps {
   isActionPending: boolean;
   onToggleReady: (nextReady: boolean) => Promise<void>;
   onSelectColor: (color: PlayerColorId) => Promise<void>;
+  onSelectAppearance?: (input: {
+    avatar?: PlayerAvatarId;
+    color?: PlayerColorId;
+  }) => Promise<void>;
   onSelectGame: (gameId: string) => Promise<void>;
+  onPickRandomGame?: (filter?: {
+    duration?: GameDurationFilter;
+    tag?: GameTag | 'any';
+  }) => Promise<unknown>;
+  onStartTournament?: (gameIds: string[]) => Promise<void>;
   onUpdateGameSettings: (settings: unknown) => Promise<void>;
   onKickPlayer: (targetPlayerId: string) => Promise<void>;
   onTransferHost: (targetPlayerId: string) => Promise<void>;
@@ -257,7 +281,10 @@ export function LobbyView({
   isActionPending,
   onToggleReady,
   onSelectColor,
+  onSelectAppearance,
   onSelectGame,
+  onPickRandomGame,
+  onStartTournament,
   onUpdateGameSettings,
   onKickPlayer,
   onTransferHost,
@@ -272,6 +299,9 @@ export function LobbyView({
   const [showQrOnMobile, setShowQrOnMobile] = useState(false);
   const [shareUrl, setShareUrl] = useState(`/oda/${room.code}`);
   const [activeFilter, setActiveFilter] = useState<GameFilterGroup>('all');
+  const [lobbyMode, setLobbyMode] = useState<'single' | 'tournament'>('single');
+  const [randomDuration, setRandomDuration] = useState<GameDurationFilter>('any');
+  const [randomTag, setRandomTag] = useState<GameTag | 'any'>('any');
   const [confirmTransferId, setConfirmTransferId] = useState<string | null>(null);
   const [guideModalGameId, setGuideModalGameId] = useState<string | null>(null);
 
@@ -625,60 +655,27 @@ export function LobbyView({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2.5">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <PlayerAvatar
-                        id={player.id}
-                        nickname={player.nickname}
-                        color={player.color}
-                        size="md"
-                        isHost={player.isHost}
-                        isConnected={player.isConnected}
-                      />
-                      <div className="flex min-w-0 flex-col gap-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-sm font-bold text-white">
-                            {player.nickname}
-                          </span>
-                          {isSelf ? (
-                            <span className="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                              Sen
-                            </span>
-                          ) : null}
-                          {player.isBot ? (
-                            <span className="inline-flex items-center gap-0.5 rounded-md bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
-                              <Bot className="h-2.5 w-2.5" />
-                              Bot
-                            </span>
-                          ) : null}
-                          {player.isHost ? (
-                            <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
-                              <Crown className="h-2.5 w-2.5" />
-                              Host
-                            </span>
-                          ) : null}
-                        </div>
-
-                        {!player.isConnected ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-400">
-                            <WifiOff className="h-3 w-3" />
-                            Çevrimdışı
-                          </span>
-                        ) : !player.isHost ? (
-                          <span
-                            className={`inline-flex items-center gap-1 text-[11px] font-bold ${
-                              player.isReady ? 'text-emerald-300' : 'text-amber-300/80'
-                            }`}
-                          >
-                            <CheckCircle2 className="h-3 w-3" />
-                            {player.isReady ? 'Hazır' : 'Hazır Değil'}
-                          </span>
-                        ) : (
-                          <span className={`text-[11px] font-semibold ${colorTheme.textAccent}`}>
-                            Oda Kurucusu • {colorTheme.label}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    <PlayerBadge
+                      playerId={player.id}
+                      nickname={player.nickname}
+                      avatar={player.avatar}
+                      color={player.color}
+                      size="md"
+                      isHost={player.isHost}
+                      isSelf={isSelf}
+                      isConnected={player.isConnected}
+                      isBot={player.isBot}
+                      subtitle={
+                        !player.isConnected
+                          ? undefined
+                          : player.isHost
+                            ? `Oda Kurucusu • ${colorTheme.label}`
+                            : player.isReady
+                              ? 'Hazır ✓'
+                              : 'Hazır Değil'
+                      }
+                      className="min-w-0 flex-1"
+                    />
 
                     {/* Sağ Taraf Aksiyonları: Kendi Satırında Hazır Butonu veya Host Kontrolleri */}
                     <div className="flex shrink-0 items-center gap-1.5">
@@ -741,53 +738,146 @@ export function LobbyView({
                     </div>
                   </div>
 
-                  {/* Kendi Kartında Renk Seçici Palet */}
-                  {isSelf ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-100/75">
-                        <Palette className="h-3 w-3 text-amber-300" />
-                        Rengin: <strong className="text-white">{colorTheme.label}</strong>
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {PLAYER_COLOR_IDS.map((colorId) => {
-                          const swatchTheme = PLAYER_COLOR_THEMES[colorId];
-                          const isCurrentColor = player.color === colorId;
-                          return (
-                            <button
-                              key={colorId}
-                              type="button"
-                              disabled={isActionPending}
-                              aria-label={`Rengi ${swatchTheme.label} seç`}
-                              title={swatchTheme.label}
-                              onClick={() => {
-                                if (!isCurrentColor) {
-                                  void onSelectColor(colorId);
-                                }
-                              }}
-                              className={`relative flex h-6 w-6 items-center justify-center rounded-full transition-transform duration-200 hover:scale-115 disabled:opacity-50 ${swatchTheme.swatch} ${
-                                isCurrentColor
-                                  ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#141038]'
-                                  : 'opacity-75 hover:opacity-100'
-                              }`}
-                            >
-                              {isCurrentColor ? (
-                                <Check className="h-3 w-3 stroke-[3] text-slate-950" />
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
                 </li>
               );
             })}
           </ul>
+
+          {/* Kendi Avatar ve Renk Seçicisi */}
+          {currentPlayer ? (
+            <AppearancePicker
+              avatar={currentPlayer.avatar}
+              color={currentPlayer.color}
+              nicknamePreview={currentPlayer.nickname}
+              takenColors={
+                new Set(room.players.filter((p) => p.id !== currentPlayerId).map((p) => p.color))
+              }
+              disabled={isActionPending}
+              collapsible
+              defaultOpen={false}
+              onChangeAvatar={(avatar) => {
+                saveAppearancePreference({ avatar });
+                if (onSelectAppearance) {
+                  void onSelectAppearance({ avatar });
+                }
+              }}
+              onChangeColor={(color) => {
+                saveAppearancePreference({ color });
+                if (onSelectAppearance) {
+                  void onSelectAppearance({ color });
+                } else {
+                  void onSelectColor(color);
+                }
+              }}
+            />
+          ) : null}
         </section>
       </div>
 
+      {/* Oyun Modu Seçici (Tek Oyun | Turnuva) ve Host Rastgele Oyun Barı */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#14102b]/90 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+            Oyun Modu:
+          </span>
+          <div
+            role="group"
+            aria-label="Oyun modu seçimi"
+            className="inline-flex rounded-xl border border-white/15 bg-black/30 p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => setLobbyMode('single')}
+              aria-pressed={lobbyMode === 'single'}
+              className={`min-h-10 rounded-lg px-3.5 text-xs font-extrabold transition ${
+                lobbyMode === 'single'
+                  ? 'bg-amber-300 text-slate-950'
+                  : 'text-slate-200 hover:text-white'
+              }`}
+            >
+              Tek Oyun
+            </button>
+            <button
+              type="button"
+              onClick={() => setLobbyMode('tournament')}
+              aria-pressed={lobbyMode === 'tournament'}
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3.5 text-xs font-extrabold transition ${
+                lobbyMode === 'tournament'
+                  ? 'bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950'
+                  : 'text-slate-200 hover:text-white'
+              }`}
+            >
+              <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+              Turnuva
+            </button>
+          </div>
+        </div>
+
+        {lobbyMode === 'single' && isHost && onPickRandomGame ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="sr-only" htmlFor="random-duration-filter">
+              Süre filtresi
+            </label>
+            <select
+              id="random-duration-filter"
+              value={randomDuration}
+              onChange={(e) => setRandomDuration(e.target.value as GameDurationFilter)}
+              className="h-11 rounded-xl border border-white/15 bg-[#0c091c] px-2.5 text-xs font-bold text-slate-100 focus:border-amber-300 focus:outline-none"
+            >
+              {GAME_DURATION_FILTERS.map((d) => (
+                <option key={d} value={d}>
+                  {GAME_DURATION_LABELS[d]}
+                </option>
+              ))}
+            </select>
+
+            <label className="sr-only" htmlFor="random-tag-filter">
+              Tür filtresi
+            </label>
+            <select
+              id="random-tag-filter"
+              value={randomTag}
+              onChange={(e) => setRandomTag(e.target.value as GameTag | 'any')}
+              className="h-11 rounded-xl border border-white/15 bg-[#0c091c] px-2.5 text-xs font-bold text-slate-100 focus:border-amber-300 focus:outline-none"
+            >
+              <option value="any">Tüm Türler</option>
+              {GAME_TAGS.map((tag) => (
+                <option key={tag} value={tag}>
+                  {GAME_TAG_LABELS[tag]}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              disabled={isActionPending || connectedPlayers.length < 2}
+              onClick={() =>
+                void onPickRandomGame({ duration: randomDuration, tag: randomTag })
+              }
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-violet-300/50 bg-violet-500/20 px-4 text-xs font-extrabold text-violet-100 transition hover:bg-violet-500/35 disabled:opacity-40"
+            >
+              <Dices className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              Rastgele Oyun
+            </button>
+          </div>
+        ) : null}
+      </section>
+
+      {lobbyMode === 'tournament' && onStartTournament ? (
+        <TournamentSetupPanel
+          availableGames={room.availableGames}
+          connectedPlayerCount={connectedPlayers.length}
+          unreadyCount={unreadyNonHosts.length}
+          isHost={isHost}
+          isActionPending={isActionPending}
+          onStartTournament={onStartTournament}
+        />
+      ) : null}
+
       {/* Seçili Oyun Kontrol Şeridi + Nasıl Oynanır (Yan Yana Komut Paneli) */}
-      <div className="grid items-stretch gap-5 xl:grid-cols-12">
+      {lobbyMode === 'single' ? (
+        <>
+        <div className="grid items-stretch gap-5 xl:grid-cols-12">
         <section className="party-card flex flex-col justify-between gap-4 border-white/15 bg-gradient-to-br from-[#221a33]/95 via-[#151228]/95 to-[#181430]/95 p-4 sm:flex-row sm:items-center sm:p-5 xl:col-span-6">
           <div className="flex items-center gap-3.5">
             <div className="relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0d0a24] shadow-md">
@@ -1806,6 +1896,8 @@ export function LobbyView({
           })}
         </div>
       </section>
+      </>
+      ) : null}
 
       {guideModalGameId ? (
         <div

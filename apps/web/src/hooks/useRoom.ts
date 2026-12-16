@@ -6,10 +6,14 @@ import {
   SERVER_EVENTS,
   type CreateOrJoinRoomAckData,
   type ErrorPayload,
+  type GameDurationFilter,
   type GamePrivateStatePayload,
   type GamePublicStatePayload,
   type GameStreamPayload,
   type GameStreamSnapshotPayload,
+  type GameTag,
+  type LobbyRandomPickPayload,
+  type PlayerAvatarId,
   type PlayerColorId,
   type PublicRoomState,
   type ReconnectRoomAckData,
@@ -185,13 +189,23 @@ export interface UseRoomResult {
   errorMessage: string | null;
   noticeMessage: string | null;
   kickedReason: string | null;
+  randomPick: LobbyRandomPickPayload | null;
   clearError: () => void;
   clearNotice: () => void;
-  joinWithNickname: (nickname: string) => Promise<boolean>;
+  clearRandomPick: () => void;
+  joinWithNickname: (
+    nickname: string,
+    appearance?: { avatar?: PlayerAvatarId; color?: PlayerColorId },
+  ) => Promise<boolean>;
   leaveRoom: () => Promise<void>;
   setReady: (isReady: boolean) => Promise<void>;
   setColor: (color: PlayerColorId) => Promise<void>;
+  setAppearance: (input: { avatar?: PlayerAvatarId; color?: PlayerColorId }) => Promise<void>;
   selectGame: (gameId: string) => Promise<void>;
+  pickRandomGame: (filter?: {
+    duration?: GameDurationFilter;
+    tag?: GameTag | 'any';
+  }) => Promise<LobbyRandomPickPayload | null>;
   updateGameSettings: (settings: unknown) => Promise<void>;
   kickPlayer: (targetPlayerId: string) => Promise<void>;
   transferHost: (targetPlayerId: string) => Promise<void>;
@@ -199,6 +213,10 @@ export interface UseRoomResult {
   addDevBot: (count?: number) => Promise<void>;
   removeDevBots: () => Promise<void>;
   startGame: (settings?: unknown) => Promise<void>;
+  startTournament: (gameIds: string[]) => Promise<void>;
+  continueTournament: () => Promise<void>;
+  endTournamentEarly: () => Promise<void>;
+  rematchTournament: () => Promise<void>;
   sendGameAction: (action: unknown) => Promise<void>;
   sendGameStream: (payload: unknown) => void;
   subscribeGameStream: (listener: (payload: GameStreamPayload) => void) => () => void;
@@ -219,10 +237,12 @@ export function useRoom(roomCode: string): UseRoomResult {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [kickedReason, setKickedReason] = useState<string | null>(null);
+  const [randomPick, setRandomPick] = useState<LobbyRandomPickPayload | null>(null);
   const isReconnectingRef = useRef(false);
 
   const clearError = useCallback(() => setErrorMessage(null), []);
   const clearNotice = useCallback(() => setNoticeMessage(null), []);
+  const clearRandomPick = useCallback(() => setRandomPick(null), []);
 
   const attemptReconnect = useCallback(async () => {
     if (isReconnectingRef.current) {
@@ -301,6 +321,13 @@ export function useRoom(roomCode: string): UseRoomResult {
         setGamePublic(null);
         setGamePrivate(null);
         setGameStreamSnapshot(null);
+      } else {
+        setRandomPick(null);
+      }
+      if (nextRoom.tournament && nextRoom.tournament.phase !== 'PLAYING_GAME') {
+        setGamePublic(null);
+        setGamePrivate(null);
+        setGameStreamSnapshot(null);
       }
     };
 
@@ -340,6 +367,10 @@ export function useRoom(roomCode: string): UseRoomResult {
       setNoticeMessage(payload.message);
     };
 
+    const onLobbyRandomPick = (payload: LobbyRandomPickPayload) => {
+      setRandomPick(payload);
+    };
+
     const onSocketConnect = () => {
       void attemptReconnect();
     };
@@ -366,6 +397,7 @@ export function useRoom(roomCode: string): UseRoomResult {
     socket.on(SERVER_EVENTS.GAME_STREAM_SNAPSHOT, onGameStreamSnapshot);
     socket.on(SERVER_EVENTS.ROOM_KICKED, onRoomKicked);
     socket.on(SERVER_EVENTS.ROOM_NOTICE, onRoomNotice);
+    socket.on(SERVER_EVENTS.LOBBY_RANDOM_PICK, onLobbyRandomPick);
     socket.on(SERVER_EVENTS.SERVER_SHUTTING_DOWN, onServerShuttingDown);
     socket.on(SERVER_EVENTS.SERVER_ERROR, onServerError);
     socket.on('connect', onSocketConnect);
@@ -388,6 +420,7 @@ export function useRoom(roomCode: string): UseRoomResult {
       socket.off(SERVER_EVENTS.GAME_STREAM_SNAPSHOT, onGameStreamSnapshot);
       socket.off(SERVER_EVENTS.ROOM_KICKED, onRoomKicked);
       socket.off(SERVER_EVENTS.ROOM_NOTICE, onRoomNotice);
+      socket.off(SERVER_EVENTS.LOBBY_RANDOM_PICK, onLobbyRandomPick);
       socket.off(SERVER_EVENTS.SERVER_SHUTTING_DOWN, onServerShuttingDown);
       socket.off(SERVER_EVENTS.SERVER_ERROR, onServerError);
       socket.off('connect', onSocketConnect);
@@ -417,10 +450,15 @@ export function useRoom(roomCode: string): UseRoomResult {
   }, []);
 
   const joinWithNickname = useCallback(
-    async (nickname: string): Promise<boolean> => {
+    async (
+      nickname: string,
+      appearance?: { avatar?: PlayerAvatarId; color?: PlayerColorId },
+    ): Promise<boolean> => {
       const data = await runAck<CreateOrJoinRoomAckData>(CLIENT_EVENTS.ROOM_JOIN, {
         roomCode,
         nickname,
+        ...(appearance?.avatar ? { avatar: appearance.avatar } : {}),
+        ...(appearance?.color ? { color: appearance.color } : {}),
       });
       if (!data) {
         return false;
@@ -459,7 +497,14 @@ export function useRoom(roomCode: string): UseRoomResult {
 
   const setColor = useCallback(
     async (color: PlayerColorId) => {
-      await runAck<undefined>(CLIENT_EVENTS.LOBBY_SET_COLOR, { color });
+      await runAck<undefined>(CLIENT_EVENTS.LOBBY_SET_APPEARANCE, { color });
+    },
+    [runAck],
+  );
+
+  const setAppearance = useCallback(
+    async (input: { avatar?: PlayerAvatarId; color?: PlayerColorId }) => {
+      await runAck<undefined>(CLIENT_EVENTS.LOBBY_SET_APPEARANCE, input);
     },
     [runAck],
   );
@@ -467,6 +512,13 @@ export function useRoom(roomCode: string): UseRoomResult {
   const selectGame = useCallback(
     async (gameId: string) => {
       await runAck<undefined>(CLIENT_EVENTS.LOBBY_SELECT_GAME, { gameId });
+    },
+    [runAck],
+  );
+
+  const pickRandomGame = useCallback(
+    async (filter?: { duration?: GameDurationFilter; tag?: GameTag | 'any' }) => {
+      return runAck<LobbyRandomPickPayload>(CLIENT_EVENTS.LOBBY_RANDOM_PICK, filter ?? {});
     },
     [runAck],
   );
@@ -517,6 +569,25 @@ export function useRoom(roomCode: string): UseRoomResult {
     [runAck],
   );
 
+  const startTournament = useCallback(
+    async (gameIds: string[]) => {
+      await runAck<undefined>(CLIENT_EVENTS.TOURNAMENT_START, { gameIds });
+    },
+    [runAck],
+  );
+
+  const continueTournament = useCallback(async () => {
+    await runAck<undefined>(CLIENT_EVENTS.TOURNAMENT_CONTINUE, {});
+  }, [runAck]);
+
+  const endTournamentEarly = useCallback(async () => {
+    await runAck<undefined>(CLIENT_EVENTS.TOURNAMENT_END_EARLY, {});
+  }, [runAck]);
+
+  const rematchTournament = useCallback(async () => {
+    await runAck<undefined>(CLIENT_EVENTS.TOURNAMENT_REMATCH, {});
+  }, [runAck]);
+
   const sendGameAction = useCallback(
     async (action: unknown) => {
       await runAck<undefined>(CLIENT_EVENTS.GAME_ACTION, { action });
@@ -553,13 +624,17 @@ export function useRoom(roomCode: string): UseRoomResult {
     errorMessage,
     noticeMessage,
     kickedReason,
+    randomPick,
     clearError,
     clearNotice,
+    clearRandomPick,
     joinWithNickname,
     leaveRoom,
     setReady,
     setColor,
+    setAppearance,
     selectGame,
+    pickRandomGame,
     updateGameSettings,
     kickPlayer,
     transferHost,
@@ -567,6 +642,10 @@ export function useRoom(roomCode: string): UseRoomResult {
     addDevBot,
     removeDevBots,
     startGame,
+    startTournament,
+    continueTournament,
+    endTournamentEarly,
+    rematchTournament,
     sendGameAction,
     sendGameStream,
     subscribeGameStream,

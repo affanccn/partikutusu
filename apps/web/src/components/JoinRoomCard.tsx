@@ -1,8 +1,24 @@
 'use client';
 
-import { MAX_NICKNAME_LENGTH, MIN_NICKNAME_LENGTH } from '@parti/shared';
+import {
+  DEFAULT_PLAYER_AVATAR,
+  MAX_NICKNAME_LENGTH,
+  MIN_NICKNAME_LENGTH,
+  PLAYER_COLOR_IDS,
+  type PlayerAvatarId,
+  type PlayerColorId,
+} from '@parti/shared';
 import { DoorOpen, KeyRound } from 'lucide-react';
-import { useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
+import { loadSavedAppearance, saveAppearancePreference } from '../lib/appearanceStorage';
+import { AppearancePicker } from './AppearancePicker';
 
 interface JoinRoomCardProps {
   initialRoomCode?: string;
@@ -10,7 +26,11 @@ interface JoinRoomCardProps {
   isSubmitting?: boolean;
   isDisabled?: boolean;
   errorMessage?: string | null;
-  onSubmit: (roomCode: string, nickname: string) => Promise<void> | void;
+  onSubmit: (
+    roomCode: string,
+    nickname: string,
+    appearance?: { avatar: PlayerAvatarId; color: PlayerColorId },
+  ) => Promise<void> | void;
 }
 
 export function JoinRoomCard({
@@ -26,7 +46,15 @@ export function JoinRoomCard({
     return [clean[0] ?? '', clean[1] ?? '', clean[2] ?? '', clean[3] ?? ''];
   });
   const [nickname, setNickname] = useState('');
+  const [avatar, setAvatar] = useState<PlayerAvatarId>(DEFAULT_PLAYER_AVATAR);
+  const [color, setColor] = useState<PlayerColorId>(PLAYER_COLOR_IDS[0]);
   const pinRefs = useRef<Array<HTMLInputElement | null>>([null, null, null, null]);
+
+  useEffect(() => {
+    const saved = loadSavedAppearance();
+    setAvatar(saved.avatar);
+    setColor(saved.color);
+  }, []);
 
   const roomCode = digits.join('');
 
@@ -93,7 +121,8 @@ export function JoinRoomCard({
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    void onSubmit(roomCode, nickname.trim());
+    saveAppearancePreference({ avatar, color });
+    void onSubmit(roomCode, nickname.trim(), { avatar, color });
   };
 
   return (
@@ -160,6 +189,23 @@ export function JoinRoomCard({
             className="h-14 rounded-2xl border border-white/15 bg-[#0d0a1c] px-4 text-base font-semibold text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400/30"
           />
         </label>
+
+        <AppearancePicker
+          avatar={avatar}
+          color={color}
+          nicknamePreview={nickname || 'Kaptan'}
+          disabled={isSubmitting}
+          collapsible
+          defaultOpen={false}
+          onChangeAvatar={(next) => {
+            setAvatar(next);
+            saveAppearancePreference({ avatar: next });
+          }}
+          onChangeColor={(next) => {
+            setColor(next);
+            saveAppearancePreference({ color: next });
+          }}
+        />
 
         {errorMessage ? (
           <div
