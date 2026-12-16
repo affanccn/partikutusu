@@ -5,7 +5,7 @@
 @layer base {
   html,
   body {
-    @apply bg-[#2563eb] text-white antialiased selection:bg-amber-300/40;
+    @apply bg-[#0b0917] text-slate-100 antialiased selection:bg-amber-300/35;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -18,13 +18,12 @@
 }
 
 .party-bg-mesh {
-  background-color: #2563eb;
+  background-color: #0b0917;
   background-image:
-    radial-gradient(circle at 12% 14%, rgba(34, 211, 238, 0.42) 0%, transparent 45%),
-    radial-gradient(circle at 86% 12%, rgba(244, 114, 182, 0.44) 0%, transparent 44%),
-    radial-gradient(circle at 76% 84%, rgba(251, 191, 36, 0.34) 0%, transparent 46%),
-    radial-gradient(circle at 18% 82%, rgba(52, 211, 153, 0.28) 0%, transparent 44%),
-    linear-gradient(135deg, #1d4ed8 0%, #4f46e5 38%, #7c3aed 72%, #db2777 100%);
+    radial-gradient(circle at 14% 12%, rgba(124, 58, 237, 0.18) 0%, transparent 46%),
+    radial-gradient(circle at 86% 14%, rgba(219, 39, 119, 0.14) 0%, transparent 44%),
+    radial-gradient(circle at 76% 86%, rgba(245, 158, 11, 0.1) 0%, transparent 46%),
+    linear-gradient(160deg, #0b0917 0%, #120e24 50%, #161028 100%);
 }
 
 .party-pattern {
@@ -296,6 +295,7 @@
 .party-marquee-track {
   display: flex;
   width: max-content;
+  will-change: transform;
   animation: party-marquee 42s linear infinite;
 }
 
@@ -326,11 +326,11 @@
 
 @layer utilities {
   .party-card {
-    @apply rounded-3xl border border-white/25 bg-[#1e1a5a]/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_22px_50px_-14px_rgba(12,8,48,0.45)] backdrop-blur-xl;
+    @apply rounded-3xl border border-white/10 bg-[#151228]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_40px_-14px_rgba(3,2,12,0.75)];
   }
 
   .party-card-interactive {
-    @apply transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-amber-300/65 hover:shadow-[0_20px_42px_-12px_rgba(251,191,36,0.38)];
+    @apply transition-[transform,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-amber-400/50;
   }
 
   .party-btn-3d {
@@ -338,10 +338,10 @@
   }
 
   .party-glow-orange {
-    box-shadow: 0 12px 32px -8px rgba(251, 146, 60, 0.55);
+    box-shadow: 0 12px 32px -8px rgba(251, 146, 60, 0.45);
   }
 
   .party-glow-purple {
-    box-shadow: 0 12px 32px -8px rgba(56, 189, 248, 0.5);
+    box-shadow: 0 12px 32px -8px rgba(139, 92, 246, 0.35);
   }
 }

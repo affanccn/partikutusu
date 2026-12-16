@@ -8,8 +8,8 @@ export function ConnectionBadge() {
 
   if (configError) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/60 bg-rose-500/25 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm backdrop-blur-md">
-        <WifiOff className="h-3.5 w-3.5 text-rose-200" />
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-[#141126]/95 px-3.5 py-1.5 text-xs font-bold text-rose-200 shadow-sm">
+        <WifiOff className="h-3.5 w-3.5 text-rose-300" />
         Yapılandırma Hatası
       </span>
     );
@@ -17,12 +17,11 @@ export function ConnectionBadge() {
 
   if (status === 'connected') {
     return (
-      <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/60 bg-emerald-400/25 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm backdrop-blur-md">
+      <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-[#141126]/95 px-3.5 py-1.5 text-xs font-extrabold text-emerald-200 shadow-sm">
         <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-80" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-300" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
         </span>
-        <Wifi className="h-3.5 w-3.5 text-emerald-200" />
+        <Wifi className="h-3.5 w-3.5 text-emerald-300" />
         Bağlı
       </span>
     );
@@ -30,16 +29,16 @@ export function ConnectionBadge() {
 
   if (status === 'reconnecting') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-400/25 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm backdrop-blur-md">
-        <RefreshCw className="h-3.5 w-3.5 animate-spin text-amber-200" />
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-[#141126]/95 px-3.5 py-1.5 text-xs font-bold text-amber-200 shadow-sm">
+        <RefreshCw className="h-3.5 w-3.5 animate-spin text-amber-300" />
         {isWakingUp ? 'Sunucu uyanıyor...' : 'Yeniden bağlanıyor...'}
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/60 bg-rose-500/25 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm backdrop-blur-md">
-      <WifiOff className="h-3.5 w-3.5 text-rose-200" />
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-[#141126]/95 px-3.5 py-1.5 text-xs font-bold text-rose-200 shadow-sm">
+      <WifiOff className="h-3.5 w-3.5 text-rose-300" />
       Bağlantı kesildi
     </span>
   );

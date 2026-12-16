@@ -208,7 +208,7 @@ export function GameHowToPlayCard({ gameId, gameName, compact = false }: GameHow
   const guide = getGameGuide(gameId);
 
   return (
-    <section className="party-card flex flex-col gap-3 border-white/30 bg-gradient-to-br from-indigo-500/20 via-[#1f1b5e]/85 to-fuchsia-500/15 p-4 sm:p-5">
+    <section className="party-card flex flex-col gap-3 border-white/15 bg-gradient-to-br from-[#1b1636]/95 via-[#151228]/95 to-[#1c142e]/95 p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/60 bg-amber-300/20 text-amber-200 shadow-sm">
