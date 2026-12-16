@@ -1,21 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
   <defs>
-    <linearGradient id="bg-ocard" x1="0" y1="0" x2="400" y2="260" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#311042"/>
+    <linearGradient id="ocBg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#190c33"/>
+      <stop offset="100%" stop-color="#2c103b"/>
     </linearGradient>
   </defs>
-  <rect width="400" height="260" rx="24" fill="url(#bg-ocard)"/>
-  <g transform="rotate(-12 145 140)">
-    <rect x="96" y="64" width="98" height="142" rx="16" fill="#ef4444" stroke="#ffffff" stroke-width="4"/>
-    <circle cx="145" cy="135" r="24" fill="#ffffff" fill-opacity="0.22"/>
-  </g>
-  <g transform="rotate(4 200 130)">
-    <rect x="151" y="54" width="98" height="142" rx="16" fill="#eab308" stroke="#ffffff" stroke-width="4"/>
-    <circle cx="200" cy="125" r="24" fill="#ffffff" fill-opacity="0.25"/>
-  </g>
-  <g transform="rotate(16 255 140)">
-    <rect x="206" y="64" width="98" height="142" rx="16" fill="#3b82f6" stroke="#ffffff" stroke-width="4"/>
-    <circle cx="255" cy="135" r="24" fill="#ffffff" fill-opacity="0.22"/>
-  </g>
+  <rect width="640" height="400" fill="url(#ocBg)"/>
+  <!-- Kart Yelpazesi -->
+  <rect x="132" y="96" width="128" height="190" rx="22" fill="#38bdf8" stroke="#0f0721" stroke-width="7" transform="rotate(-16 196 191)"/>
+  <ellipse cx="196" cy="191" rx="42" ry="62" fill="rgba(255,255,255,0.22)" transform="rotate(-4 196 191)"/>
+  <rect x="372" y="96" width="128" height="190" rx="22" fill="#34d399" stroke="#0f0721" stroke-width="7" transform="rotate(16 436 191)"/>
+  <ellipse cx="436" cy="191" rx="42" ry="62" fill="rgba(255,255,255,0.22)" transform="rotate(32 436 191)"/>
+  <!-- Merkez Vahşi Çok Renkli Kart -->
+  <rect x="248" y="76" width="144" height="218" rx="24" fill="#1e293b" stroke="#0f0721" stroke-width="8"/>
+  <rect x="262" y="90" width="116" height="190" rx="16" fill="#0f172a" stroke="#facc15" stroke-width="4"/>
+  <!-- 4 Renkli Dilim -->
+  <path d="M 320 185 L 320 135 A 50 50 0 0 1 370 185 Z" fill="#f43f5e"/>
+  <path d="M 320 185 L 370 185 A 50 50 0 0 1 320 235 Z" fill="#38bdf8"/>
+  <path d="M 320 185 L 320 235 A 50 50 0 0 1 270 185 Z" fill="#fbbf24"/>
+  <path d="M 320 185 L 270 185 A 50 50 0 0 1 320 135 Z" fill="#34d399"/>
+  <circle cx="320" cy="185" r="14" fill="#ffffff" stroke="#0f172a" stroke-width="4"/>
+  <!-- Kıvılcımlar -->
+  <circle cx="110" cy="94" r="7" fill="#fb7185"/>
+  <circle cx="534" cy="96" r="8" fill="#facc15"/>
 </svg>

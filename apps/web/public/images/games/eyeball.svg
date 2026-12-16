@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1e33"/>
+      <stop offset="100%" stop-color="#0f2c47"/>
+    </linearGradient>
+    <pattern id="bpGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="ballGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#fb923c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <rect width="640" height="400" fill="url(#bpGrid)"/>
+  <!-- İletki yayı -->
+  <path d="M 590 310 A 135 135 0 0 0 430 198" stroke="rgba(148,163,184,0.35)" stroke-width="4" fill="none"/>
+  <path d="M 572 310 A 115 115 0 0 0 442 214" stroke="rgba(148,163,184,0.22)" stroke-width="2" stroke-dasharray="6 6" fill="none"/>
+  <!-- Zemin çizgisi -->
+  <line x1="28" y1="312" x2="612" y2="312" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+  <!-- Tahmin parabolü -->
+  <path d="M 38 258 Q 160 66 268 134" stroke="#fb923c" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <path d="M 274 138 Q 378 208 468 310" stroke="rgba(148,163,184,0.55)" stroke-width="5" stroke-dasharray="10 9" stroke-linecap="round" fill="none"/>
+  <!-- Parlayan Top -->
+  <circle cx="268" cy="134" r="40" fill="url(#ballGlow)"/>
+  <circle cx="268" cy="134" r="18" fill="#fb923c" stroke="#091524" stroke-width="5"/>
+  <circle cx="262" cy="128" r="5" fill="#fed7aa"/>
+  <!-- Soru İkonu (geometrik şekil, metin değil) -->
+  <path d="M 326 84 C 326 70, 350 70, 350 84 C 350 94, 338 97, 338 106" stroke="#ffffff" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <circle cx="338" cy="119" r="4.5" fill="#ffffff"/>
+  <!-- Hedef çubukları -->
+  <line x1="392" y1="290" x2="392" y2="334" stroke="#fb923c" stroke-width="8" stroke-linecap="round"/>
+  <line x1="468" y1="284" x2="468" y2="340" stroke="#34d399" stroke-width="9" stroke-linecap="round"/>
+  <line x1="538" y1="290" x2="538" y2="334" stroke="#fb923c" stroke-width="8" stroke-linecap="round"/>
+</svg>

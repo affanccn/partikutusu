@@ -6,6 +6,7 @@ import { delayGame } from './delayGame';
 import { dialGame } from './dialGame';
 import { drawGame } from './drawGame';
 import { emojiGuessGame } from './emojiGuessGame';
+import { eyeballGame } from './eyeballGame';
 import { faucetGame } from './faucetGame';
 import { herdGame } from './herdGame';
 import { mafiaGame } from './mafiaGame';
@@ -23,6 +24,8 @@ import { thisOrThatGame } from './thisOrThatGame';
 import { timingGame } from './timingGame';
 import { twoTruthsGame } from './twoTruthsGame';
 import { waterFightGame } from './waterFightGame';
+import { whereIsGame } from './whereIsGame';
+import { whoAmIGame } from './whoAmIGame';
 import { whoMostGame } from './whoMostGame';
 import { whoSaidGame } from './whoSaidGame';
 import { wordChainGame } from './wordChain';
@@ -92,5 +95,8 @@ export function createDefaultGameRegistry(): GameRegistry {
   registry.register(oneTwoGame);
   registry.register(waterFightGame);
   registry.register(oneCardGame);
+  registry.register(whereIsGame);
+  registry.register(eyeballGame);
+  registry.register(whoAmIGame);
   return registry;
 }

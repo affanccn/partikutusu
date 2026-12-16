@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   Clock,
   Gamepad2,
+  HelpCircle,
   Play,
   PlusCircle,
   RefreshCw,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
+import { GameHowToPlayCard } from '../components/GameHowToPlayCard';
 import { JoinRoomCard } from '../components/JoinRoomCard';
 import { useConnectionState } from '../hooks/useRoom';
 import {
@@ -39,6 +41,7 @@ export default function HomePage() {
   const [createNickname, setCreateNickname] = useState('');
   const [selectedPreGameId, setSelectedPreGameId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<GameFilterGroup>('all');
+  const [guideModalGameId, setGuideModalGameId] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -416,6 +419,15 @@ export default function HomePage() {
                 >
                   {game.category}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setGuideModalGameId(game.id)}
+                  title={`${game.name} nasıl oynanır?`}
+                  aria-label={`${game.name} nasıl oynanır?`}
+                  className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/60 bg-[#0b0820]/85 text-amber-300 shadow-lg backdrop-blur-md transition hover:scale-110 hover:bg-amber-400 hover:text-slate-950"
+                >
+                  <HelpCircle className="h-4 w-4" />
+                </button>
               </div>
 
               <div className="flex flex-1 flex-col justify-between gap-3.5 p-4 pt-2">
@@ -453,6 +465,31 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      {guideModalGameId ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setGuideModalGameId(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="relative w-full max-w-2xl" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setGuideModalGameId(null)}
+              aria-label="Kapat"
+              className="absolute -top-3 right-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-[#120e2e] text-white shadow-lg hover:bg-rose-500"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <GameHowToPlayCard
+              gameId={guideModalGameId}
+              gameName={getGameVisualMeta(guideModalGameId).name}
+              compact
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

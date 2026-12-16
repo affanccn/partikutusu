@@ -434,6 +434,7 @@ describe('RoomService', () => {
 
   it('20 parti oyununun ayarları RoomService üzerinden güncellenip başlatılabilir', () => {
     const registry = createDefaultGameRegistry();
+    expect(registry.listSummaries()).toHaveLength(30);
     const service = new RoomService(registry, loadConfig());
     const p1 = service.createRoom('Ali', 's1');
     service.joinRoom(p1.roomCode, 'Veli', 's2');
@@ -441,6 +442,16 @@ describe('RoomService', () => {
 
     const cases: Array<{ gameId: string; settings: Record<string, unknown> }> = [
       { gameId: 'secret-counter', settings: { targetCounter: 30 } },
+      { gameId: 'where-is', settings: { roundCount: 5, pinDurationSeconds: 20 } },
+      { gameId: 'eyeball', settings: { roundCount: 8, roundDurationSeconds: 35 } },
+      {
+        gameId: 'who-am-i',
+        settings: {
+          category: 'Ünlü & Tarihi',
+          turnDurationSeconds: 45,
+          maxWrongGuesses: 5,
+        },
+      },
       { gameId: 'sort', settings: { roundCount: 3, sortDurationSeconds: 45 } },
       {
         gameId: 'emoji-guess',

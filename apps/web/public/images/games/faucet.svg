@@ -1,14 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
   <defs>
-    <linearGradient id="bg-fc" x1="0" y1="0" x2="400" y2="260" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#082f49"/>
-      <stop offset="100%" stop-color="#171238"/>
+    <linearGradient id="fBg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#091d38"/>
+      <stop offset="100%" stop-color="#0d3054"/>
+    </linearGradient>
+    <linearGradient id="waterGrad" x1="0" y1="210" x2="0" y2="352" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
     </linearGradient>
   </defs>
-  <rect width="400" height="260" rx="24" fill="url(#bg-fc)"/>
-  <path d="M132 54 L148 214 H252 L268 54" stroke="#cbd5e1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M140 138 L148 214 H252 L260 138 Z" fill="#38bdf8" fill-opacity="0.55"/>
-  <line x1="122" y1="74" x2="278" y2="74" stroke="#34d399" stroke-width="4" stroke-dasharray="8 6"/>
-  <rect x="134" y="88" width="132" height="60" rx="8" fill="#1e1b4b" fill-opacity="0.88" stroke="#a78bfa" stroke-width="2"/>
-  <path d="M200 22 C200 22 214 38 214 48 C214 55.7 207.7 62 200 62 C192.3 62 186 55.7 186 48 C186 38 200 22 200 22 Z" fill="#38bdf8"/>
+  <rect width="640" height="400" fill="url(#fBg)"/>
+  <!-- Musluk Borusu -->
+  <path d="M 100 92 L 302 92 Q 332 92 332 122 L 332 138" stroke="#94a3b8" stroke-width="34" stroke-linecap="round" fill="none"/>
+  <path d="M 100 92 L 302 92 Q 332 92 332 122 L 332 138" stroke="#e2e8f0" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <rect x="202" y="54" width="66" height="16" rx="8" fill="#fb7185" stroke="#08162b" stroke-width="4"/>
+  <!-- Akan Su Damlası -->
+  <path d="M 332 152 C 318 176, 318 194, 332 194 C 346 194, 346 176, 332 152 Z" fill="#38bdf8"/>
+  <!-- Cam Sürahi / Kap -->
+  <rect x="220" y="170" width="220" height="186" rx="28" fill="rgba(186,230,253,0.12)" stroke="#bae6fd" stroke-width="7"/>
+  <!-- Su Doluluğu -->
+  <path d="M 226 236 Q 278 220 330 236 T 434 236 L 434 328 Q 434 350 412 350 L 248 350 Q 226 350 226 328 Z" fill="url(#waterGrad)"/>
+  <!-- %100 Hedef Çizgisi -->
+  <line x1="202" y1="202" x2="458" y2="202" stroke="#34d399" stroke-width="5" stroke-dasharray="10 8"/>
+  <circle cx="468" cy="202" r="10" fill="#34d399"/>
+  <!-- Köpükler -->
+  <circle cx="290" cy="296" r="8" fill="rgba(255,255,255,0.45)"/>
+  <circle cx="358" cy="272" r="11" fill="rgba(255,255,255,0.4)"/>
+  <circle cx="322" cy="318" r="6" fill="rgba(255,255,255,0.5)"/>
 </svg>

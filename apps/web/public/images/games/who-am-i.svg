@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="waiBg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#191042"/>
+      <stop offset="55%" stop-color="#27145c"/>
+      <stop offset="100%" stop-color="#130b33"/>
+    </linearGradient>
+    <radialGradient id="waiGlow" cx="0.5" cy="0.4" r="0.5">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#waiBg)"/>
+  <circle cx="320" cy="170" r="180" fill="url(#waiGlow)"/>
+  <!-- Sol Karakter -->
+  <path d="M 86 385 C 86 312, 198 312, 198 385 Z" fill="#312e81" stroke="#0f0928" stroke-width="5"/>
+  <circle cx="142" cy="274" r="44" fill="#4f46e5" stroke="#0f0928" stroke-width="5"/>
+  <rect x="98" y="198" width="88" height="50" rx="12" fill="#34d399" stroke="#0f0928" stroke-width="4.5" transform="rotate(-8 142 223)"/>
+  <polygon points="142,209 147,219 158,220 150,228 152,238 142,233 132,238 134,228 126,220 137,219" fill="#064e3b" transform="rotate(-8 142 223)"/>
+  <!-- Sağ Karakter -->
+  <path d="M 442 385 C 442 312, 554 312, 554 385 Z" fill="#4c1d95" stroke="#0f0928" stroke-width="5"/>
+  <circle cx="498" cy="274" r="44" fill="#ec4899" stroke="#0f0928" stroke-width="5"/>
+  <rect x="454" y="198" width="88" height="50" rx="12" fill="#38bdf8" stroke="#0f0928" stroke-width="4.5" transform="rotate(8 498 223)"/>
+  <circle cx="498" cy="223" r="12" fill="#0c4a6e" transform="rotate(8 498 223)"/>
+  <!-- Orta Ana Karakter (Alnında Gizemli Kart) -->
+  <path d="M 244 395 C 244 298, 396 298, 396 395 Z" fill="#f97316" stroke="#0f0928" stroke-width="6"/>
+  <circle cx="320" cy="248" r="56" fill="#fed7aa" stroke="#0f0928" stroke-width="6"/>
+  <circle cx="300" cy="252" r="6" fill="#0f0928"/>
+  <circle cx="340" cy="252" r="6" fill="#0f0928"/>
+  <path d="M 304 274 Q 320 288 336 274" stroke="#0f0928" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <!-- Alın Kartı -->
+  <rect x="260" y="118" width="120" height="72" rx="16" fill="#fbbf24" stroke="#0f0928" stroke-width="6"/>
+  <path d="M 304 146 C 304 130, 336 130, 336 146 C 336 156, 320 158, 320 168" stroke="#0f0928" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <circle cx="320" cy="180" r="4.5" fill="#0f0928"/>
+  <!-- Parıltılar -->
+  <circle cx="212" cy="112" r="7" fill="#fde047"/>
+  <circle cx="428" cy="116" r="8" fill="#f472b6"/>
+  <circle cx="320" cy="72" r="6" fill="#38bdf8"/>
+</svg>

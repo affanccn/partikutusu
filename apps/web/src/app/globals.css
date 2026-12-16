@@ -140,6 +140,110 @@
   animation: party-twinkle 4.5s ease-in-out infinite;
 }
 
+@keyframes guide-pin-drop {
+  0%,
+  100% {
+    transform: translateY(-6px);
+  }
+  50% {
+    transform: translateY(0px);
+  }
+}
+
+@keyframes guide-ball-arc {
+  0%,
+  100% {
+    transform: translate(0px, 0px);
+  }
+  50% {
+    transform: translate(42px, 16px);
+  }
+}
+
+@keyframes guide-swap-l {
+  0%,
+  100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(32px);
+  }
+}
+
+@keyframes guide-swap-r {
+  0%,
+  100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(-32px);
+  }
+}
+
+@keyframes guide-needle-sweep {
+  0%,
+  100% {
+    transform: translateX(-50%) rotate(-38deg);
+  }
+  50% {
+    transform: translateX(-50%) rotate(32deg);
+  }
+}
+
+@keyframes guide-fill-bar {
+  0% {
+    width: 12%;
+  }
+  75% {
+    width: 92%;
+  }
+  100% {
+    width: 12%;
+  }
+}
+
+@keyframes guide-bomb-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.14);
+  }
+}
+
+.guide-anim-pin {
+  animation: guide-pin-drop 2s ease-in-out infinite;
+}
+
+.guide-anim-ball {
+  animation: guide-ball-arc 2.2s ease-in-out infinite;
+}
+
+.guide-anim-float {
+  animation: party-float 3.2s ease-in-out infinite;
+}
+
+.guide-anim-swap-left {
+  animation: guide-swap-l 2.4s ease-in-out infinite;
+}
+
+.guide-anim-swap-right {
+  animation: guide-swap-r 2.4s ease-in-out infinite;
+}
+
+.guide-anim-needle {
+  animation: guide-needle-sweep 2.8s ease-in-out infinite;
+}
+
+.guide-anim-fill {
+  animation: guide-fill-bar 3s ease-in-out infinite;
+}
+
+.guide-anim-bomb {
+  animation: guide-bomb-pulse 0.85s ease-in-out infinite;
+}
+
 .party-shimmer {
   position: relative;
   overflow: hidden;

@@ -1,10 +1,9 @@
 import { z } from 'zod';
-import { PARTY_PACK_MAX_PLAYERS } from './partyPackConstants';
 import { FORBIDDEN_TEXT_CHARS_RE } from './textUtils';
 
 export const STORY_CHAIN_GAME_ID = 'story-chain';
 export const STORY_CHAIN_MIN_PLAYERS = 3;
-export const STORY_CHAIN_MAX_PLAYERS = PARTY_PACK_MAX_PLAYERS;
+export const STORY_CHAIN_MAX_PLAYERS = 10;
 export const STORY_CHAIN_MIN_PLAYERS_TO_CONTINUE = 2;
 export const STORY_CHAIN_WRITE_DURATION_MS = 60_000;
 export const STORY_CHAIN_REVEAL_DURATION_MS = 15_000;

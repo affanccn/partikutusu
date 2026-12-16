@@ -1,0 +1,414 @@
+import {
+  BLUFF_GAME_ID,
+  BOMB_GAME_ID,
+  CLOSEST_GAME_ID,
+  DELAY_GAME_ID,
+  DIAL_GAME_ID,
+  DRAW_GAME_ID,
+  EMOJI_GUESS_GAME_ID,
+  EYEBALL_GAME_ID,
+  FAUCET_GAME_ID,
+  HERD_GAME_ID,
+  MAFIA_GAME_ID,
+  NAME_CITY_GAME_ID,
+  ONE_CARD_GAME_ID,
+  ONE_CLUE_GAME_ID,
+  ONE_TWO_GAME_ID,
+  SECRET_COUNTER_GAME_ID,
+  SORT_GAME_ID,
+  SPOONERISM_GAME_ID,
+  SPY_GAME_ID,
+  STORY_CHAIN_GAME_ID,
+  TELEPHONE_GAME_ID,
+  THIS_OR_THAT_GAME_ID,
+  TIMING_GAME_ID,
+  TWO_TRUTHS_GAME_ID,
+  WATER_FIGHT_GAME_ID,
+  WHERE_IS_GAME_ID,
+  WHO_AM_I_GAME_ID,
+  WHO_MOST_GAME_ID,
+  WHO_SAID_GAME_ID,
+  WORD_CHAIN_GAME_ID,
+} from '@parti/shared';
+
+export type GuideAnimationKind =
+  | 'map-pin'
+  | 'parabola'
+  | 'forehead-card'
+  | 'draw-strokes'
+  | 'telephone-chain'
+  | 'spy-radar'
+  | 'bluff-cards'
+  | 'word-chain'
+  | 'mafia-moon'
+  | 'herd-vote'
+  | 'dial-needle'
+  | 'sort-bars'
+  | 'bomb-tick'
+  | 'timing-stop'
+  | 'faucet-fill'
+  | 'water-grid'
+  | 'card-match'
+  | 'story-book'
+  | 'emoji-clue'
+  | 'bullseye'
+  | 'swap-tiles'
+  | 'delay-shift'
+  | 'counter-vault';
+
+export interface GameHowToPlayGuide {
+  id: string;
+  summary: string;
+  steps: readonly [string, string, string];
+  winTip: string;
+  animationKind: GuideAnimationKind;
+}
+
+export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
+  [DRAW_GAME_ID]: {
+    id: DRAW_GAME_ID,
+    summary: 'Sırası gelen kelimeyi çizer, diğerleri canlı akışı izleyerek tahmin yazar.',
+    steps: [
+      'Çizen oyuncu 3 kelimeden birini seçip tuvalde çizer.',
+      'Tahminciler sürenin 1/3 ve 2/3’ünde açılan harf ipuçlarıyla cevabı yazar.',
+      'İlk bilen en yüksek sıra bonusunu alır; bilen herkes çizene de puan kazandırır.',
+    ],
+    winTip: 'Hızlı bil + ilk 3’te yer al = ekstra bonus!',
+    animationKind: 'draw-strokes',
+  },
+  [TELEPHONE_GAME_ID]: {
+    id: TELEPHONE_GAME_ID,
+    summary: 'Cümleler çizime, çizimler tahmine dönüşerek elden ele dolaşır.',
+    steps: [
+      'İlk adımda herkes komik bir başlangıç cümlesi yazar.',
+      'Bir sonraki kişi cümleyi çizer, ondan sonraki sadece çizimi görüp tahmin eder.',
+      'Finalde tüm zincirler kahkaha eşliğinde baştan sona açılır.',
+    ],
+    winTip: 'Puan baskısı yok; amaç en absürt dönüşümü izlemek!',
+    animationKind: 'telephone-chain',
+  },
+  [SPY_GAME_ID]: {
+    id: SPY_GAME_ID,
+    summary: 'Herkes aynı mekanı görür, sadece aranızdaki Ajan mekanı bilmez.',
+    steps: [
+      'Kartına basılı tutarak mekanı veya ajan olup olmadığını gizlice gör.',
+      'Sırayla birbirinize mekânla ilgili kısa sorular sorun; ajan renk vermemeye çalışsın.',
+      'Oylamayla ajanı yakalayın; ajan mekânı doğru tahmin ederse yine kazanabilir!',
+    ],
+    winTip: 'Çok açık soru sorma, yoksa ajana kopya verirsin.',
+    animationKind: 'spy-radar',
+  },
+  [BLUFF_GAME_ID]: {
+    id: BLUFF_GAME_ID,
+    summary: 'Az bilinen gerçeklere gerçekçi yalanlar uydurup herkesi kandır.',
+    steps: [
+      'Boşluklu soruya gerçek cevaba benzeyen inandırıcı bir yalan yaz.',
+      'Tüm yalanlar ve gerçek cevap karışır; kendi yalanın dışından doğruyu seç.',
+      'Doğruyu seçen +2, yalanıyla birini kandıran her kişi için +1 puan alır.',
+    ],
+    winTip: 'Soru üslubuna uygun, kısa ve makul yalanlar daha çok oy toplar.',
+    animationKind: 'bluff-cards',
+  },
+  [WORD_CHAIN_GAME_ID]: {
+    id: WORD_CHAIN_GAME_ID,
+    summary: 'Önceki kelimenin son harfiyle başlayan yeni kelimeyi süre dolmadan yaz.',
+    steps: [
+      'Sıra sendeyken vurgulanan harfle başlayan tek kelimelik bir Türkçe kelime gönder.',
+      '"ğ" ile biten kelimede bir önceki harf geçerli olur; tekrar kelime yazan elenir.',
+      'Şüpheli bir kelimeye sonraki hamle gelmeden itiraz oylaması başlatılabilir.',
+    ],
+    winTip: 'Sonu zor harflerle biten kelimeler rakipleri terletir.',
+    animationKind: 'word-chain',
+  },
+  [MAFIA_GAME_ID]: {
+    id: MAFIA_GAME_ID,
+    summary: 'Gece gizli roller çalışır, gündüz kasaba toplanıp şüphelileri oylar.',
+    steps: [
+      'Gece Mafya kurban seçer, Doktor birini korur, Dedektif birini araştırır.',
+      'Sabah gece sonucu açıklanır; ardından kasaba tartışır ve oylamaya geçer.',
+      'Tüm mafyalar elenirse Kasaba, mafya çoğunluğu sağlarsa Mafya kazanır.',
+    ],
+    winTip: 'Doktor aynı kişiyi üst üste iki gece koruyamaz.',
+    animationKind: 'mafia-moon',
+  },
+  [WHERE_IS_GAME_ID]: {
+    id: WHERE_IS_GAME_ID,
+    summary: 'Verilen Türkiye noktasını haritada tahmin et, gerçek konuma en yakın ol.',
+    steps: [
+      'Ekranda beliren şehir, doğal güzellik veya tarihi yapıyı haritada işaretle.',
+      'İğneni kilitle; herkes kilitleyince veya süre dolunca tüm tahminler açılır.',
+      'Mesafeye göre puan alırsın; hedefe en yakın iğne +100 bonus kapar!',
+    ],
+    winTip: 'İstanbul, Ankara, İzmir ve Antalya referans noktalarından kerteriz al.',
+    animationKind: 'map-pin',
+  },
+  [EYEBALL_GAME_ID]: {
+    id: EYEBALL_GAME_ID,
+    summary: 'Cetvel ve gönye olmadan göz kararı açı, orta nokta, daire ve düşüş noktası bul.',
+    steps: [
+      'Her tur 5 farklı görsel algı görevinden biri gelir (açı, orta nokta, daire, sayım, top).',
+      'Nokta sayma turunda noktalar 5 sn sonra gizlenir; iyi odaklan.',
+      'Gerçeğe ne kadar yaklaşırsan 1000 üzerinden o kadar yüksek puan alırsın.',
+    ],
+    winTip: 'Parmağını/fareni sürükleyip en emin olduğun anda "Kilitle"ye bas.',
+    animationKind: 'parabola',
+  },
+  [WHO_AM_I_GAME_ID]: {
+    id: WHO_AM_I_GAME_ID,
+    summary: 'Alnındaki gizli karakteri sadece sen görmezsin; sorarak kendini bul!',
+    steps: [
+      'Diğer herkesin kartını görürsün ama kendi kartının sadece kategorisini bilirsin.',
+      'Sıra sendeyken sesli "Evet / Hayır" soruları sor ve cevaba göre tahmin yaz.',
+      'İlk bulanlar en yüksek puanı alır; host sözlü doğru tahminleri onaylayabilir.',
+    ],
+    winTip: 'Önce geniş kategori ("Canlı mıyım?", "Türk müyüm?") sorularıyla daralt.',
+    animationKind: 'forehead-card',
+  },
+  [HERD_GAME_ID]: {
+    id: HERD_GAME_ID,
+    summary: 'Aynı şıkkı seçen sürü puan alır; tek başına kalan kara koyun sıfır çeker.',
+    steps: [
+      'Şıklı soru geldiğinde grubun çoğunun seçeceğini düşündüğün şıkka dokun.',
+      'Tüm oylar aynı anda açılır ve herkesin seçimi görünür.',
+      'En kalabalık gruba katılanlar +1 alır; tek kalan veya azınlık puan alamaz.',
+    ],
+    winTip: 'Kendi favorini değil, masadakilerin ortak kararını tahmin et.',
+    animationKind: 'herd-vote',
+  },
+  [DIAL_GAME_ID]: {
+    id: DIAL_GAME_ID,
+    summary: 'İki zıt uç arasındaki gizli noktayı tek kelimeyle tarif et.',
+    steps: [
+      'Anlatıcı 0–100 arasındaki gizli hedefi görüp tek kelimelik ipucu yazar.',
+      'Diğerleri ipucuna bakıp ibreyi doğru noktaya kaydırarak kilitler.',
+      'Hedefe yakınlığa göre 1–4 puan verilir; anlatıcı ortalama puanın yarısını alır.',
+    ],
+    winTip: 'Ne çok uçta ne de fazla muğlak bir kelime seç.',
+    animationKind: 'dial-needle',
+  },
+  [TWO_TRUTHS_GAME_ID]: {
+    id: TWO_TRUTHS_GAME_ID,
+    summary: 'Kendin hakkında 2 gerçek 1 yalan yaz; yalanı bul veya rakipleri kandır.',
+    steps: [
+      'Kendinle ilgili 3 cümle yaz ve hangisinin yalan olduğunu işaretle.',
+      'Sırayla herkesin üçlüsü karışık açılır, diğerleri yalanı bulmaya çalışır.',
+      'Yalanı bulan +2 puan, yalanıyla kandırdığı her kişi için +1 puan kazanır.',
+    ],
+    winTip: 'Gerçekleri biraz şaşırtıcı yazarsan yalanın daha kolay saklanır.',
+    animationKind: 'bluff-cards',
+  },
+  [WHO_SAID_GAME_ID]: {
+    id: WHO_SAID_GAME_ID,
+    summary: 'Sorulara cevap yaz, açılan anonim cevapları arkadaşlarınla eşleştir.',
+    steps: [
+      'Soruya kendi karakterini belli etmeden (veya bilerek) kısa cevap yaz.',
+      'Açılan tüm cevapları doğru yazarlarla eşleştir (kendin hariç).',
+      'Her doğru eşleştirme +1, yazarın doğru bilinmesi de yazara +1 kazandırır.',
+    ],
+    winTip: 'Arkadaşlarının kelime alışkanlıklarına dikkat et.',
+    animationKind: 'bluff-cards',
+  },
+  [CLOSEST_GAME_ID]: {
+    id: CLOSEST_GAME_ID,
+    summary: 'Sayısal soruya tahmin yaz, ardından doğruya en yakın gördüğüne oy ver.',
+    steps: [
+      'Sorulan sayısal bilgiye en yakın tahminini yaz.',
+      'Tahminler küçükten büyüğe sıralanır; herkes en yakın bulduğu sayıyı oylar.',
+      'Gerçeğe en yakın tahmin +3, o tahmini oylayanlar +2 puan alır.',
+    ],
+    winTip: 'Tahminine güveniyorsan kendi sayına da oy verebilirsin!',
+    animationKind: 'bullseye',
+  },
+  [SORT_GAME_ID]: {
+    id: SORT_GAME_ID,
+    summary: '5 öğeyi istenen ölçüte göre küçükten büyüğe ya da eskiden yeniye diz.',
+    steps: [
+      'Kartları oklarla veya sürükleyerek en üstteki 1. sıradan en alta doğru sırala.',
+      'Hazır olduğunda sıranı kilitle; diğerlerinin kilitlemesi senin ekranını bozmaz.',
+      'Doğru yer +1, doğru yan yana ikili +1, kusursuz sıra ekstra +3 bonus verir!',
+    ],
+    winTip: 'Tam sıradan emin değilsen bile ikili komşulukları doğru kur.',
+    animationKind: 'sort-bars',
+  },
+  [DELAY_GAME_ID]: {
+    id: DELAY_GAME_ID,
+    summary: 'Ekrandaki soruyu değil, her zaman bir önceki sorunun cevabını yaz!',
+    steps: [
+      'İlk soruda cevap yazmazsın; sadece soruyu aklında tutup geçersin.',
+      '2. sorudan itibaren her ekranda bir önceki sorunun cevabını yazıp gönder.',
+      'Süre bitene kadar kaç doğru cevap verirsen o kadar puan kazanırsın.',
+    ],
+    winTip: 'Yeni soruyu okurken bir önceki cevabı yüksek sesle değil içinden tut.',
+    animationKind: 'delay-shift',
+  },
+  [SPOONERISM_GAME_ID]: {
+    id: SPOONERISM_GAME_ID,
+    summary: 'Hece ve harfleri yer değiştirmiş ifadenin orijinal halini herkesten önce çöz.',
+    steps: [
+      'Karışık kelimelerin başlangıç hecelerini/harflerini zihninde takas et.',
+      'Sürenin yarısında takılırsan baş harf ipucu otomatik açılır.',
+      'Doğru çözenler sırasıyla 5-4-3-2 puan alır.',
+    ],
+    winTip: 'İfadeyi içinden sesli okuyormuş gibi hecele, anlam hemen çıkar.',
+    animationKind: 'swap-tiles',
+  },
+  [NAME_CITY_GAME_ID]: {
+    id: NAME_CITY_GAME_ID,
+    summary: 'İsim, Şehir, Hayvan, Bitki, Eşya kategorilerini seçili harfle doldur!',
+    steps: [
+      'Rastgele gelen harfle 5 kategoriyi doldur; ilk bitiren "Dur!" der ve 10 sn kalır.',
+      'Kontrol aşamasında şüpheli kelimelere itiraz edilebilir, çoğunluk karar verir.',
+      'Tek yazana 20, farklı yazana 10, aynı cevaba 5 puan verilir.',
+    ],
+    winTip: 'Yaygın isimler yerine az bilinen hayvan ve bitkilerle 20 puan hedefle.',
+    animationKind: 'word-chain',
+  },
+  [EMOJI_GUESS_GAME_ID]: {
+    id: EMOJI_GUESS_GAME_ID,
+    summary: 'Emoji dizisinin anlattığı film, dizi, şarkı, yemek veya atasözünü bil.',
+    steps: [
+      'Kategori ve kelime harf kalıbına bakarak emojileri yorumla.',
+      '15. saniyede her kelimenin ilk harfi ipucu olarak açılır.',
+      'İlk bilen 5, sonrakiler 4-3-2 puan alır.',
+    ],
+    winTip: 'Türkçe karakter kullanmasan da sistem doğru kabul eder.',
+    animationKind: 'emoji-clue',
+  },
+  [ONE_CLUE_GAME_ID]: {
+    id: ONE_CLUE_GAME_ID,
+    summary: 'Tahminciye tek kelimelik ipucu ver; aynı ipucunu yazanlar elenir!',
+    steps: [
+      'Tahminci dışındakiler gizli kelimeyi görüp tek kelimelik özgün ipucu yazar.',
+      'Aynı normalize edilen ipuçları birbirini sıfırlar ve tahminciye gösterilmez.',
+      'Tahminci kalan ipuçlarıyla bilirse kendisi ve ipucu kalan herkes +1 puan alır.',
+    ],
+    winTip: 'Çok bariz ilk çağrışımı yazma; herkes aynısını yazabilir.',
+    animationKind: 'bluff-cards',
+  },
+  [BOMB_GAME_ID]: {
+    id: BOMB_GAME_ID,
+    summary: 'Gösterilen heceyi içeren bir kelime yazıp fitil patlamadan bombayı pasla.',
+    steps: [
+      'Sıra sendeyken ekrandaki heceyi içinde barındıran yeni bir Türkçe kelime gönder.',
+      'Aynı kelime bir oyunda ikinci kez kullanılamaz.',
+      'Gizli fitil elinde patlarsa 1 can kaybedersin; son hayatta kalan kazanır!',
+    ],
+    winTip: 'Kısa ekler veya yaygın kökler düşün, aceleyle tekrar yazma.',
+    animationKind: 'bomb-tick',
+  },
+  [STORY_CHAIN_GAME_ID]: {
+    id: STORY_CHAIN_GAME_ID,
+    summary: 'Sadece son cümleyi görerek ortak hikayeler yaz, sonunda sesli dinle ve kalp ver!',
+    steps: [
+      'Herkes açılış cümlesi yazar, sonra hikayeler elden ele dolaşır.',
+      'Her adımda yalnızca önündeki hikayenin son cümlesini görüp devam ettirirsin.',
+      'Açılışta "Sesli Oku" ile hikayeleri dinleyin ve en komiğine kalp verin.',
+    ],
+    winTip: 'Önceki cümleye beklenmedik ama mantıklı bir sürpriz ekle.',
+    animationKind: 'story-book',
+  },
+  [WHO_MOST_GAME_ID]: {
+    id: WHO_MOST_GAME_ID,
+    summary: 'Soruda kimin öne çıkacağını seç ve masanın çoğunluğunu doğru tahmin et.',
+    steps: [
+      '"Kim daha..." sorusuna karşılık kendi seçimini ve çoğunluk tahminini işaretle.',
+      'Kimin kime oy verdiği gizli kalır, sadece toplam dağılım ve unvan açılır.',
+      'Çoğunluğun seçtiği kişiyi bilenler +1 puan kazanır.',
+    ],
+    winTip: 'Masadaki herkesin birbirini nasıl gördüğünü hesaba kat.',
+    animationKind: 'herd-vote',
+  },
+  [THIS_OR_THAT_GAME_ID]: {
+    id: THIS_OR_THAT_GAME_ID,
+    summary: 'İki seçenekli eğlenceli ikilemlerde tarafını seç, zevk ikizini bul.',
+    steps: [
+      'Her tur çıkan ikilemden kendine yakın tarafı gizlice seç.',
+      'Tüm seçimler açılınca kim hangi tarafta yer aldı görünür.',
+      'Oyun sonunda en çok aynı seçeneği işaretleyen "zevk ikizi" ilan edilir.',
+    ],
+    winTip: 'Puan baskısı olmadan eğlenceli sohbet ve uyum testi!',
+    animationKind: 'herd-vote',
+  },
+  [TIMING_GAME_ID]: {
+    id: TIMING_GAME_ID,
+    summary: 'Sayaç gizlenince zamanı içinden say ve hedef saniyede DUR’a bas.',
+    steps: [
+      'Hedef saniye görünür ve 3-2-1 geri sayımıyla sayaç başlar.',
+      'Belli bir süre sonra sayaç gizlenir; turlar ilerledikçe daha erken gizlenir.',
+      'Hedef saniyeye en yakın basan 3 puanla başlar ve sıralanır.',
+    ],
+    winTip: 'Eşit ritimle içinden saymak refleksi ciddi şekilde keskinleştirir.',
+    animationKind: 'timing-stop',
+  },
+  [FAUCET_GAME_ID]: {
+    id: FAUCET_GAME_ID,
+    summary: 'Musluğa basılı tutup kabı doldur; perde inince hislerinle tam %100’e yaklaş.',
+    steps: [
+      'Doldur butonuna basılı tuttuğunca kap dolar; bir noktadan sonra perde iner.',
+      'Perde inince su seviyesini görmeden basılı tutup uygun anda bırak.',
+      '%100’ü taşırırsan sıfır alırsın; taşmadan en çok dolduran en yüksek puanı alır.',
+    ],
+    winTip: 'Başlangıçtaki akış hızını gözlemle, taşırmadan güvenli bırak!',
+    animationKind: 'faucet-fill',
+  },
+  [ONE_TWO_GAME_ID]: {
+    id: ONE_TWO_GAME_ID,
+    summary: 'Herkes aynı anda 1 ya da 2 seçer; yalnızca tek başına seçen hamlesi kadar ilerler!',
+    steps: [
+      'Her elde gizlice "1" veya "2" sayılarından birini seç.',
+      'Başka bir oyuncu da aynı sayıyı seçerse ikiniz de yerinizde kalırsınız.',
+      'Yalnız başına seçenler sayısı kadar basamak atlar; hedefe ilk ulaşan kazanır.',
+    ],
+    winTip: '2 daha cazip ama herkes 2 seçerse 1 seçen tek başına fırlar!',
+    animationKind: 'herd-vote',
+  },
+  [WATER_FIGHT_GAME_ID]: {
+    id: WATER_FIGHT_GAME_ID,
+    summary: 'Daralan 5×5 arenada gizlice hareket et ve su balonu fırlat.',
+    steps: [
+      'Her tur aynı anda 1 kare hareket yönü ve 1 ateş yönü (veya Bekle) planla.',
+      'Daralan fırtına alanı dışında kalırsan ekstra ıslanırsın.',
+      'Islanma sayacın dolmadan ayakta kalan son oyuncu kazanır!',
+    ],
+    winTip: 'Rakiplerin sıkışacağı merkez kareleri öngörüp çapraz değil eksenden ateş et.',
+    animationKind: 'water-grid',
+  },
+  [ONE_CARD_GAME_ID]: {
+    id: ONE_CARD_GAME_ID,
+    summary: 'Ortadaki kartla renk veya sayı eşleştir, elindeki tüm kartları ilk bitir.',
+    steps: [
+      'Sıra sendeyken ortadaki kartla aynı renk veya değerdeki kartı oyna.',
+      'Elinde 2 kart varken son karttan önce mutlaka "Tek Kart!" uyarısına bas.',
+      '+2, Atla, Yön Değiştir ve Renk Seç özel kartlarıyla rakipleri yavaşlat.',
+    ],
+    winTip: '"Tek Kart!" uyarısını unutursan ceza kartı çekersin!',
+    animationKind: 'card-match',
+  },
+  [SECRET_COUNTER_GAME_ID]: {
+    id: SECRET_COUNTER_GAME_ID,
+    summary: 'Ortak sayacı hedefe taşırken yalnızca sana özel gizli sayıyı yönet.',
+    steps: [
+      'Ortak sayacı +1 veya -1 ile hedef sayıya ulaştırmaya çalış.',
+      'Alt karttaki gizli sayını yalnız sen görür, istersen yenileyebilirsin.',
+      'Hedef sayıya ulaşıldığında oyun tamamlanır.',
+    ],
+    winTip: 'Lobiden hedef sayacı 10–50 arası ayarlayabilirsin.',
+    animationKind: 'counter-vault',
+  },
+};
+
+export function getGameGuide(gameId: string): GameHowToPlayGuide {
+  return (
+    GAME_GUIDES[gameId] ?? {
+      id: gameId,
+      summary: 'Arkadaşlarınla aynı odada gerçek zamanlı oyna.',
+      steps: [
+        'Lobide hazır ol ve oyun ayarlarını kontrol et.',
+        'Tur yönergelerini izleyerek hamleni zamanında gönder.',
+        'Oyun sonunda skor tablosunda zirveye çık!',
+      ],
+      winTip: 'Bağlantın koparsa aynı oda linkiyle geri dönebilirsin.',
+      animationKind: 'herd-vote',
+    }
+  );
+}

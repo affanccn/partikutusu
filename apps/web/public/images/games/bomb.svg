@@ -1,15 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
   <defs>
-    <linearGradient id="bg-bomb" x1="0" y1="0" x2="400" y2="260" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#180a16"/>
-      <stop offset="100%" stop-color="#450a0a"/>
-    </linearGradient>
+    <radialGradient id="bBg" cx="0.5" cy="0.5" r="0.65">
+      <stop offset="0%" stop-color="#3b1224"/>
+      <stop offset="100%" stop-color="#12091c"/>
+    </radialGradient>
+    <radialGradient id="bSpark" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.85"/>
+      <stop offset="60%" stop-color="#f97316" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bSphere" cx="0.38" cy="0.35" r="0.65">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="45%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#090d16"/>
+    </radialGradient>
   </defs>
-  <rect width="400" height="260" rx="24" fill="url(#bg-bomb)"/>
-  <circle cx="200" cy="146" r="70" fill="#111827" stroke="#f97316" stroke-width="4"/>
-  <circle cx="176" cy="124" r="16" fill="#ffffff" fill-opacity="0.14"/>
-  <rect x="184" y="62" width="32" height="20" rx="6" fill="#334155"/>
-  <path d="M200 62 C202 38 228 32 246 42" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="252" cy="42" r="14" fill="#fbbf24"/>
-  <path d="M252 16 V30 M252 54 V68 M226 42 H240 M264 42 H278" stroke="#f97316" stroke-width="4" stroke-linecap="round"/>
+  <rect width="640" height="400" fill="url(#bBg)"/>
+  <circle cx="300" cy="236" r="165" stroke="rgba(251,146,60,0.16)" stroke-width="6"/>
+  <circle cx="300" cy="236" r="215" stroke="rgba(244,63,94,0.1)" stroke-width="4" stroke-dasharray="14 10"/>
+  <!-- Fitil & Kıvılcım -->
+  <circle cx="448" cy="96" r="68" fill="url(#bSpark)"/>
+  <path d="M 346 138 Q 372 78 446 96" stroke="#fdba74" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <polygon points="448,54 457,80 484,74 464,96 488,112 458,112 456,140 442,114 414,122 432,98 412,78 440,82" fill="#fde047" stroke="#ea580c" stroke-width="3"/>
+  <!-- Kapak Boynu -->
+  <rect x="274" y="122" width="52" height="30" rx="8" fill="#334155" stroke="#090d16" stroke-width="6" transform="rotate(14 300 137)"/>
+  <!-- Bomba Gövdesi -->
+  <ellipse cx="300" cy="348" rx="108" ry="18" fill="rgba(0,0,0,0.45)"/>
+  <circle cx="300" cy="242" r="106" fill="url(#bSphere)" stroke="#090d16" stroke-width="8"/>
+  <path d="M 240 194 Q 262 162 296 160" stroke="rgba(255,255,255,0.4)" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <circle cx="242" cy="212" r="7" fill="rgba(255,255,255,0.35)"/>
+  <!-- Üç Can Kalpleri -->
+  <path d="M 122 92 C 122 74, 96 74, 96 92 C 96 108, 122 126, 122 126 C 122 126, 148 108, 148 92 C 148 74, 122 74, 122 92 Z" fill="#f43f5e" stroke="#090d16" stroke-width="4"/>
+  <path d="M 184 92 C 184 74, 158 74, 158 92 C 158 108, 184 126, 184 126 C 184 126, 210 108, 210 92 C 210 74, 184 74, 184 92 Z" fill="#f43f5e" stroke="#090d16" stroke-width="4"/>
 </svg>

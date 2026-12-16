@@ -8,6 +8,7 @@ import {
   DIAL_GAME_ID,
   DRAW_GAME_ID,
   EMOJI_GUESS_GAME_ID,
+  EYEBALL_GAME_ID,
   FAUCET_GAME_ID,
   HERD_GAME_ID,
   MAFIA_GAME_ID,
@@ -25,6 +26,8 @@ import {
   TIMING_GAME_ID,
   TWO_TRUTHS_GAME_ID,
   WATER_FIGHT_GAME_ID,
+  WHERE_IS_GAME_ID,
+  WHO_AM_I_GAME_ID,
   WHO_MOST_GAME_ID,
   WHO_SAID_GAME_ID,
   WORD_CHAIN_GAME_ID,
@@ -42,6 +45,8 @@ import {
   type DrawGamePublicState,
   type EmojiGuessGamePrivateState,
   type EmojiGuessGamePublicState,
+  type EyeballGamePrivateState,
+  type EyeballGamePublicState,
   type FaucetGamePrivateState,
   type FaucetGamePublicState,
   type GamePrivateStatePayload,
@@ -80,6 +85,10 @@ import {
   type TwoTruthsGamePublicState,
   type WaterFightGamePrivateState,
   type WaterFightGamePublicState,
+  type WhereIsGamePrivateState,
+  type WhereIsGamePublicState,
+  type WhoAmIGamePrivateState,
+  type WhoAmIGamePublicState,
   type WhoMostGamePrivateState,
   type WhoMostGamePublicState,
   type WhoSaidGamePrivateState,
@@ -95,6 +104,7 @@ import { DelayGameView } from './DelayGameView';
 import { DialGameView } from './DialGameView';
 import { DrawGameView } from './DrawGameView';
 import { EmojiGuessGameView } from './EmojiGuessGameView';
+import { EyeballGameView } from './EyeballGameView';
 import { FaucetGameView } from './FaucetGameView';
 import { HerdGameView } from './HerdGameView';
 import { MafiaGameView } from './MafiaGameView';
@@ -112,6 +122,8 @@ import { ThisOrThatGameView } from './ThisOrThatGameView';
 import { TimingGameView } from './TimingGameView';
 import { TwoTruthsGameView } from './TwoTruthsGameView';
 import { WaterFightGameView } from './WaterFightGameView';
+import { WhereIsGameView } from './WhereIsGameView';
+import { WhoAmIGameView } from './WhoAmIGameView';
 import { WhoMostGameView } from './WhoMostGameView';
 import { WhoSaidGameView } from './WhoSaidGameView';
 import { WordChainView } from './WordChainView';
@@ -508,6 +520,45 @@ export function GameHost({
           <OneCardGameView
             publicState={gamePublic.state as OneCardGamePublicState}
             privateState={(gamePrivate?.state as OneCardGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case WHERE_IS_GAME_ID:
+        return (
+          <WhereIsGameView
+            publicState={gamePublic.state as WhereIsGamePublicState}
+            privateState={(gamePrivate?.state as WhereIsGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case EYEBALL_GAME_ID:
+        return (
+          <EyeballGameView
+            publicState={gamePublic.state as EyeballGamePublicState}
+            privateState={(gamePrivate?.state as EyeballGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case WHO_AM_I_GAME_ID:
+        return (
+          <WhoAmIGameView
+            publicState={gamePublic.state as WhoAmIGamePublicState}
+            privateState={(gamePrivate?.state as WhoAmIGamePrivateState | null) ?? null}
             currentPlayerId={currentPlayerId}
             isHost={isHost}
             isActionPending={isActionPending}

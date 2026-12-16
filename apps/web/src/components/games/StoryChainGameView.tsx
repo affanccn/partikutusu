@@ -6,7 +6,16 @@ import {
   type StoryChainGamePrivateState,
   type StoryChainGamePublicState,
 } from '@parti/shared';
-import { ArrowRight, BookOpen, CheckCircle2, Clock, Heart, Send } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Heart,
+  Send,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatClock, PartyGameOverCard, useServerCountdown } from './partyGameUi';
 
@@ -30,11 +39,29 @@ export function StoryChainGameView({
   onReturnToLobby,
 }: StoryChainGameViewProps) {
   const [textInput, setTextInput] = useState('');
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
   const remainingMs = useServerCountdown(publicState.serverNow, publicState.phaseEndsAt);
+
+  useEffect(() => {
+    setSpeechSupported(typeof window !== 'undefined' && 'speechSynthesis' in window);
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setTextInput('');
   }, [publicState.stepIndex]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
+  }, [publicState.phase, publicState.revealStoryIndex]);
 
   if (publicState.phase === 'GAME_OVER') {
     return (
@@ -153,9 +180,57 @@ export function StoryChainGameView({
 
       {publicState.phase === 'REVEAL' && publicState.currentRevealStory ? (
         <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
-          <div className="flex items-center gap-2 text-xs font-extrabold text-amber-300">
-            <BookOpen className="h-4 w-4" />
-            <span>{publicState.currentRevealStory.ownerNickname} Hikayesi</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-amber-300">
+              <BookOpen className="h-4 w-4" />
+              <span>{publicState.currentRevealStory.ownerNickname} Hikayesi</span>
+            </div>
+
+            {speechSupported ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+                    return;
+                  }
+                  if (isSpeaking) {
+                    window.speechSynthesis.cancel();
+                    setIsSpeaking(false);
+                    return;
+                  }
+                  const story = publicState.currentRevealStory;
+                  if (!story) return;
+                  const fullText = story.segments
+                    .map((s) => `${s.authorNickname}: ${s.text}`)
+                    .join('. ');
+                  window.speechSynthesis.cancel();
+                  const utterance = new SpeechSynthesisUtterance(fullText);
+                  utterance.lang = 'tr-TR';
+                  utterance.rate = 1;
+                  utterance.onend = () => setIsSpeaking(false);
+                  utterance.onerror = () => setIsSpeaking(false);
+                  setIsSpeaking(true);
+                  window.speechSynthesis.speak(utterance);
+                }}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                  isSpeaking
+                    ? 'border-rose-400/50 bg-rose-500/20 text-rose-200'
+                    : 'border-amber-400/40 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
+                }`}
+              >
+                {isSpeaking ? (
+                  <>
+                    <VolumeX className="h-3.5 w-3.5" />
+                    Durdur
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-3.5 w-3.5" />
+                    Sesli Oku
+                  </>
+                )}
+              </button>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-2">

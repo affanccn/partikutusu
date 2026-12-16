@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b2842"/>
+      <stop offset="50%" stop-color="#113858"/>
+      <stop offset="100%" stop-color="#0a2036"/>
+    </linearGradient>
+    <radialGradient id="starGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#facc15" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#facc15" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(186,230,253,0.08)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="400" fill="url(#sea)"/>
+  <rect width="640" height="400" fill="url(#grid)"/>
+  <!-- Trakya -->
+  <polygon points="55,148 92,130 128,136 122,164 88,180 62,174" fill="#ead9a7" stroke="#0b1528" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Anadolu -->
+  <polygon points="132,158 192,140 278,132 368,142 456,124 542,130 584,158 576,228 524,254 422,258 340,268 258,282 178,274 126,244 108,200" fill="#ead9a7" stroke="#0b1528" stroke-width="6" stroke-linejoin="round"/>
+  <!-- İç Göller -->
+  <polygon points="300,192 320,188 326,214 306,220" fill="#103452" stroke="#0b1528" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="502,188 538,176 544,204 510,214" fill="#103452" stroke="#0b1528" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Uzaklık çizgileri -->
+  <line x1="176" y1="194" x2="352" y2="200" stroke="#fb7185" stroke-width="3.5" stroke-dasharray="8 6"/>
+  <line x1="452" y1="208" x2="352" y2="200" stroke="#38bdf8" stroke-width="3.5" stroke-dasharray="8 6"/>
+  <line x1="534" y1="162" x2="352" y2="200" stroke="#c084fc" stroke-width="3.5" stroke-dasharray="8 6"/>
+  <!-- Hedef Altın Yıldız -->
+  <circle cx="352" cy="200" r="46" fill="url(#starGlow)"/>
+  <polygon points="352,162 361,186 386,187 366,203 373,227 352,213 331,227 338,203 318,187 343,186" fill="#facc15" stroke="#0b1528" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- Kırmızı İğne -->
+  <ellipse cx="176" cy="196" rx="12" ry="5" fill="rgba(0,0,0,0.35)"/>
+  <line x1="176" y1="195" x2="176" y2="144" stroke="#0b1528" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="176" cy="136" r="20" fill="#f43f5e" stroke="#0b1528" stroke-width="5"/>
+  <circle cx="170" cy="129" r="6" fill="#fda4af"/>
+  <!-- Mavi İğne -->
+  <ellipse cx="452" cy="210" rx="12" ry="5" fill="rgba(0,0,0,0.35)"/>
+  <line x1="452" y1="209" x2="452" y2="162" stroke="#0b1528" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="452" cy="154" r="18" fill="#1e3a5f" stroke="#0b1528" stroke-width="5"/>
+  <circle cx="446" cy="148" r="5" fill="#60a5fa"/>
+  <!-- Mor İğne -->
+  <ellipse cx="534" cy="164" rx="10" ry="4" fill="rgba(0,0,0,0.35)"/>
+  <line x1="534" y1="162" x2="534" y2="118" stroke="#0b1528" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="534" cy="110" r="17" fill="#334155" stroke="#0b1528" stroke-width="5"/>
+  <circle cx="529" cy="105" r="5" fill="#cbd5e1"/>
+</svg>

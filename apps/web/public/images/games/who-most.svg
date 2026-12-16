@@ -1,14 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
   <defs>
-    <linearGradient id="bg-wm" x1="0" y1="0" x2="400" y2="260" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#171238"/>
-      <stop offset="100%" stop-color="#4c1d95"/>
+    <linearGradient id="wmBg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#190e3a"/>
+      <stop offset="100%" stop-color="#2c124f"/>
     </linearGradient>
+    <radialGradient id="wmGlow" cx="0.5" cy="0.35" r="0.5">
+      <stop offset="0%" stop-color="#facc15" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#facc15" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="400" height="260" rx="24" fill="url(#bg-wm)"/>
-  <circle cx="110" cy="148" r="34" fill="#38bdf8" fill-opacity="0.28" stroke="#7dd3fc" stroke-width="3"/>
-  <circle cx="290" cy="148" r="34" fill="#f472b6" fill-opacity="0.28" stroke="#f472b6" stroke-width="3"/>
-  <circle cx="200" cy="134" r="46" fill="#fbbf24" fill-opacity="0.28" stroke="#fbbf24" stroke-width="3.5"/>
-  <path d="M168 82 L182 54 L200 72 L218 54 L232 82 Z" fill="#fbbf24"/>
-  <rect x="120" y="200" width="160" height="24" rx="12" fill="#fbbf24" fill-opacity="0.2" stroke="#fde68a" stroke-width="2"/>
+  <rect width="640" height="400" fill="url(#wmBg)"/>
+  <circle cx="320" cy="148" r="170" fill="url(#wmGlow)"/>
+  <!-- Taçlı Kazanan Podyumu -->
+  <rect x="246" y="210" width="148" height="162" rx="18" fill="#4c1d95" stroke="#0f0724" stroke-width="6"/>
+  <rect x="94" y="256" width="136" height="116" rx="18" fill="#312e81" stroke="#0f0724" stroke-width="6"/>
+  <rect x="410" y="274" width="136" height="98" rx="18" fill="#3b0764" stroke="#0f0724" stroke-width="6"/>
+  <!-- Karakterler -->
+  <circle cx="162" cy="204" r="36" fill="#38bdf8" stroke="#0f0724" stroke-width="5"/>
+  <circle cx="478" cy="222" r="34" fill="#f472b6" stroke="#0f0724" stroke-width="5"/>
+  <circle cx="320" cy="154" r="46" fill="#fb923c" stroke="#0f0724" stroke-width="6"/>
+  <!-- Altın Taç -->
+  <polygon points="274,108 286,70 306,94 320,62 334,94 354,70 366,108" fill="#facc15" stroke="#0f0724" stroke-width="5" stroke-linejoin="round"/>
+  <!-- İşaretçi Parmaklar / Oylar -->
+  <path d="M 198 182 L 258 164" stroke="#38bdf8" stroke-width="7" stroke-linecap="round" stroke-dasharray="10 8"/>
+  <path d="M 442 194 L 382 168" stroke="#f472b6" stroke-width="7" stroke-linecap="round" stroke-dasharray="10 8"/>
+  <circle cx="232" cy="88" r="7" fill="#fde047"/>
+  <circle cx="412" cy="92" r="8" fill="#c084fc"/>
 </svg>

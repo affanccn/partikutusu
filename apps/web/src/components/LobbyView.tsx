@@ -37,6 +37,7 @@ import {
   Copy,
   Crown,
   Gamepad2,
+  HelpCircle,
   LogOut,
   Palette,
   Play,
@@ -46,6 +47,7 @@ import {
   UserX,
   Users,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
@@ -54,6 +56,7 @@ import {
   getGameVisualMeta,
   type GameFilterGroup,
 } from '../lib/gameCatalog';
+import { GameHowToPlayCard } from './GameHowToPlayCard';
 import { PartyGameSettingsPanel } from './PartyGameSettingsPanel';
 import { PLAYER_COLOR_THEMES, PlayerAvatar } from './PlayerAvatar';
 import { RoomQrCode } from './RoomQrCode';
@@ -259,6 +262,7 @@ export function LobbyView({
   const [shareUrl, setShareUrl] = useState(`/oda/${room.code}`);
   const [activeFilter, setActiveFilter] = useState<GameFilterGroup>('all');
   const [confirmTransferId, setConfirmTransferId] = useState<string | null>(null);
+  const [guideModalGameId, setGuideModalGameId] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -752,6 +756,12 @@ export function LobbyView({
           </div>
         )}
       </section>
+
+      {/* Seçili Oyun İçin Animasyonlu Nasıl Oynanır Kartı */}
+      <GameHowToPlayCard
+        gameId={room.selectedGameId}
+        gameName={selectedGame?.name ?? selectedVisual.name}
+      />
 
       {/* Ajan Kim? Oyun Ayarları */}
       {isSpyGame ? (
@@ -1620,62 +1630,98 @@ export function LobbyView({
             const isSelected = game.id === room.selectedGameId;
             const visual = getGameVisualMeta(game.id);
             return (
-              <button
-                key={game.id}
-                type="button"
-                disabled={!isHost || isActionPending}
-                onClick={() => void onSelectGame(game.id)}
-                className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition-all duration-300 ${
-                  isSelected
-                    ? 'border-amber-400/85 bg-gradient-to-b from-[#281c5e] to-[#17113b] text-white shadow-xl shadow-amber-500/15 ring-1 ring-amber-400/40'
-                    : 'party-card-interactive border-indigo-400/15 bg-[#0c0822]/85 text-indigo-100/85 hover:border-indigo-300/40'
-                } disabled:cursor-default`}
-              >
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#09071a]">
-                  <img
-                    src={visual.coverImage}
-                    alt={game.name}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#120d30] via-transparent to-transparent" />
-                  <span
-                    className={`absolute left-2.5 top-2.5 rounded-full border px-2 py-0.5 text-[10px] font-bold backdrop-blur-md ${visual.badgeClass}`}
-                  >
-                    {visual.category}
-                  </span>
-                  {isSelected ? (
-                    <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-md">
-                      <Check className="h-3 w-3 stroke-[3]" />
-                      Seçili
+              <div key={game.id} className="relative flex flex-col">
+                <button
+                  type="button"
+                  disabled={!isHost || isActionPending}
+                  onClick={() => void onSelectGame(game.id)}
+                  className={`group flex flex-1 flex-col overflow-hidden rounded-2xl border text-left transition-all duration-300 ${
+                    isSelected
+                      ? 'border-amber-400/85 bg-gradient-to-b from-[#281c5e] to-[#17113b] text-white shadow-xl shadow-amber-500/15 ring-1 ring-amber-400/40'
+                      : 'party-card-interactive border-indigo-400/15 bg-[#0c0822]/85 text-indigo-100/85 hover:border-indigo-300/40'
+                  } disabled:cursor-default`}
+                >
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#09071a]">
+                    <img
+                      src={visual.coverImage}
+                      alt={game.name}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#120d30] via-transparent to-transparent" />
+                    <span
+                      className={`absolute left-2.5 top-2.5 rounded-full border px-2 py-0.5 text-[10px] font-bold backdrop-blur-md ${visual.badgeClass}`}
+                    >
+                      {visual.category}
                     </span>
-                  ) : null}
-                </div>
-
-                <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5 pt-1.5">
-                  <div className="flex flex-col gap-1">
-                    <span className="truncate font-display text-base font-bold text-white">
-                      {game.name}
-                    </span>
-                    <p className="line-clamp-2 text-[11px] leading-snug text-indigo-200/75">
-                      {game.description}
-                    </p>
+                    {isSelected ? (
+                      <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-md">
+                        <Check className="h-3 w-3 stroke-[3]" />
+                        Seçili
+                      </span>
+                    ) : null}
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px] font-bold text-indigo-200/80">
-                    <span>
-                      {game.minPlayers}-{game.maxPlayers} kişi
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3 text-amber-300" />
-                      {visual.estimatedDuration}
-                    </span>
+                  <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5 pt-1.5">
+                    <div className="flex flex-col gap-1">
+                      <span className="truncate font-display text-base font-bold text-white">
+                        {game.name}
+                      </span>
+                      <p className="line-clamp-2 text-[11px] leading-snug text-indigo-200/75">
+                        {game.description}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px] font-bold text-indigo-200/80">
+                      <span>
+                        {game.minPlayers}-{game.maxPlayers} kişi
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3 text-amber-300" />
+                        {visual.estimatedDuration}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setGuideModalGameId(game.id)}
+                  title={`${game.name} nasıl oynanır?`}
+                  aria-label={`${game.name} nasıl oynanır?`}
+                  className="absolute right-2.5 top-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/60 bg-[#0b0820]/85 text-amber-300 shadow-lg backdrop-blur-md transition hover:scale-110 hover:bg-amber-400 hover:text-slate-950"
+                >
+                  <HelpCircle className="h-4 w-4" />
+                </button>
+              </div>
             );
           })}
         </div>
       </section>
+
+      {guideModalGameId ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setGuideModalGameId(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="relative w-full max-w-2xl" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setGuideModalGameId(null)}
+              aria-label="Kapat"
+              className="absolute -top-3 right-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-[#120e2e] text-white shadow-lg hover:bg-rose-500"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <GameHowToPlayCard
+              gameId={guideModalGameId}
+              gameName={getGameVisualMeta(guideModalGameId).name}
+              compact
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

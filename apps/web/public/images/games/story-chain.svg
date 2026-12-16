@@ -1,16 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
   <defs>
-    <linearGradient id="bg-sc" x1="0" y1="0" x2="400" y2="260" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#130f32"/>
-      <stop offset="100%" stop-color="#311042"/>
+    <linearGradient id="scBg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2b1b12"/>
+      <stop offset="50%" stop-color="#3a2315"/>
+      <stop offset="100%" stop-color="#1f130c"/>
     </linearGradient>
+    <radialGradient id="scGlow" cx="0.5" cy="0.3" r="0.55">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="scDots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="14" cy="14" r="1.5" fill="rgba(251,191,36,0.14)"/>
+    </pattern>
   </defs>
-  <rect width="400" height="260" rx="24" fill="url(#bg-sc)"/>
-  <rect x="56" y="44" width="288" height="44" rx="14" fill="#1e1b4b" stroke="#38bdf8" stroke-width="2.5"/>
-  <rect x="76" y="60" width="180" height="12" rx="6" fill="#bae6fd"/>
-  <rect x="56" y="106" width="288" height="44" rx="14" fill="#1e1b4b" stroke="#a78bfa" stroke-width="2.5"/>
-  <rect x="76" y="122" width="210" height="12" rx="6" fill="#ddd6fe"/>
-  <rect x="56" y="168" width="288" height="44" rx="14" fill="#1e1b4b" stroke="#f472b6" stroke-width="2.5"/>
-  <rect x="76" y="184" width="160" height="12" rx="6" fill="#fbcfe8"/>
-  <path d="M312 180 C312 174 322 174 322 180 C322 174 332 174 332 180 C332 190 322 198 322 198 C322 198 312 190 312 180 Z" fill="#f43f5e"/>
+  <rect width="640" height="400" fill="url(#scBg)"/>
+  <rect width="640" height="400" fill="url(#scDots)"/>
+  <circle cx="320" cy="160" r="200" fill="url(#scGlow)"/>
+  <!-- Ses Dalgası İkonu -->
+  <circle cx="320" cy="76" r="9" fill="#fbbf24"/>
+  <path d="M 294 56 Q 282 76 294 96" stroke="#fbbf24" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <path d="M 346 56 Q 358 76 346 96" stroke="#fbbf24" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <path d="M 276 44 Q 258 76 276 108" stroke="#f59e0b" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.8"/>
+  <path d="M 364 44 Q 382 76 364 108" stroke="#f59e0b" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.8"/>
+  <!-- Kitap Cildi -->
+  <rect x="118" y="138" width="404" height="218" rx="16" fill="#6d2e1b" stroke="#0f0704" stroke-width="7"/>
+  <!-- Sayfalar -->
+  <path d="M 138 148 Q 228 134 320 156 L 320 340 Q 228 322 138 336 Z" fill="#fef3c7" stroke="#0f0704" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M 502 148 Q 412 134 320 156 L 320 340 Q 412 322 502 336 Z" fill="#fffbeb" stroke="#0f0704" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Ayraç -->
+  <polygon points="410,144 438,144 438,208 424,195 410,208" fill="#be123c" stroke="#0f0704" stroke-width="4"/>
+  <!-- Sol Sayfa Satırları -->
+  <path d="M 164 182 Q 224 176 286 186" stroke="#1e293b" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M 164 206 Q 214 202 272 210" stroke="#1e293b" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M 164 246 Q 220 238 282 248" stroke="#2563eb" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M 164 272 Q 212 268 258 274" stroke="#2563eb" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M 164 304 Q 216 298 248 306" stroke="#e11d48" stroke-width="5.5" stroke-linecap="round"/>
+  <!-- Sağ Sayfa Satırları ve Vurgu -->
+  <rect x="342" y="172" width="136" height="44" rx="8" fill="rgba(52,211,153,0.28)"/>
+  <path d="M 352 186 Q 406 182 462 190" stroke="#0f172a" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M 352 204 Q 400 202 444 208" stroke="#0f172a" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M 352 248 Q 408 242 464 252" stroke="#15803d" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M 352 274 Q 400 270 438 276" stroke="#15803d" stroke-width="5.5" stroke-linecap="round"/>
+  <!-- Tüy Kalem -->
+  <path d="M 426 352 C 446 300, 492 238, 524 222 C 520 264, 488 318, 434 348 Z" fill="#f8fafc" stroke="#0f0704" stroke-width="4.5" stroke-linejoin="round"/>
+  <line x1="422" y1="358" x2="508" y2="244" stroke="#0f0704" stroke-width="4" stroke-linecap="round"/>
 </svg>

@@ -7,6 +7,7 @@ import {
   DIAL_GAME_ID,
   EMOJI_GUESS_GAME_ID,
   EMOJI_PUZZLE_CATEGORIES,
+  EYEBALL_GAME_ID,
   FAUCET_GAME_ID,
   HERD_GAME_ID,
   NAME_CITY_GAME_ID,
@@ -21,6 +22,9 @@ import {
   TIMING_GAME_ID,
   TWO_TRUTHS_GAME_ID,
   WATER_FIGHT_GAME_ID,
+  WHERE_IS_GAME_ID,
+  WHO_AM_I_CATEGORIES,
+  WHO_AM_I_GAME_ID,
   WHO_MOST_GAME_ID,
   WHO_SAID_GAME_ID,
   bombSettingsSchema,
@@ -28,6 +32,7 @@ import {
   delaySettingsSchema,
   dialSettingsSchema,
   emojiGuessSettingsSchema,
+  eyeballSettingsSchema,
   faucetSettingsSchema,
   herdSettingsSchema,
   nameCitySettingsSchema,
@@ -42,6 +47,8 @@ import {
   timingSettingsSchema,
   twoTruthsSettingsSchema,
   waterFightSettingsSchema,
+  whereIsSettingsSchema,
+  whoAmISettingsSchema,
   whoMostSettingsSchema,
   whoSaidSettingsSchema,
 } from '@parti/shared';
@@ -583,6 +590,83 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
           { value: 20, label: '20' },
           { value: 30, label: '30' },
           { value: 50, label: '50' },
+        ],
+      },
+    ],
+  },
+  [WHERE_IS_GAME_ID]: {
+    schema: whereIsSettingsSchema,
+    fields: [
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 5, label: '5 Tur' },
+          { value: 8, label: '8 Tur' },
+          { value: 12, label: '12 Tur' },
+        ],
+      },
+      {
+        key: 'pinDurationSeconds',
+        label: 'İşaretleme Süresi',
+        options: [
+          { value: 20, label: '20 sn' },
+          { value: 30, label: '30 sn' },
+          { value: 45, label: '45 sn' },
+        ],
+      },
+    ],
+  },
+  [EYEBALL_GAME_ID]: {
+    schema: eyeballSettingsSchema,
+    fields: [
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 5, label: '5 Tur' },
+          { value: 8, label: '8 Tur' },
+          { value: 10, label: '10 Tur' },
+        ],
+      },
+      {
+        key: 'roundDurationSeconds',
+        label: 'Tur Süresi',
+        options: [
+          { value: 15, label: '15 sn' },
+          { value: 25, label: '25 sn' },
+          { value: 35, label: '35 sn' },
+        ],
+      },
+    ],
+  },
+  [WHO_AM_I_GAME_ID]: {
+    schema: whoAmISettingsSchema,
+    fields: [
+      {
+        key: 'category',
+        label: 'Kategori',
+        options: [
+          { value: 'all', label: 'Tümü' },
+          ...WHO_AM_I_CATEGORIES.map((c) => ({ value: c, label: c })),
+        ],
+      },
+      {
+        key: 'turnDurationSeconds',
+        label: 'Sıra Süresi',
+        options: [
+          { value: 45, label: '45 sn' },
+          { value: 60, label: '60 sn' },
+          { value: 90, label: '90 sn' },
+        ],
+      },
+      {
+        key: 'maxWrongGuesses',
+        label: 'Yanlış Hakkı',
+        options: [
+          { value: 2, label: '2 Hak' },
+          { value: 3, label: '3 Hak' },
+          { value: 5, label: '5 Hak' },
         ],
       },
     ],

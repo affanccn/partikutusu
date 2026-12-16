@@ -1,15 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
   <defs>
-    <linearGradient id="bg-tm" x1="0" y1="0" x2="400" y2="260" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#1e1b4b"/>
+    <linearGradient id="tBg" x1="0" y1="0" x2="640" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1636"/>
+      <stop offset="100%" stop-color="#172554"/>
     </linearGradient>
+    <radialGradient id="tGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="400" height="260" rx="24" fill="url(#bg-tm)"/>
-  <rect x="180" y="34" width="40" height="14" rx="7" fill="#fbbf24"/>
-  <circle cx="200" cy="142" r="78" fill="#09071a" stroke="#fbbf24" stroke-width="6"/>
-  <circle cx="200" cy="142" r="62" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="4" stroke-dasharray="6 6"/>
-  <line x1="200" y1="142" x2="200" y2="86" stroke="#f43f5e" stroke-width="6" stroke-linecap="round"/>
-  <line x1="200" y1="142" x2="238" y2="156" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="200" cy="142" r="9" fill="#fbbf24"/>
+  <rect width="640" height="400" fill="url(#tBg)"/>
+  <circle cx="320" cy="212" r="180" fill="url(#tGlow)"/>
+  <!-- Kronometre Düğmeleri -->
+  <rect x="294" y="42" width="52" height="24" rx="8" fill="#facc15" stroke="#090e24" stroke-width="5"/>
+  <rect x="308" y="62" width="24" height="20" fill="#94a3b8" stroke="#090e24" stroke-width="4"/>
+  <rect x="424" y="88" width="28" height="20" rx="6" fill="#fb7185" stroke="#090e24" stroke-width="4" transform="rotate(38 438 98)"/>
+  <!-- Kronometre Gövdesi -->
+  <circle cx="320" cy="216" r="136" fill="#1e293b" stroke="#090e24" stroke-width="8"/>
+  <circle cx="320" cy="216" r="112" fill="#0f172a" stroke="#38bdf8" stroke-width="6"/>
+  <!-- Hedef Yeşil Bölge -->
+  <path d="M 320 112 A 104 104 0 0 1 398 148" stroke="#34d399" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <!-- İbre -->
+  <line x1="320" y1="216" x2="366" y2="144" stroke="#facc15" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="320" cy="216" r="16" fill="#facc15" stroke="#090e24" stroke-width="5"/>
+  <!-- Parlak Efekt -->
+  <circle cx="152" cy="134" r="7" fill="#38bdf8"/>
+  <circle cx="496" cy="284" r="9" fill="#34d399"/>
 </svg>

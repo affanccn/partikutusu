@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ERROR_CODES,
   STORY_CHAIN_GAME_ID,
+  STORY_CHAIN_MAX_PLAYERS,
   STORY_CHAIN_REVEAL_DURATION_MS,
   type GamePlayerInfo,
 } from '@parti/shared';
@@ -123,6 +124,7 @@ describe('Hikaye Zinciri (story-chain) birim testleri', () => {
     expect(() => service.startGame('s1')).toThrowError(
       expect.objectContaining({ code: ERROR_CODES.NOT_ENOUGH_PLAYERS }),
     );
+    expect(STORY_CHAIN_MAX_PLAYERS).toBe(10);
     service.destroy();
   });
 });
