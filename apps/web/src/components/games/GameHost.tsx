@@ -97,41 +97,142 @@ import {
   type WordChainPublicState,
 } from '@parti/shared';
 import { HelpCircle, Volume2, VolumeX } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { getGameVisualMeta } from '../../lib/gameCatalog';
 import { isFeedbackEnabled, setFeedbackEnabled, triggerActionFeedback } from '../../lib/feedback';
 import { GameCoverImage } from '../GameCoverImage';
 import { GameHowToPlayCard } from '../GameHowToPlayCard';
-import { BluffGameView } from './BluffGameView';
-import { BombGameView } from './BombGameView';
-import { ClosestGameView } from './ClosestGameView';
-import { DelayGameView } from './DelayGameView';
-import { DialGameView } from './DialGameView';
-import { DrawGameView } from './DrawGameView';
-import { EmojiGuessGameView } from './EmojiGuessGameView';
-import { EyeballGameView } from './EyeballGameView';
-import { FaucetGameView } from './FaucetGameView';
-import { HerdGameView } from './HerdGameView';
-import { MafiaGameView } from './MafiaGameView';
-import { NameCityGameView } from './NameCityGameView';
-import { OneCardGameView } from './OneCardGameView';
-import { OneClueGameView } from './OneClueGameView';
-import { OneTwoGameView } from './OneTwoGameView';
-import { SecretCounterView } from './SecretCounterView';
-import { SortGameView } from './SortGameView';
-import { SpoonerismGameView } from './SpoonerismGameView';
-import { SpyGameView } from './SpyGameView';
-import { StoryChainGameView } from './StoryChainGameView';
-import { TelephoneGameView } from './TelephoneGameView';
-import { ThisOrThatGameView } from './ThisOrThatGameView';
-import { TimingGameView } from './TimingGameView';
-import { TwoTruthsGameView } from './TwoTruthsGameView';
-import { WaterFightGameView } from './WaterFightGameView';
-import { WhereIsGameView } from './WhereIsGameView';
-import { WhoAmIGameView } from './WhoAmIGameView';
-import { WhoMostGameView } from './WhoMostGameView';
-import { WhoSaidGameView } from './WhoSaidGameView';
-import { WordChainView } from './WordChainView';
+
+function GameLoadingSkeleton() {
+  return (
+    <div className="party-card flex min-h-[260px] flex-col items-center justify-center gap-3 p-6 text-center">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-400 border-t-transparent" />
+      <p className="text-sm font-semibold text-slate-300">Oyun arayüzü yükleniyor…</p>
+    </div>
+  );
+}
+
+const BluffGameView = dynamic(() => import('./BluffGameView').then((m) => m.BluffGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const BombGameView = dynamic(() => import('./BombGameView').then((m) => m.BombGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const ClosestGameView = dynamic(() => import('./ClosestGameView').then((m) => m.ClosestGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const DelayGameView = dynamic(() => import('./DelayGameView').then((m) => m.DelayGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const DialGameView = dynamic(() => import('./DialGameView').then((m) => m.DialGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const DrawGameView = dynamic(() => import('./DrawGameView').then((m) => m.DrawGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const EmojiGuessGameView = dynamic(
+  () => import('./EmojiGuessGameView').then((m) => m.EmojiGuessGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const EyeballGameView = dynamic(() => import('./EyeballGameView').then((m) => m.EyeballGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const FaucetGameView = dynamic(() => import('./FaucetGameView').then((m) => m.FaucetGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const HerdGameView = dynamic(() => import('./HerdGameView').then((m) => m.HerdGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const MafiaGameView = dynamic(() => import('./MafiaGameView').then((m) => m.MafiaGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const NameCityGameView = dynamic(
+  () => import('./NameCityGameView').then((m) => m.NameCityGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const OneCardGameView = dynamic(() => import('./OneCardGameView').then((m) => m.OneCardGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const OneClueGameView = dynamic(() => import('./OneClueGameView').then((m) => m.OneClueGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const OneTwoGameView = dynamic(() => import('./OneTwoGameView').then((m) => m.OneTwoGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const SecretCounterView = dynamic(
+  () => import('./SecretCounterView').then((m) => m.SecretCounterView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const SortGameView = dynamic(() => import('./SortGameView').then((m) => m.SortGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const SpoonerismGameView = dynamic(
+  () => import('./SpoonerismGameView').then((m) => m.SpoonerismGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const SpyGameView = dynamic(() => import('./SpyGameView').then((m) => m.SpyGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const StoryChainGameView = dynamic(
+  () => import('./StoryChainGameView').then((m) => m.StoryChainGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const TelephoneGameView = dynamic(
+  () => import('./TelephoneGameView').then((m) => m.TelephoneGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const ThisOrThatGameView = dynamic(
+  () => import('./ThisOrThatGameView').then((m) => m.ThisOrThatGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const TimingGameView = dynamic(() => import('./TimingGameView').then((m) => m.TimingGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const TwoTruthsGameView = dynamic(
+  () => import('./TwoTruthsGameView').then((m) => m.TwoTruthsGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const WaterFightGameView = dynamic(
+  () => import('./WaterFightGameView').then((m) => m.WaterFightGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const WhereIsGameView = dynamic(() => import('./WhereIsGameView').then((m) => m.WhereIsGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const WhoAmIGameView = dynamic(() => import('./WhoAmIGameView').then((m) => m.WhoAmIGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const WhoMostGameView = dynamic(() => import('./WhoMostGameView').then((m) => m.WhoMostGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const WhoSaidGameView = dynamic(() => import('./WhoSaidGameView').then((m) => m.WhoSaidGameView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const WordChainView = dynamic(() => import('./WordChainView').then((m) => m.WordChainView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
 
 interface GameHostProps {
   gamePublic: GamePublicStatePayload | null;
