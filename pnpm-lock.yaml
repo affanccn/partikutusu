@@ -200,6 +200,9 @@ importers:
       eslint-config-prettier:
         specifier: ^10.1.1
         version: 10.2.0(eslint@9.39.5(jiti@1.21.7)(supports-color@8.1.1))
+      flag-icons:
+        specifier: ^7.8.0
+        version: 7.8.0
       globals:
         specifier: ^16.0.0
         version: 16.5.0
@@ -1683,6 +1686,9 @@ packages:
 
   fix-dts-default-cjs-exports@1.0.1:
     resolution: {integrity: sha512-pVIECanWFC61Hzl2+oOCtoJ3F17kglZC/6N94eRWycFgBH35hHx0Li604ZIzhseh97mf2p0cv7vVrOZGoqhlEg==}
+
+  flag-icons@7.8.0:
+    resolution: {integrity: sha512-L0rpufvED300v7VkecumqIHAy9/tSKOzOIkg1QLkuhx+lZ2hCvmZwxAzdPO6pug4bXpYp0Eo0sWU/ztEk/CYhw==}
 
   flat-cache@4.0.1:
     resolution: {integrity: sha512-f7ccFPK3SXFHpx15UIGyRJ/FJQctuKZ0zVuN3frBo4HnK3cay9VEW0R6yPYFHC0AgqhukPzKjq22t5DmAyqGyw==}
@@ -3787,6 +3793,8 @@ snapshots:
       magic-string: 0.30.21
       mlly: 1.8.2
       rollup: 4.70.2
+
+  flag-icons@7.8.0: {}
 
   flat-cache@4.0.1:
     dependencies:

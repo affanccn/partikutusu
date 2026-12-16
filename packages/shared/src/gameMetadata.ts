@@ -74,6 +74,7 @@ export const SHARED_GAME_METADATA: Readonly<Record<string, SharedGameMetadata>> 
   eyeball: { tags: ['refleks', 'bilgi'], estimatedMinutes: 6 },
   'who-am-i': { tags: ['blof', 'sosyal', 'bilgi'], estimatedMinutes: 8 },
   'higher-lower': { tags: ['bilgi'], estimatedMinutes: 5 },
+  'flag-capital': { tags: ['bilgi', 'harita'], estimatedMinutes: 5 },
 };
 
 export function getSharedGameMetadata(gameId: string): SharedGameMetadata {

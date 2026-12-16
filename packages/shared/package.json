@@ -26,6 +26,11 @@
       "types": "./dist/higherLower/categories/*.d.ts",
       "import": "./dist/higherLower/categories/*.js",
       "require": "./dist/higherLower/categories/*.cjs"
+    },
+    "./flag-capital": {
+      "types": "./dist/flagCapital/index.d.ts",
+      "import": "./dist/flagCapital/index.js",
+      "require": "./dist/flagCapital/index.cjs"
     }
   },
   "scripts": {

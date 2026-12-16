@@ -8,6 +8,7 @@ import {
   EMOJI_GUESS_GAME_ID,
   EYEBALL_GAME_ID,
   FAUCET_GAME_ID,
+  FLAG_CAPITAL_GAME_ID,
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
   MAFIA_GAME_ID,
@@ -398,6 +399,17 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     winTip:
       'İlk turlarda farklar büyüktür; seri ilerledikçe değerler birbirine yaklaşır! Tek başına da /yuksek-dusuk sayfasında rekor kırabilirsin.',
     animationKind: 'herd-vote',
+  },
+  [FLAG_CAPITAL_GAME_ID]: {
+    id: FLAG_CAPITAL_GAME_ID,
+    summary: 'Bayraktan ülkeyi veya başkenti en hızlı şekilde tahmin et!',
+    steps: [
+      'Lobiden soru tipi, zorluk (Kolay/Orta/Zor), bölge, tur sayısı ve tur süresi seçilir.',
+      'Her soruda 4 şıktan doğru olanı seç; doğru cevap 10 taban + en fazla 5 hız bonusu verir.',
+      'Zor modda Romanya–Çad veya Endonezya–Monako gibi benzer bayraklar şık olarak gelir.',
+    ],
+    winTip: 'Klavyeden 1–4 tuşlarıyla hız bonusu kazanabilir, /bayrak-baskent sayfasında tek başına rekor kırabilirsin!',
+    animationKind: 'map-pin',
   },
   [SECRET_COUNTER_GAME_ID]: {
     id: SECRET_COUNTER_GAME_ID,

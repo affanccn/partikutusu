@@ -10,6 +10,7 @@ import {
   EMOJI_GUESS_GAME_ID,
   EYEBALL_GAME_ID,
   FAUCET_GAME_ID,
+  FLAG_CAPITAL_GAME_ID,
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
   MAFIA_GAME_ID,
@@ -50,6 +51,8 @@ import {
   type EyeballGamePublicState,
   type FaucetGamePrivateState,
   type FaucetGamePublicState,
+  type FlagCapitalPrivateState,
+  type FlagCapitalPublicState,
   type GamePrivateStatePayload,
   type GamePublicStatePayload,
   type GameStreamPayload,
@@ -190,6 +193,10 @@ const SortGameView = dynamic(() => import('./SortGameView').then((m) => m.SortGa
 });
 const SpoonerismGameView = dynamic(
   () => import('./SpoonerismGameView').then((m) => m.SpoonerismGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const FlagCapitalGameView = dynamic(
+  () => import('./FlagCapitalGameView').then((m) => m.FlagCapitalGameView),
   { ssr: false, loading: GameLoadingSkeleton },
 );
 const SpyGameView = dynamic(() => import('./SpyGameView').then((m) => m.SpyGameView), {
@@ -750,6 +757,19 @@ export function GameHost({
           <HigherLowerGameView
             publicState={gamePublic.state as HigherLowerGamePublicState}
             privateState={(gamePrivate?.state as HigherLowerGamePrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case FLAG_CAPITAL_GAME_ID:
+        return (
+          <FlagCapitalGameView
+            publicState={gamePublic.state as FlagCapitalPublicState}
+            privateState={(gamePrivate?.state as FlagCapitalPrivateState | null) ?? null}
             currentPlayerId={currentPlayerId}
             isHost={isHost}
             isActionPending={isActionPending}

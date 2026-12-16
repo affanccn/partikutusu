@@ -9,6 +9,13 @@ import {
   EMOJI_PUZZLE_CATEGORIES,
   EYEBALL_GAME_ID,
   FAUCET_GAME_ID,
+  FLAG_CAPITAL_DIFFICULTIES,
+  FLAG_CAPITAL_DIFFICULTY_LABELS,
+  FLAG_CAPITAL_GAME_ID,
+  FLAG_CAPITAL_QUESTION_TYPES,
+  FLAG_CAPITAL_QUESTION_TYPE_LABELS,
+  FLAG_CAPITAL_REGIONS,
+  FLAG_CAPITAL_REGION_LABELS,
   HERD_GAME_ID,
   HIGHER_LOWER_CATEGORIES_META,
   HIGHER_LOWER_GAME_ID,
@@ -37,6 +44,7 @@ import {
   emojiGuessSettingsSchema,
   eyeballSettingsSchema,
   faucetSettingsSchema,
+  flagCapitalSettingsSchema,
   herdSettingsSchema,
   higherLowerSettingsSchema,
   nameCitySettingsSchema,
@@ -722,6 +730,55 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
           { value: 15, label: '15 Tur' },
           { value: 20, label: '20 Tur' },
           { value: 30, label: '30 Tur' },
+        ],
+      },
+    ],
+  },
+  [FLAG_CAPITAL_GAME_ID]: {
+    schema: flagCapitalSettingsSchema,
+    fields: [
+      {
+        key: 'questionType',
+        label: 'Soru Tipi',
+        control: 'select',
+        options: FLAG_CAPITAL_QUESTION_TYPES.map((t) => ({
+          value: t,
+          label: FLAG_CAPITAL_QUESTION_TYPE_LABELS[t],
+        })),
+      },
+      {
+        key: 'difficulty',
+        label: 'Zorluk',
+        options: FLAG_CAPITAL_DIFFICULTIES.map((d) => ({
+          value: d,
+          label: FLAG_CAPITAL_DIFFICULTY_LABELS[d],
+        })),
+      },
+      {
+        key: 'region',
+        label: 'Bölge',
+        control: 'select',
+        options: FLAG_CAPITAL_REGIONS.map((r) => ({
+          value: r,
+          label: FLAG_CAPITAL_REGION_LABELS[r],
+        })),
+      },
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 10, label: '10 Tur' },
+          { value: 15, label: '15 Tur' },
+          { value: 20, label: '20 Tur' },
+        ],
+      },
+      {
+        key: 'turnDurationSeconds',
+        label: 'Tur Süresi',
+        options: [
+          { value: 10, label: '10 sn' },
+          { value: 15, label: '15 sn' },
+          { value: 20, label: '20 sn' },
         ],
       },
     ],

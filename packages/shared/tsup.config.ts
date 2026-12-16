@@ -6,6 +6,7 @@ export default defineConfig({
     'src/higherLower/loader.ts',
     'src/higherLower/allCategories.ts',
     'src/higherLower/categories/*.ts',
+    'src/flagCapital/index.ts',
   ],
   format: ['esm', 'cjs'],
   dts: true,

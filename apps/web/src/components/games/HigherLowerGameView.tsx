@@ -19,6 +19,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { FlagOrEmoji } from '../FlagImage';
 import { PlayerBadge } from '../PlayerBadge';
 import { formatClock, useServerCountdown } from './partyGameUi';
 
@@ -262,12 +263,16 @@ export function HigherLowerGameView({
       <div className="relative grid gap-4 md:grid-cols-2">
         {/* Sol Kart (Bilinen Değer) */}
         <article className="flex min-h-[220px] flex-col items-center justify-center gap-2.5 rounded-3xl border border-sky-400/30 bg-gradient-to-br from-sky-900/30 via-[#15122b] to-[#110e24] p-5 text-center shadow-xl sm:min-h-[270px]">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-black/30 text-2xl font-black text-white">
-            <span aria-hidden="true">
-              {publicState.leftCard.flag ??
-                publicState.leftCard.emoji ??
-                getItemInitials(publicState.leftCard.name)}
-            </span>
+          <div className="flex h-14 w-16 items-center justify-center rounded-2xl border border-white/15 bg-black/30 text-2xl font-black text-white">
+            <FlagOrEmoji
+              value={publicState.leftCard.flag ?? publicState.leftCard.emoji}
+              countryName={publicState.leftCard.name}
+              width={44}
+              height={33}
+            />
+            {!publicState.leftCard.flag && !publicState.leftCard.emoji ? (
+              <span aria-hidden="true">{getItemInitials(publicState.leftCard.name)}</span>
+            ) : null}
           </div>
           <h3 className="font-display text-xl font-black text-white sm:text-2xl">
             {publicState.leftCard.name}
@@ -288,12 +293,16 @@ export function HigherLowerGameView({
             publicState.reveal ? 'border-amber-300/60' : 'border-pink-400/30'
           }`}
         >
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-black/30 text-2xl font-black text-white">
-            <span aria-hidden="true">
-              {publicState.rightCard.flag ??
-                publicState.rightCard.emoji ??
-                getItemInitials(publicState.rightCard.name)}
-            </span>
+          <div className="flex h-14 w-16 items-center justify-center rounded-2xl border border-white/15 bg-black/30 text-2xl font-black text-white">
+            <FlagOrEmoji
+              value={publicState.rightCard.flag ?? publicState.rightCard.emoji}
+              countryName={publicState.rightCard.name}
+              width={44}
+              height={33}
+            />
+            {!publicState.rightCard.flag && !publicState.rightCard.emoji ? (
+              <span aria-hidden="true">{getItemInitials(publicState.rightCard.name)}</span>
+            ) : null}
           </div>
           <h3 className="font-display text-xl font-black text-white sm:text-2xl">
             {publicState.rightCard.name}

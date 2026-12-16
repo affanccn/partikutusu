@@ -9,6 +9,7 @@ import {
   HIGHER_LOWER_MIXED_CATEGORY_ID,
   type HigherLowerGroupId,
 } from '@parti/shared';
+import { FlagOrEmoji } from '../FlagImage';
 import { readAllHigherLowerBests, type HigherLowerSoloMode } from '../../lib/higherLowerStorage';
 
 export function HigherLowerCatalogClient() {
@@ -266,11 +267,13 @@ export function HigherLowerCatalogClient() {
                       className="group flex flex-col justify-between gap-3 rounded-2xl border border-white/10 bg-[#141126]/95 p-4 shadow-md transition hover:-translate-y-0.5 hover:border-amber-300/50 hover:bg-[#1a1632]"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <span
-                          aria-hidden="true"
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5 text-2xl ring-1 ring-white/10"
-                        >
-                          {cat.emoji}
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5 text-2xl ring-1 ring-white/10">
+                          <FlagOrEmoji
+                            value={cat.emoji}
+                            countryName={cat.title}
+                            width={32}
+                            height={24}
+                          />
                         </span>
                         {catBest > 0 ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-1 text-[11px] font-extrabold text-amber-200">

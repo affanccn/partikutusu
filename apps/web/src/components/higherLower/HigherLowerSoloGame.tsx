@@ -28,6 +28,7 @@ import {
   type HigherLowerItem,
 } from '@parti/shared';
 import { loadHigherLowerCategory } from '@parti/shared/higher-lower/loader';
+import { FlagOrEmoji } from '../FlagImage';
 import {
   getHigherLowerBest,
   saveHigherLowerBest,
@@ -654,12 +655,16 @@ export function HigherLowerSoloGame({
           <article
             className={`relative flex min-h-[260px] flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl border border-white/15 bg-gradient-to-br ${getCardPalette(round.leftItem.id)} p-6 text-center shadow-xl sm:min-h-[340px] sm:p-8`}
           >
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-black/30 text-3xl font-black text-white shadow-inner">
-              <span aria-hidden="true">
-                {round.leftItem.flag ??
-                  round.leftItem.emoji ??
-                  getItemInitials(round.leftItem.name)}
-              </span>
+            <div className="flex h-16 w-20 items-center justify-center rounded-2xl border border-white/20 bg-black/30 text-3xl font-black text-white shadow-inner">
+              <FlagOrEmoji
+                value={round.leftItem.flag ?? round.leftItem.emoji}
+                countryName={round.leftItem.name}
+                width={52}
+                height={39}
+              />
+              {!round.leftItem.flag && !round.leftItem.emoji ? (
+                <span aria-hidden="true">{getItemInitials(round.leftItem.name)}</span>
+              ) : null}
             </div>
 
             <h2 className="font-display text-2xl font-black leading-tight text-white sm:text-3xl">
@@ -710,12 +715,16 @@ export function HigherLowerSoloGame({
                 : 'border-white/15'
             }`}
           >
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-black/30 text-3xl font-black text-white shadow-inner">
-              <span aria-hidden="true">
-                {round.rightItem.flag ??
-                  round.rightItem.emoji ??
-                  getItemInitials(round.rightItem.name)}
-              </span>
+            <div className="flex h-16 w-20 items-center justify-center rounded-2xl border border-white/20 bg-black/30 text-3xl font-black text-white shadow-inner">
+              <FlagOrEmoji
+                value={round.rightItem.flag ?? round.rightItem.emoji}
+                countryName={round.rightItem.name}
+                width={52}
+                height={39}
+              />
+              {!round.rightItem.flag && !round.rightItem.emoji ? (
+                <span aria-hidden="true">{getItemInitials(round.rightItem.name)}</span>
+              ) : null}
             </div>
 
             <h2 className="font-display text-2xl font-black leading-tight text-white sm:text-3xl">

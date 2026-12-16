@@ -65,6 +65,17 @@ export default function PrivacyPage() {
           </p>
         </section>
 
+        <section className="flex flex-col gap-2 text-sm leading-relaxed text-slate-300">
+          <h2 className="font-display text-base font-bold text-white">
+            5. Açık Kaynak ve Görsel Atıfları
+          </h2>
+          <p>
+            Bayrak ve Başkent ile Yüksek mi Düşük mü? oyunlarında kullanılan ülke bayrağı SVG
+            görselleri MIT lisanslı <code>flag-icons</code> (Panayiotis Lipiridis ve katkıda
+            bulunanlar) paketinden derlenerek sunucumuzda yerel olarak barındırılmaktadır.
+          </p>
+        </section>
+
         <div className="pt-2">
           <Link
             href="/"

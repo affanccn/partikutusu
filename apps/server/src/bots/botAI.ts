@@ -11,6 +11,7 @@ import {
   EMOJI_PUZZLES,
   EYEBALL_GAME_ID,
   FAUCET_GAME_ID,
+  FLAG_CAPITAL_GAME_ID,
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
   MAFIA_GAME_ID,
@@ -57,6 +58,8 @@ import {
   type EyeballGamePublicState,
   type FaucetGamePrivateState,
   type FaucetGamePublicState,
+  type FlagCapitalPrivateState,
+  type FlagCapitalPublicState,
   type HerdGamePrivateState,
   type HerdGamePublicState,
   type HigherLowerGamePrivateState,
@@ -1048,6 +1051,16 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       if (!isReadyForKey(ctx, `hl:${pub.roundIndex}`, 850, 2_200)) return null;
       const choice = ctx.rng() < 0.5 ? 'higher' : 'lower';
       return { kind: 'action', action: { type: 'SUBMIT_GUESS', choice } };
+    }
+
+    case FLAG_CAPITAL_GAME_ID: {
+      const pub = ctx.publicState as FlagCapitalPublicState;
+      const priv = ctx.privateState as FlagCapitalPrivateState | null;
+      if (!priv || pub.phase !== 'QUESTION' || priv.hasSubmitted) return null;
+      if (!isReadyForKey(ctx, `fc:${pub.roundIndex}`, 1_100, 2_900)) return null;
+      const chosen = pick(pub.options, ctx.rng) ?? pub.options[0];
+      if (!chosen) return null;
+      return { kind: 'action', action: { type: 'SUBMIT_ANSWER', optionId: chosen.id } };
     }
 
     default:

@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   ArrowUpDown,
   Clock,
+  Flag,
   Gamepad2,
   HelpCircle,
   Palette,
@@ -33,6 +34,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AppearancePicker } from '../components/AppearancePicker';
+import { FlagImage } from '../components/FlagImage';
 import { GameCoverImage } from '../components/GameCoverImage';
 import { GameHowToPlayCard } from '../components/GameHowToPlayCard';
 import { JoinRoomCard } from '../components/JoinRoomCard';
@@ -490,21 +492,37 @@ export default function HomePage() {
             </p>
 
             <div className="mt-1 flex flex-wrap gap-2">
-              {[
-                { id: 'karisik', label: '🎲 Karışık' },
-                { id: 'turkiye-il-nufusu', label: '🇹🇷 Türkiye İlleri' },
-                { id: 'ulke-nufusu', label: '🌍 Ülke Nüfusu' },
-                { id: 'film-yili', label: '🎬 Film Yılı' },
-                { id: 'hayvan-agirligi', label: '🐘 Hayvan Ağırlığı' },
-              ].map((quick) => (
-                <Link
-                  key={quick.id}
-                  href={`/yuksek-dusuk/${quick.id}`}
-                  className="inline-flex min-h-10 items-center rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-slate-100 transition hover:border-emerald-300/50 hover:bg-emerald-500/15"
-                >
-                  {quick.label}
-                </Link>
-              ))}
+              <Link
+                href="/yuksek-dusuk/karisik"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-slate-100 transition hover:border-emerald-300/50 hover:bg-emerald-500/15"
+              >
+                <span aria-hidden="true">🎲</span> Karışık
+              </Link>
+              <Link
+                href="/yuksek-dusuk/turkiye-il-nufusu"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-slate-100 transition hover:border-emerald-300/50 hover:bg-emerald-500/15"
+              >
+                <FlagImage isoCode="tr" countryName="Türkiye" width={20} height={15} />
+                Türkiye İlleri
+              </Link>
+              <Link
+                href="/yuksek-dusuk/ulke-nufusu"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-slate-100 transition hover:border-emerald-300/50 hover:bg-emerald-500/15"
+              >
+                <span aria-hidden="true">🌍</span> Ülke Nüfusu
+              </Link>
+              <Link
+                href="/yuksek-dusuk/film-yili"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-slate-100 transition hover:border-emerald-300/50 hover:bg-emerald-500/15"
+              >
+                <span aria-hidden="true">🎬</span> Film Yılı
+              </Link>
+              <Link
+                href="/yuksek-dusuk/hayvan-agirligi"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-slate-100 transition hover:border-emerald-300/50 hover:bg-emerald-500/15"
+              >
+                <span aria-hidden="true">🐘</span> Hayvan Ağırlığı
+              </Link>
             </div>
           </div>
 
@@ -523,6 +541,45 @@ export default function HomePage() {
             >
               <Users className="h-4 w-4 text-amber-300" aria-hidden="true" />
               2-4 Kişilik Oda Kur
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-col justify-between gap-4 border-t border-white/10 pt-5 lg:flex-row lg:items-center">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/40 bg-sky-500/20 px-3 py-1 text-xs font-extrabold text-sky-200">
+                <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                Yeni Tek Kişilik Oyun
+              </span>
+              <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-bold text-slate-200">
+                154 Ülke • Seri / 3 Can / 60 sn
+              </span>
+            </div>
+            <h3 className="font-display text-xl font-black text-white sm:text-2xl">
+              Bayrak ve Başkent
+            </h3>
+            <p className="max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+              Bayraktan ülkeyi veya başkenti bul; Kolay, Orta veya benzer bayraklı Zor modda kişisel
+              rekorunu kır!
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+            <Link
+              href="/bayrak-baskent"
+              className="party-btn-3d inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-300 via-cyan-300 to-emerald-300 px-5 text-sm font-black text-slate-950 shadow-lg transition hover:brightness-110"
+            >
+              <Flag className="h-4 w-4" aria-hidden="true" />
+              Bayrak & Başkent Oyna
+            </Link>
+            <button
+              type="button"
+              onClick={() => scrollToRoomsAndFocusCreate('flag-capital')}
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 text-xs font-extrabold text-slate-200 transition hover:bg-white/10"
+            >
+              <Users className="h-4 w-4 text-sky-300" aria-hidden="true" />
+              Oda Kur
             </button>
           </div>
         </div>

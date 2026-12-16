@@ -1,5 +1,9 @@
 import type { MetadataRoute } from 'next';
-import { HIGHER_LOWER_CATEGORIES_META, HIGHER_LOWER_MIXED_CATEGORY_ID } from '@parti/shared';
+import {
+  FLAG_CAPITAL_SOLO_MODES,
+  HIGHER_LOWER_CATEGORIES_META,
+  HIGHER_LOWER_MIXED_CATEGORY_ID,
+} from '@parti/shared';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://partikutusu.vercel.app').replace(
@@ -32,6 +36,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: now,
       changeFrequency: 'monthly' as const,
       priority: 0.75,
+    })),
+    {
+      url: `${siteUrl}/bayrak-baskent`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    ...FLAG_CAPITAL_SOLO_MODES.map((mod) => ({
+      url: `${siteUrl}/bayrak-baskent/${mod}`,
+      lastModified: now,
+      changeFrequency: 'weekly' as const,
+      priority: 0.85,
     })),
     {
       url: `${siteUrl}/gizlilik`,
