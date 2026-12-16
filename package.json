@@ -10,6 +10,7 @@
     "build": "pnpm --filter @parti/shared build && pnpm --filter @parti/server build && pnpm --filter @parti/web build",
     "test": "pnpm --filter @parti/shared build && pnpm --filter @parti/server test && pnpm --filter @parti/web test",
     "smoke": "pnpm --filter @parti/server exec tsx ../../scripts/smoke.ts",
+    "data:check": "pnpm --filter @parti/shared build && pnpm --filter @parti/server exec tsx ../../scripts/checkHigherLowerData.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

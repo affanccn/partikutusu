@@ -41,7 +41,10 @@ jobs:
       - name: Testler
         run: pnpm test
 
-      - name: 30 Oyunluk Duman Testi
+      - name: Veri Doğrulama
+        run: pnpm data:check
+
+      - name: Duman Testi
         run: pnpm smoke
 
       - name: Üretim derlemesi

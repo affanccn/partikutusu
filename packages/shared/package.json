@@ -11,6 +11,21 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./higher-lower/loader": {
+      "types": "./dist/higherLower/loader.d.ts",
+      "import": "./dist/higherLower/loader.js",
+      "require": "./dist/higherLower/loader.cjs"
+    },
+    "./higher-lower/all": {
+      "types": "./dist/higherLower/allCategories.d.ts",
+      "import": "./dist/higherLower/allCategories.js",
+      "require": "./dist/higherLower/allCategories.cjs"
+    },
+    "./higher-lower/categories/*": {
+      "types": "./dist/higherLower/categories/*.d.ts",
+      "import": "./dist/higherLower/categories/*.js",
+      "require": "./dist/higherLower/categories/*.cjs"
     }
   },
   "scripts": {
