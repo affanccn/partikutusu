@@ -65,4 +65,5 @@ export * from './flagCapital/types';
 export * from './flagCapital/flagUtils';
 export * from './mangalaGame';
 export * from './pistiGame';
+export * from './turkishCheckersGame';
 export * from './wordChain';

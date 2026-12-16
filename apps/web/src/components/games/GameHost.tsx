@@ -28,6 +28,7 @@ import {
   TELEPHONE_GAME_ID,
   THIS_OR_THAT_GAME_ID,
   TIMING_GAME_ID,
+  TURKISH_CHECKERS_GAME_ID,
   TWO_TRUTHS_GAME_ID,
   WATER_FIGHT_GAME_ID,
   WHERE_IS_GAME_ID,
@@ -93,6 +94,8 @@ import {
   type ThisOrThatGamePublicState,
   type TimingGamePrivateState,
   type TimingGamePublicState,
+  type TurkishCheckersPrivateState,
+  type TurkishCheckersPublicState,
   type TwoTruthsGamePrivateState,
   type TwoTruthsGamePublicState,
   type WaterFightGamePrivateState,
@@ -203,6 +206,10 @@ const SpoonerismGameView = dynamic(
 );
 const FlagCapitalGameView = dynamic(
   () => import('./FlagCapitalGameView').then((m) => m.FlagCapitalGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const TurkishCheckersGameView = dynamic(
+  () => import('./TurkishCheckersGameView').then((m) => m.TurkishCheckersGameView),
   { ssr: false, loading: GameLoadingSkeleton },
 );
 const MangalaGameView = dynamic(
@@ -810,6 +817,19 @@ export function GameHost({
           <MangalaGameView
             publicState={gamePublic.state as MangalaPublicState}
             privateState={(gamePrivate?.state as MangalaPrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case TURKISH_CHECKERS_GAME_ID:
+        return (
+          <TurkishCheckersGameView
+            publicState={gamePublic.state as TurkishCheckersPublicState}
+            privateState={(gamePrivate?.state as TurkishCheckersPrivateState | null) ?? null}
             currentPlayerId={currentPlayerId}
             isHost={isHost}
             isActionPending={isActionPending}

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="50%" stop-color="#312e81"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" rx="48" fill="url(#bg)"/>
+  <!-- Stylized 4x4 checkers board preview -->
+  <g transform="translate(200 100)">
+    <rect width="400" height="400" rx="28" fill="#0f172a" stroke="#fbbf24" stroke-width="8"/>
+    <g fill="#e2e8f0" fill-opacity="0.16">
+      <rect x="8" y="8" width="96" height="96"/><rect x="200" y="8" width="96" height="96"/>
+      <rect x="104" y="104" width="96" height="96"/><rect x="296" y="104" width="96" height="96"/>
+      <rect x="8" y="200" width="96" height="96"/><rect x="200" y="200" width="96" height="96"/>
+      <rect x="104" y="296" width="96" height="96"/><rect x="296" y="296" width="96" height="96"/>
+    </g>
+    <!-- Top pieces -->
+    <circle cx="152" cy="152" r="34" fill="#6366f1" stroke="#0f172a" stroke-width="5"/>
+    <circle cx="248" cy="152" r="34" fill="#6366f1" stroke="#0f172a" stroke-width="5"/>
+    <!-- Jump arrow -->
+    <path d="M152 248 L152 68" stroke="#34d399" stroke-width="8" stroke-dasharray="12 10" stroke-linecap="round"/>
+    <!-- King piece with crown -->
+    <circle cx="152" cy="248" r="38" fill="#f59e0b" stroke="#ffffff" stroke-width="6"/>
+    <path d="M134 256 L138 236 L146 245 L152 232 L158 245 L166 236 L170 256 Z" fill="#0f172a"/>
+    <circle cx="344" cy="344" r="34" fill="#f59e0b" stroke="#ffffff" stroke-width="5"/>
+  </g>
+</svg>

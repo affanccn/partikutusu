@@ -32,6 +32,7 @@ import {
   STORY_CHAIN_GAME_ID,
   THIS_OR_THAT_GAME_ID,
   TIMING_GAME_ID,
+  TURKISH_CHECKERS_GAME_ID,
   TWO_TRUTHS_GAME_ID,
   WATER_FIGHT_GAME_ID,
   WHERE_IS_GAME_ID,
@@ -61,6 +62,7 @@ import {
   storyChainSettingsSchema,
   thisOrThatSettingsSchema,
   timingSettingsSchema,
+  turkishCheckersSettingsSchema,
   twoTruthsSettingsSchema,
   waterFightSettingsSchema,
   whereIsSettingsSchema,
@@ -820,6 +822,20 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
           { value: 20, label: '20 sn' },
           { value: 30, label: '30 sn' },
           { value: 45, label: '45 sn' },
+        ],
+      },
+    ],
+  },
+  [TURKISH_CHECKERS_GAME_ID]: {
+    schema: turkishCheckersSettingsSchema,
+    fields: [
+      {
+        key: 'turnDurationSeconds',
+        label: 'Hamle Süresi',
+        options: [
+          { value: 30, label: '30 sn' },
+          { value: 45, label: '45 sn' },
+          { value: 60, label: '60 sn' },
         ],
       },
     ],

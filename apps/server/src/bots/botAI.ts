@@ -34,6 +34,7 @@ import {
   THIS_OR_THAT_GAME_ID,
   TIMING_GAME_ID,
   TURKEY_MAP_BOUNDS,
+  TURKISH_CHECKERS_GAME_ID,
   TWO_TRUTHS_GAME_ID,
   WATER_FIGHT_GAME_ID,
   WHERE_IS_GAME_ID,
@@ -97,6 +98,8 @@ import {
   type ThisOrThatGamePublicState,
   type TimingGamePrivateState,
   type TimingGamePublicState,
+  type TurkishCheckersPrivateState,
+  type TurkishCheckersPublicState,
   type TwoTruthsGamePrivateState,
   type TwoTruthsGamePublicState,
   type WaterFightGamePrivateState,
@@ -1094,6 +1097,18 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       if (!isReadyForKey(ctx, `mangala:${pub.lastMove?.id ?? 0}`, 800, 1_800)) return null;
       const pit = pick(pub.legalLocalPits, ctx.rng) ?? pub.legalLocalPits[0]!;
       return { kind: 'action', action: { type: 'SOW', pitIndex: pit } };
+    }
+
+    case TURKISH_CHECKERS_GAME_ID: {
+      const pub = ctx.publicState as TurkishCheckersPublicState;
+      const priv = ctx.privateState as TurkishCheckersPrivateState | null;
+      if (!priv || pub.phase !== 'PLAYING' || !priv.isMyTurn || pub.legalSteps.length === 0) {
+        return null;
+      }
+      const key = `dama:${pub.lastMoveFrom ?? -1}:${pub.lastMoveTo ?? -1}:${pub.activeChain?.capturedSquares.length ?? 0}`;
+      if (!isReadyForKey(ctx, key, 800, 1_800)) return null;
+      const step = pick(pub.legalSteps, ctx.rng) ?? pub.legalSteps[0]!;
+      return { kind: 'action', action: { type: 'MOVE_STEP', from: step.from, to: step.to } };
     }
 
     default:
