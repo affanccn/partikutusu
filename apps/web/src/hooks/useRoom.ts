@@ -212,7 +212,7 @@ export interface UseRoomResult {
   setProfanityFilter: (enabled: boolean) => Promise<void>;
   addDevBot: (count?: number) => Promise<void>;
   removeDevBots: () => Promise<void>;
-  startGame: (settings?: unknown) => Promise<void>;
+  startGame: (options?: { settings?: unknown; matchPlayerIds?: [string, string] }) => Promise<void>;
   startTournament: (gameIds: string[]) => Promise<void>;
   continueTournament: () => Promise<void>;
   endTournamentEarly: () => Promise<void>;
@@ -563,8 +563,15 @@ export function useRoom(roomCode: string): UseRoomResult {
   }, [runAck]);
 
   const startGame = useCallback(
-    async (settings?: unknown) => {
-      await runAck<undefined>(CLIENT_EVENTS.GAME_START, settings ? { settings } : {});
+    async (options?: { settings?: unknown; matchPlayerIds?: [string, string] }) => {
+      const payload: Record<string, unknown> = {};
+      if (options?.settings !== undefined) {
+        payload.settings = options.settings;
+      }
+      if (options?.matchPlayerIds) {
+        payload.matchPlayerIds = options.matchPlayerIds;
+      }
+      await runAck<undefined>(CLIENT_EVENTS.GAME_START, payload);
     },
     [runAck],
   );

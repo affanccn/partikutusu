@@ -14,6 +14,7 @@ import {
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
   MAFIA_GAME_ID,
+  MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
@@ -64,6 +65,8 @@ import {
   type HigherLowerGamePublicState,
   type MafiaGamePrivateState,
   type MafiaGamePublicState,
+  type MangalaPrivateState,
+  type MangalaPublicState,
   type NameCityGamePrivateState,
   type NameCityGamePublicState,
   type OneCardGamePrivateState,
@@ -200,6 +203,10 @@ const SpoonerismGameView = dynamic(
 );
 const FlagCapitalGameView = dynamic(
   () => import('./FlagCapitalGameView').then((m) => m.FlagCapitalGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const MangalaGameView = dynamic(
+  () => import('./MangalaGameView').then((m) => m.MangalaGameView),
   { ssr: false, loading: GameLoadingSkeleton },
 );
 const PistiGameView = dynamic(() => import('./PistiGameView').then((m) => m.PistiGameView), {
@@ -790,6 +797,19 @@ export function GameHost({
           <PistiGameView
             publicState={gamePublic.state as PistiPublicState}
             privateState={(gamePrivate?.state as PistiPrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case MANGALA_GAME_ID:
+        return (
+          <MangalaGameView
+            publicState={gamePublic.state as MangalaPublicState}
+            privateState={(gamePrivate?.state as MangalaPrivateState | null) ?? null}
             currentPlayerId={currentPlayerId}
             isHost={isHost}
             isActionPending={isActionPending}

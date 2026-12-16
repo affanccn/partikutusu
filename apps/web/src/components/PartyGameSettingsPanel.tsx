@@ -20,6 +20,7 @@ import {
   HIGHER_LOWER_CATEGORIES_META,
   HIGHER_LOWER_GAME_ID,
   HIGHER_LOWER_MIXED_CATEGORY_ID,
+  MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
@@ -48,6 +49,7 @@ import {
   flagCapitalSettingsSchema,
   herdSettingsSchema,
   higherLowerSettingsSchema,
+  mangalaSettingsSchema,
   nameCitySettingsSchema,
   oneCardSettingsSchema,
   oneClueSettingsSchema,
@@ -804,6 +806,20 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
           { value: 20, label: '20 sn' },
           { value: 25, label: '25 sn' },
           { value: 35, label: '35 sn' },
+        ],
+      },
+    ],
+  },
+  [MANGALA_GAME_ID]: {
+    schema: mangalaSettingsSchema,
+    fields: [
+      {
+        key: 'turnDurationSeconds',
+        label: 'Hamle Süresi',
+        options: [
+          { value: 20, label: '20 sn' },
+          { value: 30, label: '30 sn' },
+          { value: 45, label: '45 sn' },
         ],
       },
     ],

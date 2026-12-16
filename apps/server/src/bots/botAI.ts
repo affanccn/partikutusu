@@ -15,6 +15,7 @@ import {
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
   MAFIA_GAME_ID,
+  MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
   ONE_CARD_COLORS,
   ONE_CARD_GAME_ID,
@@ -67,6 +68,8 @@ import {
   type HigherLowerGamePublicState,
   type MafiaGamePrivateState,
   type MafiaGamePublicState,
+  type MangalaPrivateState,
+  type MangalaPublicState,
   type NameCityGamePrivateState,
   type NameCityGamePublicState,
   type OneCardColor,
@@ -1080,6 +1083,17 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       const jack = pub.tablePileCount >= 2 ? priv.hand.find((c) => c.rank === 'J') : undefined;
       const card = matching ?? jack ?? pick(priv.hand, ctx.rng) ?? priv.hand[0]!;
       return { kind: 'action', action: { type: 'PLAY_CARD', cardId: card.id } };
+    }
+
+    case MANGALA_GAME_ID: {
+      const pub = ctx.publicState as MangalaPublicState;
+      const priv = ctx.privateState as MangalaPrivateState | null;
+      if (!priv || pub.phase !== 'PLAYING' || !priv.isMyTurn || pub.legalLocalPits.length === 0) {
+        return null;
+      }
+      if (!isReadyForKey(ctx, `mangala:${pub.lastMove?.id ?? 0}`, 800, 1_800)) return null;
+      const pit = pick(pub.legalLocalPits, ctx.rng) ?? pub.legalLocalPits[0]!;
+      return { kind: 'action', action: { type: 'SOW', pitIndex: pit } };
     }
 
     default:

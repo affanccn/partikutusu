@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3b1d0d"/>
+      <stop offset="55%" stop-color="#24130b"/>
+      <stop offset="100%" stop-color="#15122b"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#92400e"/>
+      <stop offset="100%" stop-color="#451a03"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" rx="48" fill="url(#bg)"/>
+  <!-- Wooden board -->
+  <rect x="74" y="162" width="652" height="276" rx="44" fill="url(#wood)" stroke="#f59e0b" stroke-width="6"/>
+  <!-- Left & right stores -->
+  <rect x="102" y="196" width="66" height="208" rx="33" fill="#1c0d05" stroke="#b45309" stroke-width="3"/>
+  <rect x="632" y="196" width="66" height="208" rx="33" fill="#1c0d05" stroke="#fbbf24" stroke-width="3"/>
+  <!-- 2 rows of 6 pits -->
+  <g fill="#1c0d05" stroke="#b45309" stroke-width="3">
+    <circle cx="222" cy="248" r="32"/><circle cx="294" cy="248" r="32"/><circle cx="366" cy="248" r="32"/>
+    <circle cx="438" cy="248" r="32"/><circle cx="510" cy="248" r="32"/><circle cx="582" cy="248" r="32"/>
+    <circle cx="222" cy="352" r="32"/><circle cx="294" cy="352" r="32"/><circle cx="366" cy="352" r="32"/>
+    <circle cx="438" cy="352" r="32"/><circle cx="510" cy="352" r="32"/><circle cx="582" cy="352" r="32"/>
+  </g>
+  <!-- Golden pebbles -->
+  <g fill="#fde68a">
+    <circle cx="214" cy="242" r="7"/><circle cx="230" cy="244" r="7"/><circle cx="222" cy="256" r="7"/>
+    <circle cx="358" cy="346" r="8" fill="#34d399"/><circle cx="374" cy="350" r="8" fill="#34d399"/><circle cx="366" cy="362" r="7" fill="#34d399"/>
+    <circle cx="502" cy="346" r="8" fill="#fbbf24"/><circle cx="518" cy="348" r="8" fill="#fbbf24"/>
+    <circle cx="665" cy="285" r="10" fill="#fbbf24"/><circle cx="655" cy="310" r="9" fill="#34d399"/><circle cx="674" cy="322" r="9" fill="#fde68a"/>
+  </g>
+</svg>

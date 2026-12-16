@@ -63,5 +63,6 @@ export * from './whoSaidGame';
 export * from './whoSaidQuestions';
 export * from './flagCapital/types';
 export * from './flagCapital/flagUtils';
+export * from './mangalaGame';
 export * from './pistiGame';
 export * from './wordChain';

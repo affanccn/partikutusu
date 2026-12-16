@@ -76,6 +76,7 @@ export const SHARED_GAME_METADATA: Readonly<Record<string, SharedGameMetadata>> 
   'higher-lower': { tags: ['bilgi'], estimatedMinutes: 5 },
   'flag-capital': { tags: ['bilgi', 'harita'], estimatedMinutes: 5 },
   pisti: { tags: ['kart'], estimatedMinutes: 6 },
+  mangala: { tags: ['bilgi'], estimatedMinutes: 8, matchFormat: 'two-player-match' },
 };
 
 export function getSharedGameMetadata(gameId: string): SharedGameMetadata {

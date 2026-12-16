@@ -376,7 +376,7 @@ export function registerSocketHandlers(deps: RegisterHandlersDeps): void {
     CLIENT_EVENTS.GAME_START,
     startGameSchema,
     (input) => {
-      roomService.startGame(socket.id, input?.settings);
+      roomService.startGame(socket.id, input?.settings, input?.matchPlayerIds);
       return undefined;
     },
     handlerHooks,

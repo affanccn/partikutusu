@@ -260,8 +260,8 @@ export default function RoomPage() {
             onSetProfanityFilter={setProfanityFilter}
             onAddDevBot={addDevBot}
             onRemoveDevBots={removeDevBots}
-            onStartGame={async () => {
-              await startGame();
+            onStartGame={async (matchPlayerIds) => {
+              await startGame(matchPlayerIds ? { matchPlayerIds } : undefined);
             }}
             onLeaveRoom={async () => {
               await leaveRoom();
@@ -289,7 +289,9 @@ export default function RoomPage() {
                 className="flex items-center justify-center gap-2 rounded-2xl border border-sky-400/35 bg-sky-500/15 px-4 py-2.5 text-xs font-extrabold text-sky-200"
               >
                 <Eye className="h-4 w-4" aria-hidden="true" />
-                Bu 2 kişilik eşleşmede izleyici modundasın; sıradaki maçta sen oynayacaksın!
+                {tournament
+                  ? 'İzliyor — Bu 2 kişilik eşleşmede izleyici modundasın; sıradaki maçta sen oynayacaksın!'
+                  : 'İzliyor — Bu 2 kişilik maçı izliyorsun; tepki gönderebilirsin!'}
               </div>
             ) : null}
             <GameHost

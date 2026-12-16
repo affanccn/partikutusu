@@ -120,6 +120,7 @@ export const kickPlayerSchema = z.object({
 export const startGameSchema = z
   .object({
     settings: z.unknown().optional(),
+    matchPlayerIds: z.tuple([z.string().trim().min(1), z.string().trim().min(1)]).optional(),
   })
   .optional()
   .default({});

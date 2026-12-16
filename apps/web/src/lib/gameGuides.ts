@@ -12,6 +12,7 @@ import {
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
   MAFIA_GAME_ID,
+  MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
@@ -422,6 +423,17 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     ],
     winTip: 'Deste bitince masada kalan son kartlar son yığını alan oyuncuya gider!',
     animationKind: 'card-match',
+  },
+  [MANGALA_GAME_ID]: {
+    id: MANGALA_GAME_ID,
+    summary: '48 taşlık geleneksel Türk Mangalası: taşları saat yönünün tersinde dağıt, en çok taşı hazinene topla!',
+    steps: [
+      'Kendi tarafındaki kuyudan taşları al: birden fazla taş varsa ilk taş kendi kuyusunda kalır, tek taş varsa bir sonraki kuyuya geçer.',
+      'Son taş kendi hazinene düşerse tekrar oynarsın; rakip kuyuda çift sayı yaparsan o kuyuyu, kendi boş kuyuna düşüp karşısı doluysa iki kuyuyu birden alırsın.',
+      'Bir tarafın tüm kuyuları boşalınca oyun biter; kalan taşlar bulunduğu tarafın sahibinin hazinesine gider.',
+    ],
+    winTip: '3–4 kişilik odalarda tek oyunda host 2 oyuncu seçer, turnuvada sırayla eşleşmeler oynanır!',
+    animationKind: 'water-grid',
   },
   [SECRET_COUNTER_GAME_ID]: {
     id: SECRET_COUNTER_GAME_ID,

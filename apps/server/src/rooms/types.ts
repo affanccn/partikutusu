@@ -62,6 +62,7 @@ export interface ServerRoom {
   kickedSocketIds: Set<string>;
   kickedNormalizedNicknames: Set<string>;
   gameState: unknown | null;
+  activeMatchPlayerIds?: string[] | null;
   lastEmittedSnapshotKey: string | null;
   tournament: ServerTournamentState | null;
   createdAt: number;

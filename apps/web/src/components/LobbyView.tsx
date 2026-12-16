@@ -100,7 +100,7 @@ interface LobbyViewProps {
   onSetProfanityFilter?: (enabled: boolean) => Promise<void>;
   onAddDevBot?: (count?: number) => Promise<void>;
   onRemoveDevBots?: () => Promise<void>;
-  onStartGame: () => Promise<void>;
+  onStartGame: (matchPlayerIds?: [string, string]) => Promise<void>;
   onLeaveRoom: () => Promise<void>;
 }
 
@@ -301,6 +301,7 @@ export function LobbyView({
   const [randomTag, setRandomTag] = useState<GameTag | 'any'>('any');
   const [confirmTransferId, setConfirmTransferId] = useState<string | null>(null);
   const [guideModalGameId, setGuideModalGameId] = useState<string | null>(null);
+  const [selectedMatchPlayerIds, setSelectedMatchPlayerIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -360,16 +361,36 @@ export function LobbyView({
     parsedCustomDraw >= TELEPHONE_MIN_DRAW_DURATION_SECONDS &&
     parsedCustomDraw <= TELEPHONE_MAX_DRAW_DURATION_SECONDS;
 
+  const isTwoPlayerMatchGame = selectedGame?.matchFormat === 'two-player-match';
+
   let startDisabledReason: string | null = null;
   if (connectedPlayers.length < minPlayers) {
     startDisabledReason = `En az ${minPlayers} bağlı oyuncu gerekli (${connectedPlayers.length}/${minPlayers}).`;
-  } else if (connectedPlayers.length > maxPlayers) {
+  } else if (!isTwoPlayerMatchGame && connectedPlayers.length > maxPlayers) {
     startDisabledReason = `Bu oyun en fazla ${maxPlayers} oyuncu destekliyor.`;
   } else if (unreadyNonHosts.length > 0) {
     startDisabledReason = `${unreadyNonHosts.length} oyuncu henüz hazır değil.`;
   } else if (isSpyGame && spySettings.spyCount === 2 && !canSelectTwoSpies) {
     startDisabledReason = '2 ajan seçeneği için en az 9 bağlı oyuncu gerekli.';
+  } else if (
+    isTwoPlayerMatchGame &&
+    connectedPlayers.length > 2 &&
+    selectedMatchPlayerIds.length === 1
+  ) {
+    startDisabledReason = 'Maç için 2 oyuncu seç veya seçimi temizleyip rastgele başlat.';
   }
+
+  const toggleMatchPlayer = (id: string) => {
+    setSelectedMatchPlayerIds((prev) => {
+      if (prev.includes(id)) {
+        return prev.filter((item) => item !== id);
+      }
+      if (prev.length >= 2) {
+        return [prev[1]!, id];
+      }
+      return [...prev, id];
+    });
+  };
 
   const handleCopyCode = async () => {
     try {
@@ -907,7 +928,21 @@ export function LobbyView({
                   <button
                     type="button"
                     disabled={isActionPending || startDisabledReason !== null}
-                    onClick={() => void onStartGame()}
+                    onClick={() => {
+                      const validPair =
+                        isTwoPlayerMatchGame &&
+                        connectedPlayers.length > 2 &&
+                        selectedMatchPlayerIds.length === 2 &&
+                        selectedMatchPlayerIds.every((id) =>
+                          connectedPlayers.some((p) => p.id === id),
+                        )
+                          ? ([selectedMatchPlayerIds[0]!, selectedMatchPlayerIds[1]!] as [
+                              string,
+                              string,
+                            ])
+                          : undefined;
+                      void onStartGame(validPair);
+                    }}
                     className="party-btn-3d party-shimmer party-glow-orange inline-flex h-12 min-w-[180px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-5 text-sm font-extrabold text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Play className="h-4 w-4 fill-current" />
@@ -955,6 +990,59 @@ export function LobbyView({
               />
             </div>
           </div>
+
+          {isTwoPlayerMatchGame && connectedPlayers.length > 2 ? (
+            <section className="party-card flex flex-col gap-3 border-sky-400/35 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-sm font-black text-white">
+                    2 Kişilik Maç Oyuncuları
+                  </h3>
+                  <p className="text-xs text-slate-300">
+                    {isHost
+                      ? '2 oyuncu seç veya boş bırak (rastgele 2 kişi seçilir). Diğerleri "İzliyor" rozetiyle izler.'
+                      : 'Oda kurucusu maçı oynayacak 2 kişiyi seçer; diğer oyuncular seyirci olarak izler.'}
+                  </p>
+                </div>
+                {isHost && selectedMatchPlayerIds.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMatchPlayerIds([])}
+                    className="min-h-9 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-slate-200 hover:bg-white/10"
+                  >
+                    Rastgele Bırak
+                  </button>
+                ) : null}
+              </div>
+              {isHost ? (
+                <div className="flex flex-wrap gap-2">
+                  {connectedPlayers.map((p) => {
+                    const picked = selectedMatchPlayerIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        aria-pressed={picked}
+                        onClick={() => toggleMatchPlayer(p.id)}
+                        className={`min-h-11 rounded-xl border px-3 py-1.5 text-left transition ${
+                          picked
+                            ? 'border-amber-300 bg-amber-400/20 text-white'
+                            : 'border-white/15 bg-[#0e0b22] text-slate-200 hover:border-white/35'
+                        }`}
+                      >
+                        <PlayerBadge
+                          playerId={p.id}
+                          nickname={p.nickname}
+                          isSelf={p.id === currentPlayerId}
+                          size="xs"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
 
           {/* Ajan Kim? Oyun Ayarları */}
           {isSpyGame ? (
