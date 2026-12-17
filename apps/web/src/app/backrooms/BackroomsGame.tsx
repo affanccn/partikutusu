@@ -42,6 +42,7 @@ export default function BackroomsGame() {
   const [gameState, setGameState] = useState<GameState>('intro');
   const [seed] = useState(() => Math.floor(Math.random() * 0xffffff) || 1);
   const [items, setItems] = useState(0);
+  const [totalItems, setTotalItems] = useState(0);
   const [battery, setBattery] = useState(100);
   const [stamina, setStamina] = useState(100);
   const [sanity, setSanity] = useState(100);
@@ -163,8 +164,15 @@ export default function BackroomsGame() {
         .filter(({ x, z }) => maze[z]?.[x] && x > SIZE - 5 && z > SIZE - 5)
         .sort((a, b) => (b.x + b.z) - (a.x + a.z))[0] ?? { x: SIZE - 2, z: SIZE - 2 };
       enemy.position.set(enemyStart.x + 0.5, 0, enemyStart.z + 0.5);
-      yaw = 0; pitch = 0; collected = 0; staminaNow = 100; batteryNow = 100; sanityNow = 100;
-      setItems(0); setBattery(100); setStamina(100); setSanity(100);
+      const openStartDirection = [
+        { dx: 0, dz: -1, yaw: 0 },
+        { dx: 1, dz: 0, yaw: -Math.PI / 2 },
+        { dx: 0, dz: 1, yaw: Math.PI },
+        { dx: -1, dz: 0, yaw: Math.PI / 2 },
+      ].find(({ dx, dz }) => maze[1 + dz]?.[1 + dx]);
+      yaw = openStartDirection?.yaw ?? 0;
+      pitch = 0; collected = 0; staminaNow = 100; batteryNow = 100; sanityNow = 100;
+      setItems(0); setTotalItems(collectibles.length); setBattery(100); setStamina(100); setSanity(100);
       setObjective(`Tohum ${s.toString(16).toUpperCase()} · ${collectibles.length} sinyal parçasını topla`);
     };
     generate(seedRef.current);
@@ -308,7 +316,7 @@ export default function BackroomsGame() {
       <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_25%,rgba(10,9,4,.52)_100%)]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between p-5 pt-20 sm:px-8 sm:pt-7">
         <div><div className="font-mono text-[10px] font-bold uppercase tracking-[.35em] text-amber-100/65">SEVİYE 0 · SONSUZ OFİS</div><div className="mt-1 text-sm font-black tracking-widest text-amber-50">{objective}</div></div>
-        <div className="flex gap-2"><Stat label="SİNYAL" value={`${items}/${items + (objective.includes('sinyal') ? Number(objective.match(/\d+/)?.[0] || 0) : 0)}`} color="text-cyan-200" /><Stat label="PİL" value={`${battery}%`} color="text-amber-200" /></div>
+        <div className="flex gap-2"><Stat label="SİNYAL" value={`${items}/${totalItems}`} color="text-cyan-200" /><Stat label="PİL" value={`${battery}%`} color="text-amber-200" /></div>
       </div>
       <div className="pointer-events-none absolute bottom-5 left-5 z-20 w-44 space-y-2 sm:bottom-7 sm:left-8">
         <Meter label="DAYANIKLILIK" value={stamina} color="bg-emerald-400" /><Meter label="AKIL SAĞLIĞI" value={sanity} color="bg-fuchsia-400" />
