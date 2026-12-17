@@ -328,6 +328,16 @@ export default function BackroomsGame({ multiplayer }: { multiplayer?: Backrooms
         }
         setBattery(Math.round(batteryNow)); setStamina(Math.round(staminaNow)); setSanity(Math.round(sanityNow));
       }
+      if (multiplayerRef.current && gameStateRef.current === 'caught') {
+        const target = multiplayerRef.current.state.players.find((player) => player.status === 'playing') ??
+          multiplayerRef.current.state.players.find((player) => player.status === 'escaped');
+        if (target) {
+          const behindX = Math.sin(target.yaw) * 1.8;
+          const behindZ = Math.cos(target.yaw) * 1.8;
+          camera.position.set(target.x + behindX, 1.62, target.z + behindZ);
+          camera.lookAt(target.x, 1.2, target.z);
+        }
+      }
       renderer.render(scene, camera);
       frame = requestAnimationFrame(animate);
     };
@@ -366,7 +376,9 @@ export default function BackroomsGame({ multiplayer }: { multiplayer?: Backrooms
       <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 shadow-[0_0_8px_white]" />
       {gameState === 'intro' && <Overlay eyebrow="PARTİ KUTUSU SUNAR" title="SON KAT" copy="Bu koridorların sonu yok. Anahtar sinyal parçalarını bul, çıkış kapısını aç ve seni izleyen şeyden kaç." action="İÇERİ GİR" onAction={begin}><p className="mt-5 text-xs text-white/45">Her koşuda değişen harita · Kulaklık önerilir</p></Overlay>}
       {gameState === 'won' && <Overlay eyebrow="SİNYAL KURTARILDI" title="DIŞARIDASIN" copy={multiplayer ? 'Takımınla birlikte bu koridordan çıktın.' : 'Koridorlar sustu. Şimdilik.'} action={multiplayer ? 'LOBİYE DÖN' : 'YENİ BİR TOHUM'} onAction={multiplayer ? () => { void multiplayer.onReturnToLobby(); } : reset} />}
-      {gameState === 'caught' && <Overlay eyebrow={multiplayer ? 'İZLEYİCİ MODU' : 'SİNYAL KESİLDİ'} title={multiplayer ? 'SENİ BULDU' : 'SENİ BULDU'} copy={multiplayer ? 'Takım arkadaşların kaçmaya devam ediyor. Onları izleyebilirsin.' : 'Işık söndü. Koridorlar seni geri aldı.'} action={multiplayer ? 'LOBİYE DÖN' : 'TEKRAR DENE'} onAction={multiplayer ? () => { void multiplayer.onReturnToLobby(); } : reset} />}
+      {gameState === 'caught' && multiplayer && multiplayer.state.players.some((player) => player.status === 'playing') && !multiplayer.state.finished ? (
+        <div className="pointer-events-none absolute left-1/2 top-24 z-30 -translate-x-1/2 border border-sky-300/25 bg-black/60 px-4 py-2 text-center font-mono text-[10px] font-bold tracking-widest text-sky-100 backdrop-blur">İZLEYİCİ MODU · TAKIM ARKADAŞINI İZLİYORSUN</div>
+      ) : gameState === 'caught' ? <Overlay eyebrow={multiplayer ? 'İZLEYİCİ MODU' : 'SİNYAL KESİLDİ'} title="SENİ BULDU" copy={multiplayer ? 'Takımın oyunu tamamladı. Koridorlardan şimdilik çıktın.' : 'Işık söndü. Koridorlar seni geri aldı.'} action={multiplayer ? 'LOBİYE DÖN' : 'TEKRAR DENE'} onAction={multiplayer ? () => { void multiplayer.onReturnToLobby(); } : reset} /> : null}
     </div>
   );
 }
