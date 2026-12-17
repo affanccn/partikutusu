@@ -16,6 +16,8 @@ import { buildBackroomsEnvironment, createBackroomsMonster } from './backroomsWo
 const SIZE = BACKROOMS_MAP_SIZE;
 type Cell = { x: number; z: number };
 type GameState = 'intro' | 'playing' | 'paused' | 'won' | 'caught';
+type TouchControlMode = 'buttons' | 'joystick';
+type TouchDirection = 'up' | 'down' | 'left' | 'right';
 type RemoteAvatar = {
   group: THREE.Group;
   target: THREE.Vector3;
@@ -45,6 +47,7 @@ export default function BackroomsGame({
   const [gameState, setGameState] = useState<GameState>(initialGameState);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [touchControlMode, setTouchControlMode] = useState<TouchControlMode>('buttons');
   const [seed] = useState(
     () => multiplayer?.state.seed ?? (Math.floor(Math.random() * 0xffffff) || 1),
   );
@@ -62,6 +65,7 @@ export default function BackroomsGame({
   const pauseRef = useRef<((paused: boolean) => void) | null>(null);
   const flashlightToggleRef = useRef<(() => void) | null>(null);
   const touchStickRef = useRef({ x: 0, y: 0 });
+  const touchDirectionPointersRef = useRef(new Map<number, TouchDirection>());
   const touchThumbRef = useRef<HTMLDivElement>(null);
   const touchStickPointerRef = useRef<number | null>(null);
   const touchSprintRef = useRef(false);
@@ -70,6 +74,14 @@ export default function BackroomsGame({
   const touchLookDeltaRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
+    try {
+      const savedControls = window.localStorage.getItem('backrooms-touch-controls');
+      if (savedControls === 'joystick' || savedControls === 'buttons') {
+        setTouchControlMode(savedControls);
+      }
+    } catch {
+      // Use the default direction-button controls when storage is unavailable.
+    }
     const coarsePointer = window.matchMedia('(pointer: coarse)');
     const updateTouch = () => {
       const touch =
@@ -113,6 +125,45 @@ export default function BackroomsGame({
     touchStickPointerRef.current = null;
     touchStickRef.current = { x: 0, y: 0 };
     if (touchThumbRef.current) touchThumbRef.current.style.transform = 'translate(0, 0)';
+  };
+
+  const updateTouchDirections = () => {
+    const directions = touchDirectionPointersRef.current;
+    touchStickRef.current = {
+      x:
+        Number([...directions.values()].includes('right')) -
+        Number([...directions.values()].includes('left')),
+      y:
+        Number([...directions.values()].includes('down')) -
+        Number([...directions.values()].includes('up')),
+    };
+  };
+
+  const startTouchDirection = (
+    event: React.PointerEvent<HTMLButtonElement>,
+    direction: TouchDirection,
+  ) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    touchDirectionPointersRef.current.set(event.pointerId, direction);
+    updateTouchDirections();
+  };
+
+  const endTouchDirection = (event: React.PointerEvent<HTMLButtonElement>) => {
+    touchDirectionPointersRef.current.delete(event.pointerId);
+    updateTouchDirections();
+  };
+
+  const selectTouchControlMode = (mode: TouchControlMode) => {
+    setTouchControlMode(mode);
+    touchDirectionPointersRef.current.clear();
+    touchStickPointerRef.current = null;
+    touchStickRef.current = { x: 0, y: 0 };
+    try {
+      window.localStorage.setItem('backrooms-touch-controls', mode);
+    } catch {
+      // The selected mode still applies for this round if storage is unavailable.
+    }
   };
 
   const startTouchLook = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -428,6 +479,8 @@ export default function BackroomsGame({
       if (paused) {
         keys.clear();
         touchStickRef.current = { x: 0, y: 0 };
+        touchDirectionPointersRef.current.clear();
+        touchStickPointerRef.current = null;
         touchSprintRef.current = false;
         touchLookPointerRef.current = null;
         touchLookDeltaRef.current = { x: 0, y: 0 };
@@ -945,24 +998,57 @@ export default function BackroomsGame({
       <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 shadow-[0_0_8px_white]" />
       {isTouchDevice && gameState === 'playing' && (
         <>
-          <div
-            className="absolute bottom-5 left-5 z-30 flex h-28 w-28 touch-none items-center justify-center rounded-full border border-white/25 bg-black/35 shadow-lg shadow-black/30 backdrop-blur-sm"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              touchStickPointerRef.current = event.pointerId;
-              event.currentTarget.setPointerCapture(event.pointerId);
-              updateTouchStick(event);
-            }}
-            onPointerMove={updateTouchStick}
-            onPointerUp={endTouchStick}
-            onPointerCancel={endTouchStick}
-            aria-label="Hareket joysticki"
-          >
+          {touchControlMode === 'joystick' ? (
             <div
-              ref={touchThumbRef}
-              className="pointer-events-none h-12 w-12 rounded-full border border-white/45 bg-amber-100/50 shadow-md shadow-black/40"
-            />
-          </div>
+              className="absolute bottom-5 left-5 z-30 flex h-28 w-28 touch-none items-center justify-center rounded-full border border-white/25 bg-black/35 shadow-lg shadow-black/30 backdrop-blur-sm"
+              onPointerDown={(event) => {
+                event.preventDefault();
+                touchStickPointerRef.current = event.pointerId;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                updateTouchStick(event);
+              }}
+              onPointerMove={updateTouchStick}
+              onPointerUp={endTouchStick}
+              onPointerCancel={endTouchStick}
+              aria-label="Hareket joysticki"
+            >
+              <div
+                ref={touchThumbRef}
+                className="pointer-events-none h-12 w-12 rounded-full border border-white/45 bg-amber-100/50 shadow-md shadow-black/40"
+              />
+            </div>
+          ) : (
+            <div className="absolute bottom-5 left-5 z-30 grid touch-none grid-cols-3 grid-rows-2 gap-1">
+              <TouchDirectionButton
+                direction="up"
+                label="↑"
+                className="col-start-2 row-start-1"
+                onStart={startTouchDirection}
+                onEnd={endTouchDirection}
+              />
+              <TouchDirectionButton
+                direction="left"
+                label="←"
+                className="col-start-1 row-start-2"
+                onStart={startTouchDirection}
+                onEnd={endTouchDirection}
+              />
+              <TouchDirectionButton
+                direction="down"
+                label="↓"
+                className="col-start-2 row-start-2"
+                onStart={startTouchDirection}
+                onEnd={endTouchDirection}
+              />
+              <TouchDirectionButton
+                direction="right"
+                label="→"
+                className="col-start-3 row-start-2"
+                onStart={startTouchDirection}
+                onEnd={endTouchDirection}
+              />
+            </div>
+          )}
           <button
             type="button"
             onPointerDown={(event) => {
@@ -990,7 +1076,7 @@ export default function BackroomsGame({
             FENER
           </button>
           <div className="pointer-events-none absolute bottom-2 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/35 px-3 py-1 font-mono text-[8px] font-bold tracking-wider text-white/70 sm:hidden">
-            SOL STICK · SAĞA SÜRÜKLE VE BAK
+            {touchControlMode === 'joystick' ? 'JOYSTICK' : 'YÖN TUŞLARI'} · SAĞA SÜRÜKLE VE BAK
           </div>
         </>
       )}
@@ -1002,6 +1088,9 @@ export default function BackroomsGame({
           action="İÇERİ GİR"
           onAction={begin}
         >
+          {isTouchDevice && (
+            <TouchControlPicker mode={touchControlMode} onSelect={selectTouchControlMode} />
+          )}
           <p className="mt-5 text-xs text-white/45">
             Her koşuda değişen harita · Kulaklık önerilir
           </p>
@@ -1016,6 +1105,9 @@ export default function BackroomsGame({
           onAction={() => pauseRef.current?.(false)}
         >
           <p className="mt-5 text-xs text-white/45">ESC tuşuyla da devam edebilirsin.</p>
+          {isTouchDevice && (
+            <TouchControlPicker mode={touchControlMode} onSelect={selectTouchControlMode} />
+          )}
         </Overlay>
       )}
       {gameState === 'won' && (
@@ -1073,6 +1165,79 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
     </div>
   );
 }
+
+function TouchDirectionButton({
+  direction,
+  label,
+  className,
+  onStart,
+  onEnd,
+}: {
+  direction: TouchDirection;
+  label: string;
+  className: string;
+  onStart: (event: React.PointerEvent<HTMLButtonElement>, direction: TouchDirection) => void;
+  onEnd: (event: React.PointerEvent<HTMLButtonElement>) => void;
+}) {
+  const directionName = {
+    up: 'İleri',
+    down: 'Geri',
+    left: 'Sola',
+    right: 'Sağa',
+  }[direction];
+  return (
+    <button
+      type="button"
+      className={`h-12 w-12 rounded-xl border border-white/25 bg-black/55 text-2xl font-black text-white shadow-lg backdrop-blur active:bg-amber-100/35 ${className}`}
+      onPointerDown={(event) => onStart(event, direction)}
+      onPointerUp={onEnd}
+      onPointerCancel={onEnd}
+      onLostPointerCapture={onEnd}
+      aria-label={`${directionName} yürü`}
+    >
+      {label}
+    </button>
+  );
+}
+
+function TouchControlPicker({
+  mode,
+  onSelect,
+}: {
+  mode: TouchControlMode;
+  onSelect: (mode: TouchControlMode) => void;
+}) {
+  return (
+    <div className="mt-6">
+      <div className="mb-2 font-mono text-[9px] font-bold tracking-[.22em] text-white/45">
+        MOBİL KONTROLÜNÜ SEÇ
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => onSelect('buttons')}
+          aria-pressed={mode === 'buttons'}
+          className={`border px-3 py-3 text-left transition ${mode === 'buttons' ? 'border-amber-100/70 bg-amber-100/15 text-amber-50' : 'border-white/10 bg-black/20 text-white/55'}`}
+        >
+          <span className="block text-xs font-black">YÖN TUŞLARI</span>
+          <span className="mt-1 block text-[10px] leading-4 opacity-70">
+            Dört ayrı düğmeyle yürü
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelect('joystick')}
+          aria-pressed={mode === 'joystick'}
+          className={`border px-3 py-3 text-left transition ${mode === 'joystick' ? 'border-amber-100/70 bg-amber-100/15 text-amber-50' : 'border-white/10 bg-black/20 text-white/55'}`}
+        >
+          <span className="block text-xs font-black">JOYSTICK</span>
+          <span className="mt-1 block text-[10px] leading-4 opacity-70">Sanal analog kontrol</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Meter({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <div>
