@@ -74,6 +74,19 @@ export default function PrivacyPage() {
             görselleri MIT lisanslı <code>flag-icons</code> (Panayiotis Lipiridis ve katkıda
             bulunanlar) paketinden derlenerek sunucumuzda yerel olarak barındırılmaktadır.
           </p>
+          <p>
+            Son Kat: Backrooms oyunundaki 3D ofis eşyaları CC0 lisanslı <code>HUMROOMS</code>{' '}
+            (Orvakoz) paketinden; canavar modelleri <code>PSX Horror Monsters Free Sampler</code>{' '}
+            (bitkiln) ve ekipmanlı kaşif karakteri <code>Hazmat Character</code> (MCSTEEG)
+            paketlerinden lisansları dahilinde kullanılmaktadır.
+          </p>
+          <p>
+            Son Kat: Backrooms oyunundaki 3D ofis eşyaları CC0 lisanslı{' '}
+            <code>HUMROOMS</code> (Orvakoz) paketinden; canavar modelleri{' '}
+            <code>PSX Horror Monsters Free Sampler</code> (bitkiln) ve ekipmanlı kaşif
+            karakteri <code>Hazmat Character</code> (MCSTEEG) paketlerinden lisansları dahilinde
+            kullanılmaktadır.
+          </p>
         </section>
 
         <div className="pt-2">

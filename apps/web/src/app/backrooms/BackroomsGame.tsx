@@ -11,6 +11,15 @@ import {
   type BackroomsPublicState,
   type GameStreamPayload,
 } from '@parti/shared';
+import { stepSoloEnemyChase, type EnemyChaseState } from './backroomsChase';
+import {
+  disposeObject3DResources,
+  instantiateHazmatAvatar,
+  loadBackroomsHazmatTemplate,
+  loadBackroomsMonsterModel,
+  type HazmatRigController,
+  type LoadedMonsterModel,
+} from './backroomsModels';
 import { buildBackroomsEnvironment, createBackroomsMonster } from './backroomsWorld';
 import { detectBrowserBackroomsControlMode, type BackroomsControlMode } from './backroomsControls';
 
@@ -19,8 +28,11 @@ type Cell = { x: number; z: number };
 type GameState = 'intro' | 'playing' | 'paused' | 'won' | 'caught';
 type RemoteAvatar = {
   group: THREE.Group;
+  proceduralBody: THREE.Group;
+  hazmatRig?: HazmatRigController;
   target: THREE.Vector3;
   yaw: number;
+  stridePhase: number;
   flashlight: THREE.SpotLight;
 };
 
@@ -235,9 +247,18 @@ export default function BackroomsGame({
     let sanityNow = 100;
     let collected = 0;
     let tick = 0;
-    let enemyPathElapsed = 0;
-    let enemyTargetCell = '';
-    let enemyNextStep: Cell | undefined;
+    let enemyHeading = 0;
+    let enemyMoveSpeed = 0;
+    let enemyChaseState: EnemyChaseState = {
+      x: SIZE - 2.5,
+      z: SIZE - 2.5,
+      nextStep: null,
+      targetCell: '',
+      pathElapsed: 0,
+      heading: 0,
+    };
+    let loadedMonster: LoadedMonsterModel | null = null;
+    let hazmatTemplate: THREE.Group | null = null;
     let lamps: THREE.PointLight[] = [];
     const keys = new Set<string>();
     const collectibles: Array<{ mesh: THREE.Mesh; cell: Cell }> = [];
@@ -372,6 +393,20 @@ export default function BackroomsGame({
           .filter(({ x, z }) => maze[z]?.[x] && x > SIZE - 5 && z > SIZE - 5)
           .sort((a, b) => b.x + b.z - (a.x + a.z))[0] ?? { x: SIZE - 2, z: SIZE - 2 };
       enemy.position.set(enemyStart.x + 0.5, 0, enemyStart.z + 0.5);
+      enemyTarget.copy(enemy.position);
+      enemyHeading = Math.atan2(
+        camera.position.x - enemy.position.x,
+        camera.position.z - enemy.position.z,
+      );
+      enemy.rotation.y = enemyHeading;
+      enemyChaseState = {
+        x: enemy.position.x,
+        z: enemy.position.z,
+        nextStep: null,
+        targetCell: '',
+        pathElapsed: 0,
+        heading: enemyHeading,
+      };
       const openStartDirection = [
         { dx: 0, dz: -1, yaw: 0 },
         { dx: 1, dz: 0, yaw: -Math.PI / 2 },
@@ -457,6 +492,41 @@ export default function BackroomsGame({
       })
       .catch(() => {
         // Keep the generated furniture as a fallback if the asset download fails.
+      });
+
+    void loadBackroomsMonsterModel(seed, modelTextures)
+      .then((loaded) => {
+        if (disposed) {
+          loaded.mixer?.stopAllAction();
+          disposeObject3DResources(loaded.root);
+          return;
+        }
+        loadedMonster = loaded;
+        monster.group.visible = false;
+        enemy.add(loaded.root);
+      })
+      .catch(() => {
+        // Keep the procedural monster visible if the downloaded GLB fails to load.
+      });
+
+    void loadBackroomsHazmatTemplate(modelTextures)
+      .then((template) => {
+        if (disposed) {
+          disposeObject3DResources(template);
+          return;
+        }
+        hazmatTemplate = template;
+        for (const avatar of remotePlayers.values()) {
+          if (!avatar.hazmatRig) {
+            const rig = instantiateHazmatAvatar(template);
+            avatar.hazmatRig = rig;
+            avatar.group.add(rig.root);
+            avatar.proceduralBody.visible = false;
+          }
+        }
+      })
+      .catch(() => {
+        // Keep the procedural teammate meshes visible if the Hazmat model fails to load.
       });
 
     const setPaused = (paused: boolean) => {
@@ -592,6 +662,7 @@ export default function BackroomsGame({
         let avatar = remotePlayers.get(player.id);
         if (!avatar) {
           const group = new THREE.Group();
+          const proceduralBody = new THREE.Group();
           const color = new THREE.Color().setHSL(
             (Array.from(player.id).reduce((n, c) => n + c.charCodeAt(0), 0) % 360) / 360,
             0.65,
@@ -602,25 +673,32 @@ export default function BackroomsGame({
             new THREE.MeshStandardMaterial({ color, roughness: 0.84 }),
           );
           jacket.position.y = 0.74;
-          group.add(jacket);
+          proceduralBody.add(jacket);
           const head = new THREE.Mesh(
             new THREE.SphereGeometry(0.14, 10, 8),
             new THREE.MeshStandardMaterial({ color: '#b99071', roughness: 0.9 }),
           );
           head.position.set(0, 1.15, -0.025);
-          group.add(head);
+          proceduralBody.add(head);
           const limbMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
           for (const side of [-1, 1]) {
             const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.38, 3, 5), limbMaterial);
             arm.position.set(side * 0.23, 0.76, -0.02);
             arm.rotation.z = side * -0.12;
-            group.add(arm);
+            proceduralBody.add(arm);
             const leg = new THREE.Mesh(
               new THREE.CapsuleGeometry(0.075, 0.36, 3, 5),
               new THREE.MeshStandardMaterial({ color: '#332f29', roughness: 0.95 }),
             );
             leg.position.set(side * 0.09, 0.27, 0);
-            group.add(leg);
+            proceduralBody.add(leg);
+          }
+          group.add(proceduralBody);
+          let hazmatRig: HazmatRigController | undefined;
+          if (hazmatTemplate) {
+            hazmatRig = instantiateHazmatAvatar(hazmatTemplate);
+            group.add(hazmatRig.root);
+            proceduralBody.visible = false;
           }
           const nameCanvas = document.createElement('canvas');
           nameCanvas.width = 320;
@@ -630,6 +708,9 @@ export default function BackroomsGame({
             nameContext.fillStyle = 'rgba(8, 9, 8, .72)';
             nameContext.roundRect(4, 4, 312, 64, 18);
             nameContext.fill();
+            nameContext.strokeStyle = `#${color.getHexString()}`;
+            nameContext.lineWidth = 3;
+            nameContext.stroke();
             nameContext.font = 'bold 32px Arial';
             nameContext.textAlign = 'center';
             nameContext.textBaseline = 'middle';
@@ -642,28 +723,31 @@ export default function BackroomsGame({
           const label = new THREE.Sprite(
             new THREE.SpriteMaterial({ map: nameTexture, transparent: true, depthWrite: false }),
           );
-          label.position.y = 1.55;
+          label.position.y = 1.98;
           label.scale.set(1.1, 0.25, 1);
           group.add(label);
           const flashlightBody = new THREE.Mesh(
             new THREE.CylinderGeometry(0.035, 0.055, 0.27, 8),
             new THREE.MeshStandardMaterial({ color: '#17191a', metalness: 0.62, roughness: 0.4 }),
           );
-          flashlightBody.position.set(0.27, 0.76, -0.13);
+          flashlightBody.position.set(0.28, 1.02, -0.16);
           flashlightBody.rotation.x = -Math.PI / 2;
           group.add(flashlightBody);
           const beam = new THREE.SpotLight('#dce8ff', 12, 14, Math.PI / 8, 0.65, 1.2);
-          beam.position.set(0.27, 0.78, -0.2);
+          beam.position.set(0.28, 1.04, -0.22);
           const beamTarget = new THREE.Object3D();
-          beamTarget.position.set(0.27, 0.7, -6);
+          beamTarget.position.set(0.28, 0.96, -6);
           group.add(beamTarget);
           beam.target = beamTarget;
           group.add(beam);
           scene.add(group);
           avatar = {
             group,
+            proceduralBody,
+            hazmatRig,
             target: new THREE.Vector3(player.x, 0, player.z),
             yaw: player.yaw,
+            stridePhase: 0,
             flashlight: beam,
           };
           group.position.copy(avatar.target);
@@ -728,7 +812,9 @@ export default function BackroomsGame({
           Math.sin(tick * (8 + (i % 4)) + i) * 0.75 +
           (Math.sin(tick * (27 + i)) > 0.996 ? -4 : 0);
       });
-      monster.animate(tick);
+      if (multiplayerRef.current && multiplayerRef.current.state !== lastRemoteState) {
+        applyRemoteState(multiplayerRef.current.state);
+      }
       if (gameStateRef.current === 'playing') {
         const lookDelta = touchLookDeltaRef.current;
         yaw -= lookDelta.x * 0.004;
@@ -761,57 +847,29 @@ export default function BackroomsGame({
         if (flashlightOn && batteryNow > 0) batteryNow = Math.max(0, batteryNow - dt * 0.62);
         if (batteryNow <= 0) flashlightOn = false;
         flashlight.intensity = flashlightOn ? 34 : 0;
-        const distEnemy = enemy.position.distanceTo(camera.position);
         const chase = !multiplayerRef.current;
         if (chase) {
-          const from = { x: Math.floor(enemy.position.x), z: Math.floor(enemy.position.z) };
-          const to = { x: Math.floor(camera.position.x), z: Math.floor(camera.position.z) };
-          const targetId = `${to.x},${to.z}`;
-          enemyPathElapsed += dt;
-          if (enemyPathElapsed >= 0.3 || enemyTargetCell !== targetId || !enemyNextStep) {
-            const queue: Cell[] = [from];
-            const previous = new Map<string, Cell | null>([[`${from.x},${from.z}`, null]]);
-            for (let qi = 0; qi < queue.length && !previous.has(targetId); qi++) {
-              const at = queue[qi]!;
-              for (const [dx, dz] of [
-                [1, 0],
-                [-1, 0],
-                [0, 1],
-                [0, -1],
-              ] as Array<[number, number]>) {
-                const next = { x: at.x + dx, z: at.z + dz },
-                  id = `${next.x},${next.z}`;
-                if (maze[next.z]?.[next.x] && !previous.has(id)) {
-                  previous.set(id, at);
-                  queue.push(next);
-                }
-              }
-            }
-            let step: Cell | undefined = previous.has(targetId) ? to : undefined;
-            while (step) {
-              const parent = previous.get(`${step.x},${step.z}`);
-              if (!parent || (parent.x === from.x && parent.z === from.z)) break;
-              step = parent;
-            }
-            enemyNextStep = step ?? to;
-            enemyTargetCell = targetId;
-            enemyPathElapsed = 0;
-          }
-          const target = new THREE.Vector3(enemyNextStep.x + 0.5, 0, enemyNextStep.z + 0.5);
-          const toward = target.sub(enemy.position);
-          toward.y = 0;
-          if (toward.length() > 0.16) {
-            const alerted = distEnemy < 16 || (flashlightOn && distEnemy < 23);
-            const speed = distEnemy < 4 ? 3.3 : alerted ? 2.5 : 1.15;
-            toward.normalize().multiplyScalar(dt * speed);
-            const ex = enemy.position.x + toward.x,
-              ez = enemy.position.z + toward.z;
-            if (!collides(ex, enemy.position.z)) enemy.position.x = ex;
-            if (!collides(enemy.position.x, ez)) enemy.position.z = ez;
-          }
-          enemy.lookAt(camera.position.x, 0.8, camera.position.z);
-          sanityNow = Math.max(0, sanityNow - dt * Math.max(0, (8 - distEnemy) * 0.9));
+          const chaseResult = stepSoloEnemyChase({
+            maze,
+            enemy: enemyChaseState,
+            playerX: camera.position.x,
+            playerZ: camera.position.z,
+            flashlightOn,
+            dt,
+          });
+          enemyChaseState = chaseResult.enemy;
+          enemy.position.set(enemyChaseState.x, 0, enemyChaseState.z);
+          enemyHeading = enemyChaseState.heading;
+          enemyMoveSpeed = dt > 0 ? chaseResult.movedDistance / dt : 0;
+          sanityNow = Math.max(
+            0,
+            sanityNow - dt * Math.max(0, (8 - chaseResult.distanceToPlayer) * 0.9),
+          );
         } else sanityNow = Math.min(100, sanityNow + dt * 0.8);
+        const distEnemy = Math.hypot(
+          camera.position.x - enemy.position.x,
+          camera.position.z - enemy.position.z,
+        );
         collectibles.forEach(({ mesh }) => {
           mesh.rotation.y += dt * 1.5;
           mesh.position.y = 0.64 + Math.sin(tick * 2 + mesh.position.x) * 0.08;
@@ -834,8 +892,6 @@ export default function BackroomsGame({
           setObjective('Çıkış açıldı · kırmızı kapıya ulaş');
         if (multiplayerRef.current) {
           streamElapsed += dt;
-          if (multiplayerRef.current.state !== lastRemoteState)
-            applyRemoteState(multiplayerRef.current.state);
           if (streamElapsed >= 0.05) {
             streamElapsed = 0;
             multiplayerRef.current.onSendStream({
@@ -875,7 +931,21 @@ export default function BackroomsGame({
       }
       const smoothing = 1 - Math.exp(-14 * dt);
       for (const avatar of remotePlayers.values()) {
+        const prevAx = avatar.group.position.x;
+        const prevAz = avatar.group.position.z;
         avatar.group.position.lerp(avatar.target, smoothing);
+        const stepSpeed =
+          dt > 0
+            ? Math.hypot(avatar.group.position.x - prevAx, avatar.group.position.z - prevAz) / dt
+            : 0;
+        if (avatar.hazmatRig) {
+          if (stepSpeed > 0.1) {
+            avatar.stridePhase += dt * (4.5 + Math.min(stepSpeed, 4.5) * 1.9);
+            avatar.hazmatRig.animate(avatar.stridePhase, Math.min(1, stepSpeed / 2.75));
+          } else {
+            avatar.hazmatRig.animate(avatar.stridePhase, 0);
+          }
+        }
         const turn =
           THREE.MathUtils.euclideanModulo(
             avatar.yaw - avatar.group.rotation.y + Math.PI,
@@ -883,8 +953,36 @@ export default function BackroomsGame({
           ) - Math.PI;
         avatar.group.rotation.y += turn * smoothing;
       }
-      enemy.position.lerp(enemyTarget, 1 - Math.exp(-10 * dt));
-      enemy.lookAt(camera.position.x, 0.9, camera.position.z);
+      if (multiplayerRef.current) {
+        const prevEx = enemy.position.x;
+        const prevEz = enemy.position.z;
+        enemy.position.lerp(enemyTarget, 1 - Math.exp(-10 * dt));
+        const moveDx = enemy.position.x - prevEx;
+        const moveDz = enemy.position.z - prevEz;
+        const moved = Math.hypot(moveDx, moveDz);
+        enemyMoveSpeed = dt > 0 ? moved / dt : 0;
+        if (moved > 0.002) {
+          enemyHeading = Math.atan2(moveDx, moveDz);
+        } else {
+          enemyHeading = Math.atan2(
+            camera.position.x - enemy.position.x,
+            camera.position.z - enemy.position.z,
+          );
+        }
+      }
+      const enemyTurn =
+        THREE.MathUtils.euclideanModulo(enemyHeading - enemy.rotation.y + Math.PI, Math.PI * 2) -
+        Math.PI;
+      enemy.rotation.y += enemyTurn * (1 - Math.exp(-10 * dt));
+      if (loadedMonster?.mixer) {
+        const animScale =
+          gameStateRef.current === 'paused'
+            ? 0
+            : THREE.MathUtils.clamp(enemyMoveSpeed / 2.1, 0.55, 1.85);
+        loadedMonster.mixer.update(dt * animScale);
+      } else {
+        monster.animate(tick);
+      }
       if (multiplayerRef.current && gameStateRef.current === 'caught') {
         const target =
           multiplayerRef.current.state.players.find((player) => player.status === 'playing') ??
@@ -915,6 +1013,10 @@ export default function BackroomsGame({
       unsubscribe?.();
       renderer.dispose();
       renderer.domElement.remove();
+      loadedMonster?.mixer?.stopAllAction();
+      if (hazmatTemplate) {
+        disposeObject3DResources(hazmatTemplate);
+      }
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           obj.geometry.dispose();

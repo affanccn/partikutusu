@@ -238,32 +238,49 @@ export const backroomsGame: GameModule<
           Math.hypot(b.x - enemy.x - 0.5, b.z - enemy.z - 0.5),
       )[0];
       if (target) {
-        const from = { x: Math.floor(enemy.x + 0.5), z: Math.floor(enemy.z + 0.5) };
+        const enemyWorldX = enemy.x + 0.5;
+        const enemyWorldZ = enemy.z + 0.5;
+        const from = { x: Math.floor(enemyWorldX), z: Math.floor(enemyWorldZ) };
         const to = { x: Math.floor(target.x), z: Math.floor(target.z) };
-        const targetCell = cellId(to);
-        const stepPosition = enemyNextStep
-          ? Math.hypot(enemy.x - enemyNextStep.x, enemy.z - enemyNextStep.z)
-          : Infinity;
-        if (
-          !enemyNextStep ||
-          enemyPathElapsed >= 0.35 ||
-          enemyPathTargetCell !== targetCell ||
-          stepPosition < 0.1
-        ) {
-          enemyNextStep = shortestPath(state.maze, from, to);
-          enemyPathTargetCell = targetCell;
+        const sameCell = from.x === to.x && from.z === to.z;
+        let tx = target.x;
+        let tz = target.z;
+        if (sameCell) {
+          enemyNextStep = to;
+          enemyPathTargetCell = cellId(to);
           enemyPathElapsed = 0;
-        }
-        if (enemyNextStep) {
-          const tx = enemyNextStep.x + 0.5,
+        } else {
+          const targetCell = cellId(to);
+          const stepPosition = enemyNextStep
+            ? Math.hypot(
+                enemyWorldX - (enemyNextStep.x + 0.5),
+                enemyWorldZ - (enemyNextStep.z + 0.5),
+              )
+            : Infinity;
+          if (
+            !enemyNextStep ||
+            enemyPathElapsed >= 0.3 ||
+            enemyPathTargetCell !== targetCell ||
+            stepPosition < 0.14 ||
+            (enemyNextStep.x === from.x && enemyNextStep.z === from.z)
+          ) {
+            enemyNextStep = shortestPath(state.maze, from, to);
+            enemyPathTargetCell = targetCell;
+            enemyPathElapsed = 0;
+          }
+          if (enemyNextStep) {
+            tx = enemyNextStep.x + 0.5;
             tz = enemyNextStep.z + 0.5;
-          const dx = tx - (enemy.x + 0.5),
-            dz = tz - (enemy.z + 0.5),
+          }
+        }
+        if (sameCell || enemyNextStep) {
+          const dx = tx - enemyWorldX,
+            dz = tz - enemyWorldZ,
             length = Math.hypot(dx, dz);
-          if (length > 0.05) {
-            const distance = Math.hypot(target.x - enemy.x - 0.5, target.z - enemy.z - 0.5);
+          if (length > (sameCell ? 0.001 : 0.02)) {
+            const distance = Math.hypot(target.x - enemyWorldX, target.z - enemyWorldZ);
             const alerted = distance < 16 || (target.flashlightOn && distance < 23);
-            const speed = distance < 4 ? 3.3 : alerted ? 2.5 : 1.15;
+            const speed = distance >= 26 ? 3.8 : distance < 5 ? 3.45 : alerted ? 2.8 : 2.35;
             const amount = Math.min(length, dt * speed);
             enemy = { x: enemy.x + (dx / length) * amount, z: enemy.z + (dz / length) * amount };
           }

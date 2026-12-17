@@ -1,0 +1,14 @@
+Backrooms Entity & Explorer 3D Models
+
+1. Monsters (shambler_patient.glb, hound_black.glb)
+   Pack: PSX Horror Monsters - Free Sampler
+   Author: bitkiln
+   Source: https://bitkiln.itch.io/bitkiln-free-starter-pack
+   Full Pack: https://bitkiln.itch.io/psx-horror-monsters
+   License: Personal & commercial project license (see LICENSE.txt)
+
+2. Player Character (Hazmat_Character.fbx, Hazmet_Tex.png)
+   Pack: Hazmat Character
+   Author: MCSTEEG
+   Source: https://mcsteeg.itch.io/hazmat-character
+   License: Personal & commercial project license (see LICENSE.txt)
