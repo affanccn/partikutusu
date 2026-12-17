@@ -640,29 +640,53 @@ export default function HomePage() {
       </section>
 
       {/* 3. OYUN KEŞFETME ALANI (4'LÜ SIRA + KATEGORİ FİLTRELERİ) */}
-      <section className="relative overflow-hidden rounded-3xl border border-amber-200/20 bg-[#17170f] p-5 shadow-2xl shadow-black/30 sm:p-7">
-        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(ellipse_at_right,rgba(222,195,91,.18),transparent_70%)]" />
-        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div>
-            <div className="mb-2 font-mono text-[10px] font-bold tracking-[.3em] text-amber-200/65">
-              YENİ · 3D KAÇIŞ DENEYİMİ
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="relative overflow-hidden rounded-3xl border border-amber-200/20 bg-[#17170f] p-5 shadow-2xl shadow-black/30 sm:p-7">
+          <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(ellipse_at_right,rgba(222,195,91,.18),transparent_70%)]" />
+          <div className="relative flex h-full flex-col justify-between gap-5">
+            <div>
+              <div className="mb-2 font-mono text-[10px] font-bold tracking-[.3em] text-amber-200/65">
+                3D KAÇIŞ DENEYİMİ
+              </div>
+              <h2 className="text-2xl font-black tracking-tight text-[#efe6b2]">
+                Son Kat: Backrooms
+              </h2>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-white/55">
+                Tohumla değişen koridorlarda sinyal parçalarını bul. Pilini koru ve seni takip eden
+                varlıktan kaç.
+              </p>
             </div>
-            <h2 className="text-2xl font-black tracking-tight text-[#efe6b2]">
-              Son Kat: Backrooms
-            </h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/55">
-              Tohumla değişen koridorlarda sinyal parçalarını bul. Pilini koru ve seni takip eden
-              varlıktan kaç.
-            </p>
+            <Link
+              href="/backrooms"
+              className="inline-flex w-fit shrink-0 items-center justify-center gap-2 rounded-xl bg-[#ddd083] px-6 py-3.5 text-sm font-black text-[#17170f] transition hover:bg-white"
+            >
+              Keşfe başla <span aria-hidden="true">↗</span>
+            </Link>
           </div>
-          <Link
-            href="/backrooms"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#ddd083] px-6 py-3.5 text-sm font-black text-[#17170f] transition hover:bg-white"
-          >
-            Keşfe başla <span aria-hidden="true">↗</span>
-          </Link>
-        </div>
-      </section>
+        </section>
+
+        <section className="relative overflow-hidden rounded-3xl border border-cyan-300/25 bg-[#09152c] p-5 shadow-2xl shadow-black/30 sm:p-7">
+          <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(ellipse_at_right,rgba(56,189,248,.22),transparent_70%)]" />
+          <div className="relative flex h-full flex-col justify-between gap-5">
+            <div>
+              <div className="mb-2 font-mono text-[10px] font-bold tracking-[.3em] text-cyan-300/80">
+                YENİ · 3D ARENA PARKURU
+              </div>
+              <h2 className="text-2xl font-black tracking-tight text-cyan-100">Gökyüzü Parkuru</h2>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
+                Bastığın altıgen karolar anında çatlayıp düşer! Zıpla, atıl ve çok katlı 3D arenada
+                son ayakta kalan ol.
+              </p>
+            </div>
+            <Link
+              href="/gokyuzu-parkuru"
+              className="inline-flex w-fit shrink-0 items-center justify-center gap-2 rounded-xl bg-cyan-400 px-6 py-3.5 text-sm font-black text-slate-950 transition hover:bg-cyan-300"
+            >
+              Arenaya atla <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        </section>
+      </div>
 
       <section id="oyunlar" ref={gamesSectionRef} className="flex flex-col gap-5">
         <div className="flex flex-wrap items-end justify-between gap-4">

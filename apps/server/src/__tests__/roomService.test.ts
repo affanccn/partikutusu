@@ -447,7 +447,7 @@ describe('RoomService', () => {
 
   it('20 parti oyununun ayarları RoomService üzerinden güncellenip başlatılabilir', () => {
     const registry = createDefaultGameRegistry();
-    expect(registry.listSummaries()).toHaveLength(37);
+    expect(registry.listSummaries()).toHaveLength(38);
     const service = new RoomService(registry, loadConfig());
     const p1 = service.createRoom('Ali', 's1');
     service.joinRoom(p1.roomCode, 'Veli', 's2');
@@ -480,6 +480,7 @@ describe('RoomService', () => {
         gameId: 'higher-lower',
         settings: { categoryId: 'ulke-nufusu', lives: 2, turnDurationSeconds: 15, maxRounds: 15 },
       },
+      { gameId: 'sky-drop', settings: { layerCount: 4, tileDecayMs: 500, roundCount: 5 } },
       { gameId: 'one-card', settings: { totalHands: 5, turnDurationSeconds: 20 } },
     ];
 

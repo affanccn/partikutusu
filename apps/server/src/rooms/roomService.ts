@@ -8,6 +8,7 @@ import {
   PLAYER_AVATARS,
   PLAYER_COLOR_IDS,
   ROOM_REACTION_EMOJIS,
+  SKY_DROP_GAME_ID,
   TOURNAMENT_BETWEEN_DURATION_MS,
   TOURNAMENT_INTRO_DURATION_MS,
   TOURNAMENT_MAX_GAMES,
@@ -280,7 +281,7 @@ export class RoomService {
 
     const selectedGame = this.registry.get(room.selectedGameId);
     const roomCapacity =
-      selectedGame?.id === BACKROOMS_GAME_ID
+      selectedGame?.id === BACKROOMS_GAME_ID || selectedGame?.id === SKY_DROP_GAME_ID
         ? Math.min(room.maxPlayers, selectedGame.maxPlayers)
         : room.maxPlayers;
     if (room.players.size >= roomCapacity) {

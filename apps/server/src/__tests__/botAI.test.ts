@@ -52,7 +52,7 @@ function normalizeTr(v: string): string {
     .replace(/û/g, 'u');
 }
 
-describe('Canlı Botlarla Oyna & 37 Oyun Bot AI Motoru', () => {
+describe('Canlı Botlarla Oyna & 38 Oyun Bot AI Motoru', () => {
   const servicesToDestroy: RoomService[] = [];
   const appsToClose: AppServer[] = [];
   const socketsToDisconnect: Socket[] = [];
@@ -95,10 +95,10 @@ describe('Canlı Botlarla Oyna & 37 Oyun Bot AI Motoru', () => {
     }
   });
 
-  it('37 oyunun tamamı 1 insan + botlarla canlı (production) modda başlatılır ve botlar geçerli hamle yapar', () => {
+  it('38 oyunun tamamı 1 insan + botlarla canlı (production) modda başlatılır ve botlar geçerli hamle yapar', () => {
     const registry = createDefaultGameRegistry();
     const games = registry.listSummaries();
-    expect(games).toHaveLength(37);
+    expect(games).toHaveLength(38);
 
     for (const game of games) {
       let abortedNotice: string | null = null;

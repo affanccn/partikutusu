@@ -16,10 +16,10 @@ describe('Tüm Oyun Modülleri Otomatik Denetim Paketi', () => {
   const registry = createDefaultGameRegistry();
   const summaries = registry.listSummaries();
 
-  it('kayıt defterinde tam 37 benzersiz oyun bulunur', () => {
-    expect(summaries).toHaveLength(37);
+  it('kayıt defterinde tam 38 benzersiz oyun bulunur', () => {
+    expect(summaries).toHaveLength(38);
     const ids = new Set(summaries.map((s) => s.id));
-    expect(ids.size).toBe(37);
+    expect(ids.size).toBe(38);
   });
 
   for (const summary of summaries) {

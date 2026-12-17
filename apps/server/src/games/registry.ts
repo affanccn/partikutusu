@@ -21,6 +21,7 @@ import { oneClueGame } from './oneClueGame';
 import { oneTwoGame } from './oneTwoGame';
 import { pistiGame } from './pistiGame';
 import { secretCounterGame } from './secretCounter';
+import { skyDropGame } from './skyDropGame';
 import { sortGame } from './sortGame';
 import { spoonerismGame } from './spoonerismGame';
 import { spyGame } from './spyGame';
@@ -118,5 +119,6 @@ export function createDefaultGameRegistry(): GameRegistry {
   registry.register(turkishCheckersGame);
   registry.register(okey101Game);
   registry.register(backroomsGame);
+  registry.register(skyDropGame);
   return registry;
 }

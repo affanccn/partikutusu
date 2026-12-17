@@ -23,6 +23,7 @@ import {
   ONE_TWO_GAME_ID,
   PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
+  SKY_DROP_GAME_ID,
   SORT_GAME_ID,
   SPOONERISM_GAME_ID,
   SPY_GAME_ID,
@@ -85,6 +86,7 @@ import {
   type PistiPublicState,
   type SecretCounterPrivateState,
   type SecretCounterPublicState,
+  type SkyDropPublicState,
   type SortGamePrivateState,
   type SortGamePublicState,
   type SpoonerismGamePrivateState,
@@ -138,6 +140,10 @@ const BluffGameView = dynamic(() => import('./BluffGameView').then((m) => m.Bluf
   loading: GameLoadingSkeleton,
 });
 const BackroomsGame = dynamic(() => import('../../app/backrooms/BackroomsGame'), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
+const SkyDropGame = dynamic(() => import('../../app/gokyuzu-parkuru/SkyDropGame'), {
   ssr: false,
   loading: GameLoadingSkeleton,
 });
@@ -355,6 +361,7 @@ export function GameHost({
   const rawStatusMessage =
     typeof publicStateRecord?.statusMessage === 'string' ? publicStateRecord.statusMessage : '';
   const phaseAnnouncementMap: Record<string, string> = {
+    COUNTDOWN: 'Geri sayım başladı',
     ROLE_REVEAL: 'Roller dağıtıldı',
     QUESTION_INTRO: 'Yeni soru hazır',
     QUESTIONING: 'Soru sorma aşaması başladı',
@@ -395,6 +402,21 @@ export function GameHost({
               state: gamePublic.state as BackroomsPublicState,
               currentPlayerId,
               isHost,
+              onSendStream,
+              onSubscribeStream,
+              onReturnToLobby,
+            }}
+          />
+        );
+
+      case SKY_DROP_GAME_ID:
+        return (
+          <SkyDropGame
+            multiplayer={{
+              state: gamePublic.state as SkyDropPublicState,
+              currentPlayerId,
+              isHost,
+              onAction,
               onSendStream,
               onSubscribeStream,
               onReturnToLobby,

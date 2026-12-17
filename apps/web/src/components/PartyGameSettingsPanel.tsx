@@ -28,6 +28,7 @@ import {
   ONE_TWO_GAME_ID,
   PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
+  SKY_DROP_GAME_ID,
   SORT_GAME_ID,
   SPOONERISM_GAME_ID,
   STORY_CHAIN_GAME_ID,
@@ -59,6 +60,7 @@ import {
   oneTwoSettingsSchema,
   pistiSettingsSchema,
   secretCounterSettingsSchema,
+  skyDropSettingsSchema,
   sortSettingsSchema,
   spoonerismSettingsSchema,
   storyChainSettingsSchema,
@@ -861,6 +863,38 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
           { value: 30, label: '30 sn' },
           { value: 45, label: '45 sn' },
           { value: 60, label: '60 sn' },
+        ],
+      },
+    ],
+  },
+  [SKY_DROP_GAME_ID]: {
+    schema: skyDropSettingsSchema,
+    fields: [
+      {
+        key: 'layerCount',
+        label: 'Kat Sayısı',
+        options: [
+          { value: 2, label: '2 Kat' },
+          { value: 3, label: '3 Kat' },
+          { value: 4, label: '4 Kat' },
+        ],
+      },
+      {
+        key: 'tileDecayMs',
+        label: 'Karo Düşme Hızı',
+        options: [
+          { value: 500, label: 'Hızlı (0.5 sn)' },
+          { value: 700, label: 'Normal (0.7 sn)' },
+          { value: 950, label: 'Rahat (0.95 sn)' },
+        ],
+      },
+      {
+        key: 'roundCount',
+        label: 'Tur Sayısı',
+        options: [
+          { value: 1, label: '1 Tur' },
+          { value: 3, label: '3 Tur' },
+          { value: 5, label: '5 Tur' },
         ],
       },
     ],

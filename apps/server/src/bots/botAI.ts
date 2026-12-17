@@ -27,6 +27,10 @@ import {
   ONE_TWO_GAME_ID,
   PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
+  SKY_DROP_GAME_ID,
+  SKY_DROP_HEX_GRID,
+  SKY_DROP_LAYER_SPACING,
+  SKY_DROP_TILES_PER_LAYER,
   SORT_GAME_ID,
   SPOONERISM_GAME_ID,
   SPOONERISM_ITEMS,
@@ -92,6 +96,7 @@ import {
   type PistiPublicState,
   type SecretCounterPrivateState,
   type SecretCounterPublicState,
+  type SkyDropPublicState,
   type SortGamePrivateState,
   type SortGamePublicState,
   type SpoonerismGamePrivateState,
@@ -1236,6 +1241,132 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
             battery: Math.max(5, me.battery - 0.15),
             stamina: me.stamina,
             flashlightOn: me.battery > 5,
+          },
+        ],
+      };
+    }
+
+    case SKY_DROP_GAME_ID: {
+      const pub = ctx.publicState as SkyDropPublicState;
+      if (pub.phase !== 'PLAYING') return null;
+      const me = pub.players.find((p) => p.id === ctx.botId);
+      if (!me || !me.alive || me.isRemoved) return null;
+
+      // Hangi katta olduğumuzu belirle
+      let currentLayer = pub.layerCount - 1;
+      for (let layer = 0; layer < pub.layerCount; layer += 1) {
+        const ly = (pub.layerCount - 1 - layer) * SKY_DROP_LAYER_SPACING;
+        if (me.y >= ly - 0.8) {
+          currentLayer = layer;
+          break;
+        }
+      }
+      const layerY = (pub.layerCount - 1 - currentLayer) * SKY_DROP_LAYER_SPACING;
+
+      // Mevcut kattaki veya düşecekse bir alt kattaki en güvenli karo hedefini seç
+      const scoreCell = (layer: number, idx: number, x: number, z: number): number => {
+        const status = pub.tileStates[layer * SKY_DROP_TILES_PER_LAYER + idx] ?? 2;
+        if (status === 2) return -9999;
+        let s = status === 0 ? 40 : -15;
+        const dist = Math.hypot(x - me.x, z - me.z);
+        s -= dist * 4.5;
+        // Çevresinde kaç sağlam komşu var
+        for (const n of SKY_DROP_HEX_GRID) {
+          if (n.index === idx) continue;
+          if (Math.hypot(n.x - x, n.z - z) < 2.25) {
+            const ns = pub.tileStates[layer * SKY_DROP_TILES_PER_LAYER + n.index] ?? 2;
+            if (ns === 0) s += 6;
+          }
+        }
+        // Yakındaki yıldız bonusu
+        for (const star of pub.stars) {
+          if (star.layer === layer && star.tileIndex === idx) {
+            s += 28;
+          }
+        }
+        return s;
+      };
+
+      let bestTarget: { x: number; z: number; layer: number } | null = null;
+      let bestScore = -9000;
+      for (const cell of SKY_DROP_HEX_GRID) {
+        const s = scoreCell(currentLayer, cell.index, cell.x, cell.z);
+        if (s > bestScore) {
+          bestScore = s;
+          bestTarget = { x: cell.x, z: cell.z, layer: currentLayer };
+        }
+      }
+
+      let nextX = me.x;
+      let nextY = layerY;
+      let nextZ = me.z;
+      let nextVy = 0;
+      let grounded = true;
+      let dashing = false;
+
+      if (bestTarget && bestScore > -100) {
+        const dx = bestTarget.x - me.x;
+        const dz = bestTarget.z - me.z;
+        const dist = Math.hypot(dx, dz);
+        const step = Math.min(dist, 2.2);
+        if (dist > 0.05) {
+          nextX = me.x + (dx / dist) * step;
+          nextZ = me.z + (dz / dist) * step;
+        }
+        dashing = dist > 2.6;
+        // Eğer hedef karoya uzak zıplıyorsa kısa sıçrama efekti
+        nextY = dist > 1.85 ? layerY + 0.45 : layerY;
+        grounded = dist <= 1.85;
+      } else if (currentLayer < pub.layerCount - 1) {
+        // Alt kata düş
+        const lowerLayer = currentLayer + 1;
+        const lowerY = (pub.layerCount - 1 - lowerLayer) * SKY_DROP_LAYER_SPACING;
+        let fallTarget: { x: number; z: number } | null = null;
+        let fallBest = -9000;
+        for (const cell of SKY_DROP_HEX_GRID) {
+          const s = scoreCell(lowerLayer, cell.index, cell.x, cell.z);
+          if (s > fallBest) {
+            fallBest = s;
+            fallTarget = { x: cell.x, z: cell.z };
+          }
+        }
+        if (fallTarget) {
+          const dx = fallTarget.x - me.x;
+          const dz = fallTarget.z - me.z;
+          const dist = Math.hypot(dx, dz);
+          const step = Math.min(dist, 2.0);
+          if (dist > 0.05) {
+            nextX = me.x + (dx / dist) * step;
+            nextZ = me.z + (dz / dist) * step;
+          }
+        }
+        nextY = Math.max(lowerY, me.y - 3.6);
+        nextVy = -6;
+        grounded = Math.abs(nextY - lowerY) < 0.2;
+      } else {
+        // En alt katta da karo kalmadı — boşluğa düş
+        nextY = Math.max(-10, me.y - 4.5);
+        nextVy = -14;
+        grounded = false;
+      }
+
+      const yaw =
+        Math.hypot(nextX - me.x, nextZ - me.z) > 0.02
+          ? Math.atan2(-(nextX - me.x), -(nextZ - me.z))
+          : me.yaw;
+
+      return {
+        kind: 'stream',
+        payloads: [
+          {
+            type: 'SYNC',
+            x: Math.max(-28, Math.min(28, nextX)),
+            y: Math.max(-18, Math.min(38, nextY)),
+            z: Math.max(-28, Math.min(28, nextZ)),
+            yaw,
+            vy: nextVy,
+            grounded,
+            dashing,
           },
         ],
       };

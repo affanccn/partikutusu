@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="960" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="0.48" stop-color="#31105e"/>
+      <stop offset="1" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="38%" r="55%">
+      <stop stop-color="#38bdf8" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hexCyan" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#67e8f9"/>
+      <stop offset="1" stop-color="#0891b2"/>
+    </linearGradient>
+    <linearGradient id="hexAmber" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="hexRose" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fda4af"/>
+      <stop offset="1" stop-color="#e11d48"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="720" fill="url(#sky)"/>
+  <circle cx="480" cy="285" r="340" fill="url(#halo)"/>
+  <!-- Stars -->
+  <circle cx="135" cy="95" r="3" fill="#e0f2fe" fill-opacity="0.7"/>
+  <circle cx="240" cy="145" r="2.2" fill="#fde68a" fill-opacity="0.8"/>
+  <circle cx="770" cy="110" r="3.2" fill="#f0abfc" fill-opacity="0.7"/>
+  <circle cx="845" cy="215" r="2.5" fill="#bae6fd" fill-opacity="0.7"/>
+  <!-- Bottom clouds -->
+  <ellipse cx="210" cy="670" rx="220" ry="62" fill="#1e293b" fill-opacity="0.65"/>
+  <ellipse cx="520" cy="695" rx="260" ry="70" fill="#0f172a" fill-opacity="0.75"/>
+  <ellipse cx="790" cy="665" rx="200" ry="58" fill="#1e293b" fill-opacity="0.65"/>
+  <!-- Layer 3 (Bottom Violet/Rose) -->
+  <g opacity="0.88">
+    <polygon points="480,455 568,485 568,530 480,560 392,530 392,485" fill="url(#hexRose)" stroke="#0f172a" stroke-width="6"/>
+    <polygon points="658,472 746,502 746,547 658,577 570,547 570,502" fill="url(#hexRose)" stroke="#0f172a" stroke-width="6"/>
+    <polygon points="295,500 375,528 375,568 295,596 215,568 215,528" fill="#fb7185" fill-opacity="0.45" stroke="#fecdd3" stroke-dasharray="10 8" stroke-width="4"/>
+  </g>
+  <!-- Layer 2 (Middle Amber) -->
+  <g>
+    <polygon points="365,332 455,362 455,406 365,436 275,406 275,362" fill="url(#hexAmber)" stroke="#0f172a" stroke-width="6"/>
+    <polygon points="565,340 655,370 655,414 565,444 475,414 475,370" fill="url(#hexAmber)" stroke="#0f172a" stroke-width="6"/>
+    <!-- Falling tile effect -->
+    <polygon points="738,386 812,411 812,448 738,473 664,448 664,411" fill="#f97316" fill-opacity="0.72" stroke="#fed7aa" stroke-width="4"/>
+  </g>
+  <!-- Layer 1 (Top Cyan) -->
+  <g>
+    <polygon points="245,205 335,235 335,279 245,309 155,279 155,235" fill="url(#hexCyan)" stroke="#0f172a" stroke-width="6"/>
+    <polygon points="462,188 552,218 552,262 462,292 372,262 372,218" fill="url(#hexCyan)" stroke="#0f172a" stroke-width="6"/>
+    <polygon points="682,212 772,242 772,286 682,316 592,286 592,242" fill="#22d3ee" fill-opacity="0.55" stroke="#a5f3fc" stroke-width="5"/>
+  </g>
+  <!-- Stylized Star -->
+  <polygon points="682,162 694,186 720,190 701,208 706,234 682,221 658,234 663,208 644,190 670,186" fill="#fde047" stroke="#0f172a" stroke-width="4"/>
+  <!-- Jumping Runner Avatar -->
+  <g transform="translate(462 128)">
+    <ellipse cx="0" cy="84" rx="28" ry="9" fill="#0f172a" fill-opacity="0.4"/>
+    <rect x="-18" y="14" width="36" height="44" rx="16" fill="#f43f5e" stroke="#0f172a" stroke-width="5"/>
+    <circle cx="0" cy="-6" r="21" fill="#fb7185" stroke="#0f172a" stroke-width="5"/>
+    <rect x="-12" y="-14" width="24" height="14" rx="7" fill="#38bdf8" stroke="#0f172a" stroke-width="3"/>
+    <path d="M-24 22 L-40 6 M24 22 L42 10" stroke="#fda4af" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <!-- Title -->
+  <text x="56" y="592" fill="#bae6fd" font-family="monospace" font-size="22" font-weight="700" letter-spacing="7">3D ARENA · 1-6 KİŞİ</text>
+  <text x="54" y="656" fill="#f8fafc" font-family="Arial,sans-serif" font-size="52" font-weight="900" letter-spacing="-2">GÖKYÜZÜ PARKURU</text>
+</svg>

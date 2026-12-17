@@ -44,6 +44,7 @@ export interface SharedGameMetadata {
 
 export const SHARED_GAME_METADATA: Readonly<Record<string, SharedGameMetadata>> = {
   backrooms: { tags: ['refleks', 'sosyal'], estimatedMinutes: 12 },
+  'sky-drop': { tags: ['refleks', 'sosyal'], estimatedMinutes: 5 },
   'secret-counter': { tags: ['sosyal'], estimatedMinutes: 2 },
   'spy-game': { tags: ['blof', 'sosyal'], estimatedMinutes: 10 },
   'bluff-game': { tags: ['blof', 'yazi', 'bilgi'], estimatedMinutes: 8 },

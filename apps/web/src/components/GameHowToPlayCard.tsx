@@ -192,6 +192,18 @@ function GuideMiniAnimation({ kind }: { kind: GuideAnimationKind }) {
         </div>
       );
 
+    case 'hex-drop':
+      return (
+        <div className="relative flex h-24 w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-cyan-400/25 bg-[#09132c] px-4">
+          <div className="h-9 w-12 rounded-lg border-2 border-cyan-300/75 bg-cyan-400/25" />
+          <div className="guide-anim-bomb flex h-9 w-12 items-center justify-center rounded-lg border-2 border-orange-400 bg-orange-500/35 text-xs font-black text-amber-200">
+            !
+          </div>
+          <div className="guide-anim-float h-9 w-12 rounded-lg border-2 border-sky-300/75 bg-sky-400/25" />
+          <span className="text-sm font-black text-amber-300">★</span>
+        </div>
+      );
+
     default:
       return (
         <div className="relative flex h-24 w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-indigo-400/25 bg-[#110d2d] px-4">

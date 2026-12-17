@@ -65,6 +65,9 @@ import {
   SECRET_COUNTER_GAME_ID,
   SECRET_COUNTER_MAX_PLAYERS,
   SECRET_COUNTER_MIN_PLAYERS,
+  SKY_DROP_GAME_ID,
+  SKY_DROP_MAX_PLAYERS,
+  SKY_DROP_MIN_PLAYERS,
   SORT_GAME_ID,
   SORT_MAX_PLAYERS,
   SORT_MIN_PLAYERS,
@@ -152,6 +155,23 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
     glowShadow: 'hover:shadow-lime-500/25',
     badgeClass: 'bg-lime-500/20 text-lime-200 border-lime-400/30',
     featuredOnHome: true,
+    soloHref: '/backrooms',
+  },
+  [SKY_DROP_GAME_ID]: {
+    id: SKY_DROP_GAME_ID,
+    name: 'Gökyüzü Parkuru',
+    tagline: 'Kat kat düşen altıgen karolarda zıpla, atıl ve en son ayakta kalan ol!',
+    category: '3D Parkur',
+    minPlayers: SKY_DROP_MIN_PLAYERS,
+    maxPlayers: SKY_DROP_MAX_PLAYERS,
+    playersLabel: formatPlayersLabel(SKY_DROP_MIN_PLAYERS, SKY_DROP_MAX_PLAYERS),
+    estimatedDuration: '4-8 dk',
+    coverImage: '/images/games/sky-drop.svg',
+    accentGradient: 'from-cyan-400 via-sky-500 to-indigo-600',
+    glowShadow: 'hover:shadow-cyan-500/25',
+    badgeClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/30',
+    featuredOnHome: true,
+    soloHref: '/gokyuzu-parkuru',
   },
   [DRAW_GAME_ID]: {
     id: DRAW_GAME_ID,
@@ -756,6 +776,7 @@ const GAME_FILTER_GROUP_MAP: Record<string, Exclude<GameFilterGroup, 'all'>> = {
   [ONE_CARD_GAME_ID]: 'realtime',
   [PISTI_GAME_ID]: 'realtime',
   [BACKROOMS_GAME_ID]: 'realtime',
+  [SKY_DROP_GAME_ID]: 'realtime',
 };
 
 export function getGameFilterGroup(gameId: string): Exclude<GameFilterGroup, 'all'> {

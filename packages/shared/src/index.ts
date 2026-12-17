@@ -38,6 +38,7 @@ export * from './reactions';
 export * from './room';
 export * from './schemas';
 export * from './serverUrl';
+export * from './skyDropGame';
 export * from './sortGame';
 export * from './sortSets';
 export * from './spoonerismGame';

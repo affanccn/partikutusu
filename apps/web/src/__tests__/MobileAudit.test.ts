@@ -65,12 +65,13 @@ describe('Tüm Oyunlar Mobil Optimizasyon Denetimi', () => {
     expect(css).toContain('-webkit-slider-thumb');
   });
 
-  it('basılı tutma gerektiren oyunlar (Musluk, Ajan, Mafya, Backrooms) pointer capture ve contextmenu engeli içerir', () => {
+  it('basılı tutma gerektiren oyunlar (Musluk, Ajan, Mafya, Backrooms, Gökyüzü Parkuru) pointer capture ve contextmenu engeli içerir', () => {
     const holdFiles = [
       join(WEB_SRC, 'components', 'games', 'FaucetGameView.tsx'),
       join(WEB_SRC, 'components', 'games', 'SpyGameView.tsx'),
       join(WEB_SRC, 'components', 'games', 'MafiaGameView.tsx'),
       join(WEB_SRC, 'app', 'backrooms', 'BackroomsGame.tsx'),
+      join(WEB_SRC, 'app', 'gokyuzu-parkuru', 'SkyDropGame.tsx'),
     ];
     for (const file of holdFiles) {
       const content = readFileSync(file, 'utf8');

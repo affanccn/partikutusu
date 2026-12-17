@@ -21,6 +21,7 @@ import {
   ONE_TWO_GAME_ID,
   PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
+  SKY_DROP_GAME_ID,
   SORT_GAME_ID,
   SPOONERISM_GAME_ID,
   SPY_GAME_ID,
@@ -61,7 +62,8 @@ export type GuideAnimationKind =
   | 'bullseye'
   | 'swap-tiles'
   | 'delay-shift'
-  | 'counter-vault';
+  | 'counter-vault'
+  | 'hex-drop';
 
 export interface GameHowToPlayGuide {
   id: string;
@@ -491,6 +493,19 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     winTip:
       'Canavarı fener açıkken uzaktan üzerine çekebilirsin; köşelerde depar için dayanıklılık sakla.',
     animationKind: 'bomb-tick',
+  },
+  [SKY_DROP_GAME_ID]: {
+    id: SKY_DROP_GAME_ID,
+    summary:
+      'Çok katlı altıgen arenada bastığın her karo saniyeler içinde düşer — son ayakta kalan ol!',
+    steps: [
+      'PC’de WASD + Boşluk ile zıpla, Shift ile atıl; mobilde joystick + Zıpla ve Atıl tuşlarını kullan.',
+      'Üzerine bastığın altıgen karolar hemen çatlar ve düşer; komşu karolara atlayarak ilerle.',
+      'Altın yıldızlar +15 bonus puan verir. Alt kata düştüğünde alttaki katlara inebilirsin!',
+    ],
+    winTip:
+      'Atılma (Shift) ile boşlukların üzerinden karşı adalara geçebilir ve rakiplerinin yolunu kesebilirsin.',
+    animationKind: 'hex-drop',
   },
 };
 
