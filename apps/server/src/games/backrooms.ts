@@ -27,7 +27,8 @@ const centerDistance = (x: number, z: number, cell: BackroomsCell) =>
   Math.hypot(x - cell.x - 0.5, z - cell.z - 0.5);
 
 function isWalkable(maze: boolean[][], x: number, z: number) {
-  const gx = Math.floor(x), gz = Math.floor(z);
+  const gx = Math.floor(x),
+    gz = Math.floor(z);
   return Boolean(maze[gz]?.[gx]);
 }
 
@@ -36,8 +37,14 @@ function shortestPath(maze: boolean[][], from: BackroomsCell, to: BackroomsCell)
   const previous = new Map<string, BackroomsCell | null>([[cellId(from), null]]);
   for (let index = 0; index < queue.length && !previous.has(cellId(to)); index++) {
     const at = queue[index]!;
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as Array<[number, number]>) {
-      const next = { x: at.x + dx, z: at.z + dz }, id = cellId(next);
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as Array<[number, number]>) {
+      const next = { x: at.x + dx, z: at.z + dz },
+        id = cellId(next);
       if (maze[next.z]?.[next.x] && !previous.has(id)) {
         previous.set(id, at);
         queue.push(next);
@@ -79,9 +86,16 @@ function advancePlayer(state: BackroomsState, player: BackroomsPlayerState, dt: 
   const distance = Math.hypot(player.x - state.enemy.x - 0.5, player.z - state.enemy.z - 0.5);
   const sanityLoss = distance < 7 ? dt * (7 - distance) * 0.42 : 0;
   if (distance < 0.58 || player.sanity - sanityLoss <= 0) {
-    return { ...player, sanity: Math.max(0, player.sanity - sanityLoss), status: 'spectator' as const };
+    return {
+      ...player,
+      sanity: Math.max(0, player.sanity - sanityLoss),
+      status: 'spectator' as const,
+    };
   }
-  return { ...player, sanity: Math.min(100, player.sanity - sanityLoss + (distance > 8 ? dt * 0.35 : 0)) };
+  return {
+    ...player,
+    sanity: Math.min(100, player.sanity - sanityLoss + (distance > 8 ? dt * 0.35 : 0)),
+  };
 }
 
 export const backroomsGame: GameModule<
@@ -127,7 +141,9 @@ export const backroomsGame: GameModule<
         status: 'playing',
       };
     });
-    const enemy = openCells.find((cell) => cell.x > BACKROOMS_MAP_SIZE - 5 && cell.z > BACKROOMS_MAP_SIZE - 5) ??
+    const enemy = openCells.find(
+      (cell) => cell.x > BACKROOMS_MAP_SIZE - 5 && cell.z > BACKROOMS_MAP_SIZE - 5,
+    ) ??
       openCells[openCells.length - 1] ?? { x: BACKROOMS_MAP_SIZE - 2, z: BACKROOMS_MAP_SIZE - 2 };
     return {
       seed,
@@ -196,15 +212,26 @@ export const backroomsGame: GameModule<
     let enemy = state.enemy;
     if (active.length > 0) {
       const target = active
-        .filter((player) => Math.hypot(player.x - enemy.x - 0.5, player.z - enemy.z - 0.5) < (player.flashlightOn ? 11 : 8))
-        .sort((a, b) => Math.hypot(a.x - enemy.x - 0.5, a.z - enemy.z - 0.5) - Math.hypot(b.x - enemy.x - 0.5, b.z - enemy.z - 0.5))[0];
+        .filter(
+          (player) =>
+            Math.hypot(player.x - enemy.x - 0.5, player.z - enemy.z - 0.5) <
+            (player.flashlightOn ? 11 : 8),
+        )
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - enemy.x - 0.5, a.z - enemy.z - 0.5) -
+            Math.hypot(b.x - enemy.x - 0.5, b.z - enemy.z - 0.5),
+        )[0];
       if (target) {
         const from = { x: Math.floor(enemy.x + 0.5), z: Math.floor(enemy.z + 0.5) };
         const to = { x: Math.floor(target.x), z: Math.floor(target.z) };
         const step = shortestPath(state.maze, from, to);
         if (step) {
-          const tx = step.x + 0.5, tz = step.z + 0.5;
-          const dx = tx - (enemy.x + 0.5), dz = tz - (enemy.z + 0.5), length = Math.hypot(dx, dz);
+          const tx = step.x + 0.5,
+            tz = step.z + 0.5;
+          const dx = tx - (enemy.x + 0.5),
+            dz = tz - (enemy.z + 0.5),
+            length = Math.hypot(dx, dz);
           if (length > 0.05) {
             const amount = Math.min(length, dt * (length < 4 ? 1.65 : 1.05));
             enemy = { x: enemy.x + (dx / length) * amount, z: enemy.z + (dz / length) * amount };
@@ -220,22 +247,38 @@ export const backroomsGame: GameModule<
 
   onPlayerLeave(state, playerId, permanent = false) {
     if (!permanent) return state;
-    const players = state.players.map((player) => player.id === playerId ? { ...player, status: 'spectator' as const } : player);
+    const players = state.players.map((player) =>
+      player.id === playerId ? { ...player, status: 'spectator' as const } : player,
+    );
     return finishIfEveryoneIsOut({ ...state, players });
   },
 
   getPublicState: publicSnapshot,
   getPrivateState: () => null,
   getStreamSnapshot: (state) => publicSnapshot(state),
-  getSnapshotKey: (state) => JSON.stringify({
-    players: state.players.map(({ id, x, z, status, battery, stamina, sanity }) => [id, x.toFixed(1), z.toFixed(1), status, Math.round(battery), Math.round(stamina), Math.round(sanity)]),
-    enemy: [state.enemy.x.toFixed(1), state.enemy.z.toFixed(1)],
-    items: state.items,
-    finished: state.finished,
-  }),
+  getSnapshotKey: (state) =>
+    JSON.stringify({
+      players: state.players.map(({ id, x, z, status, battery, stamina, sanity }) => [
+        id,
+        x.toFixed(1),
+        z.toFixed(1),
+        status,
+        Math.round(battery),
+        Math.round(stamina),
+        Math.round(sanity),
+      ]),
+      enemy: [state.enemy.x.toFixed(1), state.enemy.z.toFixed(1)],
+      items: state.items,
+      finished: state.finished,
+    }),
   isFinished: (state) => state.finished,
-  getFinalStandings: (state) => state.players
-    .slice()
-    .sort((a, b) => (a.status === 'escaped' ? -1 : 1) - (b.status === 'escaped' ? -1 : 1))
-    .map((player, index) => ({ playerId: player.id, rank: index + 1, points: player.status === 'escaped' ? 1 : 0 })),
+  getFinalStandings: (state) =>
+    state.players
+      .slice()
+      .sort((a, b) => (a.status === 'escaped' ? -1 : 1) - (b.status === 'escaped' ? -1 : 1))
+      .map((player, index) => ({
+        playerId: player.id,
+        rank: index + 1,
+        points: player.status === 'escaped' ? 1 : 0,
+      })),
 };

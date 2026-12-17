@@ -644,11 +644,23 @@ export default function HomePage() {
         <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(ellipse_at_right,rgba(222,195,91,.18),transparent_70%)]" />
         <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div>
-            <div className="mb-2 font-mono text-[10px] font-bold tracking-[.3em] text-amber-200/65">YENİ · 3D KAÇIŞ DENEYİMİ</div>
-            <h2 className="text-2xl font-black tracking-tight text-[#efe6b2]">Son Kat: Backrooms</h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-white/55">Tohumla değişen koridorlarda sinyal parçalarını bul. Pilini koru ve seni takip eden varlıktan kaç.</p>
+            <div className="mb-2 font-mono text-[10px] font-bold tracking-[.3em] text-amber-200/65">
+              YENİ · 3D KAÇIŞ DENEYİMİ
+            </div>
+            <h2 className="text-2xl font-black tracking-tight text-[#efe6b2]">
+              Son Kat: Backrooms
+            </h2>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-white/55">
+              Tohumla değişen koridorlarda sinyal parçalarını bul. Pilini koru ve seni takip eden
+              varlıktan kaç.
+            </p>
           </div>
-          <Link href="/backrooms" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#ddd083] px-6 py-3.5 text-sm font-black text-[#17170f] transition hover:bg-white">Keşfe başla <span aria-hidden="true">↗</span></Link>
+          <Link
+            href="/backrooms"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#ddd083] px-6 py-3.5 text-sm font-black text-[#17170f] transition hover:bg-white"
+          >
+            Keşfe başla <span aria-hidden="true">↗</span>
+          </Link>
         </div>
       </section>
 

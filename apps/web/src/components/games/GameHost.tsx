@@ -137,7 +137,10 @@ const BluffGameView = dynamic(() => import('./BluffGameView').then((m) => m.Bluf
   ssr: false,
   loading: GameLoadingSkeleton,
 });
-const BackroomsGame = dynamic(() => import('../../app/backrooms/BackroomsGame'), { ssr: false, loading: GameLoadingSkeleton });
+const BackroomsGame = dynamic(() => import('../../app/backrooms/BackroomsGame'), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
 const BombGameView = dynamic(() => import('./BombGameView').then((m) => m.BombGameView), {
   ssr: false,
   loading: GameLoadingSkeleton,
@@ -387,13 +390,15 @@ export function GameHost({
     switch (gamePublic.gameId) {
       case BACKROOMS_GAME_ID:
         return (
-          <BackroomsGame multiplayer={{
-            state: gamePublic.state as BackroomsPublicState,
-            currentPlayerId,
-            onSendStream,
-            onSubscribeStream,
-            onReturnToLobby,
-          }} />
+          <BackroomsGame
+            multiplayer={{
+              state: gamePublic.state as BackroomsPublicState,
+              currentPlayerId,
+              onSendStream,
+              onSubscribeStream,
+              onReturnToLobby,
+            }}
+          />
         );
 
       case SECRET_COUNTER_GAME_ID:

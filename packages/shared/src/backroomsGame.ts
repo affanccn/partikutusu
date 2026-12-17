@@ -62,9 +62,15 @@ export function createBackroomsMaze(seed: number, size = BACKROOMS_MAP_SIZE) {
   const cells = Array.from({ length: size }, () => Array(size).fill(false) as boolean[]);
   const visit = (x: number, z: number) => {
     cells[z]![x] = true;
-    const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]].sort(() => rand() - 0.5);
+    const dirs = [
+      [0, -2],
+      [2, 0],
+      [0, 2],
+      [-2, 0],
+    ].sort(() => rand() - 0.5);
     for (const [dx, dz] of dirs) {
-      const nx = x + dx!, nz = z + dz!;
+      const nx = x + dx!,
+        nz = z + dz!;
       if (nx > 0 && nz > 0 && nx < size - 1 && nz < size - 1 && !cells[nz]![nx]) {
         cells[z + dz! / 2]![x + dx! / 2] = true;
         visit(nx, nz);
@@ -77,8 +83,7 @@ export function createBackroomsMaze(seed: number, size = BACKROOMS_MAP_SIZE) {
       if (
         !cells[z]![x] &&
         rand() > 0.87 &&
-        ((cells[z - 1]![x] && cells[z + 1]![x]) ||
-          (cells[z]![x - 1] && cells[z]![x + 1]))
+        ((cells[z - 1]![x] && cells[z + 1]![x]) || (cells[z]![x - 1] && cells[z]![x + 1]))
       ) {
         cells[z]![x] = true;
       }
@@ -92,13 +97,17 @@ export function createBackroomsItems(seed: number, maze = createBackroomsMaze(se
   const items: BackroomsCell[] = [];
   for (let z = 2; z < size - 2; z++) {
     for (let x = 2; x < size - 2; x++) {
-      if (maze[z]![x] && ((x * 13 + z * 5 + seed) % 17 === 2)) items.push({ x, z });
+      if (maze[z]![x] && (x * 13 + z * 5 + seed) % 17 === 2) items.push({ x, z });
     }
   }
   if (items.length < 3) {
     for (let z = 1; z < size - 1 && items.length < 3; z++) {
       for (let x = 1; x < size - 1 && items.length < 3; x++) {
-        if (maze[z]![x] && (x !== 1 || z !== 1) && !items.some((item) => item.x === x && item.z === z)) {
+        if (
+          maze[z]![x] &&
+          (x !== 1 || z !== 1) &&
+          !items.some((item) => item.x === x && item.z === z)
+        ) {
           items.push({ x, z });
         }
       }
@@ -106,4 +115,3 @@ export function createBackroomsItems(seed: number, maze = createBackroomsMaze(se
   }
   return items;
 }
-
