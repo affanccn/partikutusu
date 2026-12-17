@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {
+  BACKROOMS_GAME_ID,
   DEFAULT_ERROR_MESSAGES,
   DEFAULT_MAX_PLAYERS,
   DEFAULT_PLAYER_AVATAR,
@@ -278,7 +279,10 @@ export class RoomService {
     }
 
     const selectedGame = this.registry.get(room.selectedGameId);
-    const roomCapacity = Math.min(room.maxPlayers, selectedGame?.maxPlayers ?? room.maxPlayers);
+    const roomCapacity =
+      selectedGame?.id === BACKROOMS_GAME_ID
+        ? Math.min(room.maxPlayers, selectedGame.maxPlayers)
+        : room.maxPlayers;
     if (room.players.size >= roomCapacity) {
       throw new AppError(ERROR_CODES.ROOM_FULL);
     }

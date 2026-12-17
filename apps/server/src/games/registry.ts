@@ -81,7 +81,6 @@ export class GameRegistry {
 
 export function createDefaultGameRegistry(): GameRegistry {
   const registry = new GameRegistry();
-  registry.register(backroomsGame);
   registry.register(secretCounterGame);
   registry.register(spyGame);
   registry.register(bluffGame);
@@ -118,5 +117,6 @@ export function createDefaultGameRegistry(): GameRegistry {
   registry.register(mangalaGame);
   registry.register(turkishCheckersGame);
   registry.register(okey101Game);
+  registry.register(backroomsGame);
   return registry;
 }

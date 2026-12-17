@@ -52,7 +52,7 @@ function normalizeTr(v: string): string {
     .replace(/û/g, 'u');
 }
 
-describe('Canlı Botlarla Oyna & 36 Oyun Bot AI Motoru', () => {
+describe('Canlı Botlarla Oyna & 37 Oyun Bot AI Motoru', () => {
   const servicesToDestroy: RoomService[] = [];
   const appsToClose: AppServer[] = [];
   const socketsToDisconnect: Socket[] = [];
@@ -95,10 +95,10 @@ describe('Canlı Botlarla Oyna & 36 Oyun Bot AI Motoru', () => {
     }
   });
 
-  it('36 oyunun tamamı 1 insan + botlarla canlı (production) modda başlatılır ve botlar geçerli hamle yapar', () => {
+  it('37 oyunun tamamı 1 insan + botlarla canlı (production) modda başlatılır ve botlar geçerli hamle yapar', () => {
     const registry = createDefaultGameRegistry();
     const games = registry.listSummaries();
-    expect(games).toHaveLength(36);
+    expect(games).toHaveLength(37);
 
     for (const game of games) {
       let abortedNotice: string | null = null;
@@ -120,8 +120,9 @@ describe('Canlı Botlarla Oyna & 36 Oyun Bot AI Motoru', () => {
 
       const created = service.createRoom('TekOyuncu', 'host-1');
       service.selectGame('host-1', game.id);
-      const botsNeeded = Math.max(1, game.minPlayers - 1);
-      service.addDevBot('host-1', botsNeeded);
+      // Backrooms is a real-time co-op game; the human can play solo, but bots do not drive 3D controls.
+      const botsNeeded = game.id === 'backrooms' ? 0 : Math.max(1, game.minPlayers - 1);
+      if (botsNeeded > 0) service.addDevBot('host-1', botsNeeded);
 
       const roomBefore = service.getPublicRoomState(created.roomCode)!;
       expect(roomBefore.players.length, `${game.id} oyuncu sayısı`).toBe(1 + botsNeeded);
@@ -136,10 +137,12 @@ describe('Canlı Botlarla Oyna & 36 Oyun Bot AI Motoru', () => {
       let totalBotMoves = 0;
       const rng = () => 0.35;
 
-      totalBotMoves += service.stepBotsNow(created.roomCode, { fastMode: true, rng });
+      if (botsNeeded > 0) {
+        totalBotMoves += service.stepBotsNow(created.roomCode, { fastMode: true, rng });
+      }
 
       // Bazı oyunlar 3-10 sn'lik giriş fazıyla başlar; onTick ile bir adım ilerletip tekrar bot adımı dene
-      if (totalBotMoves === 0 && typeof module.onTick === 'function') {
+      if (botsNeeded > 0 && totalBotMoves === 0 && typeof module.onTick === 'function') {
         const internalRoom = (service as unknown as { store: Map<string, { gameState: unknown }> })
           .store;
         const roomObj = internalRoom.get(created.roomCode);
@@ -172,7 +175,7 @@ describe('Canlı Botlarla Oyna & 36 Oyun Bot AI Motoru', () => {
         'turkish-checkers',
         'okey-101',
       ]);
-      if (!turnBasedFirstPlayerGames.has(game.id)) {
+      if (botsNeeded > 0 && !turnBasedFirstPlayerGames.has(game.id)) {
         expect(
           totalBotMoves,
           `${game.id} içinde bot en az 1 geçerli hamle yapmalı`,
@@ -186,10 +189,12 @@ describe('Canlı Botlarla Oyna & 36 Oyun Bot AI Motoru', () => {
       expect(afterLobby.players.filter((p) => p.isBot).every((p) => p.isReady)).toBe(true);
 
       // Tek bir botu kicklemek o ismi yasaklamamalı, tekrar bot eklenebilmeli
-      const firstBot = afterLobby.players.find((p) => p.isBot)!;
-      service.kickPlayer('host-1', firstBot.id);
-      service.addDevBot('host-1', 1);
-      expect(service.getPublicRoomState(created.roomCode)?.players.length).toBe(1 + botsNeeded);
+      if (botsNeeded > 0) {
+        const firstBot = afterLobby.players.find((p) => p.isBot)!;
+        service.kickPlayer('host-1', firstBot.id);
+        service.addDevBot('host-1', 1);
+        expect(service.getPublicRoomState(created.roomCode)?.players.length).toBe(1 + botsNeeded);
+      }
 
       // Tek insan odadan çıkınca tüm botlar temizlenmeli
       service.leaveRoom('host-1');
