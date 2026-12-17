@@ -440,6 +440,11 @@ export function createOneCardGame(
               ...state,
               clockMs: currentNow,
               phaseEndsAt: currentNow + state.settings.turnDurationSeconds * 1_000,
+              calledOneCardByPlayerId: {
+                ...state.calledOneCardByPlayerId,
+                [playerId]: false,
+              },
+              catchablePlayerId: null,
               currentTurnPlayerId: nextPlayer,
               hasDrawnThisTurn: false,
               drawnPlayableCardId: null,
@@ -701,6 +706,9 @@ export function createOneCardGame(
     },
 
     onPlayerLeave(state: OneCardGameState, playerId: string, permanent = false): OneCardGameState {
+      if (state.phase === 'GAME_OVER') {
+        return state;
+      }
       const currentNow = Math.max(state.clockMs, now());
       const nextDisconnected = state.disconnectedPlayerIds.includes(playerId)
         ? state.disconnectedPlayerIds
@@ -711,17 +719,30 @@ export function createOneCardGame(
           : state.removedPlayerIds;
 
       let nextTurnPlayerId = state.currentTurnPlayerId;
+      let nextHasDrawn = state.hasDrawnThisTurn;
+      let nextDrawnPlayable = state.drawnPlayableCardId;
+      let nextPhaseEndsAt = state.phaseEndsAt;
       if (permanent && state.phase === 'PLAYING' && state.currentTurnPlayerId === playerId) {
         const prevActive = getActivePlayers(state).map((p) => p.id);
         nextTurnPlayerId = getNextPlayerId(prevActive, playerId, state.direction, 1);
+        nextHasDrawn = false;
+        nextDrawnPlayable = null;
+        nextPhaseEndsAt = currentNow + state.settings.turnDurationSeconds * 1_000;
       }
+
+      const nextCatchable =
+        permanent && state.catchablePlayerId === playerId ? null : state.catchablePlayerId;
 
       return {
         ...state,
         clockMs: currentNow,
+        phaseEndsAt: nextPhaseEndsAt,
         disconnectedPlayerIds: nextDisconnected,
         removedPlayerIds: nextRemoved,
+        catchablePlayerId: nextCatchable,
         currentTurnPlayerId: nextTurnPlayerId,
+        hasDrawnThisTurn: nextHasDrawn,
+        drawnPlayableCardId: nextDrawnPlayable,
         statusMessage: permanent
           ? `${getNickname(state.players, playerId)} oyundan ayrıldı.`
           : state.statusMessage,

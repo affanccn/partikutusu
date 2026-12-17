@@ -21,7 +21,7 @@ export const WHO_SAID_QUESTIONS: readonly WhoSaidQuestion[] = [
   { id: 'ws-15', prompt: 'Gece 03:00’te buzdolabını açınca ne görmeyi hayal edersin?' },
   { id: 'ws-16', prompt: 'Bir süper kahraman olsan zayıf noktan ne olurdu?' },
   { id: 'ws-17', prompt: 'En son ne zaman kahkaha atmaktan ağlayacak gibi oldun?' },
-  { id: 'ws-18', prompt: 'İssız bir adaya düşsen yanındaki arkadaşlarından ilk ne isterdin?' },
+  { id: 'ws-18', prompt: 'Issız bir adaya düşsen yanındaki arkadaşlarından ilk ne isterdin?' },
   { id: 'ws-19', prompt: 'Şu an odadaki eşyalardan biri olsan hangisi olurdun?' },
   { id: 'ws-20', prompt: 'Sürekli ertelediğin ama yarın kesin yapacağım dediğin iş?' },
   { id: 'ws-21', prompt: 'En garip yemek kombinasyonun nedir?' },

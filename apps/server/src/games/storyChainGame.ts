@@ -424,14 +424,15 @@ export function createStoryChainGame(
 
     getPublicState(state: StoryChainGameState): StoryChainGamePublicState {
       const activeConnected = getConnectedActivePlayers(state);
-      const heartCounts = countHeartsByStoryId(state);
+      const revealOpen = state.phase === 'GAME_OVER';
+      const heartCounts = revealOpen ? countHeartsByStoryId(state) : new Map<string, number>();
 
       const toPublicStory = (story: StoryChainInternalStory): StoryChainStoryPublic => ({
         id: story.id,
         ownerId: story.ownerId,
         ownerNickname: story.ownerNickname,
         segments: [...story.segments],
-        heartCount: heartCounts.get(story.id) ?? 0,
+        heartCount: revealOpen ? (heartCounts.get(story.id) ?? 0) : 0,
       });
 
       const currentReveal =
@@ -458,7 +459,7 @@ export function createStoryChainGame(
         serverNow: Math.max(state.clockMs, now()),
         players: state.players.map((p) => {
           const ownStory = state.stories.find((s) => s.ownerId === p.id);
-          const score = ownStory ? (heartCounts.get(ownStory.id) ?? 0) : 0;
+          const score = revealOpen && ownStory ? (heartCounts.get(ownStory.id) ?? 0) : 0;
           return {
             id: p.id,
             nickname: p.nickname,

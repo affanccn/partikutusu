@@ -684,11 +684,16 @@ export function createHigherLowerGame(
 
     getFinalStandings(state: HigherLowerGameState) {
       return buildStandingsFromScores(
-        state.players.map((p) => ({
-          playerId: p.id,
-          score: state.scores[p.id] ?? 0,
-          tieBreaker: (state.lives[p.id] ?? 0) * 1_000 + (state.bestStreaks[p.id] ?? 0),
-        })),
+        state.players.map((p) => {
+          const isRemoved = state.removedPlayerIds.includes(p.id);
+          const isAlive = !isRemoved && (state.lives[p.id] ?? 0) > 0;
+          const tier = isAlive ? 2 : isRemoved ? 0 : 1;
+          return {
+            playerId: p.id,
+            score: tier * 100_000 + (state.scores[p.id] ?? 0),
+            tieBreaker: (state.lives[p.id] ?? 0) * 1_000 + (state.bestStreaks[p.id] ?? 0),
+          };
+        }),
       );
     },
   };

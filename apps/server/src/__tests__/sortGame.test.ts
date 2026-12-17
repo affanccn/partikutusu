@@ -68,14 +68,17 @@ describe('Sırala (sort) birim testleri', () => {
     });
     let state = game.createInitialState(makePlayers(2));
 
-    // Gizlilik: SORTING aşamasında publicState'te displayValue / sortValue YOK
+    // Gizlilik: SORTING aşamasında publicState'te displayValue / sortValue ve tahmin edilebilir ID YOK
     const pub = game.getPublicState(state);
     expect(pub.reveal).toBeNull();
     expect(JSON.stringify(pub)).not.toContain('sortValue');
     expect(JSON.stringify(pub)).not.toContain('displayValue');
+    expect(pub.items.every((item) => item.id.startsWith('si-'))).toBe(true);
     expect(game.onTick!(state, 500)).toBe(state);
 
-    const correctOrder = FIXED_SETS[0]!.items.map((i) => i.id);
+    const correctOrder = FIXED_SETS[0]!.items.map(
+      (orig) => pub.items.find((pi) => pi.label === orig.label)!.id,
+    );
     const wrongOrder = [...correctOrder].reverse();
 
     state = (

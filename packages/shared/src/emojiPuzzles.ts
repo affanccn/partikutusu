@@ -21,7 +21,13 @@ export interface EmojiPuzzle {
 
 export const EMOJI_PUZZLES: readonly EmojiPuzzle[] = [
   // Film (12 adet)
-  { id: 'ep-01', emojis: '🚢🧊💔', category: 'Film', answer: 'Titanic' },
+  {
+    id: 'ep-01',
+    emojis: '🚢🧊💔',
+    category: 'Film',
+    answer: 'Titanic',
+    acceptedAnswers: ['titanik'],
+  },
   { id: 'ep-02', emojis: '🦁👑🌅', category: 'Film', answer: 'Aslan Kral' },
   { id: 'ep-03', emojis: '🧙‍♂️💍🌋', category: 'Film', answer: 'Yüzüklerin Efendisi' },
   { id: 'ep-04', emojis: '🕷️🧑🏙️', category: 'Film', answer: 'Örümcek Adam' },
@@ -58,6 +64,7 @@ export const EMOJI_PUZZLES: readonly EmojiPuzzle[] = [
     acceptedAnswers: ['behzat c', 'behzat ç.'],
   },
   { id: 'ep-23', emojis: '🖤👧🏫🎻', category: 'Dizi', answer: 'Wednesday' },
+  { id: 'ep-89', emojis: '🩺🏥💔', category: 'Dizi', answer: 'Mucize Doktor' },
 
   // Şarkı (11 adet)
   { id: 'ep-24', emojis: '💋🍒💃', category: 'Şarkı', answer: 'Şımarık' },
@@ -71,6 +78,7 @@ export const EMOJI_PUZZLES: readonly EmojiPuzzle[] = [
   { id: 'ep-32', emojis: '🌹🙂🎶', category: 'Şarkı', answer: 'Gülümse' },
   { id: 'ep-33', emojis: '🏙️💔😔', category: 'Şarkı', answer: 'Ağlama Yar' },
   { id: 'ep-34', emojis: '🍉☀️🏖️', category: 'Şarkı', answer: 'Yaz Yaz Yaz' },
+  { id: 'ep-90', emojis: '🌙✨🛶🎶', category: 'Şarkı', answer: 'Mekanın Sahibi' },
 
   // Atasözü (11 adet)
   { id: 'ep-35', emojis: '💧💧🌊', category: 'Atasözü', answer: 'Damlaya damlaya göl olur' },
@@ -94,6 +102,7 @@ export const EMOJI_PUZZLES: readonly EmojiPuzzle[] = [
   { id: 'ep-43', emojis: '🗣️🥈🤫🥇', category: 'Atasözü', answer: 'Söz gümüşse sükut altındır' },
   { id: 'ep-44', emojis: '⏰🐦🪱', category: 'Atasözü', answer: 'Erken kalkan yol alır' },
   { id: 'ep-45', emojis: '🐜☀️🌾', category: 'Atasözü', answer: 'Ağustos böceği ile karınca' },
+  { id: 'ep-91', emojis: '🪝🐟🌊', category: 'Atasözü', answer: 'Sabreden derviş muradına ermiş' },
 
   // Yemek & Tatlı (11 adet)
   { id: 'ep-46', emojis: '🥩🍅🌶️🔥', category: 'Yemek & Tatlı', answer: 'Adana Kebap' },
@@ -107,6 +116,7 @@ export const EMOJI_PUZZLES: readonly EmojiPuzzle[] = [
   { id: 'ep-54', emojis: '🥯☕🧀', category: 'Yemek & Tatlı', answer: 'Simit Kahvaltı' },
   { id: 'ep-55', emojis: '🫘🍚🥄', category: 'Yemek & Tatlı', answer: 'Kuru Fasulye Pilav' },
   { id: 'ep-56', emojis: '🥔🧈🧀🌽', category: 'Yemek & Tatlı', answer: 'Kumpir' },
+  { id: 'ep-92', emojis: '🍲🧄🍋', category: 'Yemek & Tatlı', answer: 'Mercimek Çorbası' },
 
   // Şehir & Mekan (11 adet)
   { id: 'ep-57', emojis: '🎈🪨🌄', category: 'Şehir & Mekan', answer: 'Kapadokya' },
@@ -120,6 +130,7 @@ export const EMOJI_PUZZLES: readonly EmojiPuzzle[] = [
   { id: 'ep-65', emojis: '🐫🔺☀️', category: 'Şehir & Mekan', answer: 'Mısır Piramitleri' },
   { id: 'ep-66', emojis: '🏖️🍊☀️', category: 'Şehir & Mekan', answer: 'Antalya' },
   { id: 'ep-67', emojis: '⏰🐦🌊', category: 'Şehir & Mekan', answer: 'İzmir' },
+  { id: 'ep-93', emojis: '⛰️🏰🌿', category: 'Şehir & Mekan', answer: 'Trabzon' },
 
   // Oyun & Spor (11 adet)
   { id: 'ep-68', emojis: '⚽🥅🏆', category: 'Oyun & Spor', answer: 'Futbol' },
@@ -139,6 +150,7 @@ export const EMOJI_PUZZLES: readonly EmojiPuzzle[] = [
   { id: 'ep-76', emojis: '🥊🔔🥋', category: 'Oyun & Spor', answer: 'Boks' },
   { id: 'ep-77', emojis: '🏊‍♂️⏱️🏅', category: 'Oyun & Spor', answer: 'Yüzme' },
   { id: 'ep-78', emojis: '🏐🖐️🏖️', category: 'Oyun & Spor', answer: 'Plaj Voleybolu' },
+  { id: 'ep-94', emojis: '🎯🏹🥇', category: 'Oyun & Spor', answer: 'Okçuluk' },
 
   // Meslek & Kavram (10 adet)
   { id: 'ep-79', emojis: '🚀👨‍🚀🌕', category: 'Meslek & Kavram', answer: 'Astronot' },
@@ -157,4 +169,6 @@ export const EMOJI_PUZZLES: readonly EmojiPuzzle[] = [
     answer: 'Aşçı',
     acceptedAnswers: ['şef'],
   },
+  { id: 'ep-95', emojis: '🎸🎤🎶', category: 'Meslek & Kavram', answer: 'Müzisyen' },
+  { id: 'ep-96', emojis: '📐✏️🏛️', category: 'Meslek & Kavram', answer: 'Mimar' },
 ];

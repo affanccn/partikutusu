@@ -137,7 +137,7 @@ export function createMangalaGame(
       'Geleneksel 2 kişilik Türk Mangalası! Taşları dağıt, çiftle veya karşı kuyuyu yakala, hazineni doldur.',
     minPlayers: MANGALA_MIN_PLAYERS,
     maxPlayers: MANGALA_MAX_PLAYERS,
-    minPlayersToContinue: MANGALA_MIN_PLAYERS,
+    minPlayersToContinue: 1,
     matchFormat: 'two-player-match',
     actionSchema: mangalaActionSchema,
     settingsSchema: mangalaSettingsSchema,

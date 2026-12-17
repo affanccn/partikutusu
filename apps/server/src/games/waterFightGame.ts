@@ -142,32 +142,44 @@ export function createWaterFightGame(
       }
     }
 
-    // 3) Su tabancaları (yönünde ilk karşılaşılan oyuncu(lar) ıslanır)
+    // 3) Su tabancaları (yönünde ilk karşılaşılan oyuncu(lar) ıslanır; aynı kare dahil)
     const shots: WaterFightShotEvent[] = [];
     for (const shooterId of aliveIds) {
       const plan = state.plansByPlayerId[shooterId];
       if (!plan) continue;
       const start = nextPositions[shooterId]!;
       const delta = DIR_DELTAS[plan.shootDir];
-      let cx = start.x + delta.dx;
-      let cy = start.y + delta.dy;
       const hitIds: string[] = [];
 
-      while (cx >= 0 && cx < WATER_FIGHT_GRID_SIZE && cy >= 0 && cy < WATER_FIGHT_GRID_SIZE) {
-        const targetsHere = aliveIds.filter((otherId) => {
-          if (otherId === shooterId) return false;
-          const p = nextPositions[otherId]!;
-          return p.x === cx && p.y === cy;
-        });
-        if (targetsHere.length > 0) {
-          for (const tid of targetsHere) {
-            nextWet[tid] = (nextWet[tid] ?? 0) + 1;
-            hitIds.push(tid);
-          }
-          break;
+      const sameTileTargets = aliveIds.filter((otherId) => {
+        if (otherId === shooterId) return false;
+        const p = nextPositions[otherId]!;
+        return p.x === start.x && p.y === start.y;
+      });
+      if (sameTileTargets.length > 0) {
+        for (const tid of sameTileTargets) {
+          nextWet[tid] = (nextWet[tid] ?? 0) + 1;
+          hitIds.push(tid);
         }
-        cx += delta.dx;
-        cy += delta.dy;
+      } else {
+        let cx = start.x + delta.dx;
+        let cy = start.y + delta.dy;
+        while (cx >= 0 && cx < WATER_FIGHT_GRID_SIZE && cy >= 0 && cy < WATER_FIGHT_GRID_SIZE) {
+          const targetsHere = aliveIds.filter((otherId) => {
+            if (otherId === shooterId) return false;
+            const p = nextPositions[otherId]!;
+            return p.x === cx && p.y === cy;
+          });
+          if (targetsHere.length > 0) {
+            for (const tid of targetsHere) {
+              nextWet[tid] = (nextWet[tid] ?? 0) + 1;
+              hitIds.push(tid);
+            }
+            break;
+          }
+          cx += delta.dx;
+          cy += delta.dy;
+        }
       }
 
       shots.push({
@@ -397,6 +409,9 @@ export function createWaterFightGame(
       playerId: string,
       permanent = false,
     ): WaterFightGameState {
+      if (state.phase === 'GAME_OVER') {
+        return state;
+      }
       const currentNow = Math.max(state.clockMs, now());
       const nextDisconnected = state.disconnectedPlayerIds.includes(playerId)
         ? state.disconnectedPlayerIds
@@ -405,16 +420,34 @@ export function createWaterFightGame(
         permanent && !state.removedPlayerIds.includes(playerId)
           ? [...state.removedPlayerIds, playerId]
           : state.removedPlayerIds;
+      const nextEliminated =
+        permanent && !state.eliminatedOrder.includes(playerId)
+          ? [...state.eliminatedOrder, playerId]
+          : state.eliminatedOrder;
+      const leaverName = getNickname(state.players, playerId);
 
       const updated: WaterFightGameState = {
         ...state,
         clockMs: currentNow,
         disconnectedPlayerIds: nextDisconnected,
         removedPlayerIds: nextRemoved,
-        statusMessage: permanent
-          ? `${getNickname(state.players, playerId)} oyundan ayrıldı.`
-          : state.statusMessage,
+        eliminatedOrder: nextEliminated,
+        statusMessage: permanent ? `${leaverName} oyundan ayrıldı.` : state.statusMessage,
       };
+      if (permanent) {
+        const alive = getAliveIds(updated);
+        if (alive.length <= 1) {
+          const winnerId = alive[0] ?? null;
+          return {
+            ...updated,
+            phase: 'GAME_OVER',
+            phaseEndsAt: null,
+            statusMessage: winnerId
+              ? `${leaverName} oyundan ayrıldı. Kazanan: ${getNickname(state.players, winnerId)}!`
+              : `${leaverName} oyundan ayrıldı.`,
+          };
+        }
+      }
       return maybeResolveEarly(updated, currentNow);
     },
 

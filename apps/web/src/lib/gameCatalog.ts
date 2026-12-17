@@ -755,6 +755,7 @@ const GAME_FILTER_GROUP_MAP: Record<string, Exclude<GameFilterGroup, 'all'>> = {
   [WATER_FIGHT_GAME_ID]: 'realtime',
   [ONE_CARD_GAME_ID]: 'realtime',
   [PISTI_GAME_ID]: 'realtime',
+  [BACKROOMS_GAME_ID]: 'realtime',
 };
 
 export function getGameFilterGroup(gameId: string): Exclude<GameFilterGroup, 'all'> {

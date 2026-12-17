@@ -535,9 +535,12 @@ export function createTelephoneGame(
 
       const action = parsed.data;
       const currentNow = Math.max(state.clockMs, now());
+      const syncedHostId = context?.hostPlayerId ?? state.hostPlayerId;
+      const baseState =
+        syncedHostId !== state.hostPlayerId ? { ...state, hostPlayerId: syncedHostId } : state;
 
       if (action.type === 'NEXT_REVEAL') {
-        if (state.phase !== 'REVEAL') {
+        if (baseState.phase !== 'REVEAL') {
           return {
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
@@ -545,8 +548,7 @@ export function createTelephoneGame(
           };
         }
 
-        const expectedHostId = context?.hostPlayerId ?? state.hostPlayerId;
-        if (playerId !== expectedHostId) {
+        if (playerId !== syncedHostId) {
           return {
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
@@ -554,21 +556,16 @@ export function createTelephoneGame(
           };
         }
 
-        const syncedHostState =
-          context?.hostPlayerId && context.hostPlayerId !== state.hostPlayerId
-            ? { ...state, hostPlayerId: context.hostPlayerId }
-            : state;
-
         return {
           ok: true,
-          state: advanceReveal(syncedHostState, currentNow),
+          state: advanceReveal(baseState, currentNow),
         };
       }
 
       if (
-        !state.playerOrder.includes(playerId) ||
-        state.removedPlayerIds.includes(playerId) ||
-        state.disconnectedPlayerIds.includes(playerId)
+        !baseState.playerOrder.includes(playerId) ||
+        baseState.removedPlayerIds.includes(playerId) ||
+        baseState.disconnectedPlayerIds.includes(playerId)
       ) {
         return {
           ok: false,
@@ -579,7 +576,7 @@ export function createTelephoneGame(
 
       switch (action.type) {
         case 'SUBMIT_TEXT': {
-          if (state.phase !== 'WRITE_FIRST' && state.phase !== 'GUESS') {
+          if (baseState.phase !== 'WRITE_FIRST' && baseState.phase !== 'GUESS') {
             return {
               ok: false,
               code: ERROR_CODES.INVALID_ACTION,
@@ -587,7 +584,7 @@ export function createTelephoneGame(
             };
           }
 
-          if (state.donePlayerIds.includes(playerId)) {
+          if (baseState.donePlayerIds.includes(playerId)) {
             return {
               ok: false,
               code: ERROR_CODES.INVALID_ACTION,
@@ -596,13 +593,13 @@ export function createTelephoneGame(
           }
 
           const updated: TelephoneGameState = {
-            ...state,
+            ...baseState,
             clockMs: currentNow,
             submittedTextByPlayerId: {
-              ...state.submittedTextByPlayerId,
+              ...baseState.submittedTextByPlayerId,
               [playerId]: action.text,
             },
-            donePlayerIds: [...state.donePlayerIds, playerId],
+            donePlayerIds: [...baseState.donePlayerIds, playerId],
           };
 
           return {
@@ -612,7 +609,7 @@ export function createTelephoneGame(
         }
 
         case 'FINISH_DRAWING': {
-          if (state.phase !== 'DRAW') {
+          if (baseState.phase !== 'DRAW') {
             return {
               ok: false,
               code: ERROR_CODES.INVALID_ACTION,
@@ -620,7 +617,7 @@ export function createTelephoneGame(
             };
           }
 
-          if (state.donePlayerIds.includes(playerId)) {
+          if (baseState.donePlayerIds.includes(playerId)) {
             return {
               ok: false,
               code: ERROR_CODES.INVALID_ACTION,
@@ -629,13 +626,13 @@ export function createTelephoneGame(
           }
 
           const updated: TelephoneGameState = {
-            ...state,
+            ...baseState,
             clockMs: currentNow,
             activeStrokeIdByPlayerId: {
-              ...state.activeStrokeIdByPlayerId,
+              ...baseState.activeStrokeIdByPlayerId,
               [playerId]: null,
             },
-            donePlayerIds: [...state.donePlayerIds, playerId],
+            donePlayerIds: [...baseState.donePlayerIds, playerId],
           };
 
           return {
@@ -901,7 +898,11 @@ export function createTelephoneGame(
 
       let nextHostId = state.hostPlayerId;
       if (nextHostId === playerId) {
-        nextHostId = state.players.find((p) => !nextRemoved.includes(p.id))?.id ?? '';
+        nextHostId =
+          state.players.find((p) => !nextRemoved.includes(p.id) && !nextDisconnected.includes(p.id))
+            ?.id ??
+          state.players.find((p) => !nextRemoved.includes(p.id))?.id ??
+          '';
       }
 
       if (state.phase === 'GAME_OVER') {

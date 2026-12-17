@@ -54,6 +54,8 @@ interface PartyGameOverCardProps {
   currentPlayerId: string;
   isHost: boolean;
   isActionPending: boolean;
+  winnerIds?: string[];
+  isDraw?: boolean;
   onReturnToLobby: () => Promise<void>;
 }
 
@@ -64,21 +66,37 @@ export function PartyGameOverCard({
   currentPlayerId,
   isHost,
   isActionPending,
+  winnerIds,
+  isDraw = false,
   onReturnToLobby,
 }: PartyGameOverCardProps) {
-  const sorted = [...players].sort((a, b) => b.score - a.score);
+  const winnerSet = winnerIds && !isDraw ? new Set(winnerIds) : null;
+  const sorted = [...players].sort((a, b) => {
+    if (winnerSet) {
+      const aWin = winnerSet.has(a.id) ? 1 : 0;
+      const bWin = winnerSet.has(b.id) ? 1 : 0;
+      if (bWin !== aWin) return bWin - aWin;
+    }
+    return b.score - a.score;
+  });
   const topScore = sorted[0]?.score ?? 0;
 
-  const winnerNames = sorted
-    .filter((p) => p.score === topScore && topScore > 0)
-    .map((p) => p.nickname)
-    .join(', ');
+  const winnerNames = isDraw
+    ? ''
+    : sorted
+        .filter((p) => (winnerSet ? winnerSet.has(p.id) : p.score === topScore && topScore > 0))
+        .map((p) => p.nickname)
+        .join(', ');
 
   return (
     <div className="flex flex-col gap-5 pb-8">
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {title}
-        {winnerNames ? ` — Kazanan: ${winnerNames} (${formatScore(topScore)} puan)` : ''}
+        {isDraw
+          ? ' — Berabere!'
+          : winnerNames
+            ? ` — Kazanan: ${winnerNames} (${formatScore(topScore)} puan)`
+            : ''}
         {subtitle ? ` — ${subtitle}` : ''}
       </div>
       <section className="flex flex-col items-center gap-2 rounded-2xl border border-amber-400/35 bg-gradient-to-b from-amber-500/15 via-[#171238] to-[#110d2a] p-6 text-center shadow-xl">
@@ -93,7 +111,11 @@ export function PartyGameOverCard({
         </h3>
         <ul className="flex flex-col gap-2">
           {sorted.map((player, idx) => {
-            const isWinner = player.score === topScore && topScore > 0;
+            const isWinner = isDraw
+              ? false
+              : winnerSet
+                ? winnerSet.has(player.id)
+                : player.score === topScore && topScore > 0;
             const isSelf = player.id === currentPlayerId;
             return (
               <li

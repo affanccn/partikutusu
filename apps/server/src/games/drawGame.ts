@@ -69,6 +69,7 @@ export interface DrawGameState {
   strokes: DrawStroke[];
   activeStrokeId: string | null;
   totalPointCount: number;
+  cumulativePointCount: number;
   turnResult: DrawTurnResult | null;
   statusMessage: string | null;
 }
@@ -216,6 +217,7 @@ export function createDrawGame(
       strokes: [],
       activeStrokeId: null,
       totalPointCount: 0,
+      cumulativePointCount: 0,
       turnResult: null,
       statusMessage: null,
     };
@@ -250,6 +252,7 @@ export function createDrawGame(
       strokes: [],
       activeStrokeId: null,
       totalPointCount: 0,
+      cumulativePointCount: 0,
       statusMessage: null,
     };
   };
@@ -432,6 +435,14 @@ export function createDrawGame(
       if (state.phase === 'WORD_PICK' && state.phaseEndsAt !== null) {
         if (effectiveNow < state.phaseEndsAt) {
           return state;
+        }
+        if (state.drawerDisconnectDeadlineAt !== null) {
+          return finishTurn(
+            state,
+            effectiveNow,
+            'Çizen oyuncu bağlantısı kesik olduğu için tur atlandı.',
+            false,
+          );
         }
         const autoChoice = state.wordChoices[0]!;
         return startDrawingPhase(state, autoChoice, effectiveNow);
@@ -648,7 +659,10 @@ export function createDrawGame(
 
       switch (stream.type) {
         case 'STROKE_START': {
-          if (state.totalPointCount + stream.points.length > DRAW_MAX_POINTS_PER_TURN) {
+          if (
+            state.totalPointCount + stream.points.length > DRAW_MAX_POINTS_PER_TURN ||
+            state.cumulativePointCount + stream.points.length > DRAW_MAX_POINTS_PER_TURN * 3
+          ) {
             return { ok: false };
           }
           const newStroke: DrawStroke = {
@@ -661,6 +675,7 @@ export function createDrawGame(
           state.strokes.push(newStroke);
           state.activeStrokeId = stream.strokeId;
           state.totalPointCount += stream.points.length;
+          state.cumulativePointCount += stream.points.length;
           return { ok: true, state, broadcast: stream };
         }
 
@@ -672,13 +687,17 @@ export function createDrawGame(
           if (!lastStroke || lastStroke.id !== stream.strokeId) {
             return { ok: false };
           }
-          if (state.totalPointCount + stream.points.length > DRAW_MAX_POINTS_PER_TURN) {
+          if (
+            state.totalPointCount + stream.points.length > DRAW_MAX_POINTS_PER_TURN ||
+            state.cumulativePointCount + stream.points.length > DRAW_MAX_POINTS_PER_TURN * 3
+          ) {
             return { ok: false };
           }
           for (const pt of stream.points) {
             lastStroke.points.push({ x: pt.x, y: pt.y });
           }
           state.totalPointCount += stream.points.length;
+          state.cumulativePointCount += stream.points.length;
           return { ok: true, state, broadcast: stream };
         }
 
@@ -692,8 +711,11 @@ export function createDrawGame(
 
         case 'UNDO': {
           const popped = state.strokes.pop();
-          if (popped && popped.id === state.activeStrokeId) {
-            state.activeStrokeId = null;
+          if (popped) {
+            state.totalPointCount = Math.max(0, state.totalPointCount - popped.points.length);
+            if (popped.id === state.activeStrokeId) {
+              state.activeStrokeId = null;
+            }
           }
           return { ok: true, state, broadcast: stream };
         }
@@ -701,6 +723,7 @@ export function createDrawGame(
         case 'CLEAR': {
           state.strokes.length = 0;
           state.activeStrokeId = null;
+          state.totalPointCount = 0;
           return { ok: true, state, broadcast: stream };
         }
       }

@@ -127,9 +127,11 @@ export function createOneClueGame(
       survivingClues: surviving,
       eliminatedClueCount,
       statusMessage:
-        eliminatedClueCount > 0
-          ? `${eliminatedClueCount} aynı ipucu silindi! Tahminci tahminini yazıyor.`
-          : 'Tüm ipuçları hayatta kaldı! Tahminci düşünüyor.',
+        processedClues.length === 0
+          ? 'Hiç ipucu yazılmadı! Tahminci şansını deniyor.'
+          : eliminatedClueCount > 0
+            ? `${eliminatedClueCount} aynı ipucu silindi! Tahminci tahminini yazıyor.`
+            : 'Tüm ipuçları hayatta kaldı! Tahminci düşünüyor.',
     };
   };
 
@@ -155,7 +157,24 @@ export function createOneClueGame(
       }
     }
 
-    const clueByPlayer = new Map(state.processedClues.map((c) => [c.playerId, c]));
+    const fallbackClues: OneClueProcessedClue[] =
+      state.processedClues.length > 0
+        ? state.processedClues
+        : state.players
+            .filter(
+              (p) =>
+                p.id !== guesserId &&
+                !state.removedPlayerIds.includes(p.id) &&
+                Boolean(state.cluesByPlayerId[p.id]),
+            )
+            .map((p) => ({
+              id: makeOpaqueId('clue', nextInt),
+              playerId: p.id,
+              clue: state.cluesByPlayerId[p.id]!,
+              eliminated: false,
+            }));
+
+    const clueByPlayer = new Map(fallbackClues.map((c) => [c.playerId, c]));
     const allClues: OneClueRevealClueItem[] = state.players
       .filter((p) => p.id !== guesserId && !state.removedPlayerIds.includes(p.id))
       .map((p) => {
@@ -332,6 +351,14 @@ export function createOneClueGame(
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
             message: 'Tahminci ipucu yazamaz.',
+          };
+        }
+        const secretWord = state.words[state.roundIndex]!;
+        if (normalizeCompactTurkishText(action.clue) === normalizeCompactTurkishText(secretWord)) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'İpucu gizli kelimenin kendisi olamaz.',
           };
         }
 

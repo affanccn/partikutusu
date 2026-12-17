@@ -177,7 +177,7 @@ export const BLUFF_QUESTIONS: readonly BluffQuestion[] = [
   {
     id: 'q29',
     category: 'Türkiye',
-    text: 'Cumhuriyet döneminde Türkiye’de üretime başlayan ilk şeker fabrikası 1926’da ___ ilçesinde açılmıştır.',
+    text: 'Cumhuriyet döneminde Türkiye’de üretime başlayan ilk şeker fabrikası 1926’da ___ beldesinde açılmıştır.',
     answer: 'Alpullu',
   },
   {

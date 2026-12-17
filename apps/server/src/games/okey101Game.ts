@@ -61,6 +61,7 @@ export interface Okey101GameState {
   openedMelds: OkeyOpenedMeld[];
   meldSeq: number;
   players: Okey101PlayerInternal[];
+  hostPlayerId: string;
   handResult: Okey101HandResult | null;
   phaseEndsAt: number | null;
   winnerIds: string[];
@@ -81,9 +82,38 @@ function shuffleTiles(tiles: readonly OkeyTile[], rng: () => number): OkeyTile[]
 }
 
 function computeWinnerIds(players: readonly Okey101PlayerInternal[]): string[] {
-  if (players.length === 0) return [];
-  const best = Math.min(...players.map((p) => p.totalPenalty));
-  return players.filter((p) => p.totalPenalty === best).map((p) => p.id);
+  const active = players.filter((p) => !p.isRemoved);
+  const pool = active.length > 0 ? active : players;
+  if (pool.length === 0) return [];
+  const best = Math.min(...pool.map((p) => p.totalPenalty));
+  return pool.filter((p) => p.totalPenalty === best).map((p) => p.id);
+}
+
+function findNextActivePlayerIndex(
+  players: readonly Okey101PlayerInternal[],
+  fromIdx: number,
+): number {
+  const n = players.length;
+  for (let offset = 1; offset <= n; offset += 1) {
+    const idx = (fromIdx + offset) % n;
+    if (!players[idx]!.isRemoved) {
+      return idx;
+    }
+  }
+  return fromIdx;
+}
+
+function findFirstActivePlayerIndex(
+  players: readonly Okey101PlayerInternal[],
+  preferredIndex: number,
+): number {
+  const n = players.length;
+  if (n === 0) return 0;
+  for (let offset = 0; offset < n; offset += 1) {
+    const idx = (preferredIndex + offset) % n;
+    if (!players[idx]!.isRemoved) return idx;
+  }
+  return preferredIndex % n;
 }
 
 export function createOkey101Game(
@@ -100,6 +130,7 @@ export function createOkey101Game(
 
   function dealNewHand(
     players: readonly Okey101PlayerInternal[],
+    hostPlayerId: string,
     settings: Okey101Settings,
     handIndex: number,
     dealerStartIndex: number,
@@ -112,8 +143,17 @@ export function createOkey101Game(
     const indicatorTile = pool.splice(indIdx >= 0 ? indIdx : 0, 1)[0]!;
     const okeySpec = deriveOkeySpec(indicatorTile);
 
-    const startIdx = dealerStartIndex % players.length;
+    const startIdx = findFirstActivePlayerIndex(players, dealerStartIndex);
     const nextPlayers: Okey101PlayerInternal[] = players.map((p, idx) => {
+      if (p.isRemoved) {
+        return {
+          ...p,
+          hand: [],
+          hasOpened: false,
+          openedMode: null,
+          lastDrawnTileId: null,
+        };
+      }
       const count = idx === startIdx ? 22 : 21;
       const dealt = pool.splice(0, count);
       return {
@@ -140,6 +180,7 @@ export function createOkey101Game(
       openedMelds: [],
       meldSeq,
       players: nextPlayers,
+      hostPlayerId,
       handResult: null,
       phaseEndsAt: now + settings.turnDurationSeconds * 1_000,
       winnerIds: [],
@@ -243,7 +284,7 @@ export function createOkey101Game(
       return finishHand(updated, null, false, 'Destede taş kalmadı! El tamamlandı.', now);
     }
 
-    const nextTurnIdx = (playerIdx + 1) % nextPlayers.length;
+    const nextTurnIdx = findNextActivePlayerIndex(nextPlayers, playerIdx);
     return {
       ...updated,
       currentTurnIndex: nextTurnIdx,
@@ -284,10 +325,10 @@ export function createOkey101Game(
         isConnected: true,
         isRemoved: false,
       }));
-      return dealNewHand(basePlayers, settings, 0, 0, 0, now);
+      return dealNewHand(basePlayers, players[0]?.id ?? '', settings, 0, 0, 0, now);
     },
 
-    handleAction(state, playerId, action) {
+    handleAction(state, playerId, action, context) {
       const now = nowFn();
 
       if (action.type === 'NEXT_HAND') {
@@ -298,10 +339,19 @@ export function createOkey101Game(
             message: 'Şu anda sonraki ele geçilemez.',
           };
         }
+        const expectedHostId = context?.hostPlayerId ?? state.hostPlayerId;
+        if (playerId !== expectedHostId) {
+          return {
+            ok: false,
+            code: ERROR_CODES.NOT_HOST,
+            message: 'Sonraki ele yalnızca oda kurucusu geçebilir.',
+          };
+        }
         return {
           ok: true,
           state: dealNewHand(
             state.players,
+            expectedHostId,
             state.settings,
             state.handIndex + 1,
             state.dealerStartIndex + 1,
@@ -629,13 +679,41 @@ export function createOkey101Game(
           }
           tiles.push(t);
         }
-        const valid = validateOkeyMeld(tiles, state.okeySpec);
-        if (!valid) {
-          return {
-            ok: false,
-            code: ERROR_CODES.INVALID_ACTION,
-            message: 'Geçersiz per.',
-          };
+        let addedKind: OkeyOpenedMeld['kind'];
+        let orderedTiles: OkeyTile[];
+        let points: number;
+
+        if (actor.openedMode === 'pairs') {
+          if (tiles.length !== 2) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Çift açan oyuncular yalnızca 2 taşlı çift ekleyebilir.',
+            };
+          }
+          const pairCheck = validateOkeyPair([tiles[0]!, tiles[1]!], state.okeySpec);
+          if (!pairCheck.valid) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Geçersiz çift.',
+            };
+          }
+          addedKind = 'pair';
+          orderedTiles = tiles;
+          points = pairCheck.points;
+        } else {
+          const valid = validateOkeyMeld(tiles, state.okeySpec);
+          if (!valid) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Geçersiz per.',
+            };
+          }
+          addedKind = valid.kind;
+          orderedTiles = valid.orderedTiles;
+          points = valid.points;
         }
         const remaining = actor.hand.filter((t) => !uniqueIds.has(t.id));
         if (remaining.length < 1) {
@@ -651,9 +729,9 @@ export function createOkey101Game(
           id: `meld-${seq}`,
           ownerId: actor.id,
           ownerNickname: actor.nickname,
-          kind: valid.kind,
-          tiles: valid.orderedTiles,
-          points: valid.points,
+          kind: addedKind,
+          tiles: orderedTiles,
+          points,
         };
         const nextPlayers = state.players.map((p, i) =>
           i === state.currentTurnIndex ? { ...p, hand: remaining } : p,
@@ -665,7 +743,10 @@ export function createOkey101Game(
             meldSeq: seq,
             openedMelds: [...state.openedMelds, added],
             players: nextPlayers,
-            statusMessage: `${actor.nickname} masaya yeni per ekledi (+${valid.points}).`,
+            statusMessage:
+              addedKind === 'pair'
+                ? `${actor.nickname} masaya yeni çift ekledi.`
+                : `${actor.nickname} masaya yeni per ekledi (+${points}).`,
           },
         };
       }
@@ -676,6 +757,13 @@ export function createOkey101Game(
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
             message: 'Taş işlemek için önce elini açmış ve taş çekmiş olmalısın.',
+          };
+        }
+        if (actor.openedMode === 'pairs') {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Çift açan oyuncular masadaki perlere taş işleyemez.',
           };
         }
         const tile = actor.hand.find((t) => t.id === action.tileId);
@@ -704,7 +792,7 @@ export function createOkey101Game(
         }
 
         const combinedValid = validateOkeyMeld([...target.tiles, tile], state.okeySpec);
-        if (!combinedValid) {
+        if (!combinedValid || combinedValid.kind !== target.kind) {
           return {
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
@@ -777,6 +865,7 @@ export function createOkey101Game(
       if (state.phase === 'HAND_RESULT') {
         return dealNewHand(
           state.players,
+          state.hostPlayerId,
           state.settings,
           state.handIndex + 1,
           state.dealerStartIndex + 1,
@@ -818,13 +907,58 @@ export function createOkey101Game(
 
     onPlayerLeave(state, playerId, permanent = false) {
       if (state.phase === 'GAME_OVER') return state;
+      const now = nowFn();
       let changed = false;
       const nextPlayers = state.players.map((p) => {
         if (p.id !== playerId) return p;
         changed = true;
-        return { ...p, isConnected: false, isRemoved: permanent ? true : p.isRemoved };
+        return {
+          ...p,
+          isConnected: false,
+          isRemoved: permanent ? true : p.isRemoved,
+          hand: permanent ? [] : p.hand,
+          lastDrawnTileId: permanent ? null : p.lastDrawnTileId,
+        };
       });
-      return changed ? { ...state, players: nextPlayers } : state;
+      if (!changed) return state;
+
+      const nextState: Okey101GameState = { ...state, players: nextPlayers };
+      if (!permanent || state.phase !== 'PLAYING') {
+        return nextState;
+      }
+
+      const activePlayers = nextPlayers.filter((p) => !p.isRemoved);
+      if (activePlayers.length <= 1) {
+        const finished = finishHand(
+          nextState,
+          activePlayers[0]?.id ?? null,
+          false,
+          'Oyuncu ayrıldığı için el sona erdi.',
+          now,
+        );
+        return {
+          ...finished,
+          phase: 'GAME_OVER',
+          phaseEndsAt: null,
+          winnerIds: computeWinnerIds(finished.players),
+          statusMessage: activePlayers[0]
+            ? `${activePlayers[0].nickname} hükmen kazandı!`
+            : 'Oyun sona erdi.',
+        };
+      }
+
+      const currentActor = nextPlayers[nextState.currentTurnIndex];
+      if (!currentActor || currentActor.id === playerId || currentActor.isRemoved) {
+        const nextTurnIdx = findNextActivePlayerIndex(nextPlayers, nextState.currentTurnIndex);
+        return {
+          ...nextState,
+          currentTurnIndex: nextTurnIdx,
+          turnStage: 'DRAW',
+          phaseEndsAt: now + state.settings.turnDurationSeconds * 1_000,
+          statusMessage: `Sıra: ${nextPlayers[nextTurnIdx]!.nickname} (Taş çek)`,
+        };
+      }
+      return nextState;
     },
 
     onPlayerReturn(state, playerId) {
@@ -892,11 +1026,11 @@ export function createOkey101Game(
     },
 
     getFinalStandings(state): GameFinalStanding[] {
-      // En düşük ceza puanı kazanır (rank 1)
+      // Aktif oyuncular önce sıralanır; en düşük ceza puanı kazanır (rank 1)
       return buildStandingsFromScores(
         state.players.map((p) => ({
           playerId: p.id,
-          score: -p.totalPenalty,
+          score: (p.isRemoved ? -1_000_000 : 0) - p.totalPenalty,
         })),
       );
     },

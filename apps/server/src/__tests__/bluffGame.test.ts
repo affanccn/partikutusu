@@ -290,7 +290,7 @@ describe('bluffGame birim testleri', () => {
     expect(state.reveal?.correctAnswer).toBe('doğru');
     expect(state.scores).toEqual({ p1: 0, p2: 0, p3: 0 });
 
-    // 12 oyunculu odada tümü farklı yalan yazsa bile max 12 seçenek
+    // 12 oyunculu odada tümü farklı yalan yazsa bile gerçek cevapla birlikte en fazla 13 seçenek üretilir
     const { game: game12, advanceTime: adv12 } = makeDeterministicBluff([
       { id: 'q12', category: 'Bilim', text: 'Soru ___ metni.', answer: 'gerçek' },
     ]);

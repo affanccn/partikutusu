@@ -8,9 +8,9 @@ export const BLUFF_MAX_PLAYERS = 12;
 export const BLUFF_INTRO_MS = 4_000;
 export const BLUFF_SELECT_DURATION_MS = 30_000;
 export const BLUFF_REVEAL_DURATION_MS = 12_000;
-export const BLUFF_MIN_LIE_LENGTH = 2;
+export const BLUFF_MIN_LIE_LENGTH = 1;
 export const BLUFF_MAX_LIE_LENGTH = 40;
-export const BLUFF_MAX_OPTIONS = 12;
+export const BLUFF_MAX_OPTIONS = 13;
 
 export const normalizeBluffAnswer = normalizeTurkishText;
 

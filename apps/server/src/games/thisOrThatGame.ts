@@ -93,8 +93,11 @@ export function computePairCompatibilities(
 
   allPairs.sort((p1, p2) => p2.matchCount - p1.matchCount || p2.percent - p1.percent);
   const topMatches = allPairs[0]?.matchCount ?? 0;
+  const topPercent = allPairs[0]?.percent ?? 0;
   const tasteTwins =
-    topMatches > 0 ? allPairs.filter((pair) => pair.matchCount === topMatches) : [];
+    topMatches > 0
+      ? allPairs.filter((pair) => pair.matchCount === topMatches && pair.percent === topPercent)
+      : [];
 
   return { tasteTwins, allPairs };
 }

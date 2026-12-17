@@ -138,13 +138,14 @@ export function createClosestGame(
     const nextScores = { ...state.scores };
     const roundPointsByPlayerId: Record<string, number> = {};
 
+    const normalizedDiff = (val: number): number =>
+      Math.round(Math.abs(val - question.answer) * 1_000_000) / 1_000_000;
+
     const minDiff =
-      state.slots.length > 0
-        ? Math.min(...state.slots.map((s) => Math.abs(s.value - question.answer)))
-        : 0;
+      state.slots.length > 0 ? Math.min(...state.slots.map((s) => normalizedDiff(s.value))) : 0;
 
     const revealSlots: ClosestRevealSlot[] = state.slots.map((slot) => {
-      const diff = Math.abs(slot.value - question.answer);
+      const diff = normalizedDiff(slot.value);
       const isClosest = diff === minDiff;
       const voterIds = Object.entries(state.votesByVoterId)
         .filter(([, sid]) => sid === slot.id)

@@ -837,8 +837,38 @@ export function createMafiaGame(
         return state;
       }
 
-      const nextDayVotes = { ...state.dayVotesByVoterId };
-      delete nextDayVotes[playerId];
+      const nextDayVotes: Record<string, string> = {};
+      for (const [voterId, targetId] of Object.entries(state.dayVotesByVoterId)) {
+        if (voterId !== playerId && targetId !== playerId) {
+          nextDayVotes[voterId] = targetId;
+        }
+      }
+
+      const removedMafiaVoterIds: string[] = [];
+      const nextMafiaVotes: Record<string, string> = {};
+      for (const [mafiaId, targetId] of Object.entries(state.mafiaVotesByPlayerId)) {
+        if (mafiaId === playerId) continue;
+        if (targetId === playerId) {
+          removedMafiaVoterIds.push(mafiaId);
+          continue;
+        }
+        nextMafiaVotes[mafiaId] = targetId;
+      }
+
+      let nextDoctorProtectTargetId = state.doctorProtectTargetId;
+      let clearedDoctorReadyId: string | null = null;
+      if (state.rolesByPlayerId[playerId] === 'doctor') {
+        nextDoctorProtectTargetId = null;
+      } else if (state.doctorProtectTargetId === playerId) {
+        nextDoctorProtectTargetId = null;
+        clearedDoctorReadyId =
+          Object.entries(state.rolesByPlayerId).find(([, r]) => r === 'doctor')?.[0] ?? null;
+      }
+
+      const clearedNightIds = new Set<string>([playerId, ...removedMafiaVoterIds]);
+      if (clearedDoctorReadyId) {
+        clearedNightIds.add(clearedDoctorReadyId);
+      }
 
       let nextState: MafiaGameState = {
         ...state,
@@ -846,6 +876,9 @@ export function createMafiaGame(
         removedPlayerIds: [...state.removedPlayerIds, playerId],
         disconnectedPlayerIds: state.disconnectedPlayerIds.filter((id) => id !== playerId),
         skipToVotePlayerIds: state.skipToVotePlayerIds.filter((id) => id !== playerId),
+        nightReadyPlayerIds: state.nightReadyPlayerIds.filter((id) => !clearedNightIds.has(id)),
+        mafiaVotesByPlayerId: nextMafiaVotes,
+        doctorProtectTargetId: nextDoctorProtectTargetId,
         dayVotesByVoterId: nextDayVotes,
       };
 

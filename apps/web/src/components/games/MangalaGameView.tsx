@@ -96,6 +96,8 @@ export function MangalaGameView({
         currentPlayerId={currentPlayerId}
         isHost={isHost}
         isActionPending={isActionPending}
+        winnerIds={publicState.winnerIds}
+        isDraw={publicState.winnerIds.length > 1}
         onReturnToLobby={onReturnToLobby}
       />
     );

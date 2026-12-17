@@ -128,18 +128,25 @@ export function createFaucetGame(
       }
     }
 
-    const reveal: FaucetRevealEntry[] = entries.map((e) => {
-      const info = rankMap.get(e.playerId);
-      return {
-        playerId: e.playerId,
-        nickname: e.nickname,
-        fillPercent: e.fillPercent,
-        overflowed: e.overflowed,
-        diffToFull: e.diffToFull,
-        rank: info?.rank ?? null,
-        pointsAwarded: info?.pts ?? 0,
-      };
-    });
+    const reveal: FaucetRevealEntry[] = entries
+      .map((e) => {
+        const info = rankMap.get(e.playerId);
+        return {
+          playerId: e.playerId,
+          nickname: e.nickname,
+          fillPercent: e.fillPercent,
+          overflowed: e.overflowed,
+          diffToFull: e.diffToFull,
+          rank: info?.rank ?? null,
+          pointsAwarded: info?.pts ?? 0,
+        };
+      })
+      .sort((a, b) => {
+        if (a.rank === null && b.rank === null) return 0;
+        if (a.rank === null) return 1;
+        if (b.rank === null) return -1;
+        return a.rank - b.rank;
+      });
 
     return {
       ...state,

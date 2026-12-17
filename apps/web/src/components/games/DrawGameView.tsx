@@ -285,36 +285,36 @@ export function DrawGameView({
                   </button>
                 </form>
               ) : null}
-
-              {/* Akan Tahmin Listesi (Düz metin) */}
-              <div className="max-h-32 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950/80 p-2.5">
-                {reversedGuesses.length === 0 ? (
-                  <p className="text-center text-xs text-zinc-500">Henüz tahmin yok.</p>
-                ) : (
-                  <ul className="flex flex-col gap-1 text-xs">
-                    {reversedGuesses.map((g) => (
-                      <li
-                        key={g.id}
-                        className={
-                          g.kind === 'correct'
-                            ? 'rounded-md bg-emerald-500/15 px-2 py-1 font-bold text-emerald-300'
-                            : 'px-2 py-0.5 text-zinc-300'
-                        }
-                      >
-                        {g.kind === 'correct' ? (
-                          <span>{g.nickname} bildi!</span>
-                        ) : (
-                          <span>
-                            <strong className="text-white">{g.nickname}:</strong> {g.text}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
             </section>
           ) : null}
+
+          {/* Akan Tahmin Listesi (Düz metin — çizen dahil herkes görür) */}
+          <div className="max-h-32 overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900/95 p-3">
+            {reversedGuesses.length === 0 ? (
+              <p className="text-center text-xs text-zinc-500">Henüz tahmin yok.</p>
+            ) : (
+              <ul className="flex flex-col gap-1 text-xs">
+                {reversedGuesses.map((g) => (
+                  <li
+                    key={g.id}
+                    className={
+                      g.kind === 'correct'
+                        ? 'rounded-md bg-emerald-500/15 px-2 py-1 font-bold text-emerald-300'
+                        : 'px-2 py-0.5 text-zinc-300'
+                    }
+                  >
+                    {g.kind === 'correct' ? (
+                      <span>{g.nickname} bildi!</span>
+                    ) : (
+                      <span>
+                        <strong className="text-white">{g.nickname}:</strong> {g.text}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </>
       ) : null}
 

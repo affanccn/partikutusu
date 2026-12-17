@@ -162,7 +162,10 @@ export function createTwoTruthsGame(
 
     const revealStatements: TwoTruthsRevealStatement[] = turn.statements.map((st) => {
       const voterIds = Object.entries(state.votesByVoterId)
-        .filter(([, sid]) => sid === st.id)
+        .filter(
+          ([vid, sid]) =>
+            sid === st.id && vid !== turn.authorId && !state.removedPlayerIds.includes(vid),
+        )
         .map(([vid]) => vid);
       return {
         id: st.id,
@@ -250,9 +253,17 @@ export function createTwoTruthsGame(
     if (!turn) {
       return state;
     }
-    const connectedVoters = getConnectedActivePlayers(state).filter((p) => p.id !== turn.authorId);
-    if (connectedVoters.length === 0) {
+    const nonRemovedVoters = state.players.filter(
+      (p) => !state.removedPlayerIds.includes(p.id) && p.id !== turn.authorId,
+    );
+    if (nonRemovedVoters.length === 0) {
       return finalizeVotingTurn(state, currentNow);
+    }
+    const connectedVoters = nonRemovedVoters.filter(
+      (p) => !state.disconnectedPlayerIds.includes(p.id),
+    );
+    if (connectedVoters.length === 0) {
+      return state;
     }
     const allVoted = connectedVoters.every((p) => state.votesByVoterId[p.id] !== undefined);
     if (!allVoted) {

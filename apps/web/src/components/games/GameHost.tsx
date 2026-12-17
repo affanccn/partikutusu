@@ -394,6 +394,7 @@ export function GameHost({
             multiplayer={{
               state: gamePublic.state as BackroomsPublicState,
               currentPlayerId,
+              isHost,
               onSendStream,
               onSubscribeStream,
               onReturnToLobby,

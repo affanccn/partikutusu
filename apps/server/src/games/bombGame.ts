@@ -147,11 +147,11 @@ export function createBombGame(
     const words = state.wordsAcceptedByPlayerId[playerId] ?? 0;
     const isWinner = state.winnerId === playerId;
     if (isWinner) {
-      return (state.players.length - 1) * 5 + words;
+      return state.players.length * 100 + Math.min(words, 99);
     }
     const elimIdx = state.eliminatedOrder.indexOf(playerId);
-    const survivalBonus = elimIdx >= 0 ? elimIdx * 5 : 0;
-    return survivalBonus + words;
+    const survivalBonus = elimIdx >= 0 ? elimIdx * 100 : 0;
+    return survivalBonus + Math.min(words, 99);
   };
 
   return {
@@ -395,6 +395,9 @@ export function createBombGame(
     },
 
     onPlayerLeave(state: BombGameState, playerId: string, permanent = false): BombGameState {
+      if (state.phase === 'GAME_OVER') {
+        return state;
+      }
       const currentNow = Math.max(state.clockMs, now());
       const nextDisconnected = state.disconnectedPlayerIds.includes(playerId)
         ? state.disconnectedPlayerIds

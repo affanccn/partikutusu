@@ -62,7 +62,13 @@ export function HigherLowerGameView({
   const remainingMs = useServerCountdown(publicState.serverNow, publicState.phaseEndsAt);
 
   if (publicState.phase === 'GAME_OVER') {
+    const winnerSet = new Set(publicState.winnerIds);
     const sortedPlayers = [...publicState.players].sort((a, b) => {
+      const aWin = winnerSet.has(a.id) ? 1 : 0;
+      const bWin = winnerSet.has(b.id) ? 1 : 0;
+      if (bWin !== aWin) return bWin - aWin;
+      if (a.isRemoved !== b.isRemoved) return a.isRemoved ? 1 : -1;
+      if (a.isAlive !== b.isAlive) return a.isAlive ? -1 : 1;
       if (b.score !== a.score) return b.score - a.score;
       if (b.lives !== a.lives) return b.lives - a.lives;
       return b.bestStreak - a.bestStreak;

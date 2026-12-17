@@ -1,4 +1,5 @@
 import {
+  BACKROOMS_GAME_ID,
   BLUFF_GAME_ID,
   BOMB_GAME_ID,
   CLOSEST_GAME_ID,
@@ -373,7 +374,7 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     id: WATER_FIGHT_GAME_ID,
     summary: 'Daralan 5×5 arenada gizlice hareket et ve su balonu fırlat.',
     steps: [
-      'Her tur aynı anda 1 kare hareket yönü ve 1 ateş yönü (veya Bekle) planla.',
+      'Her tur aynı anda 1 kare hareket yönü (veya Bekle) ve 1 ateş yönü planla.',
       'Daralan fırtına alanı dışında kalırsan ekstra ıslanırsın.',
       'Islanma sayacın dolmadan ayakta kalan son oyuncu kazanır!',
     ],
@@ -435,7 +436,7 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     steps: [
       'Kendi tarafındaki kuyudan taşları al: birden fazla taş varsa ilk taş kendi kuyusunda kalır, tek taş varsa bir sonraki kuyuya geçer.',
       'Son taş kendi hazinene düşerse tekrar oynarsın; rakip kuyuda çift sayı yaparsan o kuyuyu, kendi boş kuyuna düşüp karşısı doluysa iki kuyuyu birden alırsın.',
-      'Bir tarafın tüm kuyuları boşalınca oyun biter; kalan taşlar bulunduğu tarafın sahibinin hazinesine gider.',
+      'Bir tarafın tüm kuyuları boşalınca oyun biter; kuyularını ilk boşaltan oyuncu rakibin kuyularında kalan tüm taşları kendi hazinesine alır.',
     ],
     winTip:
       '3–4 kişilik odalarda tek oyunda host 2 oyuncu seçer, turnuvada sırayla eşleşmeler oynanır!',
@@ -477,6 +478,19 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     ],
     winTip: 'Lobiden hedef sayacı 10–50 arası ayarlayabilirsin.',
     animationKind: 'counter-vault',
+  },
+  [BACKROOMS_GAME_ID]: {
+    id: BACKROOMS_GAME_ID,
+    summary:
+      'Sarı koridorlarda devriye gezen varlıktan kaçarak tüm sinyal parçalarını topla ve çıkışa ulaş.',
+    steps: [
+      'Fenerini (F) ve depar enerjini (Shift) idareli kullanarak haritadaki tüm sinyal parçalarını topla.',
+      'Varlık yaklaştıkça akıl sağlığın azalır; yakalanırsan ya da akıl sağlığın tükenirse oyundan düşersin.',
+      'Tüm sinyaller toplanınca açılan kırmızı çıkış kapısına canlı ulaşan oyuncular kazanır!',
+    ],
+    winTip:
+      'Canavarı fener açıkken uzaktan üzerine çekebilirsin; köşelerde depar için dayanıklılık sakla.',
+    animationKind: 'bomb-tick',
   },
 };
 

@@ -233,15 +233,18 @@ export function applyMangalaMove(
     }
   }
 
-  // Bir tarafın tüm kuyuları boşaldıysa oyun biter; kalan taşlar bulunduğu tarafın sahibinin hazinesine gider
+  // Bir tarafın tüm kuyuları boşaldıysa oyun biter; Türk Mangalası Kural #4: kuyularını ilk boşaltan oyuncu rakibin kalan tüm taşlarını alır
   const seat0SideSum = board[0]! + board[1]! + board[2]! + board[3]! + board[4]! + board[5]!;
   const seat1SideSum = board[7]! + board[8]! + board[9]! + board[10]! + board[11]! + board[12]!;
 
   let isGameOver = false;
   if (seat0SideSum === 0 || seat1SideSum === 0) {
     isGameOver = true;
-    board[6] = (board[6] ?? 0) + seat0SideSum;
-    board[13] = (board[13] ?? 0) + seat1SideSum;
+    if (seat0SideSum === 0) {
+      board[6] = (board[6] ?? 0) + seat1SideSum;
+    } else {
+      board[13] = (board[13] ?? 0) + seat0SideSum;
+    }
     for (let i = 0; i <= 5; i += 1) board[i] = 0;
     for (let i = 7; i <= 12; i += 1) board[i] = 0;
   }

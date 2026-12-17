@@ -312,13 +312,25 @@ export function HigherLowerSoloGame({
               setIsGameOver(true);
               return;
             }
+            const scaledResult =
+              outcome.nextStreak > 0
+                ? selectNextRightItem(
+                    nextData.items,
+                    nextInitial.leftItem,
+                    nextData.meta,
+                    [nextInitial.leftItem.id],
+                    [nextInitial.leftItem.id],
+                    outcome.nextStreak,
+                  )
+                : null;
+            const scaledRight = scaledResult?.item ?? nextInitial.rightItem;
             setRound({
               meta: nextData.meta,
               items: nextData.items,
               leftItem: nextInitial.leftItem,
-              rightItem: nextInitial.rightItem,
-              usedIds: nextInitial.usedIds,
-              recentIds: nextInitial.recentIds,
+              rightItem: scaledRight,
+              usedIds: scaledResult?.usedIds ?? [nextInitial.leftItem.id, scaledRight.id],
+              recentIds: scaledResult?.recentIds ?? [nextInitial.leftItem.id, scaledRight.id],
             });
             setReveal(null);
             setDisplayValue(null);

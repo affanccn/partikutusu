@@ -156,6 +156,10 @@ export function FlagCapitalSoloGame({
       setRemainingMs(left);
       if (left <= 0) {
         clearInterval(interval);
+        if (nextTimerRef.current) {
+          clearTimeout(nextTimerRef.current);
+          nextTimerRef.current = null;
+        }
         setIsGameOver(true);
         setAnnouncement('Süre doldu! Oyun sona erdi.');
       }

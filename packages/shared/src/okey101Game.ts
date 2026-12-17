@@ -59,7 +59,7 @@ export const okey101ActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('ADD_MELD'),
-    tileIds: z.array(z.string().min(1).max(24)).min(3).max(13),
+    tileIds: z.array(z.string().min(1).max(24)).min(2).max(13),
   }),
   z.object({
     type: z.literal('LAY_OFF'),

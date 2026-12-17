@@ -33,6 +33,16 @@ export function FlagCapitalGameView({
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       const idx = ['1', '2', '3', '4'].indexOf(e.key);
       if (idx >= 0 && publicState.options[idx]) {
         e.preventDefault();

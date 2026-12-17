@@ -1,4 +1,6 @@
 import {
+  BACKROOMS_GAME_ID,
+  BACKROOMS_MAP_SIZE,
   BLUFF_GAME_ID,
   BOMB_GAME_ID,
   CLOSEST_GAME_ID,
@@ -44,7 +46,9 @@ import {
   WHO_MOST_GAME_ID,
   WHO_SAID_GAME_ID,
   WORD_CHAIN_GAME_ID,
+  createBackroomsMaze,
   isRealOkeyTile,
+  type BackroomsPublicState,
   type BluffGamePrivateState,
   type BluffGamePublicState,
   type BombGamePrivateState,
@@ -233,8 +237,8 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       if (!priv) return null;
 
       if (pub.phase === 'QUESTIONING' && pub.currentQuestionerId === ctx.botId) {
-        const key = `spy:q:${pub.currentRound}:${pub.currentAnswererId ?? 'none'}:${pub.serverNow}`;
-        if (!isReadyForKey(ctx, key.slice(0, 24), 1_600, 3_000)) return null;
+        const key = `spy:q:${pub.currentRound}:${pub.currentAnswererId ?? 'none'}`;
+        if (!isReadyForKey(ctx, key, 1_600, 3_000)) return null;
         const targets = pub.players.filter(
           (p) =>
             p.id !== ctx.botId &&
@@ -245,7 +249,7 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         const target = pick(targets, ctx.rng);
         if (!target) return null;
         // Bir sonraki soruda yeni gecikme oluşsun
-        ctx.memory.delete(`wait:${ctx.botId}:${key.slice(0, 24)}`);
+        ctx.memory.delete(`wait:${ctx.botId}:${key}`);
         return { kind: 'action', action: { type: 'ASK_QUESTION', targetPlayerId: target.id } };
       }
 
@@ -447,13 +451,17 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       if (pub.phase === 'PLAYING' && pub.currentTurnPlayerId === ctx.botId) {
         if (!isReadyForKey(ctx, `wc:${pub.round}:${pub.totalWordCount}`, 1_100, 2_600)) return null;
         const used = new Set(pub.chain.map((e) => normalizeTrSimple(e.word)));
+        const triedKey = `wc:tried:${ctx.botId}:${pub.round}`;
+        const tried = (ctx.memory.get(triedKey) as Set<string> | undefined) ?? new Set<string>();
         const req = normalizeTrSimple(pub.requiredLetter);
         const matching = BOT_TURKISH_WORDS.filter((w) => {
           const norm = normalizeTrSimple(w);
-          return norm.startsWith(req) && !used.has(norm);
+          return norm.startsWith(req) && !used.has(norm) && !tried.has(norm);
         });
         const chosen = pick(matching, ctx.rng);
         if (!chosen) return null;
+        tried.add(normalizeTrSimple(chosen));
+        ctx.memory.set(triedKey, tried);
         return { kind: 'action', action: { type: 'SUBMIT_WORD', word: chosen } };
       }
 
@@ -708,8 +716,13 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       const pub = ctx.publicState as SpoonerismGamePublicState;
       const priv = ctx.privateState as SpoonerismGamePrivateState | null;
       if (!priv || pub.phase !== 'SOLVING' || priv.hasSolved) return null;
+      const attemptKey = `sp:att:${ctx.botId}:${pub.roundIndex}`;
+      const attempt = (ctx.memory.get(attemptKey) as number | undefined) ?? 0;
       // İnsana çözme şansı vermek için önce kısa bekle, sonra çöz
-      if (!isReadyForKey(ctx, `sp:${pub.roundIndex}`, 5_000, 11_000)) return null;
+      const minDelay = attempt === 0 ? 5_000 : 2_200;
+      const maxDelay = attempt === 0 ? 11_000 : 4_500;
+      if (!isReadyForKey(ctx, `sp:${pub.roundIndex}:${attempt}`, minDelay, maxDelay)) return null;
+      ctx.memory.set(attemptKey, attempt + 1);
       const item = SPOONERISM_ITEMS.find((s) => s.scrambled === pub.scrambled);
       const guess = item && ctx.rng() < 0.75 ? item.answer : 'Çay Bardağı';
       return { kind: 'action', action: { type: 'SUBMIT_GUESS', text: guess } };
@@ -752,7 +765,12 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       const pub = ctx.publicState as EmojiGuessGamePublicState;
       const priv = ctx.privateState as EmojiGuessGamePrivateState | null;
       if (!priv || pub.phase !== 'GUESSING' || priv.hasSolved) return null;
-      if (!isReadyForKey(ctx, `eg:${pub.roundIndex}`, 5_500, 12_000)) return null;
+      const attemptKey = `eg:att:${ctx.botId}:${pub.roundIndex}`;
+      const attempt = (ctx.memory.get(attemptKey) as number | undefined) ?? 0;
+      const minDelay = attempt === 0 ? 5_500 : 2_400;
+      const maxDelay = attempt === 0 ? 12_000 : 4_800;
+      if (!isReadyForKey(ctx, `eg:${pub.roundIndex}:${attempt}`, minDelay, maxDelay)) return null;
+      ctx.memory.set(attemptKey, attempt + 1);
       const exact = EMOJI_PUZZLES.find((p) => p.emojis === pub.emojis);
       const fallback = pick(EMOJI_PUZZLES, ctx.rng);
       const guess = exact && ctx.rng() < 0.7 ? exact.answer : (fallback?.answer ?? 'Titanic');
@@ -799,12 +817,16 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       }
       const sylNorm = normalizeTrSimple(pub.currentSyllable);
       const recentSet = new Set(pub.recentWords.map((w) => normalizeTrSimple(w.word)));
+      const triedKey = `bomb:tried:${ctx.botId}`;
+      const tried = (ctx.memory.get(triedKey) as Set<string> | undefined) ?? new Set<string>();
       const matches = BOT_TURKISH_WORDS.filter((w) => {
         const norm = normalizeTrSimple(w);
-        return norm.includes(sylNorm) && !recentSet.has(norm);
+        return norm.includes(sylNorm) && !recentSet.has(norm) && !tried.has(norm);
       });
       const word = pick(matches, ctx.rng);
       if (!word) return null;
+      tried.add(normalizeTrSimple(word));
+      ctx.memory.set(triedKey, tried);
       return { kind: 'action', action: { type: 'SUBMIT_WORD', word } };
     }
 
@@ -1043,7 +1065,7 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       const priv = ctx.privateState as WhoAmIGamePrivateState | null;
       if (!priv || pub.phase !== 'PLAYING' || pub.currentTurnPlayerId !== ctx.botId) return null;
       if (priv.isEliminated || priv.solvedRank !== null) return null;
-      const key = `wai:${pub.recentLog.length}`;
+      const key = `wai:${pub.recentLog[pub.recentLog.length - 1]?.id ?? '0'}`;
       if (!isReadyForKey(ctx, key, 1_400, 2_800)) return null;
 
       if (ctx.rng() < 0.6) {
@@ -1129,6 +1151,94 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       const pool = nonOkey.length > 0 ? nonOkey : priv.hand;
       const discardTile = pick(pool, ctx.rng) ?? pool[0]!;
       return { kind: 'action', action: { type: 'DISCARD', tileId: discardTile.id } };
+    }
+
+    case BACKROOMS_GAME_ID: {
+      const pub = ctx.publicState as BackroomsPublicState;
+      if (pub.finished) return null;
+      const me = pub.players.find((p) => p.id === ctx.botId);
+      if (!me || me.status !== 'playing' || me.paused) return null;
+
+      const mazeKey = `br:maze:${pub.seed}`;
+      let maze = ctx.memory.get(mazeKey) as boolean[][] | undefined;
+      if (!maze) {
+        maze = createBackroomsMaze(pub.seed);
+        ctx.memory.set(mazeKey, maze);
+      }
+
+      const exitCell = { x: BACKROOMS_MAP_SIZE - 2, z: BACKROOMS_MAP_SIZE - 2 };
+      const goal =
+        pub.exitOpen || pub.items.length === 0
+          ? exitCell
+          : ([...pub.items].sort(
+              (a, b) =>
+                Math.hypot(a.x + 0.5 - me.x, a.z + 0.5 - me.z) -
+                Math.hypot(b.x + 0.5 - me.x, b.z + 0.5 - me.z),
+            )[0] ?? exitCell);
+
+      const from = { x: Math.floor(me.x), z: Math.floor(me.z) };
+      const goalId = `${goal.x},${goal.z}`;
+      let tx = goal.x + 0.5;
+      let tz = goal.z + 0.5;
+
+      if (from.x !== goal.x || from.z !== goal.z) {
+        const queue = [from];
+        const prev = new Map<string, { x: number; z: number } | null>([
+          [`${from.x},${from.z}`, null],
+        ]);
+        for (let qi = 0; qi < queue.length && !prev.has(goalId); qi++) {
+          const at = queue[qi]!;
+          for (const [dx, dz] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ] as Array<[number, number]>) {
+            const nx = at.x + dx;
+            const nz = at.z + dz;
+            const nid = `${nx},${nz}`;
+            if (maze[nz]?.[nx] && !prev.has(nid)) {
+              prev.set(nid, at);
+              queue.push({ x: nx, z: nz });
+            }
+          }
+        }
+        if (prev.has(goalId)) {
+          let step = goal;
+          while (true) {
+            const parent = prev.get(`${step.x},${step.z}`);
+            if (!parent || (parent.x === from.x && parent.z === from.z)) {
+              tx = step.x + 0.5;
+              tz = step.z + 0.5;
+              break;
+            }
+            step = parent;
+          }
+        }
+      }
+
+      const dx = tx - me.x;
+      const dz = tz - me.z;
+      const dist = Math.hypot(dx, dz);
+      const stepDist = Math.min(dist, 1.05);
+      const nextX = dist > 0.02 ? me.x + (dx / dist) * stepDist : me.x;
+      const nextZ = dist > 0.02 ? me.z + (dz / dist) * stepDist : me.z;
+      const yaw = dist > 0.02 ? Math.atan2(-dx, -dz) : me.yaw;
+
+      return {
+        kind: 'stream',
+        payloads: [
+          {
+            type: 'SYNC',
+            x: Math.max(0.5, Math.min(BACKROOMS_MAP_SIZE - 0.5, nextX)),
+            z: Math.max(0.5, Math.min(BACKROOMS_MAP_SIZE - 0.5, nextZ)),
+            yaw,
+            battery: Math.max(5, me.battery - 0.15),
+            stamina: me.stamina,
+            flashlightOn: me.battery > 5,
+          },
+        ],
+      };
     }
 
     default:

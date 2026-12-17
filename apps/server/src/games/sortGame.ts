@@ -26,6 +26,7 @@ import {
 } from '@parti/shared';
 import {
   getConnectedActivePlayers,
+  makeOpaqueId,
   pickUniqueItems,
   resolveNextInt,
   resolveNow,
@@ -105,12 +106,17 @@ export function createSortGame(
   const getNickname = (players: readonly GamePlayerInfo[], id: string): string =>
     players.find((p) => p.id === id)?.nickname ?? 'Oyuncu';
 
-  const getSortedCorrectItems = (set: SortSet): SortItem[] =>
-    [...set.items].sort((a, b) => a.sortValue - b.sortValue);
+  const createRoundShuffledItems = (set: SortSet): SortItem[] =>
+    shuffleWith(
+      set.items.map((item) => ({
+        ...item,
+        id: makeOpaqueId('si', nextInt),
+      })),
+      nextInt,
+    );
 
   const finalizeSortRound = (state: SortGameState, currentNow: number): SortGameState => {
-    const currentSet = state.sets[state.roundIndex]!;
-    const correctItems = getSortedCorrectItems(currentSet);
+    const correctItems = [...state.shuffledItems].sort((a, b) => a.sortValue - b.sortValue);
     const correctIds = correctItems.map((i) => i.id);
     const nextScores = { ...state.scores };
 
@@ -174,7 +180,7 @@ export function createSortGame(
       ...state,
       phase: 'SORTING',
       roundIndex: nextRound,
-      shuffledItems: shuffleWith(nextSet.items, nextInt),
+      shuffledItems: createRoundShuffledItems(nextSet),
       clockMs: currentNow,
       phaseEndsAt: currentNow + state.settings.sortDurationSeconds * 1_000,
       ordersByPlayerId: {},
@@ -225,7 +231,7 @@ export function createSortGame(
         phase: 'SORTING',
         roundIndex: 0,
         sets,
-        shuffledItems: shuffleWith(sets[0]!.items, nextInt),
+        shuffledItems: createRoundShuffledItems(sets[0]!),
         clockMs: currentNow,
         phaseEndsAt: currentNow + settings.sortDurationSeconds * 1_000,
         players: [...players],
@@ -274,8 +280,7 @@ export function createSortGame(
           };
         }
 
-        const currentSet = state.sets[state.roundIndex]!;
-        const validIds = new Set(currentSet.items.map((item) => item.id));
+        const validIds = new Set(state.shuffledItems.map((item) => item.id));
         const uniqueSubmitted = new Set(action.orderedIds);
         if (
           uniqueSubmitted.size !== SORT_ITEM_COUNT ||

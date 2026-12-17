@@ -117,7 +117,7 @@ export function createTimingGame(
     }
 
     const reveal: TimingRevealEntry[] = candidates
-      .sort((a, b) => a.effectiveDiff - b.effectiveDiff)
+      .sort((a, b) => (a.effectiveDiff === b.effectiveDiff ? 0 : a.effectiveDiff - b.effectiveDiff))
       .map((c) => {
         const info = pointsByPlayerId.get(c.playerId);
         return {

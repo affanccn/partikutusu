@@ -1419,27 +1419,6 @@ export function LobbyView({
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
-                    <div className="grid grid-cols-3 gap-2">
-                      {([20, 30, 45] as const).map((sec) => (
-                        <button
-                          key={sec}
-                          type="button"
-                          disabled={isActionPending}
-                          onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
-                          className={`h-11 rounded-xl border text-sm font-bold transition ${
-                            mafiaSettings.votingDurationSeconds === sec
-                              ? 'border-violet-500 bg-violet-600 text-white'
-                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                          }`}
-                        >
-                          {sec} sn
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
                     <span className="text-xs font-medium text-zinc-400">Gece Süresi</span>
                     <div className="grid grid-cols-3 gap-2">
                       {([30, 45, 60] as const).map((sec) => (
@@ -1595,27 +1574,6 @@ export function LobbyView({
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
-                    <div className="grid grid-cols-3 gap-2">
-                      {([20, 30, 45] as const).map((sec) => (
-                        <button
-                          key={sec}
-                          type="button"
-                          disabled={isActionPending}
-                          onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
-                          className={`h-11 rounded-xl border text-sm font-bold transition ${
-                            mafiaSettings.votingDurationSeconds === sec
-                              ? 'border-violet-500 bg-violet-600 text-white'
-                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                          }`}
-                        >
-                          {sec} sn
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
                     <span className="text-xs font-medium text-zinc-400">Tur Sayısı</span>
                     <div className="grid grid-cols-3 gap-2">
                       {WORD_CHAIN_ROUND_COUNT_OPTIONS.map((count) => (
@@ -1726,27 +1684,6 @@ export function LobbyView({
                           onClick={() => updateTelephoneField({ writeDurationSeconds: sec })}
                           className={`h-11 rounded-xl border text-sm font-bold transition ${
                             telephoneSettings.writeDurationSeconds === sec
-                              ? 'border-violet-500 bg-violet-600 text-white'
-                              : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
-                          }`}
-                        >
-                          {sec} sn
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-medium text-zinc-400">Oylama Süresi</span>
-                    <div className="grid grid-cols-3 gap-2">
-                      {([20, 30, 45] as const).map((sec) => (
-                        <button
-                          key={sec}
-                          type="button"
-                          disabled={isActionPending}
-                          onClick={() => updateMafiaField({ votingDurationSeconds: sec })}
-                          className={`h-11 rounded-xl border text-sm font-bold transition ${
-                            mafiaSettings.votingDurationSeconds === sec
                               ? 'border-violet-500 bg-violet-600 text-white'
                               : 'border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-600'
                           }`}

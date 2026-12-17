@@ -144,6 +144,8 @@ export function createNameCityGame(
       esya: 0,
     };
 
+    const activeIdSet = new Set(activePlayers.map((p) => p.id));
+
     for (const player of activePlayers) {
       const entries = state.entriesByPlayerId[player.id] ?? EMPTY_NAME_CITY_ENTRIES;
       const playerChallenges = state.challenges[player.id] ?? createEmptyChallengeRecord();
@@ -156,7 +158,7 @@ export function createNameCityGame(
         const text = entries[cat] ?? '';
         const trimmed = text.trim();
         const wrongLetter = trimmed.length > 0 && !startsWithExpectedLetter(trimmed, letter);
-        const challengers = playerChallenges[cat] ?? [];
+        const challengers = (playerChallenges[cat] ?? []).filter((cid) => activeIdSet.has(cid));
         const rejected = challengers.length > otherVoterCount / 2;
         const norm = trimmed.length > 0 ? normalizeCompactTurkishText(trimmed) : '';
 
@@ -527,11 +529,25 @@ export function createNameCityGame(
           ? [...state.removedPlayerIds, playerId]
           : state.removedPlayerIds;
 
+      let nextChallenges = state.challenges;
+      if (permanent) {
+        nextChallenges = {};
+        for (const [targetId, rec] of Object.entries(state.challenges)) {
+          if (targetId === playerId) continue;
+          const cleanedRec = createEmptyChallengeRecord();
+          for (const cat of NAME_CITY_CATEGORIES) {
+            cleanedRec[cat] = (rec[cat] ?? []).filter((cid) => cid !== playerId);
+          }
+          nextChallenges[targetId] = cleanedRec;
+        }
+      }
+
       const updated: NameCityGameState = {
         ...state,
         clockMs: currentNow,
         disconnectedPlayerIds: nextDisconnected,
         removedPlayerIds: nextRemoved,
+        challenges: nextChallenges,
         statusMessage: permanent
           ? `${getNickname(state.players, playerId)} oyundan ayrıldı.`
           : state.statusMessage,
@@ -568,7 +584,16 @@ export function createNameCityGame(
                 playerId: p.id,
                 nickname: p.nickname,
                 entries: state.entriesByPlayerId[p.id] ?? EMPTY_NAME_CITY_ENTRIES,
-                challengesByCategory: state.challenges[p.id] ?? createEmptyChallengeRecord(),
+                challengesByCategory: (() => {
+                  const raw = state.challenges[p.id] ?? createEmptyChallengeRecord();
+                  const filtered = createEmptyChallengeRecord();
+                  for (const cat of NAME_CITY_CATEGORIES) {
+                    filtered[cat] = (raw[cat] ?? []).filter(
+                      (cid) => !state.removedPlayerIds.includes(cid),
+                    );
+                  }
+                  return filtered;
+                })(),
               }))
           : [];
 

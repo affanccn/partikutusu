@@ -34,6 +34,35 @@ export function WhoMostGameView({
     setPredictedWinnerId('');
   }, [publicState.roundIndex]);
 
+  useEffect(() => {
+    if (privateState?.myVoteTargetId && !voteTargetId) {
+      setVoteTargetId(privateState.myVoteTargetId);
+    }
+    if (privateState?.myPredictedWinnerId && !predictedWinnerId) {
+      setPredictedWinnerId(privateState.myPredictedWinnerId);
+    }
+  }, [
+    privateState?.myVoteTargetId,
+    privateState?.myPredictedWinnerId,
+    voteTargetId,
+    predictedWinnerId,
+  ]);
+
+  const selectablePlayerIds = publicState.players
+    .filter((p) => !p.isRemoved)
+    .map((p) => p.id)
+    .join(',');
+
+  useEffect(() => {
+    const allowed = new Set(selectablePlayerIds.split(',').filter(Boolean));
+    if (voteTargetId && !allowed.has(voteTargetId)) {
+      setVoteTargetId('');
+    }
+    if (predictedWinnerId && !allowed.has(predictedWinnerId)) {
+      setPredictedWinnerId('');
+    }
+  }, [selectablePlayerIds, voteTargetId, predictedWinnerId]);
+
   if (publicState.phase === 'GAME_OVER') {
     return (
       <div className="flex flex-col gap-5 pb-8">

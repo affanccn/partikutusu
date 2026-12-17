@@ -58,13 +58,13 @@ describe('Türk Mangalası — Saf Motor, Bilinen Konumlar ve Simülasyon Testle
     expect(res.board.reduce((a, b) => a + b, 0)).toBe(MANGALA_TOTAL_STONES);
   });
 
-  it('bir tarafın tüm kuyuları boşalınca oyun biter ve kalan taşlar bulunduğu tarafın hazinesine gider', () => {
-    // Seat 0 sadece kuyu 5'te 1 taş -> hazine 6'ya gider -> seat 0 tarafı tamamen boşalır
+  it('bir tarafın tüm kuyuları boşalınca oyun biter ve rakibin kalan taşları ilk boşaltan oyuncunun hazinesine gider', () => {
+    // Seat 0 sadece kuyu 5'te 1 taş -> hazine 6'ya gider -> seat 0 tarafı tamamen boşalır -> rakip kuyulardaki 12 taşı da seat 0 alır
     const board = [0, 0, 0, 0, 0, 1, 20, 2, 2, 2, 2, 2, 2, 15];
     const res = applyMangalaMove(board, 0, 5);
     expect(res.isGameOver).toBe(true);
-    expect(res.board[6]).toBe(21);
-    expect(res.board[13]).toBe(27); // 15 + 12 (seat 1 tarafında kalan taşlar)
+    expect(res.board[6]).toBe(33); // 20 + 1 + 12 (seat 1 tarafında kalan taşlar)
+    expect(res.board[13]).toBe(15);
     expect(res.board.reduce((a, b) => a + b, 0)).toBe(MANGALA_TOTAL_STONES);
   });
 

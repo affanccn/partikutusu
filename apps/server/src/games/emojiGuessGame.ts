@@ -386,7 +386,7 @@ export function createEmojiGuessGame(
           score: state.scores[p.id] ?? 0,
         })),
         solvedPlayerIds: [...state.solversOrder],
-        solvedCount: state.solversOrder.length,
+        solvedCount: activeConnected.filter((p) => state.solversOrder.includes(p.id)).length,
         totalActiveCount: activeConnected.length,
         reveal: state.reveal,
         statusMessage: state.statusMessage,

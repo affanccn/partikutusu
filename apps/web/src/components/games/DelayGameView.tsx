@@ -101,10 +101,15 @@ export function DelayGameView({
 
       <section className="flex flex-col gap-2 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-5 shadow-xl">
         <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-          Ekrandaki Soru #{(privateState?.currentQuestionIndex ?? 0) + 1}
+          {!privateState?.finishedAll && privateState?.currentQuestionText === null
+            ? 'Son Cevap'
+            : `Ekrandaki Soru #${(privateState?.currentQuestionIndex ?? 0) + 1}`}
         </span>
         <p className="text-xl font-extrabold leading-snug text-white">
-          {privateState?.currentQuestionText ?? 'Tüm sorular tamamlandı!'}
+          {privateState?.currentQuestionText ??
+            (privateState?.finishedAll
+              ? 'Tüm sorular tamamlandı!'
+              : 'Yeni soru kalmadı — son gördüğün sorunun cevabını yaz!')}
         </p>
         <p className="text-xs font-semibold text-indigo-200/80">
           {privateState?.isFirstQuestion

@@ -6,6 +6,7 @@ import {
   BACKROOMS_MAP_SIZE,
   backroomsActionSchema,
   backroomsStreamSchema,
+  buildStandingsFromScores,
   createBackroomsItems,
   createBackroomsMaze,
   type BackroomsAction,
@@ -186,6 +187,7 @@ export const backroomsGame: GameModule<
     }
 
     if (stream.type === 'PAUSE') {
+      if (state.players.length > 1) return { ok: false };
       const players = [...state.players];
       players[index] = { ...player, paused: stream.paused };
       const next = { ...state, players };
@@ -196,7 +198,7 @@ export const backroomsGame: GameModule<
 
     if (!isWalkable(state.maze, stream.x, stream.z)) return { ok: false };
     // Reject teleport-sized updates while allowing network jitter and normal sprint movement.
-    if (Math.hypot(stream.x - player.x, stream.z - player.z) > 1.8) return { ok: false };
+    if (Math.hypot(stream.x - player.x, stream.z - player.z) > 2.6) return { ok: false };
     let players = [...state.players];
     let next: BackroomsState = { ...state, players };
     players[index] = {
@@ -211,13 +213,13 @@ export const backroomsGame: GameModule<
     next = { ...next, players };
     const updatedPlayer = players[index]!;
     next = collectItems(next, updatedPlayer);
+    next = { ...next, exitOpen: next.items.length === 0 };
     const exit = { x: BACKROOMS_MAP_SIZE - 2, z: BACKROOMS_MAP_SIZE - 2 };
     if (next.exitOpen && centerDistance(updatedPlayer.x, updatedPlayer.z, exit) < 1.25) {
       players = [...next.players];
       players[index] = { ...updatedPlayer, status: 'escaped' };
       next = { ...next, players };
     }
-    next = { ...next, exitOpen: next.items.length === 0 };
     next = finishIfEveryoneIsOut(next);
     return { ok: true, state: next, broadcast: publicSnapshot(next) };
   },
@@ -314,35 +316,12 @@ export const backroomsGame: GameModule<
 
   getPublicState: publicSnapshot,
   getPrivateState: () => null,
-  getStreamSnapshot: (state) => publicSnapshot(state),
-  getSnapshotKey: (state) =>
-    JSON.stringify({
-      players: state.players.map(
-        ({ id, x, z, yaw, status, battery, stamina, sanity, flashlightOn, paused }) => [
-          id,
-          x.toFixed(1),
-          z.toFixed(1),
-          yaw.toFixed(2),
-          status,
-          Math.round(battery),
-          Math.round(stamina),
-          Math.round(sanity),
-          flashlightOn,
-          paused,
-        ],
-      ),
-      enemy: [state.enemy.x.toFixed(1), state.enemy.z.toFixed(1)],
-      items: state.items,
-      finished: state.finished,
-    }),
   isFinished: (state) => state.finished,
   getFinalStandings: (state) =>
-    state.players
-      .slice()
-      .sort((a, b) => (a.status === 'escaped' ? -1 : 1) - (b.status === 'escaped' ? -1 : 1))
-      .map((player, index) => ({
+    buildStandingsFromScores(
+      state.players.map((player) => ({
         playerId: player.id,
-        rank: index + 1,
-        points: player.status === 'escaped' ? 1 : 0,
+        score: player.status === 'escaped' ? 1 : 0,
       })),
+    ),
 };

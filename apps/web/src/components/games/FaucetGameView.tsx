@@ -26,6 +26,7 @@ export function FaucetGameView({
 }: FaucetGameViewProps) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isHoldingLocal, setIsHoldingLocal] = useState(false);
+  const stopSentRef = useRef(false);
   const offsetRef = useRef<number>(publicState.serverNow - Date.now());
   const remainingMs = useServerCountdown(publicState.serverNow, publicState.phaseEndsAt);
 
@@ -36,6 +37,7 @@ export function FaucetGameView({
 
   useEffect(() => {
     setIsHoldingLocal(false);
+    stopSentRef.current = false;
   }, [publicState.roundIndex, publicState.phase]);
 
   useEffect(() => {
@@ -81,14 +83,16 @@ export function FaucetGameView({
     }
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    stopSentRef.current = false;
     setIsHoldingLocal(true);
     void onAction({ type: 'START_POUR' });
   };
 
   const handleStopPour = () => {
-    if (!isHoldingLocal && !privateState?.isPouring) {
+    if (stopSentRef.current || (!isHoldingLocal && !privateState?.isPouring)) {
       return;
     }
+    stopSentRef.current = true;
     setIsHoldingLocal(false);
     void onAction({ type: 'STOP_POUR' });
   };

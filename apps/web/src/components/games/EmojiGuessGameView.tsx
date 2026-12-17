@@ -86,11 +86,11 @@ export function EmojiGuessGameView({
             <Lightbulb className="h-3.5 w-3.5" />
             İlk harfler açıldı!
           </span>
-        ) : (
+        ) : publicState.phase === 'GUESSING' ? (
           <span className="text-[11px] text-indigo-200/70">
             15. saniyede ilk harfler ipucu olarak açılır
           </span>
-        )}
+        ) : null}
       </section>
 
       {publicState.phase === 'GUESSING' ? (

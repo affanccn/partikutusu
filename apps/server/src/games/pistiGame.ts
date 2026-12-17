@@ -57,6 +57,7 @@ export interface PistiGameState {
   eventSeq: number;
   lastEvent: PistiLastEvent | null;
   players: PistiPlayerInternal[];
+  hostPlayerId: string;
   handResult: PistiHandResult | null;
   phaseEndsAt: number | null;
   winnerIds: string[];
@@ -66,9 +67,11 @@ export interface PistiGameState {
 const HAND_RESULT_DURATION_MS = 8_000;
 
 function computeWinnerIds(players: readonly PistiPlayerInternal[]): string[] {
-  if (players.length === 0) return [];
-  const top = Math.max(...players.map((p) => p.score));
-  return players.filter((p) => p.score === top).map((p) => p.id);
+  const active = players.filter((p) => !p.isRemoved);
+  const pool = active.length > 0 ? active : players;
+  if (pool.length === 0) return [];
+  const top = Math.max(...pool.map((p) => p.score));
+  return pool.filter((p) => p.score === top).map((p) => p.id);
 }
 
 function findNextPlayerIndexWithCards(
@@ -78,11 +81,24 @@ function findNextPlayerIndexWithCards(
   const n = players.length;
   for (let offset = 1; offset <= n; offset += 1) {
     const idx = (fromIndex + offset) % n;
-    if (players[idx]!.hand.length > 0) {
+    if (!players[idx]!.isRemoved && players[idx]!.hand.length > 0) {
       return idx;
     }
   }
   return fromIndex;
+}
+
+function findFirstActivePlayerIndex(
+  players: readonly PistiPlayerInternal[],
+  preferredIndex: number,
+): number {
+  const n = players.length;
+  if (n === 0) return 0;
+  for (let offset = 0; offset < n; offset += 1) {
+    const idx = (preferredIndex + offset) % n;
+    if (!players[idx]!.isRemoved) return idx;
+  }
+  return preferredIndex % n;
 }
 
 export function createPistiGame(
@@ -93,6 +109,7 @@ export function createPistiGame(
 
   function dealNewHand(
     players: readonly PistiPlayerInternal[],
+    hostPlayerId: string,
     settings: PistiSettings,
     handIndex: number,
     dealerStartIndex: number,
@@ -105,13 +122,13 @@ export function createPistiGame(
 
     const nextPlayers: PistiPlayerInternal[] = players.map((p) => ({
       ...p,
-      hand: deck.splice(0, 4),
+      hand: p.isRemoved ? [] : deck.splice(0, 4),
       capturedCards: [],
       pistiCount: 0,
       valePistiCount: 0,
     }));
 
-    const startIdx = dealerStartIndex % nextPlayers.length;
+    const startIdx = findFirstActivePlayerIndex(nextPlayers, dealerStartIndex);
     return {
       phase: 'PLAYING',
       settings,
@@ -127,6 +144,7 @@ export function createPistiGame(
       eventSeq,
       lastEvent: null,
       players: nextPlayers,
+      hostPlayerId,
       handResult: null,
       phaseEndsAt: now + settings.turnDurationSeconds * 1_000,
       winnerIds: [],
@@ -245,13 +263,14 @@ export function createPistiGame(
     const nextHiddenStillOnTable = evalRes.captured ? false : state.hiddenBottomStillOnTable;
     const nextLastCapturer = evalRes.captured ? actor.id : state.lastCapturerId;
 
-    // Tüm eller boşsa desteden yeni 4'er kart dağıt; deste de bittiyse eli sonlandır
-    const allHandsEmpty = nextPlayers.every((p) => p.hand.length === 0);
+    // Aktif eller boşsa desteden yalnızca aktif oyunculara 4'er kart dağıt; deste de bittiyse eli sonlandır
+    const activePlayers = nextPlayers.filter((p) => !p.isRemoved);
+    const allHandsEmpty = activePlayers.every((p) => p.hand.length === 0);
     if (allHandsEmpty) {
-      if (nextDeck.length >= nextPlayers.length * 4) {
+      if (activePlayers.length > 0 && nextDeck.length >= activePlayers.length * 4) {
         nextPlayers = nextPlayers.map((p) => ({
           ...p,
-          hand: nextDeck.splice(0, 4),
+          hand: p.isRemoved ? [] : nextDeck.splice(0, 4),
         }));
       } else {
         return finishHand(
@@ -318,10 +337,10 @@ export function createPistiGame(
         isConnected: true,
         isRemoved: false,
       }));
-      return dealNewHand(basePlayers, settings, 0, 0, 0, now);
+      return dealNewHand(basePlayers, players[0]?.id ?? '', settings, 0, 0, 0, now);
     },
 
-    handleAction(state, playerId, action) {
+    handleAction(state, playerId, action, context) {
       const now = nowFn();
       if (action.type === 'NEXT_HAND') {
         if (state.phase !== 'HAND_RESULT') {
@@ -331,10 +350,19 @@ export function createPistiGame(
             message: 'Şu anda sonraki ele geçilemez.',
           };
         }
+        const expectedHostId = context?.hostPlayerId ?? state.hostPlayerId;
+        if (playerId !== expectedHostId) {
+          return {
+            ok: false,
+            code: ERROR_CODES.NOT_HOST,
+            message: 'Sonraki ele yalnızca oda kurucusu geçebilir.',
+          };
+        }
         return {
           ok: true,
           state: dealNewHand(
             state.players,
+            expectedHostId,
             state.settings,
             state.handIndex + 1,
             state.dealerStartIndex + 1,
@@ -392,6 +420,7 @@ export function createPistiGame(
       if (state.phase === 'HAND_RESULT') {
         return dealNewHand(
           state.players,
+          state.hostPlayerId,
           state.settings,
           state.handIndex + 1,
           state.dealerStartIndex + 1,
@@ -414,14 +443,75 @@ export function createPistiGame(
 
     onPlayerLeave(state, playerId, permanent = false) {
       if (state.phase === 'GAME_OVER') return state;
+      const now = nowFn();
       let changed = false;
       const nextPlayers = state.players.map((p) => {
         if (p.id !== playerId) return p;
         changed = true;
-        return { ...p, isConnected: false, isRemoved: permanent ? true : p.isRemoved };
+        return {
+          ...p,
+          isConnected: false,
+          isRemoved: permanent ? true : p.isRemoved,
+          hand: permanent ? [] : p.hand,
+        };
       });
       if (!changed) return state;
-      return { ...state, players: nextPlayers };
+
+      let nextState: PistiGameState = {
+        ...state,
+        players: nextPlayers,
+      };
+      if (!permanent || state.phase !== 'PLAYING') {
+        return nextState;
+      }
+
+      const activePlayers = nextPlayers.filter((p) => !p.isRemoved);
+      if (activePlayers.length <= 1) {
+        const finishedHand = finishHand(nextState, now);
+        return {
+          ...finishedHand,
+          phase: 'GAME_OVER',
+          phaseEndsAt: null,
+          winnerIds: computeWinnerIds(finishedHand.players),
+          statusMessage: activePlayers[0]
+            ? `${activePlayers[0].nickname} hükmen kazandı!`
+            : 'Oyun sona erdi.',
+        };
+      }
+
+      let workingPlayers = nextPlayers;
+      const nextDeck = [...nextState.deck];
+      if (activePlayers.every((p) => p.hand.length === 0)) {
+        if (nextDeck.length >= activePlayers.length * 4) {
+          workingPlayers = workingPlayers.map((p) => ({
+            ...p,
+            hand: p.isRemoved ? [] : nextDeck.splice(0, 4),
+          }));
+          nextState = { ...nextState, players: workingPlayers, deck: nextDeck };
+        } else {
+          return finishHand(nextState, now);
+        }
+      }
+
+      const currentActor = workingPlayers[nextState.currentTurnIndex];
+      if (
+        !currentActor ||
+        currentActor.id === playerId ||
+        currentActor.isRemoved ||
+        currentActor.hand.length === 0
+      ) {
+        const nextTurnIdx = findNextPlayerIndexWithCards(
+          workingPlayers,
+          nextState.currentTurnIndex,
+        );
+        return {
+          ...nextState,
+          currentTurnIndex: nextTurnIdx,
+          phaseEndsAt: now + state.settings.turnDurationSeconds * 1_000,
+          statusMessage: `${state.players.find((p) => p.id === playerId)?.nickname ?? 'Oyuncu'} ayrıldı. Sıra ${workingPlayers[nextTurnIdx]?.nickname ?? ''} oyuncusunda.`,
+        };
+      }
+      return nextState;
     },
 
     onPlayerReturn(state, playerId) {
@@ -488,7 +578,7 @@ export function createPistiGame(
       return buildStandingsFromScores(
         state.players.map((p) => ({
           playerId: p.id,
-          score: p.score,
+          score: (p.isRemoved ? 0 : 1_000_000) + p.score,
           tieBreaker: p.pistiCount + p.valePistiCount * 2,
         })),
       );

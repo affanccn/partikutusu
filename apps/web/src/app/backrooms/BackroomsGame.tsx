@@ -25,7 +25,7 @@ import { detectBrowserBackroomsControlMode, type BackroomsControlMode } from './
 
 const SIZE = BACKROOMS_MAP_SIZE;
 type Cell = { x: number; z: number };
-type GameState = 'intro' | 'playing' | 'paused' | 'won' | 'caught';
+type GameState = 'intro' | 'playing' | 'paused' | 'escaped' | 'won' | 'caught';
 type RemoteAvatar = {
   group: THREE.Group;
   proceduralBody: THREE.Group;
@@ -39,6 +39,7 @@ type RemoteAvatar = {
 export interface BackroomsMultiplayerProps {
   state: BackroomsPublicState;
   currentPlayerId: string;
+  isHost: boolean;
   onSendStream: (payload: unknown) => void;
   onSubscribeStream: (listener: (payload: GameStreamPayload) => void) => () => void;
   onReturnToLobby: () => Promise<void>;
@@ -266,7 +267,9 @@ export default function BackroomsGame({
     const enemyTarget = new THREE.Vector3(SIZE - 2.5, 0, SIZE - 2.5);
     let streamElapsed = 0;
     let hudElapsed = 0;
+    let totalSharedItems = 0;
     let lastRemoteState: BackroomsPublicState | undefined;
+    let lastAppliedPropState: BackroomsPublicState | undefined;
     let deathReported = false;
     const collides = (x: number, z: number) => {
       const radius = 0.2;
@@ -416,13 +419,14 @@ export default function BackroomsGame({
       yaw = initialPlayer?.yaw ?? openStartDirection?.yaw ?? 0;
       pitch = 0;
       collected = 0;
+      totalSharedItems = sharedItems.length;
       staminaNow = 100;
       batteryNow = 100;
       sanityNow = 100;
       setItems(
-        multiplayerRef.current ? sharedItems.length - multiplayerRef.current.state.items.length : 0,
+        multiplayerRef.current ? totalSharedItems - multiplayerRef.current.state.items.length : 0,
       );
-      setTotalItems(sharedItems.length);
+      setTotalItems(totalSharedItems);
       setBattery(100);
       setStamina(100);
       setSanity(100);
@@ -766,8 +770,8 @@ export default function BackroomsGame({
           itemRoot.remove(item.mesh);
           collectibles.splice(collectibles.indexOf(item), 1);
         }
-      const total = createBackroomsItems(state.seed).length;
-      setItems(total - state.items.length);
+      const total = totalSharedItems || Math.max(collectibles.length, state.items.length);
+      setItems(Math.max(0, total - state.items.length));
       setTotalItems(total);
       setObjective(
         state.exitOpen
@@ -775,26 +779,42 @@ export default function BackroomsGame({
           : `${state.items.length} sinyal parçası kaldı`,
       );
       if (state.finished) {
-        setGameState(
-          state.players.some(
-            (player) =>
-              player.id === multiplayerRef.current?.currentPlayerId && player.status === 'escaped',
-          )
-            ? 'won'
-            : 'caught',
-        );
+        const nextEndState: GameState = state.players.some(
+          (player) =>
+            player.id === multiplayerRef.current?.currentPlayerId && player.status === 'escaped',
+        )
+          ? 'won'
+          : 'caught';
+        gameStateRef.current = nextEndState;
+        setGameState(nextEndState);
         document.exitPointerLock?.();
       }
       const self = state.players.find(
         (player) => player.id === multiplayerRef.current?.currentPlayerId,
       );
-      if (self && self.status !== 'playing' && !state.finished) setGameState('caught');
-      if (!state.finished && self?.status === 'playing') {
-        if (self.paused && gameStateRef.current === 'playing') pauseRef.current?.(true);
-        else if (!self.paused && gameStateRef.current === 'paused') pauseRef.current?.(false);
+      if (self) {
+        sanityNow = self.sanity;
+        if (self.status === 'playing' && !state.finished) {
+          if (Math.hypot(camera.position.x - self.x, camera.position.z - self.z) > 2.2) {
+            camera.position.x = self.x;
+            camera.position.z = self.z;
+          }
+          if (self.paused && gameStateRef.current === 'playing') pauseRef.current?.(true);
+          else if (!self.paused && gameStateRef.current === 'paused') pauseRef.current?.(false);
+        } else if (!state.finished) {
+          const nextWatchState: GameState = self.status === 'escaped' ? 'escaped' : 'caught';
+          if (gameStateRef.current !== nextWatchState) {
+            gameStateRef.current = nextWatchState;
+            setGameState(nextWatchState);
+            document.exitPointerLock?.();
+          }
+        }
       }
     };
-    if (multiplayerRef.current) applyRemoteState(multiplayerRef.current.state);
+    if (multiplayerRef.current) {
+      lastAppliedPropState = multiplayerRef.current.state;
+      applyRemoteState(multiplayerRef.current.state);
+    }
     const unsubscribe = multiplayerRef.current?.onSubscribeStream((message) => {
       if (message.gameId === 'backrooms') {
         const payload = message.payload as BackroomsPublicState;
@@ -812,12 +832,15 @@ export default function BackroomsGame({
           Math.sin(tick * (8 + (i % 4)) + i) * 0.75 +
           (Math.sin(tick * (27 + i)) > 0.996 ? -4 : 0);
       });
-      if (multiplayerRef.current && multiplayerRef.current.state !== lastRemoteState) {
+      if (multiplayerRef.current && multiplayerRef.current.state !== lastAppliedPropState) {
+        lastAppliedPropState = multiplayerRef.current.state;
         applyRemoteState(multiplayerRef.current.state);
       }
       if (gameStateRef.current === 'playing') {
         const lookDelta = touchLookDeltaRef.current;
-        yaw -= lookDelta.x * 0.004;
+        yaw =
+          THREE.MathUtils.euclideanModulo(yaw - lookDelta.x * 0.004 + Math.PI, Math.PI * 2) -
+          Math.PI;
         pitch = THREE.MathUtils.clamp(pitch - lookDelta.y * 0.004, -1.15, 1.15);
         lookDelta.x = 0;
         lookDelta.y = 0;
@@ -865,7 +888,7 @@ export default function BackroomsGame({
             0,
             sanityNow - dt * Math.max(0, (8 - chaseResult.distanceToPlayer) * 0.9),
           );
-        } else sanityNow = Math.min(100, sanityNow + dt * 0.8);
+        }
         const distEnemy = Math.hypot(
           camera.position.x - enemy.position.x,
           camera.position.z - enemy.position.z,
@@ -894,26 +917,28 @@ export default function BackroomsGame({
           streamElapsed += dt;
           if (streamElapsed >= 0.05) {
             streamElapsed = 0;
+            const normalizedYaw =
+              THREE.MathUtils.euclideanModulo(yaw + Math.PI, Math.PI * 2) - Math.PI;
             multiplayerRef.current.onSendStream({
               type: 'SYNC',
               x: camera.position.x,
               z: camera.position.z,
-              yaw,
+              yaw: normalizedYaw,
               battery: batteryNow,
               stamina: staminaNow,
               flashlightOn,
             });
           }
-        }
-        if (
-          collected > 0 &&
+        } else if (
           collectibles.length === 0 &&
           camera.position.distanceTo(new THREE.Vector3(SIZE - 1.5, 1.5, SIZE - 1.5)) < 1.7
         ) {
+          gameStateRef.current = 'won';
           setGameState('won');
           document.exitPointerLock?.();
         }
         if (distEnemy < 0.62 || sanityNow <= 0) {
+          gameStateRef.current = 'caught';
           setGameState('caught');
           document.exitPointerLock?.();
           if (multiplayerRef.current && !deathReported) {
@@ -983,15 +1008,23 @@ export default function BackroomsGame({
       } else {
         monster.animate(tick);
       }
-      if (multiplayerRef.current && gameStateRef.current === 'caught') {
+      if (
+        multiplayerRef.current &&
+        (gameStateRef.current === 'caught' || gameStateRef.current === 'escaped')
+      ) {
+        const latestState = lastRemoteState ?? multiplayerRef.current.state;
         const target =
-          multiplayerRef.current.state.players.find((player) => player.status === 'playing') ??
-          multiplayerRef.current.state.players.find((player) => player.status === 'escaped');
+          latestState.players.find((player) => player.status === 'playing') ??
+          latestState.players.find((player) => player.status === 'escaped');
         if (target) {
-          const behindX = Math.sin(target.yaw) * 1.8;
-          const behindZ = Math.cos(target.yaw) * 1.8;
-          camera.position.set(target.x + behindX, 1.62, target.z + behindZ);
-          camera.lookAt(target.x, 1.2, target.z);
+          const remoteAvatar = remotePlayers.get(target.id);
+          const tx = remoteAvatar ? remoteAvatar.group.position.x : target.x;
+          const tz = remoteAvatar ? remoteAvatar.group.position.z : target.z;
+          const tyaw = remoteAvatar ? remoteAvatar.group.rotation.y : target.yaw;
+          const behindX = Math.sin(tyaw) * 1.8;
+          const behindZ = Math.cos(tyaw) * 1.8;
+          camera.position.set(tx + behindX, 1.62, tz + behindZ);
+          camera.lookAt(tx, 1.2, tz);
         }
       }
       renderer.render(scene, camera);
@@ -1089,19 +1122,20 @@ export default function BackroomsGame({
         <div className="pointer-events-auto flex shrink-0 items-start gap-1.5 sm:gap-2">
           <Stat label="SİNYAL" value={`${items}/${totalItems}`} color="text-cyan-200" />
           <Stat label="PİL" value={`${battery}%`} color="text-amber-200" />
-          {(gameState === 'playing' || gameState === 'paused') && (
-            <button
-              type="button"
-              onClick={togglePause}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-black/50 px-2.5 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75 sm:px-3"
-              aria-label={gameState === 'playing' ? 'Oyunu duraklat' : 'Oyuna devam et'}
-            >
-              <span aria-hidden="true">{gameState === 'playing' ? 'Ⅱ' : '▶'}</span>
-              <span className="ml-1 hidden sm:inline">
-                {gameState === 'playing' ? 'DURAKLAT' : 'DEVAM ET'}
-              </span>
-            </button>
-          )}
+          {(!multiplayer || multiplayer.state.players.length <= 1) &&
+            (gameState === 'playing' || gameState === 'paused') && (
+              <button
+                type="button"
+                onClick={togglePause}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-black/50 px-2.5 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75 sm:px-3"
+                aria-label={gameState === 'playing' ? 'Oyunu duraklat' : 'Oyuna devam et'}
+              >
+                <span aria-hidden="true">{gameState === 'playing' ? 'Ⅱ' : '▶'}</span>
+                <span className="ml-1 hidden sm:inline">
+                  {gameState === 'playing' ? 'DURAKLAT' : 'DEVAM ET'}
+                </span>
+              </button>
+            )}
           {canFullscreen ? (
             <button
               type="button"
@@ -1247,15 +1281,22 @@ export default function BackroomsGame({
           copy={
             multiplayer ? 'Takımınla birlikte bu koridordan çıktın.' : 'Koridorlar sustu. Şimdilik.'
           }
-          action={multiplayer ? 'LOBİYE DÖN' : 'YENİ BİR TOHUM'}
+          action={multiplayer ? (multiplayer.isHost ? 'LOBİYE DÖN' : undefined) : 'YENİ BİR TOHUM'}
           onAction={
             multiplayer
-              ? () => {
-                  void multiplayer.onReturnToLobby();
-                }
+              ? multiplayer.isHost
+                ? () => {
+                    void multiplayer.onReturnToLobby();
+                  }
+                : undefined
               : reset
           }
         />
+      )}
+      {gameState === 'escaped' && multiplayer && (
+        <div className="pointer-events-none absolute left-1/2 top-24 z-30 -translate-x-1/2 border border-emerald-300/35 bg-black/65 px-4 py-2 text-center font-mono text-[10px] font-bold tracking-widest text-emerald-100 backdrop-blur">
+          ÇIKIŞA ULAŞTIN · TAKIM ARKADAŞLARINI İZLİYORSUN
+        </div>
       )}
       {gameState === 'caught' &&
       multiplayer &&
@@ -1273,12 +1314,14 @@ export default function BackroomsGame({
               ? 'Takımın oyunu tamamladı. Koridorlardan şimdilik çıktın.'
               : 'Işık söndü. Koridorlar seni geri aldı.'
           }
-          action={multiplayer ? 'LOBİYE DÖN' : 'TEKRAR DENE'}
+          action={multiplayer ? (multiplayer.isHost ? 'LOBİYE DÖN' : undefined) : 'TEKRAR DENE'}
           onAction={
             multiplayer
-              ? () => {
-                  void multiplayer.onReturnToLobby();
-                }
+              ? multiplayer.isHost
+                ? () => {
+                    void multiplayer.onReturnToLobby();
+                  }
+                : undefined
               : reset
           }
         />
@@ -1365,8 +1408,8 @@ function Overlay({
   eyebrow: string;
   title: string;
   copy: string;
-  action: string;
-  onAction: () => void;
+  action?: string;
+  onAction?: () => void;
   children?: React.ReactNode;
 }) {
   return (
@@ -1380,12 +1423,18 @@ function Overlay({
         </h1>
         <p className="mt-5 max-w-md text-sm leading-7 text-white/65">{copy}</p>
         {children}
-        <button
-          onClick={onAction}
-          className="mt-7 w-full bg-[#ddd083] px-6 py-4 text-xs font-black tracking-[.2em] text-[#17170f] transition hover:bg-white"
-        >
-          {action} <span aria-hidden="true">↗</span>
-        </button>
+        {action && onAction ? (
+          <button
+            onClick={onAction}
+            className="mt-7 w-full bg-[#ddd083] px-6 py-4 text-xs font-black tracking-[.2em] text-[#17170f] transition hover:bg-white"
+          >
+            {action} <span aria-hidden="true">↗</span>
+          </button>
+        ) : (
+          <p className="mt-7 border border-white/10 bg-black/35 px-4 py-3 text-center font-mono text-[11px] font-bold tracking-wider text-amber-200/80">
+            Oda kurucusu lobiye dönene kadar bekle...
+          </p>
+        )}
         <div className="mt-4 text-center font-mono text-[9px] tracking-[.15em] text-white/30">
           DİKKAT ET · IŞIK HER ZAMAN GÜVENLİK DEĞİLDİR
         </div>

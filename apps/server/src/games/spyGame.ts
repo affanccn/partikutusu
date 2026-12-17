@@ -788,8 +788,12 @@ export function createSpyGame(
 
       const nextRemoved = [...state.removedPlayerIds, playerId];
       const nextDisconnected = state.disconnectedPlayerIds.filter((id) => id !== playerId);
-      const nextVotes = { ...state.votesByVoterId };
-      delete nextVotes[playerId];
+      const nextVotes: Record<string, string> = {};
+      for (const [voterId, targetId] of Object.entries(state.votesByVoterId)) {
+        if (voterId !== playerId && targetId !== playerId) {
+          nextVotes[voterId] = targetId;
+        }
+      }
 
       let nextState: SpyGameState = {
         ...state,
@@ -799,23 +803,32 @@ export function createSpyGame(
         votesByVoterId: nextVotes,
       };
 
+      if (nextState.phase === 'GUESS' && nextState.guessingSpyId === playerId) {
+        return handleWrongSpyGuess(nextState, 'Yakalanan ajan oyundan ayrıldı.', currentNow);
+      }
+
       const isActiveRound = state.phase !== 'ROUND_RESULT' && state.phase !== 'GAME_OVER';
       const wasActiveSpy =
         state.spyIds.includes(playerId) && !state.caughtSpyIds.includes(playerId);
 
       if (isActiveRound && wasActiveSpy) {
-        const spyName = state.players.find((p) => p.id === playerId)?.nickname ?? 'Ajan';
-        return finishRound(
-          nextState,
-          'citizens',
-          0,
-          `Ajan (${spyName}) oyundan ayrıldığı için tur iptal edildi. Ajan olmayanlar kazandı!`,
-          currentNow,
+        const remainingSpies = state.spyIds.filter(
+          (id) => id !== playerId && !state.caughtSpyIds.includes(id) && !nextRemoved.includes(id),
         );
-      }
-
-      if (nextState.phase === 'GUESS' && nextState.guessingSpyId === playerId) {
-        return handleWrongSpyGuess(nextState, 'Yakalanan ajan oyundan ayrıldı.', currentNow);
+        const spyName = state.players.find((p) => p.id === playerId)?.nickname ?? 'Ajan';
+        if (remainingSpies.length === 0) {
+          return finishRound(
+            nextState,
+            'citizens',
+            0,
+            `Ajan (${spyName}) oyundan ayrıldığı için tur iptal edildi. Ajan olmayanlar kazandı!`,
+            currentNow,
+          );
+        }
+        nextState = {
+          ...nextState,
+          statusMessage: `Ajan (${spyName}) oyundan ayrıldı! Kalan ajanla tur devam ediyor.`,
+        };
       }
 
       if (nextState.currentQuestionerId === playerId) {

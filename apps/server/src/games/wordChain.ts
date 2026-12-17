@@ -509,14 +509,28 @@ export function createWordChainGame(
       };
     }
 
+    const aliveIds = getAliveIds(state);
+    if (aliveIds.length <= 1) {
+      return finishRound(state, currentNow);
+    }
+
     const nextEventCounter = state.eventCounter + 1;
     const msg = `"${challenge.word}" kelimesi geçerli kabul edildi. Oyun devam ediyor.`;
     const turnDurationMs = getTurnDurationMs(state.settings, state.totalWordCount);
+    const turnStillAlive =
+      state.currentTurnPlayerId !== null && aliveIds.includes(state.currentTurnPlayerId);
+    const nextTurnPlayerId = turnStillAlive
+      ? state.currentTurnPlayerId
+      : findNextAliveAfter(state, state.currentTurnPlayerId);
+    const nextPhaseEndsAt = turnStillAlive
+      ? currentNow + challenge.pausedRemainingMs
+      : currentNow + turnDurationMs;
     return {
       ...state,
       phase: 'PLAYING',
       clockMs: currentNow,
-      phaseEndsAt: currentNow + challenge.pausedRemainingMs,
+      phaseEndsAt: nextPhaseEndsAt,
+      currentTurnPlayerId: nextTurnPlayerId,
       currentTurnDurationMs: turnDurationMs,
       canChallengeLastWord: false,
       activeChallenge: null,
@@ -1080,16 +1094,21 @@ export function createWordChainGame(
             );
           }
 
-          const nextTurn =
-            temp.currentTurnPlayerId && aliveAfter.includes(temp.currentTurnPlayerId)
-              ? temp.currentTurnPlayerId
-              : findNextAliveAfter(temp, temp.currentTurnPlayerId);
+          const turnStillAlive =
+            temp.currentTurnPlayerId !== null && aliveAfter.includes(temp.currentTurnPlayerId);
+          const nextTurn = turnStillAlive
+            ? temp.currentTurnPlayerId
+            : findNextAliveAfter(temp, temp.currentTurnPlayerId);
+          const turnDurationMs = getTurnDurationMs(temp.settings, temp.totalWordCount);
 
           return {
             ...temp,
             phase: 'PLAYING',
-            phaseEndsAt: currentNow + challenge.pausedRemainingMs,
+            phaseEndsAt: turnStillAlive
+              ? currentNow + challenge.pausedRemainingMs
+              : currentNow + turnDurationMs,
             currentTurnPlayerId: nextTurn,
+            currentTurnDurationMs: turnDurationMs,
             activeChallenge: null,
             canChallengeLastWord: false,
             remainingChallengesByPlayerId: refundedChallenges,
@@ -1108,10 +1127,24 @@ export function createWordChainGame(
 
         // İtiraz eden kişi ayrıldıysa kalan oylar yoksa iptal et, aksi halde bağlı olanlar tamamladıysa sonuçlandır
         if (challenge.challengerId === playerId) {
+          const turnStillAlive =
+            withUpdatedChallenge.currentTurnPlayerId !== null &&
+            aliveAfter.includes(withUpdatedChallenge.currentTurnPlayerId);
+          const nextTurn = turnStillAlive
+            ? withUpdatedChallenge.currentTurnPlayerId
+            : findNextAliveAfter(withUpdatedChallenge, withUpdatedChallenge.currentTurnPlayerId);
+          const turnDurationMs = getTurnDurationMs(
+            withUpdatedChallenge.settings,
+            withUpdatedChallenge.totalWordCount,
+          );
           return {
             ...withUpdatedChallenge,
             phase: 'PLAYING',
-            phaseEndsAt: currentNow + challenge.pausedRemainingMs,
+            phaseEndsAt: turnStillAlive
+              ? currentNow + challenge.pausedRemainingMs
+              : currentNow + turnDurationMs,
+            currentTurnPlayerId: nextTurn,
+            currentTurnDurationMs: turnDurationMs,
             activeChallenge: null,
             canChallengeLastWord: false,
             statusMessage: `${msg} İtiraz iptal edildi.`,

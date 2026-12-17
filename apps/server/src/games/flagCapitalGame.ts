@@ -56,6 +56,7 @@ export interface FlagCapitalGameState {
   answersByPlayerId: Record<string, PlayerAnswerRecord>;
   reveal: FlagCapitalRevealSummary | null;
   players: FlagCapitalPlayerState[];
+  hostPlayerId: string;
   winnerIds: string[];
   statusMessage: string | null;
 }
@@ -231,12 +232,13 @@ export function createFlagCapitalGame(
           isConnected: true,
           isRemoved: false,
         })),
+        hostPlayerId: players[0]?.id ?? '',
         winnerIds: [],
         statusMessage: null,
       };
     },
 
-    handleAction(state, playerId, action) {
+    handleAction(state, playerId, action, context) {
       const now = nowFn();
       const player = state.players.find((p) => p.id === playerId && !p.isRemoved);
       if (!player) {
@@ -297,6 +299,14 @@ export function createFlagCapitalGame(
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
             message: 'Şu anda sonraki tura geçilemez.',
+          };
+        }
+        const expectedHostId = context?.hostPlayerId ?? state.hostPlayerId;
+        if (playerId !== expectedHostId) {
+          return {
+            ok: false,
+            code: ERROR_CODES.NOT_HOST,
+            message: 'Sonraki tura yalnızca oda kurucusu geçebilir.',
           };
         }
         return {

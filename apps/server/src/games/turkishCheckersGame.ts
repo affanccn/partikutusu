@@ -145,7 +145,7 @@ export function createTurkishCheckersGame(
       'Klasik 8×8 Türk Daması! Zorunlu ve en çok taş alma kuralı, zincirleme atlama ve uçan Dama.',
     minPlayers: TURKISH_CHECKERS_MIN_PLAYERS,
     maxPlayers: TURKISH_CHECKERS_MAX_PLAYERS,
-    minPlayersToContinue: TURKISH_CHECKERS_MIN_PLAYERS,
+    minPlayersToContinue: 1,
     matchFormat: 'two-player-match',
     actionSchema: turkishCheckersActionSchema,
     settingsSchema: turkishCheckersSettingsSchema,

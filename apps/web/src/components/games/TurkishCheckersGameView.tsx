@@ -74,6 +74,8 @@ export function TurkishCheckersGameView({
         currentPlayerId={currentPlayerId}
         isHost={isHost}
         isActionPending={isActionPending}
+        winnerIds={publicState.winnerIds}
+        isDraw={publicState.isDraw}
         onReturnToLobby={onReturnToLobby}
       />
     );

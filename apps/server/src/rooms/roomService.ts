@@ -483,13 +483,22 @@ export class RoomService {
     player.disconnectedAt = Date.now();
 
     if (room.phase === 'playing' && room.gameState !== null) {
+      const activeIds = room.tournament?.activePlayerIds ?? room.activeMatchPlayerIds ?? null;
+      const isParticipant = !activeIds || activeIds.includes(player.id);
       const module = this.registry.get(room.selectedGameId);
-      if (module && typeof module.onPlayerLeave === 'function') {
+      if (isParticipant && module && typeof module.onPlayerLeave === 'function') {
         try {
           const nextState = module.onPlayerLeave(room.gameState, player.id, false);
           if (nextState !== room.gameState) {
             room.gameState = nextState;
             this.emitGameStates(room);
+            if (module.isFinished(nextState)) {
+              this.stopGameTickLoop(room);
+              this.stopBotLoop(room);
+              if (room.tournament && room.tournament.phase === 'PLAYING_GAME') {
+                this.onActiveGameFinishedInTournament(room, module);
+              }
+            }
           }
         } catch (error) {
           captureServerException('roomService.handleDisconnect', error, {
@@ -652,7 +661,11 @@ export class RoomService {
 
     const candidates = this.registry.listSummaries().filter((g) => {
       if (g.maxPlayers < 2) return false;
-      if (connectedCount < g.minPlayers || connectedCount > g.maxPlayers) return false;
+      if (g.matchFormat === 'two-player-match') {
+        if (connectedCount < 2) return false;
+      } else if (connectedCount < g.minPlayers || connectedCount > g.maxPlayers) {
+        return false;
+      }
       if (room.lastPlayedGameId && g.id === room.lastPlayedGameId) return false;
       if (!matchesDurationFilter(g.estimatedMinutes, duration)) return false;
       if (tag !== 'any' && !g.tags.includes(tag)) return false;
@@ -902,7 +915,12 @@ export class RoomService {
     if (room.phase !== 'lobby') {
       throw new AppError(ERROR_CODES.GAME_ALREADY_STARTED);
     }
-    if (room.players.size >= room.maxPlayers) {
+    const selectedGame = this.registry.get(room.selectedGameId);
+    const roomCapacity =
+      selectedGame && selectedGame.matchFormat !== 'two-player-match'
+        ? Math.min(room.maxPlayers, selectedGame.maxPlayers)
+        : room.maxPlayers;
+    if (room.players.size >= roomCapacity) {
       throw new AppError(ERROR_CODES.ROOM_FULL);
     }
     if (this.getTotalPlayerCount() >= this.config.maxTotalPlayers) {
@@ -913,7 +931,7 @@ export class RoomService {
     let added = 0;
 
     for (let i = 0; i < safeCount; i += 1) {
-      if (room.players.size >= room.maxPlayers) {
+      if (room.players.size >= roomCapacity) {
         break;
       }
       if (this.getTotalPlayerCount() >= this.config.maxTotalPlayers) {
@@ -1252,7 +1270,8 @@ export class RoomService {
       this.recordDroppedStream();
       return false;
     }
-    if (room.tournament?.activePlayerIds && !room.tournament.activePlayerIds.includes(player.id)) {
+    const activeIds = room.tournament?.activePlayerIds ?? room.activeMatchPlayerIds ?? null;
+    if (activeIds && !activeIds.includes(player.id)) {
       this.recordDroppedStream();
       return false;
     }
@@ -1282,6 +1301,14 @@ export class RoomService {
           gameId: module.id,
           payload: result.broadcast,
         });
+      }
+      if (module.isFinished(room.gameState)) {
+        this.stopGameTickLoop(room);
+        this.stopBotLoop(room);
+        this.emitGameStates(room);
+        if (room.tournament && room.tournament.phase === 'PLAYING_GAME') {
+          this.onActiveGameFinishedInTournament(room, module);
+        }
       }
       return true;
     } catch (error) {
@@ -1891,7 +1918,7 @@ export class RoomService {
     t.subMatchPoints = {};
     t.currentGameIndex += 1;
 
-    if (t.currentGameIndex >= t.games.length) {
+    if (room.players.size < 2 || t.currentGameIndex >= t.games.length) {
       this.finishTournament(room);
     } else {
       this.enterTournamentBetweenGames(room);
@@ -2053,6 +2080,7 @@ export class RoomService {
     if (room.gameState !== null && module.isFinished(room.gameState)) {
       this.stopGameTickLoop(room);
       this.stopBotLoop(room);
+      this.emitGameStates(room);
       if (room.tournament && room.tournament.phase === 'PLAYING_GAME') {
         this.onActiveGameFinishedInTournament(room, module);
       }

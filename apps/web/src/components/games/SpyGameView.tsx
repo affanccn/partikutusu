@@ -82,6 +82,11 @@ export function SpyGameView({
   }, [publicState.currentRound]);
 
   useEffect(() => {
+    setShowSpyGuessPanel(false);
+    setSelectedGuessLocation('');
+  }, [publicState.phase]);
+
+  useEffect(() => {
     setSelectedQuestionTarget('');
   }, [publicState.currentQuestionerId]);
 

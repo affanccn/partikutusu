@@ -4,6 +4,7 @@ import {
   SECRET_COUNTER_GAME_ID,
   secretCounterActionSchema,
   secretCounterSettingsSchema,
+  type GameActionContext,
   type GameModule,
   type GamePlayerInfo,
   type SecretCounterAction,
@@ -76,7 +77,12 @@ export function createSecretCounterGame(
       };
     },
 
-    handleAction(state: SecretCounterState, playerId: string, action: SecretCounterAction) {
+    handleAction(
+      state: SecretCounterState,
+      playerId: string,
+      action: SecretCounterAction,
+      context?: GameActionContext,
+    ) {
       const playerEntry = state.secretsByPlayerId[playerId];
       if (!playerEntry) {
         return {
@@ -152,6 +158,13 @@ export function createSecretCounterGame(
         }
 
         case 'END_GAME': {
+          if (context?.hostPlayerId && playerId !== context.hostPlayerId) {
+            return {
+              ok: false as const,
+              code: ERROR_CODES.NOT_HOST,
+              message: 'Oyunu yalnızca oda kurucusu erken bitirebilir.',
+            };
+          }
           return {
             ok: true as const,
             state: {

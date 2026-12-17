@@ -125,7 +125,8 @@ export function EyeballGameView({
       const baseRad = (prompt.baseAngleDeg * Math.PI) / 180;
       let relDeg = ((rawRad - baseRad) * 180) / Math.PI;
       while (relDeg < 0) relDeg += 360;
-      if (relDeg > 180) relDeg = 180;
+      if (relDeg >= 270) relDeg = 1;
+      else if (relDeg > 180) relDeg = 180;
       setAngleDeg(Math.round(Math.max(1, Math.min(180, relDeg))));
     } else if (prompt.kind === 'MIDPOINT') {
       setMidpoint(pt);
@@ -150,7 +151,8 @@ export function EyeballGameView({
       const baseRad = (prompt.baseAngleDeg * Math.PI) / 180;
       let relDeg = ((rawRad - baseRad) * 180) / Math.PI;
       while (relDeg < 0) relDeg += 360;
-      if (relDeg > 180) relDeg = 180;
+      if (relDeg >= 270) relDeg = 1;
+      else if (relDeg > 180) relDeg = 180;
       setAngleDeg(Math.round(Math.max(1, Math.min(180, relDeg))));
     } else if (prompt.kind === 'MIDPOINT') {
       setMidpoint(pt);

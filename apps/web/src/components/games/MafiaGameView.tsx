@@ -284,6 +284,29 @@ export function MafiaGameView({
         </section>
       ) : null}
 
+      {role === 'detective' &&
+      privateState &&
+      privateState.investigations.length > 0 &&
+      publicState.phase !== 'GAME_OVER' ? (
+        <section className="flex flex-col gap-1.5 rounded-2xl border border-sky-500/35 bg-sky-500/10 p-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-sky-300">
+            Araştırma Geçmişin (Sadece Sen Görürsün)
+          </div>
+          <ul className="flex flex-col gap-1 text-xs">
+            {privateState.investigations.map((inv, idx) => (
+              <li key={`${inv.nightNumber}-${idx}`} className="flex justify-between text-sky-100">
+                <span>
+                  Gece {inv.nightNumber}: <strong>{inv.targetNickname}</strong>
+                </span>
+                <strong className={inv.result === 'mafia' ? 'text-rose-300' : 'text-emerald-300'}>
+                  {inv.result === 'mafia' ? 'Mafya' : 'Masum'}
+                </strong>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {/* ROLE_REVEAL */}
       {publicState.phase === 'ROLE_REVEAL' ? (
         <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 text-center">
@@ -372,31 +395,6 @@ export function MafiaGameView({
               </button>
             </>
           )}
-
-          {role === 'detective' && privateState && privateState.investigations.length > 0 ? (
-            <div className="flex flex-col gap-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-sky-300">
-                Araştırma Geçmişin (Sadece Sen Görürsün)
-              </div>
-              <ul className="flex flex-col gap-1 text-xs">
-                {privateState.investigations.map((inv, idx) => (
-                  <li
-                    key={`${inv.nightNumber}-${idx}`}
-                    className="flex justify-between text-sky-100"
-                  >
-                    <span>
-                      Gece {inv.nightNumber}: <strong>{inv.targetNickname}</strong>
-                    </span>
-                    <strong
-                      className={inv.result === 'mafia' ? 'text-rose-300' : 'text-emerald-300'}
-                    >
-                      {inv.result === 'mafia' ? 'Mafya' : 'Masum'}
-                    </strong>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
         </section>
       ) : null}
 

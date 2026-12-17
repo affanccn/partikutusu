@@ -179,7 +179,9 @@ export function OneClueGameView({
             </div>
           ) : (
             <p className="rounded-xl bg-[#0b0820] p-3 text-center text-xs text-rose-300">
-              Tüm ipuçları çakıştığı için silindi!
+              {publicState.eliminatedClueCount > 0
+                ? 'Tüm ipuçları çakıştığı için silindi!'
+                : 'Hiç ipucu yazılmadı!'}
             </p>
           )}
 

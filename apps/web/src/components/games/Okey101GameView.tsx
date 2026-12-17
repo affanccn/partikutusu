@@ -140,6 +140,17 @@ export function Okey101GameView({
   const [stagedMelds, setStagedMelds] = useState<string[][]>([]);
   const [currentDraftIds, setCurrentDraftIds] = useState<string[]>([]);
 
+  useEffect(() => {
+    setBuilderMode('none');
+    setStagedMelds([]);
+    setCurrentDraftIds([]);
+  }, [
+    publicState.openedMelds.length,
+    privateState?.hasOpened,
+    publicState.handIndex,
+    publicState.currentTurnPlayerId,
+  ]);
+
   const handMap = useMemo(() => {
     const map = new Map<string, OkeyTile>();
     for (const t of privateState?.hand ?? []) {
@@ -274,10 +285,13 @@ export function Okey101GameView({
   const currentDraftTiles = currentDraftIds
     .map((id) => handMap.get(id))
     .filter((t): t is OkeyTile => Boolean(t));
+  const isAddingPair = builderMode === 'addMeld' && privateState?.openedMode === 'pairs';
   const currentDraftValidMeld =
-    builderMode === 'pairs' ? null : validateOkeyMeld(currentDraftTiles, publicState.okeySpec);
+    builderMode === 'pairs' || isAddingPair
+      ? null
+      : validateOkeyMeld(currentDraftTiles, publicState.okeySpec);
   const currentDraftValidPair =
-    builderMode === 'pairs' && currentDraftTiles.length === 2
+    (builderMode === 'pairs' || isAddingPair) && currentDraftTiles.length === 2
       ? validateOkeyPair([currentDraftTiles[0]!, currentDraftTiles[1]!], publicState.okeySpec)
       : null;
 
@@ -346,9 +360,6 @@ export function Okey101GameView({
     } else if (builderMode === 'addMeld' && meldsToSubmit[0]) {
       await onAction({ type: 'ADD_MELD', tileIds: meldsToSubmit[0] });
     }
-    setBuilderMode('none');
-    setStagedMelds([]);
-    setCurrentDraftIds([]);
   };
 
   const okeyColorMeta = TILE_COLOR_META[publicState.okeySpec.color];
@@ -537,6 +548,7 @@ export function Okey101GameView({
                 {isMyTurn &&
                 myTurnStage === 'DISCARD' &&
                 privateState?.hasOpened &&
+                privateState.openedMode !== 'pairs' &&
                 selectedTileId ? (
                   <span className="text-amber-300">İşlemek için bir pere dokun!</span>
                 ) : null}
@@ -659,7 +671,8 @@ export function Okey101GameView({
                       stagedSeriesPoints + (currentDraftValidMeld?.points ?? 0) < 101) ||
                     (builderMode === 'pairs' &&
                       stagedMelds.length + (currentDraftValidPair?.valid ? 1 : 0) < 5) ||
-                    (builderMode === 'addMeld' && !currentDraftValidMeld)
+                    (builderMode === 'addMeld' &&
+                      !(isAddingPair ? currentDraftValidPair?.valid : currentDraftValidMeld))
                   }
                   onClick={() => void handleSubmitBuilder()}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-amber-400 px-4 text-xs font-black text-slate-950 disabled:opacity-45"
@@ -743,7 +756,7 @@ export function Okey101GameView({
                       className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-emerald-400 px-3 text-xs font-black text-slate-950"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Per Ekle
+                      {privateState?.openedMode === 'pairs' ? 'Çift Ekle' : 'Per Ekle'}
                     </button>
                   )}
 

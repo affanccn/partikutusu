@@ -9,7 +9,7 @@ import {
   type OneCardSuit,
 } from '@parti/shared';
 import { AlertCircle, ArrowRight, Clock, Layers, Megaphone, Plus, SkipForward } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PlayerBadge } from '../PlayerBadge';
 import { formatClock, PartyGameOverCard, useServerCountdown } from './partyGameUi';
 
@@ -66,6 +66,15 @@ export function OneCardGameView({
 }: OneCardGameViewProps) {
   const [pendingWildCardId, setPendingWildCardId] = useState<string | null>(null);
   const remainingMs = useServerCountdown(publicState.serverNow, publicState.phaseEndsAt);
+
+  useEffect(() => {
+    setPendingWildCardId(null);
+  }, [
+    publicState.currentTurnPlayerId,
+    publicState.phase,
+    publicState.handIndex,
+    privateState?.hasDrawnThisTurn,
+  ]);
 
   if (publicState.phase === 'GAME_OVER') {
     return (
@@ -257,12 +266,13 @@ export function OneCardGameView({
                   <button
                     key={c}
                     type="button"
+                    disabled={isActionPending || !privateState?.isMyTurn}
                     onClick={() => {
                       const cardId = pendingWildCardId;
                       setPendingWildCardId(null);
                       void onAction({ type: 'PLAY_CARD', cardId, chosenColor: c });
                     }}
-                    className={`h-12 rounded-xl border-2 text-xs font-black ${SUIT_CLASSES[c]}`}
+                    className={`h-12 rounded-xl border-2 text-xs font-black disabled:opacity-45 ${SUIT_CLASSES[c]}`}
                   >
                     {COLOR_LABELS[c]}
                   </button>
