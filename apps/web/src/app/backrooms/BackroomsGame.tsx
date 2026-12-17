@@ -981,7 +981,7 @@ export default function BackroomsGame({
         </div>
       </div>
       <div
-        className={`pointer-events-none absolute left-5 z-20 w-44 space-y-2 sm:bottom-7 sm:left-8 ${isTouchDevice ? 'bottom-[145px]' : 'bottom-5'}`}
+        className={`pointer-events-none absolute left-5 z-20 w-44 space-y-2 ${isTouchDevice ? 'bottom-[145px]' : 'bottom-5 sm:bottom-7'} sm:left-8`}
       >
         <Meter label="DAYANIKLILIK" value={stamina} color="bg-emerald-400" />
         <Meter label="AKIL SAĞLIĞI" value={sanity} color="bg-fuchsia-400" />
