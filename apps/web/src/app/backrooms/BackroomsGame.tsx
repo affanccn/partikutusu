@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   BACKROOMS_MAP_SIZE,
   createBackroomsLayout,
   createBackroomsItems,
+  type BackroomsSetPiece,
   type BackroomsPublicState,
   type GameStreamPayload,
 } from '@parti/shared';
@@ -13,7 +15,7 @@ import { buildBackroomsEnvironment, createBackroomsMonster } from './backroomsWo
 
 const SIZE = BACKROOMS_MAP_SIZE;
 type Cell = { x: number; z: number };
-type GameState = 'intro' | 'playing' | 'won' | 'caught';
+type GameState = 'intro' | 'playing' | 'paused' | 'won' | 'caught';
 type RemoteAvatar = {
   group: THREE.Group;
   target: THREE.Vector3;
@@ -35,8 +37,14 @@ export default function BackroomsGame({
   multiplayer?: BackroomsMultiplayerProps;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const [gameState, setGameState] = useState<GameState>(multiplayer ? 'playing' : 'intro');
+  const initialGameState: GameState = multiplayer
+    ? multiplayer.state.players.find((player) => player.id === multiplayer.currentPlayerId)?.paused
+      ? 'paused'
+      : 'playing'
+    : 'intro';
+  const [gameState, setGameState] = useState<GameState>(initialGameState);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [seed] = useState(
     () => multiplayer?.state.seed ?? (Math.floor(Math.random() * 0xffffff) || 1),
   );
@@ -46,10 +54,33 @@ export default function BackroomsGame({
   const [stamina, setStamina] = useState(100);
   const [sanity, setSanity] = useState(100);
   const [objective, setObjective] = useState('');
-  const gameStateRef = useRef<GameState>(multiplayer ? 'playing' : 'intro');
+  const gameStateRef = useRef<GameState>(initialGameState);
+  const isTouchRef = useRef(false);
   const multiplayerRef = useRef(multiplayer);
   multiplayerRef.current = multiplayer;
   const startRef = useRef<(() => void) | null>(null);
+  const pauseRef = useRef<((paused: boolean) => void) | null>(null);
+  const flashlightToggleRef = useRef<(() => void) | null>(null);
+  const touchStickRef = useRef({ x: 0, y: 0 });
+  const touchThumbRef = useRef<HTMLDivElement>(null);
+  const touchStickPointerRef = useRef<number | null>(null);
+  const touchSprintRef = useRef(false);
+  const touchLookPointerRef = useRef<number | null>(null);
+  const touchLookPositionRef = useRef({ x: 0, y: 0 });
+  const touchLookDeltaRef = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const coarsePointer = window.matchMedia('(pointer: coarse)');
+    const updateTouch = () => {
+      const touch =
+        navigator.maxTouchPoints > 0 || 'ontouchstart' in window || coarsePointer.matches;
+      isTouchRef.current = touch;
+      setIsTouchDevice(touch);
+    };
+    updateTouch();
+    coarsePointer.addEventListener('change', updateTouch);
+    return () => coarsePointer.removeEventListener('change', updateTouch);
+  }, []);
 
   useEffect(() => {
     gameStateRef.current = gameState;
@@ -60,6 +91,52 @@ export default function BackroomsGame({
     document.addEventListener('fullscreenchange', updateFullscreen);
     return () => document.removeEventListener('fullscreenchange', updateFullscreen);
   }, []);
+
+  const updateTouchStick = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (touchStickPointerRef.current !== event.pointerId) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const maxOffset = rect.width * 0.34;
+    const rawX = event.clientX - (rect.left + rect.width / 2);
+    const rawY = event.clientY - (rect.top + rect.height / 2);
+    const length = Math.hypot(rawX, rawY);
+    const ratio = length > maxOffset ? maxOffset / length : 1;
+    const x = rawX * ratio;
+    const y = rawY * ratio;
+    touchStickRef.current = { x: x / maxOffset, y: y / maxOffset };
+    if (touchThumbRef.current) {
+      touchThumbRef.current.style.transform = `translate(${x}px, ${y}px)`;
+    }
+  };
+
+  const endTouchStick = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (touchStickPointerRef.current !== event.pointerId) return;
+    touchStickPointerRef.current = null;
+    touchStickRef.current = { x: 0, y: 0 };
+    if (touchThumbRef.current) touchThumbRef.current.style.transform = 'translate(0, 0)';
+  };
+
+  const startTouchLook = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse') return;
+    const host = hostRef.current;
+    if (!host || event.clientX < host.getBoundingClientRect().left + host.clientWidth * 0.43)
+      return;
+    event.preventDefault();
+    touchLookPointerRef.current = event.pointerId;
+    touchLookPositionRef.current = { x: event.clientX, y: event.clientY };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const moveTouchLook = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (touchLookPointerRef.current !== event.pointerId) return;
+    event.preventDefault();
+    touchLookDeltaRef.current.x += event.clientX - touchLookPositionRef.current.x;
+    touchLookDeltaRef.current.y += event.clientY - touchLookPositionRef.current.y;
+    touchLookPositionRef.current = { x: event.clientX, y: event.clientY };
+  };
+
+  const endTouchLook = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (touchLookPointerRef.current === event.pointerId) touchLookPointerRef.current = null;
+  };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -83,6 +160,14 @@ export default function BackroomsGame({
     renderer.toneMappingExposure = 0.82;
     host.appendChild(renderer.domElement);
     let textures: THREE.CanvasTexture[] = [];
+    const modelTextures = new Set<THREE.Texture>();
+    const decorRoot = new THREE.Group();
+    decorRoot.name = 'humrooms-asset-props';
+    scene.add(decorRoot);
+    const modelTemplates = new Map<string, THREE.Object3D>();
+    let proceduralProps: THREE.Group | undefined;
+    let currentLayout: ReturnType<typeof createBackroomsLayout> | undefined;
+    let disposed = false;
 
     const ambient = new THREE.HemisphereLight('#fff1bb', '#29271d', 1.15);
     scene.add(ambient);
@@ -137,13 +222,40 @@ export default function BackroomsGame({
       }
       return false;
     };
+    const placeDownloadedProps = () => {
+      if (!currentLayout || modelTemplates.size === 0) return;
+      decorRoot.clear();
+      const modelsByType: Record<BackroomsSetPiece['type'], string[]> = {
+        desk: ['HR_Prop_Desk', 'HR_Prop_Office_Chair', 'HR_Prop_CRT_TV_Cart'],
+        shelf: ['HR_Prop_Lockers', 'HR_Prop_Filing_Cabinet'],
+        cabinet: ['HR_Prop_Filing_Cabinet', 'HR_Prop_Lockers'],
+        column: ['HR_Prop_Potted_Plant', 'HR_Prop_Office_Chair'],
+        generator: ['HR_Prop_Vending_Machine', 'HR_Prop_CRT_TV_Cart', 'HR_Prop_Desk'],
+      };
+      currentLayout.setPieces.forEach((piece, index) => {
+        const choices = modelsByType[piece.type];
+        const name = choices[(index + seed) % choices.length]!;
+        const template = modelTemplates.get(name);
+        if (!template) return;
+        const prop = template.clone(true);
+        prop.name = `humrooms-${name}-${index}`;
+        prop.position.set(piece.x + 0.5, 0, piece.z + 0.5);
+        prop.rotation.y = piece.rotation;
+        prop.scale.setScalar(name === 'HR_Prop_Potted_Plant' ? 0.68 : 0.8);
+        decorRoot.add(prop);
+      });
+      if (proceduralProps) proceduralProps.visible = false;
+    };
     const generate = (s: number) => {
       itemRoot.clear();
       collectibles.length = 0;
       const layout = createBackroomsLayout(s);
+      currentLayout = layout;
       maze = layout.maze;
       const environment = buildBackroomsEnvironment(scene, layout, s);
       lamps = environment.lights;
+      proceduralProps = environment.proceduralProps;
+      if (modelTemplates.size > 0) placeDownloadedProps();
       textures.push(...environment.textures);
       const sharedItems = createBackroomsItems(s, maze);
       for (let z = 0; z < SIZE; z++)
@@ -246,12 +358,99 @@ export default function BackroomsGame({
     };
     generate(seed);
 
+    const assetFiles = [
+      'HR_Prop_Desk',
+      'HR_Prop_Office_Chair',
+      'HR_Prop_Filing_Cabinet',
+      'HR_Prop_Vending_Machine',
+      'HR_Prop_Potted_Plant',
+      'HR_Prop_Lockers',
+      'HR_Prop_CRT_TV_Cart',
+    ];
+    const loader = new GLTFLoader();
+    void Promise.all(
+      assetFiles.map(
+        async (name) => [name, await loader.loadAsync(`/models/humrooms/${name}.glb`)] as const,
+      ),
+    )
+      .then((models) => {
+        for (const [name, gltf] of models) {
+          if (disposed) {
+            gltf.scene.traverse((object) => {
+              if (object instanceof THREE.Mesh) {
+                object.geometry.dispose();
+                const materials = Array.isArray(object.material)
+                  ? object.material
+                  : [object.material];
+                materials.forEach((material) => material.dispose());
+              }
+            });
+            continue;
+          }
+          gltf.scene.traverse((object) => {
+            if (object.name.includes('_COL') || object.name.includes('_LOD1')) {
+              object.visible = false;
+              return;
+            }
+            if (object instanceof THREE.Mesh) {
+              object.castShadow = true;
+              object.receiveShadow = true;
+              const materials = Array.isArray(object.material)
+                ? object.material
+                : [object.material];
+              materials.forEach((material) => {
+                const standard = material as THREE.MeshStandardMaterial;
+                for (const texture of [
+                  standard.map,
+                  standard.emissiveMap,
+                  standard.metalnessMap,
+                  standard.roughnessMap,
+                  standard.normalMap,
+                  standard.aoMap,
+                ])
+                  if (texture) modelTextures.add(texture);
+              });
+            }
+          });
+          modelTemplates.set(name, gltf.scene);
+        }
+        if (!disposed) placeDownloadedProps();
+      })
+      .catch(() => {
+        // Keep the generated furniture as a fallback if the asset download fails.
+      });
+
+    const setPaused = (paused: boolean) => {
+      if (paused && gameStateRef.current !== 'playing') return;
+      if (!paused && gameStateRef.current !== 'paused') return;
+      gameStateRef.current = paused ? 'paused' : 'playing';
+      setGameState(gameStateRef.current);
+      if (paused) {
+        keys.clear();
+        touchStickRef.current = { x: 0, y: 0 };
+        touchSprintRef.current = false;
+        touchLookPointerRef.current = null;
+        touchLookDeltaRef.current = { x: 0, y: 0 };
+        document.exitPointerLock?.();
+      } else if (!isTouchRef.current) startRef.current?.();
+      multiplayerRef.current?.onSendStream({ type: 'PAUSE', paused });
+    };
+    pauseRef.current = setPaused;
+    flashlightToggleRef.current = () => {
+      if (gameStateRef.current === 'playing' && batteryNow > 0) flashlightOn = !flashlightOn;
+    };
     const keyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        if (gameStateRef.current === 'playing') pauseRef.current?.(true);
+        else if (gameStateRef.current === 'paused') pauseRef.current?.(false);
+        return;
+      }
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space'].includes(e.code))
         e.preventDefault();
+      if (gameStateRef.current !== 'playing') return;
       keys.add(e.code);
-      if (e.code === 'KeyF' && gameStateRef.current === 'playing' && batteryNow > 0)
-        flashlightOn = !flashlightOn;
+      if (e.code === 'KeyF') flashlightToggleRef.current?.();
     };
     const keyUp = (e: KeyboardEvent) => keys.delete(e.code);
     let previousPointer = { x: 0, y: 0 };
@@ -284,6 +483,7 @@ export default function BackroomsGame({
     renderer.domElement.addEventListener('pointermove', pointerMove);
     renderer.domElement.addEventListener('pointerleave', pointerLeave);
     startRef.current = () => {
+      if (isTouchRef.current) return;
       try {
         void Promise.resolve(renderer.domElement.requestPointerLock?.()).catch(() => {});
       } catch {
@@ -427,6 +627,10 @@ export default function BackroomsGame({
         (player) => player.id === multiplayerRef.current?.currentPlayerId,
       );
       if (self && self.status !== 'playing' && !state.finished) setGameState('caught');
+      if (!state.finished && self?.status === 'playing') {
+        if (self.paused && gameStateRef.current === 'playing') pauseRef.current?.(true);
+        else if (!self.paused && gameStateRef.current === 'paused') pauseRef.current?.(false);
+      }
     };
     if (multiplayerRef.current) applyRemoteState(multiplayerRef.current.state);
     const unsubscribe = multiplayerRef.current?.onSubscribeStream((message) => {
@@ -448,6 +652,11 @@ export default function BackroomsGame({
       });
       monster.animate(tick);
       if (gameStateRef.current === 'playing') {
+        const lookDelta = touchLookDeltaRef.current;
+        yaw -= lookDelta.x * 0.004;
+        pitch = THREE.MathUtils.clamp(pitch - lookDelta.y * 0.004, -1.15, 1.15);
+        lookDelta.x = 0;
+        lookDelta.y = 0;
         camera.rotation.order = 'YXZ';
         camera.rotation.set(pitch, yaw, 0);
         const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -457,8 +666,10 @@ export default function BackroomsGame({
         if (keys.has('KeyS') || keys.has('ArrowDown')) direction.sub(forward);
         if (keys.has('KeyD') || keys.has('ArrowRight')) direction.add(right);
         if (keys.has('KeyA') || keys.has('ArrowLeft')) direction.sub(right);
+        direction.addScaledVector(forward, -touchStickRef.current.y);
+        direction.addScaledVector(right, touchStickRef.current.x);
         const sprinting =
-          (keys.has('ShiftLeft') || keys.has('ShiftRight')) &&
+          (keys.has('ShiftLeft') || keys.has('ShiftRight') || touchSprintRef.current) &&
           staminaNow > 0 &&
           direction.lengthSq() > 0;
         if (direction.lengthSq()) {
@@ -473,8 +684,7 @@ export default function BackroomsGame({
         if (batteryNow <= 0) flashlightOn = false;
         flashlight.intensity = flashlightOn ? 34 : 0;
         const distEnemy = enemy.position.distanceTo(camera.position);
-        const chase =
-          !multiplayerRef.current && (distEnemy < 8 || (flashlightOn && distEnemy < 11));
+        const chase = !multiplayerRef.current;
         if (chase) {
           const from = { x: Math.floor(enemy.position.x), z: Math.floor(enemy.position.z) };
           const to = { x: Math.floor(camera.position.x), z: Math.floor(camera.position.z) };
@@ -513,7 +723,9 @@ export default function BackroomsGame({
           const toward = target.sub(enemy.position);
           toward.y = 0;
           if (toward.length() > 0.16) {
-            toward.normalize().multiplyScalar(dt * (distEnemy < 4 ? 1.72 : 1.05));
+            const alerted = distEnemy < 16 || (flashlightOn && distEnemy < 23);
+            const speed = distEnemy < 4 ? 3.3 : alerted ? 2.5 : 1.15;
+            toward.normalize().multiplyScalar(dt * speed);
             const ex = enemy.position.x + toward.x,
               ez = enemy.position.z + toward.z;
             if (!collides(ex, enemy.position.z)) enemy.position.x = ex;
@@ -611,6 +823,7 @@ export default function BackroomsGame({
     };
     let frame = requestAnimationFrame(animate);
     return () => {
+      disposed = true;
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
@@ -629,14 +842,23 @@ export default function BackroomsGame({
         }
       });
       textures.forEach((texture) => texture.dispose());
+      modelTextures.forEach((texture) => texture.dispose());
       lamps.forEach((lamp) => scene.remove(lamp));
+      pauseRef.current = null;
+      flashlightToggleRef.current = null;
+      touchStickPointerRef.current = null;
+      touchLookPointerRef.current = null;
+      touchSprintRef.current = false;
+      startRef.current = null;
     };
   }, [seed]);
 
   const begin = () => {
+    gameStateRef.current = 'playing';
     setGameState('playing');
     startRef.current?.();
   };
+  const togglePause = () => pauseRef.current?.(gameState === 'playing');
   const reset = () => {
     document.exitPointerLock?.();
     window.location.reload();
@@ -653,41 +875,125 @@ export default function BackroomsGame({
   };
   return (
     <div
-      className="relative h-[100svh] min-h-[540px] w-full overflow-hidden bg-[#b6a76a]"
+      className="relative h-[100svh] min-h-[100svh] w-full touch-none overflow-hidden bg-[#b6a76a] sm:min-h-[540px]"
       ref={hostRef}
     >
       <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_25%,rgba(10,9,4,.52)_100%)]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between p-5 pt-20 sm:px-8 sm:pt-7">
+      {isTouchDevice && (
+        <div
+          className="absolute inset-0 z-[15] touch-none"
+          onPointerDown={startTouchLook}
+          onPointerMove={moveTouchLook}
+          onPointerUp={endTouchLook}
+          onPointerCancel={endTouchLook}
+          aria-label="Etrafa bakmak için sürükle"
+        />
+      )}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 pt-16 sm:px-8 sm:pt-7">
         <div>
           <div className="font-mono text-[10px] font-bold uppercase tracking-[.35em] text-amber-100/65">
             SEVİYE 0 · SONSUZ OFİS
           </div>
-          <div className="mt-1 text-sm font-black tracking-widest text-amber-50">{objective}</div>
+          <div className="mt-1 max-w-[54vw] text-xs font-black tracking-wide text-amber-50 sm:max-w-none sm:text-sm sm:tracking-widest">
+            {objective}
+          </div>
         </div>
-        <div className="pointer-events-auto flex items-start gap-2">
+        <div className="pointer-events-auto flex shrink-0 items-start gap-1 sm:gap-2">
           <Stat label="SİNYAL" value={`${items}/${totalItems}`} color="text-cyan-200" />
           <Stat label="PİL" value={`${battery}%`} color="text-amber-200" />
+          {(gameState === 'playing' || gameState === 'paused') && (
+            <button
+              type="button"
+              onClick={togglePause}
+              className="rounded-xl border border-white/15 bg-black/50 px-2 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75 sm:px-3"
+              aria-label={gameState === 'playing' ? 'Oyunu duraklat' : 'Oyuna devam et'}
+            >
+              <span aria-hidden="true">{gameState === 'playing' ? 'Ⅱ' : '▶'}</span>
+              <span className="ml-1 hidden sm:inline">
+                {gameState === 'playing' ? 'DURAKLAT' : 'DEVAM ET'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void toggleFullscreen()}
-            className="rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75"
+            className="rounded-xl border border-white/15 bg-black/50 px-2 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75 sm:px-3"
             aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekrana geç'}
           >
-            {isFullscreen ? '⤢ ÇIK' : '⛶ TAM EKRAN'}
+            <span className="sm:hidden" aria-hidden="true">
+              {isFullscreen ? '⤢' : '⛶'}
+            </span>
+            <span className="hidden sm:inline">{isFullscreen ? '⤢ ÇIK' : '⛶ TAM EKRAN'}</span>
           </button>
         </div>
       </div>
-      <div className="pointer-events-none absolute bottom-5 left-5 z-20 w-44 space-y-2 sm:bottom-7 sm:left-8">
+      <div
+        className={`pointer-events-none absolute left-5 z-20 w-44 space-y-2 sm:bottom-7 sm:left-8 ${isTouchDevice ? 'bottom-[145px]' : 'bottom-5'}`}
+      >
         <Meter label="DAYANIKLILIK" value={stamina} color="bg-emerald-400" />
         <Meter label="AKIL SAĞLIĞI" value={sanity} color="bg-fuchsia-400" />
       </div>
-      <div className="pointer-events-none absolute bottom-5 right-5 z-20 rounded-xl border border-white/10 bg-black/45 px-3 py-2 font-mono text-[10px] leading-5 text-white/65 backdrop-blur sm:bottom-7 sm:right-8">
-        <span className="text-white/90">W A S D</span> yürü ·{' '}
-        <span className="text-white/90">SHIFT</span> koş
-        <br />
-        <span className="text-white/90">F</span> fener · fareyi hareket ettir, bak
-      </div>
+      {!isTouchDevice && (
+        <div className="pointer-events-none absolute bottom-5 right-5 z-20 rounded-xl border border-white/10 bg-black/45 px-3 py-2 font-mono text-[10px] leading-5 text-white/65 backdrop-blur sm:bottom-7 sm:right-8">
+          <span className="text-white/90">W A S D</span> yürü ·{' '}
+          <span className="text-white/90">SHIFT</span> koş
+          <br />
+          <span className="text-white/90">F</span> fener · fareyle bak ·{' '}
+          <span className="text-white/90">ESC</span> duraklat
+        </div>
+      )}
       <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 shadow-[0_0_8px_white]" />
+      {isTouchDevice && gameState === 'playing' && (
+        <>
+          <div
+            className="absolute bottom-5 left-5 z-30 flex h-28 w-28 touch-none items-center justify-center rounded-full border border-white/25 bg-black/35 shadow-lg shadow-black/30 backdrop-blur-sm"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              touchStickPointerRef.current = event.pointerId;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              updateTouchStick(event);
+            }}
+            onPointerMove={updateTouchStick}
+            onPointerUp={endTouchStick}
+            onPointerCancel={endTouchStick}
+            aria-label="Hareket joysticki"
+          >
+            <div
+              ref={touchThumbRef}
+              className="pointer-events-none h-12 w-12 rounded-full border border-white/45 bg-amber-100/50 shadow-md shadow-black/40"
+            />
+          </div>
+          <button
+            type="button"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              touchSprintRef.current = true;
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerUp={() => {
+              touchSprintRef.current = false;
+            }}
+            onPointerCancel={() => {
+              touchSprintRef.current = false;
+            }}
+            className="absolute bottom-8 right-24 z-30 rounded-full border border-white/20 bg-black/55 px-4 py-4 text-[10px] font-black tracking-widest text-white shadow-lg backdrop-blur active:bg-amber-100/25"
+            aria-label="Koş"
+          >
+            KOŞ
+          </button>
+          <button
+            type="button"
+            onClick={() => flashlightToggleRef.current?.()}
+            className="absolute bottom-8 right-5 z-30 rounded-full border border-amber-100/25 bg-black/55 px-4 py-4 text-[10px] font-black tracking-widest text-amber-100 shadow-lg backdrop-blur active:bg-amber-100/25"
+            aria-label="Feneri aç veya kapat"
+          >
+            FENER
+          </button>
+          <div className="pointer-events-none absolute bottom-2 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/35 px-3 py-1 font-mono text-[8px] font-bold tracking-wider text-white/70 sm:hidden">
+            SOL STICK · SAĞA SÜRÜKLE VE BAK
+          </div>
+        </>
+      )}
       {gameState === 'intro' && (
         <Overlay
           eyebrow="PARTİ KUTUSU SUNAR"
@@ -699,6 +1005,17 @@ export default function BackroomsGame({
           <p className="mt-5 text-xs text-white/45">
             Her koşuda değişen harita · Kulaklık önerilir
           </p>
+        </Overlay>
+      )}
+      {gameState === 'paused' && (
+        <Overlay
+          eyebrow="OYUN DURAKLATILDI"
+          title="DURAKLADI"
+          copy="Hazır olduğunda devam et. Çok oyunculu oyunda sen dururken canavar seni hedef almaz."
+          action="DEVAM ET"
+          onAction={() => pauseRef.current?.(false)}
+        >
+          <p className="mt-5 text-xs text-white/45">ESC tuşuyla da devam edebilirsin.</p>
         </Overlay>
       )}
       {gameState === 'won' && (

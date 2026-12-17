@@ -40,6 +40,7 @@ export interface BackroomsPlayerState {
   stamina: number;
   sanity: number;
   flashlightOn: boolean;
+  paused: boolean;
   status: 'playing' | 'spectator' | 'escaped';
 }
 
@@ -65,6 +66,7 @@ export const backroomsStreamSchema = z.discriminatedUnion('type', [
     stamina: z.number().min(0).max(100),
     flashlightOn: z.boolean(),
   }),
+  z.object({ type: z.literal('PAUSE'), paused: z.boolean() }),
   z.object({ type: z.literal('DIE') }),
 ]);
 export type BackroomsStream = z.infer<typeof backroomsStreamSchema>;

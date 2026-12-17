@@ -4,6 +4,7 @@ import type { BackroomsLayout, BackroomsRoom, BackroomsSetPiece } from '@parti/s
 export interface BackroomsEnvironment {
   lights: THREE.PointLight[];
   textures: THREE.CanvasTexture[];
+  proceduralProps: THREE.Group;
 }
 
 export interface BackroomsMonsterRig {
@@ -446,6 +447,8 @@ function addSetPieceInstances(
   pieces: BackroomsSetPiece[],
   materials: Record<PieceMaterial, THREE.Material>,
 ) {
+  const propRoot = new THREE.Group();
+  propRoot.name = 'backrooms-procedural-set-pieces';
   const geometries: Record<Shape, THREE.BufferGeometry> = {
     box: new THREE.BoxGeometry(1, 1, 1),
     cylinder: new THREE.CylinderGeometry(1, 1, 1, 10),
@@ -488,9 +491,11 @@ function addSetPieceInstances(
         mesh.setMatrixAt(index, matrix);
       }
       mesh.instanceMatrix.needsUpdate = true;
-      scene.add(mesh);
+      propRoot.add(mesh);
     }
   }
+  scene.add(propRoot);
+  return propRoot;
 }
 
 export function buildBackroomsEnvironment(
@@ -668,7 +673,7 @@ export function buildBackroomsEnvironment(
       emissiveIntensity: 2.5,
     }),
   };
-  addSetPieceInstances(scene, layout.setPieces, pieceMaterials);
+  const proceduralProps = addSetPieceInstances(scene, layout.setPieces, pieceMaterials);
 
   const lights: THREE.PointLight[] = [];
   const lightRooms = layout.rooms.filter((room, index) => index % 2 === 0);
@@ -685,7 +690,7 @@ export function buildBackroomsEnvironment(
     if (sign) scene.add(sign);
   }
 
-  return { lights, textures };
+  return { lights, textures, proceduralProps };
 }
 
 interface BackroomsCellLike {

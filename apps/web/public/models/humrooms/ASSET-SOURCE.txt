@@ -1,0 +1,7 @@
+HUMROOMS liminal space and backrooms kit
+Author: Orvakoz
+Source: https://orvakoz.itch.io/humrooms-liminal-space-kit
+License: CC0 1.0 Universal (see LICENSE.txt)
+
+The included GLB models are used as generated office props in Parti Kutusu's
+Backrooms game. They are loaded individually from the original kit.

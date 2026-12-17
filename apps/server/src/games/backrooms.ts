@@ -19,6 +19,9 @@ import {
 
 export interface BackroomsState extends BackroomsPublicState {
   maze: boolean[][];
+  enemyNextStep: BackroomsCell | null;
+  enemyPathElapsed: number;
+  enemyPathTargetCell: string;
 }
 
 const randomInt = (min: number, max: number) => crypto.randomInt(min, max + 1);
@@ -82,7 +85,7 @@ function collectItems(state: BackroomsState, player: BackroomsPlayerState) {
 }
 
 function advancePlayer(state: BackroomsState, player: BackroomsPlayerState, dt: number) {
-  if (player.status !== 'playing') return player;
+  if (player.status !== 'playing' || player.paused) return player;
   const distance = Math.hypot(player.x - state.enemy.x - 0.5, player.z - state.enemy.z - 0.5);
   const sanityLoss = distance < 7 ? dt * (7 - distance) * 0.42 : 0;
   if (distance < 0.58 || player.sanity - sanityLoss <= 0) {
@@ -140,6 +143,7 @@ export const backroomsGame: GameModule<
         stamina: 100,
         sanity: 100,
         flashlightOn: true,
+        paused: false,
         status: 'playing',
       };
     });
@@ -153,6 +157,9 @@ export const backroomsGame: GameModule<
       items: createBackroomsItems(seed, maze),
       players: playerStates,
       enemy,
+      enemyNextStep: null,
+      enemyPathElapsed: 0,
+      enemyPathTargetCell: '',
       exitOpen: false,
       finished: false,
     };
@@ -177,6 +184,15 @@ export const backroomsGame: GameModule<
       const next = finishIfEveryoneIsOut({ ...state, players });
       return { ok: true, state: next, broadcast: publicSnapshot(next) };
     }
+
+    if (stream.type === 'PAUSE') {
+      const players = [...state.players];
+      players[index] = { ...player, paused: stream.paused };
+      const next = { ...state, players };
+      return { ok: true, state: next, broadcast: publicSnapshot(next) };
+    }
+
+    if (player.paused) return { ok: false };
 
     if (!isWalkable(state.maze, stream.x, stream.z)) return { ok: false };
     // Reject teleport-sized updates while allowing network jitter and normal sprint movement.
@@ -210,38 +226,62 @@ export const backroomsGame: GameModule<
     if (state.finished) return state;
     const dt = Math.min(dtMs, 500) / 1000;
     let players = state.players.map((player) => advancePlayer(state, player, dt));
-    const active = players.filter((player) => player.status === 'playing');
+    const active = players.filter((player) => player.status === 'playing' && !player.paused);
     let enemy = state.enemy;
+    let enemyNextStep = state.enemyNextStep;
+    let enemyPathElapsed = state.enemyPathElapsed + dt;
+    let enemyPathTargetCell = state.enemyPathTargetCell;
     if (active.length > 0) {
-      const target = active
-        .filter(
-          (player) =>
-            Math.hypot(player.x - enemy.x - 0.5, player.z - enemy.z - 0.5) <
-            (player.flashlightOn ? 11 : 8),
-        )
-        .sort(
-          (a, b) =>
-            Math.hypot(a.x - enemy.x - 0.5, a.z - enemy.z - 0.5) -
-            Math.hypot(b.x - enemy.x - 0.5, b.z - enemy.z - 0.5),
-        )[0];
+      const target = active.sort(
+        (a, b) =>
+          Math.hypot(a.x - enemy.x - 0.5, a.z - enemy.z - 0.5) -
+          Math.hypot(b.x - enemy.x - 0.5, b.z - enemy.z - 0.5),
+      )[0];
       if (target) {
         const from = { x: Math.floor(enemy.x + 0.5), z: Math.floor(enemy.z + 0.5) };
         const to = { x: Math.floor(target.x), z: Math.floor(target.z) };
-        const step = shortestPath(state.maze, from, to);
-        if (step) {
-          const tx = step.x + 0.5,
-            tz = step.z + 0.5;
+        const targetCell = cellId(to);
+        const stepPosition = enemyNextStep
+          ? Math.hypot(enemy.x - enemyNextStep.x, enemy.z - enemyNextStep.z)
+          : Infinity;
+        if (
+          !enemyNextStep ||
+          enemyPathElapsed >= 0.35 ||
+          enemyPathTargetCell !== targetCell ||
+          stepPosition < 0.1
+        ) {
+          enemyNextStep = shortestPath(state.maze, from, to);
+          enemyPathTargetCell = targetCell;
+          enemyPathElapsed = 0;
+        }
+        if (enemyNextStep) {
+          const tx = enemyNextStep.x + 0.5,
+            tz = enemyNextStep.z + 0.5;
           const dx = tx - (enemy.x + 0.5),
             dz = tz - (enemy.z + 0.5),
             length = Math.hypot(dx, dz);
           if (length > 0.05) {
-            const amount = Math.min(length, dt * (length < 4 ? 1.65 : 1.05));
+            const distance = Math.hypot(target.x - enemy.x - 0.5, target.z - enemy.z - 0.5);
+            const alerted = distance < 16 || (target.flashlightOn && distance < 23);
+            const speed = distance < 4 ? 3.3 : alerted ? 2.5 : 1.15;
+            const amount = Math.min(length, dt * speed);
             enemy = { x: enemy.x + (dx / length) * amount, z: enemy.z + (dz / length) * amount };
           }
         }
       }
+    } else {
+      enemyNextStep = null;
+      enemyPathElapsed = 0;
+      enemyPathTargetCell = '';
     }
-    const provisional = { ...state, players, enemy };
+    const provisional = {
+      ...state,
+      players,
+      enemy,
+      enemyNextStep,
+      enemyPathElapsed,
+      enemyPathTargetCell,
+    };
     players = players.map((player) => advancePlayer(provisional, player, 0));
     const next = finishIfEveryoneIsOut({ ...provisional, players });
     return next;
@@ -261,7 +301,7 @@ export const backroomsGame: GameModule<
   getSnapshotKey: (state) =>
     JSON.stringify({
       players: state.players.map(
-        ({ id, x, z, yaw, status, battery, stamina, sanity, flashlightOn }) => [
+        ({ id, x, z, yaw, status, battery, stamina, sanity, flashlightOn, paused }) => [
           id,
           x.toFixed(1),
           z.toFixed(1),
@@ -271,6 +311,7 @@ export const backroomsGame: GameModule<
           Math.round(stamina),
           Math.round(sanity),
           flashlightOn,
+          paused,
         ],
       ),
       enemy: [state.enemy.x.toFixed(1), state.enemy.z.toFixed(1)],
