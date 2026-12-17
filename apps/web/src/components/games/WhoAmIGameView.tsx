@@ -194,6 +194,7 @@ export function WhoAmIGameView({
           <form onSubmit={handleSubmitGuess} className="flex gap-2">
             <input
               type="text"
+              enterKeyHint="send"
               value={guessInput}
               maxLength={50}
               disabled={isActionPending}
@@ -204,7 +205,7 @@ export function WhoAmIGameView({
             <button
               type="submit"
               disabled={isActionPending || !guessInput.trim()}
-              className="inline-flex h-12 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 text-sm font-extrabold text-slate-950 disabled:opacity-45"
+              className="inline-flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 text-sm font-extrabold text-slate-950 disabled:opacity-45"
             >
               <Send className="h-4 w-4" />
               Tahmin Et
@@ -214,7 +215,7 @@ export function WhoAmIGameView({
             type="button"
             disabled={isActionPending}
             onClick={() => void onAction({ type: 'END_TURN' })}
-            className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-300/25 bg-white/5 text-xs font-bold text-indigo-100 hover:bg-white/10 disabled:opacity-45"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-300/25 bg-white/5 text-xs font-bold text-indigo-100 hover:bg-white/10 disabled:opacity-45"
           >
             <SkipForward className="h-3.5 w-3.5" />
             Sırayı Sonraki Oyuncuya Geç

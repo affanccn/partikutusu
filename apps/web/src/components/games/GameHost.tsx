@@ -928,7 +928,7 @@ export function GameHost({
             onClick={toggleFeedback}
             aria-label={feedbackOn ? 'Ses ve titreşimi kapat' : 'Ses ve titreşimi aç'}
             title={feedbackOn ? 'Ses/Titreşim Açık' : 'Ses/Titreşim Kapalı'}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border text-xs transition ${
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border text-xs transition ${
               feedbackOn
                 ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
                 : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
@@ -942,7 +942,7 @@ export function GameHost({
             aria-expanded={showGuide}
             aria-label="Nasıl oynanır rehberini aç veya kapat"
             title="Nasıl Oynanır?"
-            className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+            className={`inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
               showGuide
                 ? 'border-amber-400/60 bg-amber-400/20 text-amber-200'
                 : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'

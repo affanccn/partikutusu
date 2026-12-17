@@ -245,7 +245,7 @@ export function WhoSaidGameView({
             type="button"
             disabled={isActionPending || !allMatched}
             onClick={() => void onAction({ type: 'SUBMIT_MATCHES', matches: draftMatches })}
-            className="inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-violet-500 py-3 text-base font-extrabold text-white transition hover:brightness-110 disabled:opacity-45"
+            className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-violet-500 py-3 text-base font-extrabold text-white transition hover:brightness-110 disabled:opacity-45"
           >
             <CheckCircle2 className="h-5 w-5" />
             {privateState?.hasSubmittedMatches

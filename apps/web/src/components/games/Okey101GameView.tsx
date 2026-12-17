@@ -623,7 +623,7 @@ export function Okey101GameView({
                     setStagedMelds([]);
                     setCurrentDraftIds([]);
                   }}
-                  className="min-h-9 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs font-bold text-slate-200"
+                  className="min-h-11 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-bold text-slate-200"
                 >
                   İptal
                 </button>
@@ -692,7 +692,7 @@ export function Okey101GameView({
                 <button
                   type="button"
                   onClick={sortByColor}
-                  className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-amber-300/35 bg-black/35 px-3 text-xs font-extrabold text-amber-100 hover:bg-black/50"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-amber-300/35 bg-black/35 px-3 text-xs font-extrabold text-amber-100 hover:bg-black/50"
                 >
                   <ArrowDownUp className="h-3.5 w-3.5" aria-hidden="true" />
                   Renge Göre Diz
@@ -700,7 +700,7 @@ export function Okey101GameView({
                 <button
                   type="button"
                   onClick={sortByNumber}
-                  className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-amber-300/35 bg-black/35 px-3 text-xs font-extrabold text-amber-100 hover:bg-black/50"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-amber-300/35 bg-black/35 px-3 text-xs font-extrabold text-amber-100 hover:bg-black/50"
                 >
                   <ArrowDownUp className="h-3.5 w-3.5" aria-hidden="true" />
                   Sayıya Göre Diz
@@ -717,7 +717,7 @@ export function Okey101GameView({
                           setSelectedSlotIdx(null);
                           setBuilderMode('series');
                         }}
-                        className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-amber-400 px-3 text-xs font-black text-slate-950"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-amber-400 px-3 text-xs font-black text-slate-950"
                       >
                         <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                         El Aç (101+)
@@ -728,7 +728,7 @@ export function Okey101GameView({
                           setSelectedSlotIdx(null);
                           setBuilderMode('pairs');
                         }}
-                        className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-sky-300/50 bg-sky-500/20 px-3 text-xs font-extrabold text-sky-100"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-sky-300/50 bg-sky-500/20 px-3 text-xs font-extrabold text-sky-100"
                       >
                         5 Çift Aç
                       </button>
@@ -740,7 +740,7 @@ export function Okey101GameView({
                         setSelectedSlotIdx(null);
                         setBuilderMode('addMeld');
                       }}
-                      className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-emerald-400 px-3 text-xs font-black text-slate-950"
+                      className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-emerald-400 px-3 text-xs font-black text-slate-950"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       Per Ekle
@@ -755,7 +755,7 @@ export function Okey101GameView({
                       void onAction({ type: 'DISCARD', tileId: selectedTileId });
                       setSelectedSlotIdx(null);
                     }}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-rose-500 px-3.5 text-xs font-black text-white disabled:opacity-45"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-rose-500 px-3.5 text-xs font-black text-white disabled:opacity-45"
                   >
                     <Send className="h-3.5 w-3.5" aria-hidden="true" />
                     Seçili Taşı At
@@ -765,7 +765,10 @@ export function Okey101GameView({
             </div>
 
             {/* 2 Sıra × 13 Yuvalı Istaka (taş seç -> yuvaya dokunarak taşı) */}
-            <div className="flex flex-col gap-2 overflow-x-auto pb-1">
+            <div className="text-center text-[10px] font-bold text-amber-200/75 sm:hidden">
+              ← Istakayı sağa / sola kaydır →
+            </div>
+            <div className="flex touch-pan-x flex-col gap-2 overflow-x-auto pb-1">
               {[0, 1].map((row) => (
                 <div
                   key={row}

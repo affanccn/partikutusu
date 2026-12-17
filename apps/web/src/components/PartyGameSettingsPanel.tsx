@@ -956,7 +956,7 @@ export function PartyGameSettingsPanel({
                             [field.key]: opt.value,
                           })
                         }
-                        className={`h-10 flex-1 min-w-[78px] rounded-xl border px-3 text-xs font-extrabold transition ${
+                        className={`min-h-11 flex-1 min-w-[78px] rounded-xl border px-3 text-xs font-extrabold transition ${
                           isSelected
                             ? 'border-amber-200 bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950 shadow-md shadow-amber-400/25'
                             : 'border-white/25 bg-white/10 text-white/90 hover:border-white/45 hover:bg-white/20'

@@ -230,12 +230,17 @@ export function MafiaGameView({
         <section>
           <button
             type="button"
-            onPointerDown={() => setIsRoleHeld(true)}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              setIsRoleHeld(true);
+            }}
             onPointerUp={() => setIsRoleHeld(false)}
             onPointerLeave={() => setIsRoleHeld(false)}
             onPointerCancel={() => setIsRoleHeld(false)}
+            onLostPointerCapture={() => setIsRoleHeld(false)}
             onContextMenu={(e) => e.preventDefault()}
-            className={`flex min-h-[104px] w-full select-none flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition ${
+            className={`flex min-h-[104px] w-full touch-none select-none flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition ${
               isRoleHeld && privateState
                 ? privateState.role === 'mafia'
                   ? 'border-rose-500 bg-rose-500/20 text-rose-100'
@@ -454,7 +459,7 @@ export function MafiaGameView({
               type="button"
               disabled={isActionPending || Boolean(privateState?.hasRequestedSkipVote)}
               onClick={() => void onAction({ type: 'SKIP_TO_VOTE' })}
-              className="inline-flex h-13 min-h-[52px] w-full items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 text-sm font-bold text-amber-200 transition hover:bg-amber-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 text-sm font-bold text-amber-200 transition hover:bg-amber-500/25 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Vote className="h-4 w-4" />
               {privateState?.hasRequestedSkipVote

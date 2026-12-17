@@ -45,6 +45,7 @@ export default function BackroomsGame({
     : 'intro';
   const [gameState, setGameState] = useState<GameState>(initialGameState);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [canFullscreen, setCanFullscreen] = useState(false);
   const [detectedControlMode, setDetectedControlMode] = useState<BackroomsControlMode>('pc');
   const [manualControlMode, setManualControlMode] = useState<BackroomsControlMode | null>(null);
   const [isPointerLocked, setIsPointerLocked] = useState(false);
@@ -110,6 +111,10 @@ export default function BackroomsGame({
   }, [gameState]);
 
   useEffect(() => {
+    setCanFullscreen(
+      typeof document !== 'undefined' &&
+        Boolean(document.fullscreenEnabled && hostRef.current?.requestFullscreen),
+    );
     const updateFullscreen = () => setIsFullscreen(document.fullscreenElement === hostRef.current);
     document.addEventListener('fullscreenchange', updateFullscreen);
     return () => document.removeEventListener('fullscreenchange', updateFullscreen);
@@ -951,7 +956,11 @@ export default function BackroomsGame({
   };
   return (
     <div
-      className="relative h-[100svh] min-h-[100svh] w-full touch-none overflow-hidden bg-[#b6a76a] sm:min-h-[540px]"
+      className={`relative w-full touch-none overflow-hidden bg-[#b6a76a] ${
+        multiplayer && !isFullscreen
+          ? 'h-[78dvh] min-h-[460px] rounded-2xl border border-amber-100/15 sm:h-[82dvh]'
+          : 'h-[100dvh] min-h-[100dvh] sm:min-h-[540px]'
+      }`}
       ref={hostRef}
     >
       <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_center,transparent_25%,rgba(10,9,4,.52)_100%)]" />
@@ -966,7 +975,7 @@ export default function BackroomsGame({
           aria-label="Etrafa bakmak için sürükle"
         />
       )}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 pt-16 sm:px-8 sm:pt-7">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-8 sm:pt-7">
         <div>
           <div className="font-mono text-[10px] font-bold uppercase tracking-[.35em] text-amber-100/65">
             SEVİYE 0 · SONSUZ OFİS
@@ -975,14 +984,14 @@ export default function BackroomsGame({
             {objective}
           </div>
         </div>
-        <div className="pointer-events-auto flex shrink-0 items-start gap-1 sm:gap-2">
+        <div className="pointer-events-auto flex shrink-0 items-start gap-1.5 sm:gap-2">
           <Stat label="SİNYAL" value={`${items}/${totalItems}`} color="text-cyan-200" />
           <Stat label="PİL" value={`${battery}%`} color="text-amber-200" />
           {(gameState === 'playing' || gameState === 'paused') && (
             <button
               type="button"
               onClick={togglePause}
-              className="rounded-xl border border-white/15 bg-black/50 px-2 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75 sm:px-3"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-black/50 px-2.5 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75 sm:px-3"
               aria-label={gameState === 'playing' ? 'Oyunu duraklat' : 'Oyuna devam et'}
             >
               <span aria-hidden="true">{gameState === 'playing' ? 'Ⅱ' : '▶'}</span>
@@ -991,21 +1000,27 @@ export default function BackroomsGame({
               </span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => void toggleFullscreen()}
-            className="rounded-xl border border-white/15 bg-black/50 px-2 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75 sm:px-3"
-            aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekrana geç'}
-          >
-            <span className="sm:hidden" aria-hidden="true">
-              {isFullscreen ? '⤢' : '⛶'}
-            </span>
-            <span className="hidden sm:inline">{isFullscreen ? '⤢ ÇIK' : '⛶ TAM EKRAN'}</span>
-          </button>
+          {canFullscreen ? (
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-black/50 px-2.5 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75 sm:px-3"
+              aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekrana geç'}
+            >
+              <span className="sm:hidden" aria-hidden="true">
+                {isFullscreen ? '⤢' : '⛶'}
+              </span>
+              <span className="hidden sm:inline">{isFullscreen ? '⤢ ÇIK' : '⛶ TAM EKRAN'}</span>
+            </button>
+          ) : null}
         </div>
       </div>
       <div
-        className={`pointer-events-none absolute left-5 z-20 w-44 space-y-2 ${isMobileControls ? 'bottom-[148px]' : 'bottom-5 sm:bottom-7'} sm:left-8`}
+        className={`pointer-events-none absolute left-4 z-20 w-40 space-y-2 sm:left-8 sm:w-44 ${
+          isMobileControls
+            ? 'bottom-[calc(9.25rem+env(safe-area-inset-bottom))]'
+            : 'bottom-5 sm:bottom-7'
+        }`}
       >
         <Meter label="DAYANIKLILIK" value={stamina} color="bg-emerald-400" />
         <Meter label="AKIL SAĞLIĞI" value={sanity} color="bg-fuchsia-400" />
@@ -1031,7 +1046,7 @@ export default function BackroomsGame({
       {isMobileControls && gameState === 'playing' && (
         <>
           <div
-            className="absolute bottom-5 left-5 z-30 flex h-28 w-28 touch-none items-center justify-center rounded-full border border-white/25 bg-black/35 shadow-lg shadow-black/30 backdrop-blur-sm"
+            className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-5 z-30 flex h-28 w-28 touch-none items-center justify-center rounded-full border border-white/25 bg-black/35 shadow-lg shadow-black/30 backdrop-blur-sm"
             onPointerDown={(event) => {
               event.preventDefault();
               touchStickPointerRef.current = event.pointerId;
@@ -1042,6 +1057,7 @@ export default function BackroomsGame({
             onPointerUp={endTouchStick}
             onPointerCancel={endTouchStick}
             onLostPointerCapture={endTouchStick}
+            onContextMenu={(event) => event.preventDefault()}
             aria-label="Hareket joysticki"
           >
             <div
@@ -1065,7 +1081,8 @@ export default function BackroomsGame({
             onLostPointerCapture={() => {
               touchSprintRef.current = false;
             }}
-            className="absolute bottom-8 right-24 z-30 min-h-12 min-w-12 rounded-full border border-white/20 bg-black/55 px-4 py-4 text-[10px] font-black tracking-widest text-white shadow-lg backdrop-blur active:bg-amber-100/25"
+            onContextMenu={(event) => event.preventDefault()}
+            className="absolute bottom-[max(2rem,env(safe-area-inset-bottom))] right-24 z-30 min-h-14 min-w-14 touch-none select-none rounded-full border border-white/20 bg-black/55 px-4 py-4 text-[10px] font-black tracking-widest text-white shadow-lg backdrop-blur active:bg-amber-100/25"
             aria-label="Koş"
           >
             KOŞ
@@ -1073,12 +1090,12 @@ export default function BackroomsGame({
           <button
             type="button"
             onClick={() => flashlightToggleRef.current?.()}
-            className="absolute bottom-8 right-5 z-30 min-h-12 min-w-12 rounded-full border border-amber-100/25 bg-black/55 px-4 py-4 text-[10px] font-black tracking-widest text-amber-100 shadow-lg backdrop-blur active:bg-amber-100/25"
+            className="absolute bottom-[max(2rem,env(safe-area-inset-bottom))] right-5 z-30 min-h-14 min-w-14 select-none rounded-full border border-amber-100/25 bg-black/55 px-4 py-4 text-[10px] font-black tracking-widest text-amber-100 shadow-lg backdrop-blur active:bg-amber-100/25"
             aria-label="Feneri aç veya kapat"
           >
             FENER
           </button>
-          <div className="pointer-events-none absolute bottom-2 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/35 px-3 py-1 font-mono text-[8px] font-bold tracking-wider text-white/70 sm:hidden">
+          <div className="pointer-events-none absolute bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/35 px-3 py-1 font-mono text-[8px] font-bold tracking-wider text-white/70 sm:hidden">
             JOYSTICK İLE YÜRÜ · SAĞA SÜRÜKLE VE BAK
           </div>
         </>

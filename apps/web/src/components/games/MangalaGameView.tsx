@@ -20,7 +20,7 @@ function renderStoneDots(count: number) {
   const shown = Math.min(count, 12);
   return (
     <div
-      className="flex max-w-[42px] flex-wrap items-center justify-center gap-0.5"
+      className="hidden max-w-[42px] flex-wrap items-center justify-center gap-0.5 min-[380px]:flex"
       aria-hidden="true"
     >
       {Array.from({ length: shown }).map((_, idx) => (
@@ -168,29 +168,31 @@ export function MangalaGameView({
       {/* Ahşap Mangala Tahtası */}
       <section
         aria-label="Türk Mangalası Tahtası"
-        className="rounded-3xl border-2 border-amber-500/40 bg-gradient-to-b from-[#3c2415] via-[#2e1b0f] to-[#231309] p-3 shadow-2xl sm:p-5"
+        className="rounded-3xl border-2 border-amber-500/40 bg-gradient-to-b from-[#3c2415] via-[#2e1b0f] to-[#231309] p-2 shadow-2xl sm:p-5"
       >
-        <div className="grid grid-cols-[52px_1fr_52px] items-stretch gap-2 sm:grid-cols-[72px_1fr_72px] sm:gap-3">
+        <div className="grid grid-cols-[40px_1fr_40px] items-stretch gap-1 sm:grid-cols-[72px_1fr_72px] sm:gap-3">
           {/* Sol: Rakip Hazinesi */}
           <div
             role="group"
             aria-label={`${topPlayer.nickname} hazinesi: ${publicState.board[topStoreIndex]} taş`}
-            className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-1 py-3 transition ${
+            className={`flex flex-col items-center justify-center gap-1 rounded-xl border-2 px-0.5 py-2 transition sm:gap-1.5 sm:rounded-2xl sm:px-1 sm:py-3 ${
               highlightedCell === topStoreIndex
                 ? 'border-amber-300 bg-amber-400/25 shadow-lg shadow-amber-400/30'
                 : 'border-amber-700/60 bg-black/35'
             }`}
           >
-            <span className="text-[10px] font-bold uppercase text-amber-200/75">Rakip</span>
-            <span className="font-display text-2xl font-black text-amber-200 sm:text-3xl">
+            <span className="text-[9px] font-bold uppercase text-amber-200/75 sm:text-[10px]">
+              Rakip
+            </span>
+            <span className="font-display text-lg font-black text-amber-200 sm:text-3xl">
               {publicState.board[topStoreIndex]}
             </span>
           </div>
 
           {/* Orta: 2 Sıra × 6 Kuyu */}
-          <div className="flex flex-col gap-2.5 sm:gap-3">
+          <div className="flex min-w-0 flex-col gap-1.5 sm:gap-3">
             {/* Üst Sıra (Rakip Kuyuları — dokunulamaz) */}
-            <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
+            <div className="grid grid-cols-6 gap-1 sm:gap-2">
               {topBoardIndices.map((boardIdx, colIdx) => {
                 const count = publicState.board[boardIdx] ?? 0;
                 const isHighlighted = highlightedCell === boardIdx;
@@ -199,13 +201,13 @@ export function MangalaGameView({
                     key={boardIdx}
                     role="group"
                     aria-label={`Rakip kuyu ${colIdx + 1}: ${count} taş`}
-                    className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-1.5 transition sm:min-h-[76px] ${
+                    className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-xl border px-0.5 py-1 transition sm:min-h-[76px] sm:gap-1 sm:rounded-2xl sm:px-1 sm:py-1.5 ${
                       isHighlighted
                         ? 'border-amber-300 bg-amber-400/30 scale-105'
                         : 'border-amber-800/70 bg-black/35'
                     }`}
                   >
-                    <span className="font-mono text-base font-black text-amber-100 sm:text-lg">
+                    <span className="font-mono text-sm font-black text-amber-100 sm:text-lg">
                       {count}
                     </span>
                     {renderStoneDots(count)}
@@ -215,7 +217,7 @@ export function MangalaGameView({
             </div>
 
             {/* Alt Sıra (Kendi Kuyuların — etkileşimli) */}
-            <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
+            <div className="grid grid-cols-6 gap-1 sm:gap-2">
               {bottomBoardIndices.map((boardIdx, localIdx) => {
                 const count = publicState.board[boardIdx] ?? 0;
                 const isPlayable = isMyTurn && legalSet.has(localIdx) && !isActionPending;
@@ -228,7 +230,7 @@ export function MangalaGameView({
                     disabled={!isPlayable}
                     aria-label={`Kendi kuyu ${localIdx + 1}: ${count} taş`}
                     onClick={() => void onAction({ type: 'SOW', pitIndex: localIdx })}
-                    className={`flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 py-1.5 transition focus:outline-none focus:ring-2 focus:ring-amber-300 sm:min-h-[80px] ${
+                    className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-0.5 py-1 transition focus:outline-none focus:ring-2 focus:ring-amber-300 sm:min-h-[80px] sm:gap-1 sm:rounded-2xl sm:px-1 sm:py-1.5 ${
                       isHighlighted
                         ? 'border-amber-200 bg-amber-400/35 scale-105'
                         : isPlayable
@@ -236,7 +238,7 @@ export function MangalaGameView({
                           : 'cursor-not-allowed border-amber-900/60 bg-black/30 opacity-65'
                     }`}
                   >
-                    <span className="font-mono text-base font-black text-white sm:text-lg">
+                    <span className="font-mono text-sm font-black text-white sm:text-lg">
                       {count}
                     </span>
                     {renderStoneDots(count)}
@@ -251,14 +253,16 @@ export function MangalaGameView({
           <div
             role="group"
             aria-label={`${bottomPlayer.nickname} hazinesi: ${publicState.board[bottomStoreIndex]} taş`}
-            className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-1 py-3 transition ${
+            className={`flex flex-col items-center justify-center gap-1 rounded-xl border-2 px-0.5 py-2 transition sm:gap-1.5 sm:rounded-2xl sm:px-1 sm:py-3 ${
               highlightedCell === bottomStoreIndex
                 ? 'border-emerald-300 bg-emerald-500/30 shadow-lg shadow-emerald-400/30'
                 : 'border-emerald-500/50 bg-emerald-950/45'
             }`}
           >
-            <span className="text-[10px] font-bold uppercase text-emerald-200">Hazine</span>
-            <span className="font-display text-2xl font-black text-emerald-200 sm:text-3xl">
+            <span className="text-[9px] font-bold uppercase text-emerald-200 sm:text-[10px]">
+              Hazine
+            </span>
+            <span className="font-display text-lg font-black text-emerald-200 sm:text-3xl">
               {publicState.board[bottomStoreIndex]}
             </span>
           </div>

@@ -182,7 +182,7 @@ export function RoomReactionsLayer({ players }: RoomReactionsLayerProps) {
           <div
             role="toolbar"
             aria-label="Tepki emojileri"
-            className="absolute right-0 top-12 z-30 flex items-center gap-1 rounded-2xl border border-white/20 bg-[#14102b]/95 p-1.5 shadow-2xl shadow-black/70"
+            className="absolute right-0 top-12 z-30 grid w-max max-w-[calc(100vw-2rem)] grid-cols-4 items-center gap-1 rounded-2xl border border-white/20 bg-[#14102b]/95 p-1.5 shadow-2xl shadow-black/70 sm:flex"
           >
             {ROOM_REACTION_EMOJIS.map((emoji) => (
               <button
@@ -190,7 +190,7 @@ export function RoomReactionsLayer({ players }: RoomReactionsLayerProps) {
                 type="button"
                 aria-label={`Tepki gönder: ${emoji}`}
                 onClick={() => handleSendReaction(emoji)}
-                className="flex h-11 w-10 items-center justify-center rounded-xl text-xl transition hover:scale-110 hover:bg-white/10 active:scale-95"
+                className="flex h-11 w-11 items-center justify-center rounded-xl text-xl transition hover:scale-110 hover:bg-white/10 active:scale-95"
               >
                 <span aria-hidden="true">{emoji}</span>
               </button>

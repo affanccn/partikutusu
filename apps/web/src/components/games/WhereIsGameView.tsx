@@ -320,7 +320,7 @@ export function WhereIsGameView({
             onClick={() => applyZoom(zoom - 0.5)}
             disabled={zoom <= 1}
             aria-label="Haritayı uzaklaştır"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-35"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-35"
           >
             <ZoomOut className="h-4 w-4" />
           </button>
@@ -332,7 +332,7 @@ export function WhereIsGameView({
             onClick={() => applyZoom(zoom + 0.5)}
             disabled={zoom >= 3}
             aria-label="Haritayı yakınlaştır"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-35"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-35"
           >
             <ZoomIn className="h-4 w-4" />
           </button>
@@ -344,7 +344,7 @@ export function WhereIsGameView({
                 setPan({ x: 0, y: 0 });
               }}
               aria-label="Yakınlaştırmayı sıfırla"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-amber-300 hover:bg-white/10"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-amber-300 hover:bg-white/10"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -423,6 +423,12 @@ export function WhereIsGameView({
             activePointersRef.current.delete(e.pointerId);
             pinchStartDistRef.current = null;
             pointerDownPosRef.current = null;
+          }}
+          onLostPointerCapture={(e) => {
+            activePointersRef.current.delete(e.pointerId);
+            if (activePointersRef.current.size < 2) {
+              pinchStartDistRef.current = null;
+            }
           }}
           style={{ touchAction: 'none' }}
           className={`block h-auto w-full select-none ${
@@ -617,7 +623,7 @@ export function WhereIsGameView({
               if (!draftPin) return;
               void onAction({ type: 'PLACE_PIN', lat: draftPin.lat, lng: draftPin.lng });
             }}
-            className="inline-flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 font-extrabold text-slate-950 shadow-lg transition hover:brightness-110 disabled:opacity-45"
+            className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 font-extrabold text-slate-950 shadow-lg transition hover:brightness-110 disabled:opacity-45"
           >
             <MapPin className="h-5 w-5" />
             {draftPin ? 'İğneyi Kilitle' : 'Önce Haritaya Dokun'}

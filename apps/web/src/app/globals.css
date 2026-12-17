@@ -8,6 +8,7 @@
     @apply bg-[#0b0917] text-slate-100 antialiased selection:bg-amber-300/35;
     color-scheme: dark;
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
   }
 
   button,
@@ -16,6 +17,27 @@
   select,
   textarea {
     touch-action: manipulation;
+  }
+
+  /* iOS Safari odaklanmada otomatik yakınlaştırmayı (zoom) önle */
+  @media (max-width: 639px) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
+
+  /* Dokunmatik ekranlarda kaydırıcı (slider) baş parmak hedefini büyüt */
+  @media (pointer: coarse) {
+    input[type='range']::-webkit-slider-thumb {
+      width: 28px;
+      height: 28px;
+    }
+    input[type='range']::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+    }
   }
 
   :focus-visible {

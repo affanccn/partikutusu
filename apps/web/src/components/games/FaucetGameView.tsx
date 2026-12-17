@@ -75,10 +75,12 @@ export function FaucetGameView({
       : 0;
   const curtainDropped = liveFillPercent >= publicState.curtainPercent;
 
-  const handleStartPour = () => {
+  const handleStartPour = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (isActionPending || privateState?.hasFinished || privateState?.isPouring || isHoldingLocal) {
       return;
     }
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     setIsHoldingLocal(true);
     void onAction({ type: 'START_POUR' });
   };
@@ -159,6 +161,8 @@ export function FaucetGameView({
               onPointerDown={handleStartPour}
               onPointerUp={handleStopPour}
               onPointerCancel={handleStopPour}
+              onLostPointerCapture={handleStopPour}
+              onContextMenu={(e) => e.preventDefault()}
               className={`inline-flex h-20 w-full touch-none select-none items-center justify-center gap-2.5 rounded-2xl text-lg font-black shadow-lg transition ${
                 isHoldingLocal || privateState?.isPouring
                   ? 'bg-cyan-400 text-slate-950 scale-[0.98]'

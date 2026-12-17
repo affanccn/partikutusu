@@ -102,7 +102,7 @@ export function SecretCounterView({
           <button
             type="button"
             onClick={() => setHideSecret((prev) => !prev)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-zinc-950/60 px-3 text-xs font-medium text-amber-200"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-zinc-950/60 px-3 text-xs font-medium text-amber-200"
           >
             {hideSecret ? (
               <>

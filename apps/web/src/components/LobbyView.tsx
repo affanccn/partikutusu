@@ -503,7 +503,7 @@ export function LobbyView({
                   {Array.from(room.code).map((digit, i) => (
                     <span
                       key={i}
-                      className="flex h-13 w-11 items-center justify-center rounded-2xl border border-white/15 bg-[#0e0b1e] font-display text-2xl font-bold text-amber-300 shadow-inner shadow-black/40 transition duration-200 hover:scale-105 hover:border-amber-300/60 sm:h-14 sm:w-12 sm:text-3xl"
+                      className="flex h-12 w-11 items-center justify-center rounded-2xl border border-white/15 bg-[#0e0b1e] font-display text-2xl font-bold text-amber-300 shadow-inner shadow-black/40 transition duration-200 hover:scale-105 hover:border-amber-300/60 sm:h-14 sm:w-12 sm:text-3xl"
                     >
                       {digit}
                     </span>
@@ -520,7 +520,7 @@ export function LobbyView({
               <button
                 type="button"
                 onClick={() => void handleCopyCode()}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-indigo-400/25 bg-[#0b0820]/90 px-3 text-xs font-bold text-slate-100 transition hover:border-amber-400/50 active:scale-[0.98]"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-indigo-400/25 bg-[#0b0820]/90 px-3 text-xs font-bold text-slate-100 transition hover:border-amber-400/50 active:scale-[0.98]"
               >
                 {copiedCode ? (
                   <>
@@ -538,7 +538,7 @@ export function LobbyView({
               <button
                 type="button"
                 onClick={() => void handleCopyLink()}
-                className="inline-flex h-10 flex-[1.1] items-center justify-center gap-1.5 rounded-xl border border-purple-400/35 bg-purple-500/20 px-3 text-xs font-bold text-purple-100 transition hover:bg-purple-500/30 active:scale-[0.98]"
+                className="inline-flex min-h-11 flex-[1.1] items-center justify-center gap-1.5 rounded-xl border border-purple-400/35 bg-purple-500/20 px-3 text-xs font-bold text-purple-100 transition hover:bg-purple-500/30 active:scale-[0.98]"
               >
                 {copied ? (
                   <>
@@ -557,7 +557,7 @@ export function LobbyView({
                 type="button"
                 onClick={() => void handleShareLink()}
                 aria-label="Oda davetini paylaş"
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25 active:scale-[0.98]"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25 active:scale-[0.98]"
               >
                 <Share2 className="h-4 w-4" />
                 Paylaş
@@ -567,7 +567,7 @@ export function LobbyView({
             <button
               type="button"
               onClick={() => setShowQrOnMobile((prev) => !prev)}
-              className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-indigo-400/20 bg-indigo-950/60 px-3 text-xs font-semibold text-indigo-200 sm:hidden"
+              className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-xl border border-indigo-400/20 bg-indigo-950/60 px-3.5 text-xs font-semibold text-indigo-200 sm:hidden"
             >
               <QrCode className="h-3.5 w-3.5 text-amber-300" />
               {showQrOnMobile ? 'QR Kodu Gizle' : 'QR Kodu Göster'}
@@ -578,7 +578,7 @@ export function LobbyView({
             type="button"
             disabled={isActionPending}
             onClick={() => void onLeaveRoom()}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-indigo-400/20 bg-[#0b0820]/80 px-4 text-xs font-bold text-indigo-200/85 transition hover:border-rose-400/45 hover:bg-rose-500/10 hover:text-rose-200 disabled:opacity-50"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-indigo-400/20 bg-[#0b0820]/80 px-4 text-xs font-bold text-indigo-200/85 transition hover:border-rose-400/45 hover:bg-rose-500/10 hover:text-rose-200 disabled:opacity-50"
           >
             <LogOut className="h-3.5 w-3.5" />
             Odadan Ayrıl

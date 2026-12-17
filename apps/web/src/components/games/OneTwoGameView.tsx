@@ -94,7 +94,8 @@ export function OneTwoGameView({
               type="button"
               disabled={isActionPending}
               onClick={() => void onAction({ type: 'PRESS' })}
-              className="inline-flex h-28 w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-rose-500 via-pink-500 to-amber-400 text-3xl font-black text-slate-950 shadow-xl transition active:scale-[0.97] disabled:opacity-50"
+              onContextMenu={(e) => e.preventDefault()}
+              className="inline-flex h-28 w-full touch-none select-none items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-rose-500 via-pink-500 to-amber-400 text-3xl font-black text-slate-950 shadow-xl transition active:scale-[0.97] disabled:opacity-50"
             >
               <Zap className="h-8 w-8" />
               BAS!

@@ -185,12 +185,17 @@ export function SpyGameView({
         <section>
           <button
             type="button"
-            onPointerDown={() => setIsRoleHeld(true)}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              setIsRoleHeld(true);
+            }}
             onPointerUp={() => setIsRoleHeld(false)}
             onPointerLeave={() => setIsRoleHeld(false)}
             onPointerCancel={() => setIsRoleHeld(false)}
+            onLostPointerCapture={() => setIsRoleHeld(false)}
             onContextMenu={(e) => e.preventDefault()}
-            className={`flex min-h-[108px] w-full select-none flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition ${
+            className={`flex min-h-[108px] w-full touch-none select-none flex-col items-center justify-center gap-1.5 rounded-2xl border p-4 text-center transition ${
               isRoleHeld
                 ? privateState?.isSpy
                   ? 'border-rose-500 bg-rose-500/20 text-rose-100'
@@ -287,7 +292,7 @@ export function SpyGameView({
                 onClick={() =>
                   void onAction({ type: 'ASK_QUESTION', targetPlayerId: selectedQuestionTarget })
                 }
-                className="h-13 min-h-[52px] w-full rounded-xl bg-violet-600 px-4 text-base font-bold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-[52px] w-full rounded-xl bg-violet-600 px-4 text-base font-bold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Soruyu Sor
               </button>
@@ -462,7 +467,7 @@ export function SpyGameView({
                 onClick={() =>
                   void onAction({ type: 'SUBMIT_GUESS', location: selectedGuessLocation })
                 }
-                className="h-13 min-h-[52px] w-full rounded-xl bg-rose-600 font-bold text-white disabled:opacity-50"
+                className="min-h-[52px] w-full rounded-xl bg-rose-600 font-bold text-white disabled:opacity-50"
               >
                 Son Tahmini Gönder
               </button>

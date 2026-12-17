@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function BackroomsPage() {
   return (
-    <main className="min-h-screen bg-[#090b09] text-white">
+    <main className="min-h-[100dvh] bg-[#090b09] text-white">
       <BackroomsLobby />
     </main>
   );

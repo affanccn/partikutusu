@@ -148,6 +148,9 @@ export function SortGameView({
             <span>↑ 1. En Küçük / En Eski / En Az</span>
             <span>En Son 5. ↓</span>
           </div>
+          <p className="px-1 text-[11px] font-medium text-indigo-200/75">
+            Öğelere dokunarak yer değiştir veya okları kullan.
+          </p>
 
           {orderedIds.map((id, idx) => {
             const item = itemsById.get(id);
@@ -222,7 +225,7 @@ export function SortGameView({
             type="button"
             disabled={isActionPending}
             onClick={() => void onAction({ type: 'LOCK_ORDER', orderedIds })}
-            className="mt-1 inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 py-3 text-base font-extrabold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
+            className="mt-1 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 py-3 text-base font-extrabold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
           >
             <Lock className="h-4 w-4" />
             {privateState?.hasLocked ? 'Sıralamayı Güncelle' : 'Sıralamayı Kilitle'}

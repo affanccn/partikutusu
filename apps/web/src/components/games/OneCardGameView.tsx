@@ -252,7 +252,7 @@ export function OneCardGameView({
               <span className="text-center text-xs font-extrabold text-amber-200">
                 Joker için renk seç:
               </span>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {ONE_CARD_COLORS.map((c) => (
                   <button
                     key={c}

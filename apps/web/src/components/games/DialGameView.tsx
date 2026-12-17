@@ -194,7 +194,7 @@ export function DialGameView({
               value={sliderValue}
               disabled={isActionPending}
               onChange={(e) => setSliderValue(Number(e.target.value))}
-              className="h-3 w-full cursor-pointer accent-sky-400"
+              className="h-11 w-full cursor-pointer accent-sky-400"
             />
             <div className="flex justify-between text-[11px] font-semibold text-indigo-200/70">
               <span>0 ({publicState.leftLabel})</span>
@@ -206,7 +206,7 @@ export function DialGameView({
               type="button"
               disabled={isActionPending}
               onClick={() => void onAction({ type: 'LOCK_GUESS', value: sliderValue })}
-              className="inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-indigo-500 py-3 text-base font-extrabold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
+              className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-indigo-500 py-3 text-base font-extrabold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
             >
               <Lock className="h-4 w-4" />
               {privateState?.hasLockedGuess ? 'Tahmini Güncelle' : 'Tahmini Kilitle'}

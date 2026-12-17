@@ -266,7 +266,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => scrollToRoomsAndFocusCreate()}
-                className="party-btn-3d party-glow-orange inline-flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-6 text-base font-extrabold text-slate-950 transition hover:brightness-110"
+                className="party-btn-3d party-glow-orange inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-6 text-base font-extrabold text-slate-950 transition hover:brightness-110"
               >
                 <PlusCircle className="h-5 w-5" />
                 Oda Oluştur
@@ -275,7 +275,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={scrollToGames}
-                className="party-btn-3d inline-flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-6 text-base font-extrabold text-white transition hover:bg-white/15"
+                className="party-btn-3d inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-6 text-base font-extrabold text-white transition hover:bg-white/15"
               >
                 <Play className="h-5 w-5 fill-current text-amber-300" />
                 {HOME_FEATURED_GAMES.length} Oyunu Keşfet
@@ -283,7 +283,7 @@ export default function HomePage() {
 
               <Link
                 href="/yuksek-dusuk"
-                className="party-btn-3d inline-flex h-13 min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-emerald-400/45 bg-emerald-500/20 px-6 text-base font-extrabold text-emerald-100 transition hover:bg-emerald-500/30"
+                className="party-btn-3d inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-emerald-400/45 bg-emerald-500/20 px-6 text-base font-extrabold text-emerald-100 transition hover:bg-emerald-500/30"
               >
                 <ArrowUpDown className="h-5 w-5 text-emerald-300" aria-hidden="true" />
                 Tek Başına Oyna

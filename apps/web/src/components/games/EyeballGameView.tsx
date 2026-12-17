@@ -246,6 +246,7 @@ export function EyeballGameView({
           onPointerMove={handleStagePointerMove}
           onPointerUp={handleStagePointerUp}
           onPointerCancel={handleStagePointerUp}
+          onLostPointerCapture={handleStagePointerUp}
           style={{ touchAction: 'none' }}
           className={`block h-auto w-full select-none ${
             isPlaying && !hasSubmitted && prompt.kind !== 'COUNT_DOTS'
@@ -599,12 +600,12 @@ export function EyeballGameView({
               disabled={isActionPending}
               onChange={(e) => setCountInput(e.target.value)}
               placeholder="Kaç nokta gördün?"
-              className="h-13 min-w-0 flex-1 rounded-2xl border border-cyan-400/35 bg-[#09071a] px-4 font-mono text-lg font-bold text-white outline-none focus:border-amber-400"
+              className="min-h-[52px] min-w-0 flex-1 rounded-2xl border border-cyan-400/35 bg-[#09071a] px-4 font-mono text-lg font-bold text-white outline-none focus:border-amber-400"
             />
             <button
               type="submit"
               disabled={isActionPending || !isCountValid}
-              className="inline-flex h-13 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 px-6 font-extrabold text-slate-950 disabled:opacity-45"
+              className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 px-6 font-extrabold text-slate-950 disabled:opacity-45"
             >
               <Send className="h-4 w-4" />
               Gönder
@@ -617,7 +618,7 @@ export function EyeballGameView({
                 type="button"
                 disabled={isActionPending || circlePoints.length === 0}
                 onClick={() => setCirclePoints([])}
-                className="inline-flex h-13 items-center justify-center gap-1.5 rounded-2xl border border-indigo-300/25 bg-white/5 px-4 text-sm font-bold text-indigo-100 hover:bg-white/10 disabled:opacity-45"
+                className="inline-flex min-h-[52px] items-center justify-center gap-1.5 rounded-2xl border border-indigo-300/25 bg-white/5 px-4 text-sm font-bold text-indigo-100 hover:bg-white/10 disabled:opacity-45"
               >
                 <RotateCcw className="h-4 w-4" />
                 Temizle
@@ -637,7 +638,7 @@ export function EyeballGameView({
                   void onAction({ type: 'SUBMIT_LANDING', x: landingX });
                 }
               }}
-              className="inline-flex h-13 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 font-extrabold text-slate-950 shadow-lg transition hover:brightness-110 disabled:opacity-45"
+              className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 font-extrabold text-slate-950 shadow-lg transition hover:brightness-110 disabled:opacity-45"
             >
               <Crosshair className="h-5 w-5" />
               {prompt.kind === 'CIRCLE' && circlePoints.length < 12

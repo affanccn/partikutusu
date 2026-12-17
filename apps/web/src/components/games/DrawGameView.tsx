@@ -268,6 +268,7 @@ export function DrawGameView({
                 <form onSubmit={handleSubmitGuess} className="flex gap-2">
                   <input
                     type="text"
+                    enterKeyHint="send"
                     maxLength={DRAW_MAX_GUESS_LENGTH}
                     value={guessInput}
                     onChange={(e) => setGuessInput(e.target.value)}

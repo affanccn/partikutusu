@@ -123,7 +123,7 @@ export function WaterFightGameView({
             return (
               <div
                 key={`${x}-${y}`}
-                className={`flex h-13 w-13 flex-col items-center justify-center rounded-xl border text-[10px] font-bold sm:h-14 sm:w-14 ${
+                className={`flex h-12 w-12 flex-col items-center justify-center rounded-xl border text-[10px] font-bold sm:h-14 sm:w-14 ${
                   isClosedZone
                     ? 'border-rose-500/40 bg-rose-950/50 text-rose-300'
                     : playersHere.some((p) => p.id === currentPlayerId)
@@ -183,6 +183,7 @@ export function WaterFightGameView({
                   <div />
                   <button
                     type="button"
+                    aria-label="Yukarı hareket et"
                     onClick={() => setSelectedMove('UP')}
                     className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
                       selectedMove === 'UP'
@@ -195,6 +196,7 @@ export function WaterFightGameView({
                   <div />
                   <button
                     type="button"
+                    aria-label="Sola hareket et"
                     onClick={() => setSelectedMove('LEFT')}
                     className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
                       selectedMove === 'LEFT'
@@ -206,6 +208,7 @@ export function WaterFightGameView({
                   </button>
                   <button
                     type="button"
+                    aria-label="Yerinde kal"
                     onClick={() => setSelectedMove('STAY')}
                     className={`flex h-11 w-11 items-center justify-center rounded-xl border text-[11px] font-bold ${
                       selectedMove === 'STAY'
@@ -217,6 +220,7 @@ export function WaterFightGameView({
                   </button>
                   <button
                     type="button"
+                    aria-label="Sağa hareket et"
                     onClick={() => setSelectedMove('RIGHT')}
                     className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
                       selectedMove === 'RIGHT'
@@ -229,6 +233,7 @@ export function WaterFightGameView({
                   <div />
                   <button
                     type="button"
+                    aria-label="Aşağı hareket et"
                     onClick={() => setSelectedMove('DOWN')}
                     className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
                       selectedMove === 'DOWN'

@@ -128,7 +128,8 @@ export function TimingGameView({
               type="button"
               disabled={isActionPending}
               onClick={() => void onAction({ type: 'STOP' })}
-              className="inline-flex h-24 w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-rose-500 via-orange-500 to-amber-400 text-2xl font-black text-slate-950 shadow-xl transition active:scale-[0.98] disabled:opacity-50"
+              onContextMenu={(e) => e.preventDefault()}
+              className="inline-flex h-24 w-full touch-none select-none items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-rose-500 via-orange-500 to-amber-400 text-2xl font-black text-slate-950 shadow-xl transition active:scale-[0.98] disabled:opacity-50"
             >
               <Hand className="h-7 w-7" />
               DUR!
