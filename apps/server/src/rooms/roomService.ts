@@ -2188,7 +2188,7 @@ export class RoomService {
         );
         this.hooks.onRoomUpdated?.(current.code, this.toPublicRoomState(current));
       }
-    }, this.config.gameTickMs);
+    }, module.tickIntervalMs ?? this.config.gameTickMs);
   }
 
   private stopGameTickLoop(room: ServerRoom): void {

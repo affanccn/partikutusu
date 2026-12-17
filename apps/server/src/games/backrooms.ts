@@ -111,6 +111,7 @@ export const backroomsGame: GameModule<
   description: '1–4 kişi procedural labirentte sinyal parçalarını toplayıp birlikte kaçın.',
   minPlayers: BACKROOMS_MIN_PLAYERS,
   maxPlayers: BACKROOMS_MAX_PLAYERS,
+  tickIntervalMs: 100,
   actionSchema: backroomsActionSchema,
   streamSchema: backroomsStreamSchema,
 
@@ -258,15 +259,19 @@ export const backroomsGame: GameModule<
   getStreamSnapshot: (state) => publicSnapshot(state),
   getSnapshotKey: (state) =>
     JSON.stringify({
-      players: state.players.map(({ id, x, z, status, battery, stamina, sanity }) => [
-        id,
-        x.toFixed(1),
-        z.toFixed(1),
-        status,
-        Math.round(battery),
-        Math.round(stamina),
-        Math.round(sanity),
-      ]),
+      players: state.players.map(
+        ({ id, x, z, yaw, status, battery, stamina, sanity, flashlightOn }) => [
+          id,
+          x.toFixed(1),
+          z.toFixed(1),
+          yaw.toFixed(2),
+          status,
+          Math.round(battery),
+          Math.round(stamina),
+          Math.round(sanity),
+          flashlightOn,
+        ],
+      ),
       enemy: [state.enemy.x.toFixed(1), state.enemy.z.toFixed(1)],
       items: state.items,
       finished: state.finished,

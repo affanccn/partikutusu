@@ -13,6 +13,12 @@ import {
 const SIZE = BACKROOMS_MAP_SIZE;
 type Cell = { x: number; z: number };
 type GameState = 'intro' | 'playing' | 'won' | 'caught';
+type RemoteAvatar = {
+  group: THREE.Group;
+  target: THREE.Vector3;
+  yaw: number;
+  flashlight: THREE.SpotLight;
+};
 
 export interface BackroomsMultiplayerProps {
   state: BackroomsPublicState;
@@ -29,6 +35,7 @@ export default function BackroomsGame({
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [gameState, setGameState] = useState<GameState>(multiplayer ? 'playing' : 'intro');
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [seed] = useState(
     () => multiplayer?.state.seed ?? (Math.floor(Math.random() * 0xffffff) || 1),
   );
@@ -38,7 +45,7 @@ export default function BackroomsGame({
   const [stamina, setStamina] = useState(100);
   const [sanity, setSanity] = useState(100);
   const [objective, setObjective] = useState('');
-  const gameStateRef = useRef<GameState>('intro');
+  const gameStateRef = useRef<GameState>(multiplayer ? 'playing' : 'intro');
   const multiplayerRef = useRef(multiplayer);
   multiplayerRef.current = multiplayer;
   const startRef = useRef<(() => void) | null>(null);
@@ -46,6 +53,12 @@ export default function BackroomsGame({
   useEffect(() => {
     gameStateRef.current = gameState;
   }, [gameState]);
+
+  useEffect(() => {
+    const updateFullscreen = () => setIsFullscreen(document.fullscreenElement === hostRef.current);
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
+  }, []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -56,17 +69,65 @@ export default function BackroomsGame({
     const camera = new THREE.PerspectiveCamera(74, host.clientWidth / host.clientHeight, 0.08, 90);
     camera.position.set(1.5, 1.62, 1.5);
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: false,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.domElement.style.touchAction = 'none';
+    renderer.domElement.style.cursor = 'none';
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.82;
     host.appendChild(renderer.domElement);
+
+    const textures: THREE.CanvasTexture[] = [];
+    const wallpaperCanvas = document.createElement('canvas');
+    wallpaperCanvas.width = 128;
+    wallpaperCanvas.height = 128;
+    const wallpaperContext = wallpaperCanvas.getContext('2d');
+    if (wallpaperContext) {
+      wallpaperContext.fillStyle = '#c8bc69';
+      wallpaperContext.fillRect(0, 0, 128, 128);
+      for (let x = 0; x < 128; x += 16) {
+        wallpaperContext.fillStyle = x % 32 === 0 ? 'rgba(111,96,41,.12)' : 'rgba(255,240,163,.12)';
+        wallpaperContext.fillRect(x, 0, 2, 128);
+      }
+      for (let i = 0; i < 380; i++) {
+        const x = (i * 47) % 128;
+        const y = (i * 73) % 128;
+        wallpaperContext.fillStyle = i % 2 ? 'rgba(92,77,33,.10)' : 'rgba(255,245,190,.12)';
+        wallpaperContext.fillRect(x, y, 1 + (i % 3), 1);
+      }
+    }
+    const wallpaperTexture = new THREE.CanvasTexture(wallpaperCanvas);
+    wallpaperTexture.wrapS = THREE.RepeatWrapping;
+    wallpaperTexture.wrapT = THREE.RepeatWrapping;
+    wallpaperTexture.repeat.set(1, 3);
+    wallpaperTexture.colorSpace = THREE.SRGBColorSpace;
+    textures.push(wallpaperTexture);
+
+    const carpetCanvas = document.createElement('canvas');
+    carpetCanvas.width = 128;
+    carpetCanvas.height = 128;
+    const carpetContext = carpetCanvas.getContext('2d');
+    if (carpetContext) {
+      carpetContext.fillStyle = '#777044';
+      carpetContext.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 1800; i++) {
+        const x = (i * 37) % 128;
+        const y = (i * 61) % 128;
+        carpetContext.fillStyle = i % 3 ? 'rgba(207,193,115,.17)' : 'rgba(35,32,20,.14)';
+        carpetContext.fillRect(x, y, 1, 1);
+      }
+    }
+    const carpetTexture = new THREE.CanvasTexture(carpetCanvas);
+    carpetTexture.wrapS = THREE.RepeatWrapping;
+    carpetTexture.wrapT = THREE.RepeatWrapping;
+    carpetTexture.repeat.set(SIZE / 2, SIZE / 2);
+    carpetTexture.colorSpace = THREE.SRGBColorSpace;
+    textures.push(carpetTexture);
 
     const ambient = new THREE.HemisphereLight('#fff1bb', '#34311c', 1.7);
     scene.add(ambient);
@@ -75,12 +136,12 @@ export default function BackroomsGame({
     scene.add(ceilingLight);
     const flashlight = new THREE.SpotLight('#fff8dc', 34, 16, Math.PI / 7, 0.48, 1.4);
     flashlight.position.copy(camera.position);
-    flashlight.target.position.set(1.5, 1.5, 0);
+    flashlight.target.position.set(0, 0, -6);
     camera.add(flashlight, flashlight.target);
     scene.add(camera);
 
-    const floorMat = new THREE.MeshStandardMaterial({ color: '#8b824b', roughness: 0.94 });
-    const wallMat = new THREE.MeshStandardMaterial({ color: '#c7b94f', roughness: 0.88 });
+    const floorMat = new THREE.MeshStandardMaterial({ map: carpetTexture, roughness: 1 });
+    const wallMat = new THREE.MeshStandardMaterial({ map: wallpaperTexture, roughness: 0.92 });
     const trimMat = new THREE.MeshStandardMaterial({ color: '#a89a45', roughness: 0.9 });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE), floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -95,23 +156,50 @@ export default function BackroomsGame({
     ceiling.position.set(SIZE / 2, 3.5, SIZE / 2);
     scene.add(ceiling);
     const wallGeo = new THREE.BoxGeometry(1, 3.5, 1);
+    const trimGeo = new THREE.BoxGeometry(1, 0.12, 1);
+    const trimLineGeo = new THREE.BoxGeometry(1, 0.025, 1);
     const mazeRoot = new THREE.Group();
     scene.add(mazeRoot);
     const itemRoot = new THREE.Group();
     scene.add(itemRoot);
     const enemy = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.34, 0.9, 5, 8),
-      new THREE.MeshStandardMaterial({ color: '#11110f', roughness: 1 }),
-    );
-    body.position.y = 0.8;
-    enemy.add(body);
-    const eyes = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 0.055, 0.035),
-      new THREE.MeshBasicMaterial({ color: '#ff2921' }),
-    );
-    eyes.position.set(0, 1.32, 0.3);
-    enemy.add(eyes);
+    const creature = new THREE.Group();
+    const hideMat = new THREE.MeshStandardMaterial({ color: '#171614', roughness: 0.98 });
+    const boneMat = new THREE.MeshStandardMaterial({ color: '#706d58', roughness: 0.86 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: '#ff281b' });
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.31, 0.76, 5, 8), hideMat);
+    torso.position.y = 1.08;
+    torso.scale.set(1, 1, 0.76);
+    creature.add(torso);
+    const mantle = new THREE.Mesh(new THREE.ConeGeometry(0.56, 1.08, 7, 1), hideMat);
+    mantle.position.set(0, 0.66, -0.04);
+    mantle.rotation.x = Math.PI;
+    creature.add(mantle);
+    const skull = new THREE.Mesh(new THREE.IcosahedronGeometry(0.29, 1), boneMat);
+    skull.position.set(0, 1.82, 0.08);
+    skull.scale.set(0.76, 1.22, 0.72);
+    creature.add(skull);
+    const jaw = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 5), boneMat);
+    jaw.position.set(0, 1.55, 0.2);
+    jaw.rotation.x = -Math.PI / 2;
+    creature.add(jaw);
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), eyeMat);
+      eye.position.set(side * 0.105, 1.86, 0.29);
+      creature.add(eye);
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.77, 3, 5), hideMat);
+      arm.position.set(side * 0.42, 0.98, 0.05);
+      arm.rotation.z = side * -0.31;
+      creature.add(arm);
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 5), boneMat);
+      claw.position.set(side * 0.54, 0.43, 0.14);
+      claw.rotation.x = Math.PI;
+      creature.add(claw);
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.56, 3, 5), hideMat);
+      leg.position.set(side * 0.15, 0.31, 0);
+      creature.add(leg);
+    }
+    enemy.add(creature);
     enemy.position.set(SIZE - 2.5, 0, SIZE - 2.5);
     scene.add(enemy);
 
@@ -127,8 +215,10 @@ export default function BackroomsGame({
     let tick = 0;
     const keys = new Set<string>();
     const collectibles: Array<{ mesh: THREE.Mesh; cell: Cell }> = [];
-    const remotePlayers = new Map<string, THREE.Group>();
+    const remotePlayers = new Map<string, RemoteAvatar>();
+    const enemyTarget = new THREE.Vector3(SIZE - 2.5, 0, SIZE - 2.5);
     let streamElapsed = 0;
+    let hudElapsed = 0;
     let lastRemoteState: BackroomsPublicState | undefined;
     let deathReported = false;
     const lamps: THREE.PointLight[] = [];
@@ -153,17 +243,27 @@ export default function BackroomsGame({
       lamps.length = 0;
       maze = createBackroomsMaze(s);
       const sharedItems = createBackroomsItems(s, maze);
+      const wallCount = maze.flat().filter((walkable) => !walkable).length;
+      const wallInstances = new THREE.InstancedMesh(wallGeo, wallMat, wallCount);
+      const trimInstances = new THREE.InstancedMesh(trimGeo, trimMat, wallCount);
+      const trimLineInstances = new THREE.InstancedMesh(trimLineGeo, wallMat, wallCount);
+      const instanceTransform = new THREE.Object3D();
+      let wallIndex = 0;
+      wallInstances.castShadow = true;
+      wallInstances.receiveShadow = true;
       for (let z = 0; z < SIZE; z++)
         for (let x = 0; x < SIZE; x++) {
           if (!maze[z]![x]) {
-            const wall = new THREE.Mesh(wallGeo, wallMat);
-            wall.position.set(x + 0.5, 1.75, z + 0.5);
-            wall.castShadow = true;
-            wall.receiveShadow = true;
-            mazeRoot.add(wall);
-            const trim = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 1), trimMat);
-            trim.position.set(x + 0.5, 0.08, z + 0.5);
-            mazeRoot.add(trim);
+            instanceTransform.position.set(x + 0.5, 1.75, z + 0.5);
+            instanceTransform.updateMatrix();
+            wallInstances.setMatrixAt(wallIndex, instanceTransform.matrix);
+            instanceTransform.position.y = 0.09;
+            instanceTransform.updateMatrix();
+            trimInstances.setMatrixAt(wallIndex, instanceTransform.matrix);
+            instanceTransform.position.y = 0.16;
+            instanceTransform.updateMatrix();
+            trimLineInstances.setMatrixAt(wallIndex, instanceTransform.matrix);
+            wallIndex++;
             continue;
           }
           // Buzzing fluorescent panels interrupt the darkness along the corridors.
@@ -195,6 +295,10 @@ export default function BackroomsGame({
             collectibles.push({ mesh: gem, cell: { x, z } });
           }
         }
+      wallInstances.instanceMatrix.needsUpdate = true;
+      trimInstances.instanceMatrix.needsUpdate = true;
+      trimLineInstances.instanceMatrix.needsUpdate = true;
+      mazeRoot.add(wallInstances, trimInstances, trimLineInstances);
       // A fixed exit sits at the far end of the generated maze.
       const gate = new THREE.Group();
       const frame = new THREE.Mesh(
@@ -254,13 +358,14 @@ export default function BackroomsGame({
         flashlightOn = !flashlightOn;
     };
     const keyUp = (e: KeyboardEvent) => keys.delete(e.code);
-    let dragging = false;
     let previousPointer = { x: 0, y: 0 };
-    const pointerDown = (e: PointerEvent) => {
-      if (gameStateRef.current !== 'playing') return;
-      dragging = true;
+    let pointerKnown = false;
+    const pointerEnter = (e: PointerEvent) => {
       previousPointer = { x: e.clientX, y: e.clientY };
-      renderer.domElement.setPointerCapture(e.pointerId);
+      pointerKnown = true;
+    };
+    const pointerLeave = () => {
+      pointerKnown = false;
     };
     const pointerMove = (e: PointerEvent) => {
       if (gameStateRef.current !== 'playing') return;
@@ -269,7 +374,7 @@ export default function BackroomsGame({
       if (document.pointerLockElement === renderer.domElement) {
         dx = e.movementX;
         dy = e.movementY;
-      } else if (dragging) {
+      } else if (pointerKnown) {
         dx = e.clientX - previousPointer.x;
         dy = e.clientY - previousPointer.y;
         previousPointer = { x: e.clientX, y: e.clientY };
@@ -277,15 +382,11 @@ export default function BackroomsGame({
       yaw -= dx * 0.0022;
       pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, -1.15, 1.15);
     };
-    const pointerUp = () => {
-      dragging = false;
-    };
     window.addEventListener('keydown', keyDown);
     window.addEventListener('keyup', keyUp);
-    renderer.domElement.addEventListener('pointerdown', pointerDown);
+    renderer.domElement.addEventListener('pointerenter', pointerEnter);
     renderer.domElement.addEventListener('pointermove', pointerMove);
-    renderer.domElement.addEventListener('pointerup', pointerUp);
-    renderer.domElement.addEventListener('pointercancel', pointerUp);
+    renderer.domElement.addEventListener('pointerleave', pointerLeave);
     startRef.current = () => {
       try {
         void Promise.resolve(renderer.domElement.requestPointerLock?.()).catch(() => {});
@@ -307,35 +408,100 @@ export default function BackroomsGame({
           .filter((player) => player.id !== multiplayerRef.current?.currentPlayerId)
           .map((player) => player.id),
       );
-      for (const [id, group] of remotePlayers)
+      for (const [id, avatar] of remotePlayers)
         if (!present.has(id)) {
-          scene.remove(group);
+          scene.remove(avatar.group);
           remotePlayers.delete(id);
         }
       for (const player of state.players) {
         if (player.id === multiplayerRef.current?.currentPlayerId) continue;
-        let group = remotePlayers.get(player.id);
-        if (!group) {
-          group = new THREE.Group();
+        let avatar = remotePlayers.get(player.id);
+        if (!avatar) {
+          const group = new THREE.Group();
           const color = new THREE.Color().setHSL(
             (Array.from(player.id).reduce((n, c) => n + c.charCodeAt(0), 0) % 360) / 360,
             0.65,
             0.58,
           );
-          const avatar = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.22, 0.65, 4, 7),
-            new THREE.MeshStandardMaterial({ color }),
+          const jacket = new THREE.Mesh(
+            new THREE.CapsuleGeometry(0.2, 0.48, 4, 7),
+            new THREE.MeshStandardMaterial({ color, roughness: 0.84 }),
           );
-          avatar.position.y = 0.65;
-          group.add(avatar);
+          jacket.position.y = 0.74;
+          group.add(jacket);
+          const head = new THREE.Mesh(
+            new THREE.SphereGeometry(0.14, 10, 8),
+            new THREE.MeshStandardMaterial({ color: '#b99071', roughness: 0.9 }),
+          );
+          head.position.set(0, 1.15, -0.025);
+          group.add(head);
+          const limbMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
+          for (const side of [-1, 1]) {
+            const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.38, 3, 5), limbMaterial);
+            arm.position.set(side * 0.23, 0.76, -0.02);
+            arm.rotation.z = side * -0.12;
+            group.add(arm);
+            const leg = new THREE.Mesh(
+              new THREE.CapsuleGeometry(0.075, 0.36, 3, 5),
+              new THREE.MeshStandardMaterial({ color: '#332f29', roughness: 0.95 }),
+            );
+            leg.position.set(side * 0.09, 0.27, 0);
+            group.add(leg);
+          }
+          const nameCanvas = document.createElement('canvas');
+          nameCanvas.width = 320;
+          nameCanvas.height = 72;
+          const nameContext = nameCanvas.getContext('2d');
+          if (nameContext) {
+            nameContext.fillStyle = 'rgba(8, 9, 8, .72)';
+            nameContext.roundRect(4, 4, 312, 64, 18);
+            nameContext.fill();
+            nameContext.font = 'bold 32px Arial';
+            nameContext.textAlign = 'center';
+            nameContext.textBaseline = 'middle';
+            nameContext.fillStyle = '#f4e7bd';
+            nameContext.fillText(player.nickname, 160, 37, 290);
+          }
+          const nameTexture = new THREE.CanvasTexture(nameCanvas);
+          nameTexture.colorSpace = THREE.SRGBColorSpace;
+          textures.push(nameTexture);
+          const label = new THREE.Sprite(
+            new THREE.SpriteMaterial({ map: nameTexture, transparent: true, depthWrite: false }),
+          );
+          label.position.y = 1.55;
+          label.scale.set(1.1, 0.25, 1);
+          group.add(label);
+          const flashlightBody = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.035, 0.055, 0.27, 8),
+            new THREE.MeshStandardMaterial({ color: '#17191a', metalness: 0.62, roughness: 0.4 }),
+          );
+          flashlightBody.position.set(0.27, 0.76, -0.13);
+          flashlightBody.rotation.x = -Math.PI / 2;
+          group.add(flashlightBody);
+          const beam = new THREE.SpotLight('#dce8ff', 12, 14, Math.PI / 8, 0.65, 1.2);
+          beam.position.set(0.27, 0.78, -0.2);
+          const beamTarget = new THREE.Object3D();
+          beamTarget.position.set(0.27, 0.7, -6);
+          group.add(beamTarget);
+          beam.target = beamTarget;
+          group.add(beam);
           scene.add(group);
-          remotePlayers.set(player.id, group);
+          avatar = {
+            group,
+            target: new THREE.Vector3(player.x, 0, player.z),
+            yaw: player.yaw,
+            flashlight: beam,
+          };
+          group.position.copy(avatar.target);
+          group.rotation.y = avatar.yaw;
+          remotePlayers.set(player.id, avatar);
         }
-        group.visible = player.status === 'playing';
-        group.position.set(player.x, 0, player.z);
-        group.rotation.y = player.yaw;
+        avatar.group.visible = player.status === 'playing';
+        avatar.target.set(player.x, 0, player.z);
+        avatar.yaw = player.yaw;
+        avatar.flashlight.visible = player.flashlightOn && player.battery > 0;
       }
-      enemy.position.set(state.enemy.x + 0.5, 0, state.enemy.z + 0.5);
+      enemyTarget.set(state.enemy.x + 0.5, 0, state.enemy.z + 0.5);
       const remaining = new Set(state.items.map(({ x, z }) => `${x},${z}`));
       for (const item of [...collectibles])
         if (!remaining.has(`${item.cell.x},${item.cell.z}`)) {
@@ -478,7 +644,7 @@ export default function BackroomsGame({
           streamElapsed += dt;
           if (multiplayerRef.current.state !== lastRemoteState)
             applyRemoteState(multiplayerRef.current.state);
-          if (streamElapsed >= 0.12) {
+          if (streamElapsed >= 0.05) {
             streamElapsed = 0;
             multiplayerRef.current.onSendStream({
               type: 'SYNC',
@@ -507,10 +673,28 @@ export default function BackroomsGame({
             multiplayerRef.current.onSendStream({ type: 'DIE' });
           }
         }
-        setBattery(Math.round(batteryNow));
-        setStamina(Math.round(staminaNow));
-        setSanity(Math.round(sanityNow));
+        hudElapsed += dt;
+        if (hudElapsed >= 0.2) {
+          hudElapsed = 0;
+          setBattery(Math.round(batteryNow));
+          setStamina(Math.round(staminaNow));
+          setSanity(Math.round(sanityNow));
+        }
       }
+      const smoothing = 1 - Math.exp(-14 * dt);
+      for (const avatar of remotePlayers.values()) {
+        avatar.group.position.lerp(avatar.target, smoothing);
+        const turn =
+          THREE.MathUtils.euclideanModulo(
+            avatar.yaw - avatar.group.rotation.y + Math.PI,
+            Math.PI * 2,
+          ) - Math.PI;
+        avatar.group.rotation.y += turn * smoothing;
+      }
+      enemy.position.lerp(enemyTarget, 1 - Math.exp(-10 * dt));
+      creature.position.y = Math.sin(tick * 3.4) * 0.035;
+      creature.rotation.z = Math.sin(tick * 2.1) * 0.018;
+      enemy.lookAt(camera.position.x, 0.9, camera.position.z);
       if (multiplayerRef.current && gameStateRef.current === 'caught') {
         const target =
           multiplayerRef.current.state.players.find((player) => player.status === 'playing') ??
@@ -530,10 +714,9 @@ export default function BackroomsGame({
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
-      renderer.domElement.removeEventListener('pointerdown', pointerDown);
+      renderer.domElement.removeEventListener('pointerenter', pointerEnter);
       renderer.domElement.removeEventListener('pointermove', pointerMove);
-      renderer.domElement.removeEventListener('pointerup', pointerUp);
-      renderer.domElement.removeEventListener('pointercancel', pointerUp);
+      renderer.domElement.removeEventListener('pointerleave', pointerLeave);
       window.removeEventListener('resize', resize);
       unsubscribe?.();
       renderer.dispose();
@@ -545,6 +728,7 @@ export default function BackroomsGame({
           materials.forEach((m) => m.dispose());
         }
       });
+      textures.forEach((texture) => texture.dispose());
       lamps.forEach((lamp) => scene.remove(lamp));
     };
   }, [seed]);
@@ -556,6 +740,16 @@ export default function BackroomsGame({
   const reset = () => {
     document.exitPointerLock?.();
     window.location.reload();
+  };
+  const toggleFullscreen = async () => {
+    const host = hostRef.current;
+    if (!host) return;
+    try {
+      if (document.fullscreenElement === host) await document.exitFullscreen();
+      else await host.requestFullscreen({ navigationUI: 'hide' });
+    } catch {
+      setIsFullscreen(document.fullscreenElement === host);
+    }
   };
   return (
     <div
@@ -570,9 +764,17 @@ export default function BackroomsGame({
           </div>
           <div className="mt-1 text-sm font-black tracking-widest text-amber-50">{objective}</div>
         </div>
-        <div className="flex gap-2">
+        <div className="pointer-events-auto flex items-start gap-2">
           <Stat label="SİNYAL" value={`${items}/${totalItems}`} color="text-cyan-200" />
           <Stat label="PİL" value={`${battery}%`} color="text-amber-200" />
+          <button
+            type="button"
+            onClick={() => void toggleFullscreen()}
+            className="rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75"
+            aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekrana geç'}
+          >
+            {isFullscreen ? '⤢ ÇIK' : '⛶ TAM EKRAN'}
+          </button>
         </div>
       </div>
       <div className="pointer-events-none absolute bottom-5 left-5 z-20 w-44 space-y-2 sm:bottom-7 sm:left-8">
@@ -583,7 +785,7 @@ export default function BackroomsGame({
         <span className="text-white/90">W A S D</span> yürü ·{' '}
         <span className="text-white/90">SHIFT</span> koş
         <br />
-        <span className="text-white/90">F</span> fener · fareyi sürükle, bak
+        <span className="text-white/90">F</span> fener · fareyi hareket ettir, bak
       </div>
       <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 shadow-[0_0_8px_white]" />
       {gameState === 'intro' && (

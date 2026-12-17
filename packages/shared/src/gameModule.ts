@@ -33,6 +33,8 @@ export interface GameModule<
   readonly description: string;
   readonly minPlayers: number;
   readonly maxPlayers: number;
+  /** Optional simulation tick for games that need a faster realtime update loop. */
+  readonly tickIntervalMs?: number;
   readonly minPlayersToContinue?: number;
   readonly matchFormat?: GameMatchFormat;
   readonly actionSchema: ZodType<TAction, ZodTypeDef, unknown>;
