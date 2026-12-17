@@ -40,19 +40,17 @@ function createMaze(seed: number) {
 export default function BackroomsGame() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [gameState, setGameState] = useState<GameState>('intro');
-  const [seed, setSeed] = useState(0);
+  const [seed] = useState(() => Math.floor(Math.random() * 0xffffff) || 1);
   const [items, setItems] = useState(0);
   const [battery, setBattery] = useState(100);
   const [stamina, setStamina] = useState(100);
   const [sanity, setSanity] = useState(100);
   const [objective, setObjective] = useState('');
-  const [locked, setLocked] = useState(false);
   const gameStateRef = useRef<GameState>('intro');
-  const seedRef = useRef(0);
+  const seedRef = useRef(seed);
   const startRef = useRef<(() => void) | null>(null);
 
   useEffect(() => { gameStateRef.current = gameState; }, [gameState]);
-  useEffect(() => { seedRef.current = seed; }, [seed]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -65,6 +63,7 @@ export default function BackroomsGame() {
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
     renderer.setSize(host.clientWidth, host.clientHeight);
+    renderer.domElement.style.touchAction = 'none';
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -176,14 +175,42 @@ export default function BackroomsGame() {
       if (e.code === 'KeyF' && gameStateRef.current === 'playing' && batteryNow > 0) flashlightOn = !flashlightOn;
     };
     const keyUp = (e: KeyboardEvent) => keys.delete(e.code);
-    const mouseMove = (e: MouseEvent) => {
-      if (document.pointerLockElement !== renderer.domElement || gameStateRef.current !== 'playing') return;
-      yaw -= e.movementX * 0.0022;
-      pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0022, -1.15, 1.15);
+    let dragging = false;
+    let previousPointer = { x: 0, y: 0 };
+    const pointerDown = (e: PointerEvent) => {
+      if (gameStateRef.current !== 'playing') return;
+      dragging = true;
+      previousPointer = { x: e.clientX, y: e.clientY };
+      renderer.domElement.setPointerCapture(e.pointerId);
     };
-    const onLock = () => setLocked(document.pointerLockElement === renderer.domElement);
-    window.addEventListener('keydown', keyDown); window.addEventListener('keyup', keyUp); window.addEventListener('mousemove', mouseMove); document.addEventListener('pointerlockchange', onLock);
-    startRef.current = () => { setGameState('playing'); renderer.domElement.requestPointerLock?.(); };
+    const pointerMove = (e: PointerEvent) => {
+      if (gameStateRef.current !== 'playing') return;
+      let dx = 0, dy = 0;
+      if (document.pointerLockElement === renderer.domElement) {
+        dx = e.movementX;
+        dy = e.movementY;
+      } else if (dragging) {
+        dx = e.clientX - previousPointer.x;
+        dy = e.clientY - previousPointer.y;
+        previousPointer = { x: e.clientX, y: e.clientY };
+      } else return;
+      yaw -= dx * 0.0022;
+      pitch = THREE.MathUtils.clamp(pitch - dy * 0.0022, -1.15, 1.15);
+    };
+    const pointerUp = () => { dragging = false; };
+    window.addEventListener('keydown', keyDown);
+    window.addEventListener('keyup', keyUp);
+    renderer.domElement.addEventListener('pointerdown', pointerDown);
+    renderer.domElement.addEventListener('pointermove', pointerMove);
+    renderer.domElement.addEventListener('pointerup', pointerUp);
+    renderer.domElement.addEventListener('pointercancel', pointerUp);
+    startRef.current = () => {
+      try {
+        void Promise.resolve(renderer.domElement.requestPointerLock?.()).catch(() => {});
+      } catch {
+        // Pointer lock is optional; drag-to-look remains available.
+      }
+    };
     const resize = () => { camera.aspect = host.clientWidth / host.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(host.clientWidth, host.clientHeight); };
     window.addEventListener('resize', resize);
 
@@ -258,16 +285,22 @@ export default function BackroomsGame() {
     };
     let frame = requestAnimationFrame(animate);
     return () => {
-      cancelAnimationFrame(frame); window.removeEventListener('keydown', keyDown); window.removeEventListener('keyup', keyUp); window.removeEventListener('mousemove', mouseMove); window.removeEventListener('resize', resize); document.removeEventListener('pointerlockchange', onLock);
+      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', keyDown);
+      window.removeEventListener('keyup', keyUp);
+      renderer.domElement.removeEventListener('pointerdown', pointerDown);
+      renderer.domElement.removeEventListener('pointermove', pointerMove);
+      renderer.domElement.removeEventListener('pointerup', pointerUp);
+      renderer.domElement.removeEventListener('pointercancel', pointerUp);
+      window.removeEventListener('resize', resize);
       renderer.dispose(); renderer.domElement.remove(); scene.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const materials = Array.isArray(obj.material) ? obj.material : [obj.material]; materials.forEach((m) => m.dispose()); } });
       lamps.forEach((lamp) => scene.remove(lamp));
     };
   }, [seed]);
 
   const begin = () => {
-    const next = Math.floor(Math.random() * 0xffffff) || 1;
-    seedRef.current = next; setSeed(next); setGameState('playing');
-    setTimeout(() => { startRef.current?.(); }, 80);
+    setGameState('playing');
+    startRef.current?.();
   };
   const reset = () => { document.exitPointerLock?.(); window.location.reload(); };
   return (
@@ -280,17 +313,15 @@ export default function BackroomsGame() {
       <div className="pointer-events-none absolute bottom-5 left-5 z-20 w-44 space-y-2 sm:bottom-7 sm:left-8">
         <Meter label="DAYANIKLILIK" value={stamina} color="bg-emerald-400" /><Meter label="AKIL SAĞLIĞI" value={sanity} color="bg-fuchsia-400" />
       </div>
-      <div className="pointer-events-none absolute bottom-5 right-5 z-20 rounded-xl border border-white/10 bg-black/45 px-3 py-2 font-mono text-[10px] leading-5 text-white/65 backdrop-blur sm:bottom-7 sm:right-8"><span className="text-white/90">W A S D</span> yürü · <span className="text-white/90">SHIFT</span> koş<br/><span className="text-white/90">F</span> fener · fare ile bak</div>
+      <div className="pointer-events-none absolute bottom-5 right-5 z-20 rounded-xl border border-white/10 bg-black/45 px-3 py-2 font-mono text-[10px] leading-5 text-white/65 backdrop-blur sm:bottom-7 sm:right-8"><span className="text-white/90">W A S D</span> yürü · <span className="text-white/90">SHIFT</span> koş<br/><span className="text-white/90">F</span> fener · fareyi sürükle, bak</div>
       <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 shadow-[0_0_8px_white]" />
       {gameState === 'intro' && <Overlay eyebrow="PARTİ KUTUSU SUNAR" title="SON KAT" copy="Bu koridorların sonu yok. Anahtar sinyal parçalarını bul, çıkış kapısını aç ve seni izleyen şeyden kaç." action="İÇERİ GİR" onAction={begin}><p className="mt-5 text-xs text-white/45">Her koşuda değişen harita · Kulaklık önerilir</p></Overlay>}
       {gameState === 'won' && <Overlay eyebrow="SİNYAL KURTARILDI" title="DIŞARIDASIN" copy="Koridorlar sustu. Şimdilik." action="YENİ BİR TOHUM" onAction={reset} />}
       {gameState === 'caught' && <Overlay eyebrow="SİNYAL KESİLDİ" title="SENİ BULDU" copy="Işık söndü. Koridorlar seni geri aldı." action="TEKRAR DENE" onAction={reset} />}
-      {gameState === 'playing' && !locked && <button onClick={() => rendererPointerLock(hostRef.current)} className="absolute inset-0 z-30 flex items-center justify-center bg-black/25 text-sm font-black tracking-widest text-white/80">DEVAM ET · TIKLA</button>}
     </div>
   );
 }
 
-function rendererPointerLock(host: HTMLDivElement | null) { host?.querySelector('canvas')?.requestPointerLock?.(); }
 function Stat({ label, value, color }: { label: string; value: string; color: string }) { return <div className="min-w-16 rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-right backdrop-blur"><div className="text-[9px] font-bold tracking-[.18em] text-white/45">{label}</div><div className={`font-mono text-sm font-bold ${color}`}>{value}</div></div>; }
 function Meter({ label, value, color }: { label: string; value: number; color: string }) { return <div><div className="mb-1 flex justify-between font-mono text-[9px] font-bold tracking-widest text-white/55"><span>{label}</span><span>{value}%</span></div><div className="h-1 overflow-hidden rounded-full bg-black/50"><div className={`h-full ${color} transition-[width]`} style={{ width: `${value}%` }} /></div></div>; }
 function Overlay({ eyebrow, title, copy, action, onAction, children }: { eyebrow: string; title: string; copy: string; action: string; onAction: () => void; children?: React.ReactNode }) { return <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#080a08]/65 p-5 backdrop-blur-[3px]"><section className="w-full max-w-xl border border-amber-100/15 bg-[#11120f]/90 p-7 shadow-2xl shadow-black/60 sm:p-10"><div className="mb-4 font-mono text-[10px] font-bold tracking-[.35em] text-amber-300">{eyebrow}</div><h1 className="text-5xl font-black tracking-[-.07em] text-[#efe6b2] sm:text-7xl">{title}</h1><p className="mt-5 max-w-md text-sm leading-7 text-white/65">{copy}</p>{children}<button onClick={onAction} className="mt-7 w-full bg-[#ddd083] px-6 py-4 text-xs font-black tracking-[.2em] text-[#17170f] transition hover:bg-white">{action} <span aria-hidden="true">↗</span></button><div className="mt-4 text-center font-mono text-[9px] tracking-[.15em] text-white/30">DİKKAT ET · IŞIK HER ZAMAN GÜVENLİK DEĞİLDİR</div></section></div>; }
