@@ -19,6 +19,7 @@ interface PrepareCharacterOptions {
   rotationOffsetY?: number;
   convertPhongToStandard?: boolean;
   pixelFilter?: boolean;
+  overrideMap?: THREE.Texture;
   texturesSet: Set<THREE.Texture>;
 }
 
@@ -33,7 +34,10 @@ const COLLECTIBLE_MATERIAL_TEXTURE_KEYS = [
 
 function collectAndUpgradeMaterial(
   material: THREE.Material,
-  options: Pick<PrepareCharacterOptions, 'convertPhongToStandard' | 'pixelFilter' | 'texturesSet'>,
+  options: Pick<
+    PrepareCharacterOptions,
+    'convertPhongToStandard' | 'pixelFilter' | 'overrideMap' | 'texturesSet'
+  >,
 ): THREE.Material {
   const mat = material as THREE.MeshStandardMaterial & { map?: THREE.Texture | null };
   if (mat.map) {
@@ -46,8 +50,10 @@ function collectAndUpgradeMaterial(
     (material instanceof THREE.MeshPhongMaterial || material instanceof THREE.MeshLambertMaterial)
   ) {
     const standard = new THREE.MeshStandardMaterial({
-      color: material.color?.clone() ?? new THREE.Color('#ffffff'),
-      map: material.map ?? null,
+      color: options.overrideMap
+        ? new THREE.Color('#ffffff')
+        : (material.color?.clone() ?? new THREE.Color('#ffffff')),
+      map: options.overrideMap ?? material.map ?? null,
       roughness: 0.85,
       metalness: 0.06,
       transparent: material.transparent,
@@ -58,12 +64,22 @@ function collectAndUpgradeMaterial(
   }
 
   const standardLike = result as THREE.MeshStandardMaterial;
+  if (options.overrideMap) {
+    standardLike.map = options.overrideMap;
+    if (standardLike.emissiveMap || material.name.toLowerCase().includes('glow')) {
+      standardLike.emissiveMap = options.overrideMap;
+    }
+    standardLike.needsUpdate = true;
+    options.texturesSet.add(options.overrideMap);
+  }
+
   for (const key of COLLECTIBLE_MATERIAL_TEXTURE_KEYS) {
     const texture = standardLike[key];
     if (texture instanceof THREE.Texture) {
       if (options.pixelFilter) {
         texture.magFilter = THREE.NearestFilter;
-        texture.minFilter = THREE.NearestMipmapLinearFilter;
+        texture.minFilter = THREE.NearestFilter;
+        texture.generateMipmaps = false;
         texture.needsUpdate = true;
       }
       options.texturesSet.add(texture);
@@ -128,12 +144,26 @@ export async function loadBackroomsMonsterModel(
   const modelUrl = isHound
     ? '/models/backrooms-entities/hound_black.glb'
     : '/models/backrooms-entities/shambler_patient.glb';
-  const loader = new GLTFLoader();
-  const gltf = await loader.loadAsync(modelUrl);
+  const textureUrl = isHound
+    ? '/models/backrooms-entities/hound_black.png'
+    : '/models/backrooms-entities/shambler_patient.png';
+  const gltfLoader = new GLTFLoader();
+  const textureLoader = new THREE.TextureLoader();
+  const [gltf, monsterTexture] = await Promise.all([
+    gltfLoader.loadAsync(modelUrl),
+    textureLoader.loadAsync(textureUrl),
+  ]);
+  monsterTexture.flipY = false;
+  monsterTexture.colorSpace = THREE.SRGBColorSpace;
+  monsterTexture.magFilter = THREE.NearestFilter;
+  monsterTexture.minFilter = THREE.NearestFilter;
+  monsterTexture.generateMipmaps = false;
+  monsterTexture.needsUpdate = true;
 
   const root = prepareCharacterModel(gltf.scene, {
     targetHeight: isHound ? 1.15 : 2.1,
     pixelFilter: true,
+    overrideMap: monsterTexture,
     texturesSet,
   });
 
@@ -158,8 +188,15 @@ export async function loadBackroomsMonsterModel(
 export async function loadBackroomsHazmatTemplate(
   texturesSet: Set<THREE.Texture>,
 ): Promise<THREE.Group> {
-  const loader = new FBXLoader();
-  const fbx = await loader.loadAsync('/models/backrooms-entities/Hazmat_Character.fbx');
+  const fbxLoader = new FBXLoader();
+  const textureLoader = new THREE.TextureLoader();
+  const [fbx, hazmatTexture] = await Promise.all([
+    fbxLoader.loadAsync('/models/backrooms-entities/Hazmat_Character.fbx'),
+    textureLoader.loadAsync('/models/backrooms-entities/Hazmet_Tex.png'),
+  ]);
+  hazmatTexture.flipY = true;
+  hazmatTexture.colorSpace = THREE.SRGBColorSpace;
+  hazmatTexture.needsUpdate = true;
 
   const upperArmL = fbx.getObjectByName('upper_armL');
   const upperArmR = fbx.getObjectByName('upper_armR');
@@ -172,6 +209,7 @@ export async function loadBackroomsHazmatTemplate(
     rotationOffsetY: Math.PI,
     convertPhongToStandard: true,
     pixelFilter: false,
+    overrideMap: hazmatTexture,
     texturesSet,
   });
   prepared.name = 'mcsteeg-hazmat-template';

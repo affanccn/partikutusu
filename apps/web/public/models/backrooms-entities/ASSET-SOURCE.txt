@@ -1,6 +1,6 @@
 Backrooms Entity & Explorer 3D Models
 
-1. Monsters (shambler_patient.glb, hound_black.glb)
+1. Monsters (shambler_patient.glb, shambler_patient.png, hound_black.glb, hound_black.png)
    Pack: PSX Horror Monsters - Free Sampler
    Author: bitkiln
    Source: https://bitkiln.itch.io/bitkiln-free-starter-pack

@@ -2,8 +2,9 @@ export function buildContentSecurityPolicy(
   rawServerUrl: string | undefined = process.env.NEXT_PUBLIC_SERVER_URL,
   isProd: boolean = process.env.NODE_ENV === 'production',
 ): string {
-  const connectSources = new Set<string>(["'self'"]);
+  const connectSources = new Set<string>(["'self'", 'blob:', 'data:']);
   const trimmed = rawServerUrl?.trim();
+  let hasExplicitServerUrl = false;
 
   if (trimmed) {
     try {
@@ -12,13 +13,14 @@ export function buildContentSecurityPolicy(
         connectSources.add(parsed.origin);
         const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
         connectSources.add(`${wsProtocol}//${parsed.host}`);
+        hasExplicitServerUrl = true;
       }
     } catch {
       // Geçersiz URL halinde aşağıdaki varsayılan kurallar kullanılır
     }
   }
 
-  if (!isProd || connectSources.size === 1) {
+  if (!isProd || !hasExplicitServerUrl) {
     connectSources.add('https:');
     connectSources.add('wss:');
   }

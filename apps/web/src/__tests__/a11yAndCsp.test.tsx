@@ -54,6 +54,7 @@ describe('CSP ve Erişilebilirlik (axe-core + WCAG AA)', () => {
   it('CSP connect-src değeri NEXT_PUBLIC_SERVER_URL için hem https:// hem wss:// içerir', () => {
     const prodCsp = buildContentSecurityPolicy('https://parti-kutusu-server.onrender.com', true);
     expect(prodCsp).toContain('connect-src');
+    expect(prodCsp).toContain('blob:');
     expect(prodCsp).toContain('https://parti-kutusu-server.onrender.com');
     expect(prodCsp).toContain('wss://parti-kutusu-server.onrender.com');
     expect(prodCsp).toContain("script-src 'self' 'unsafe-inline'");
