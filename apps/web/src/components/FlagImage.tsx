@@ -1,6 +1,7 @@
 'use client';
 
 import { flagEmojiToIsoCode } from '@parti/shared';
+import Image from 'next/image';
 
 export interface FlagImageProps {
   /** Küçük harfli 2 harfli ISO-3166-1 alpha-2 ülke kodu (ör. "tr", "de") */
@@ -41,12 +42,13 @@ export function FlagImage({
       : 'Ülke bayrağı';
 
   return (
-    <img
+    <Image
       src={`/flags/${safeCode}.svg`}
       alt={altText}
       width={width}
       height={height}
-      loading={priority ? 'eager' : 'lazy'}
+      priority={priority}
+      unoptimized
       decoding="async"
       className={`aspect-[4/3] rounded-lg border border-white/15 object-cover shadow-md ${className}`}
     />

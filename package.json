@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
+    "@next/eslint-plugin-next": "15.5.29",
     "@playwright/test": "^1.66.0",
     "concurrently": "^9.1.2",
     "eslint": "^9.22.0",

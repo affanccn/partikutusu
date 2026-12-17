@@ -50,6 +50,7 @@ export function RoomQrCode({ url, size = 132 }: RoomQrCodeProps) {
 
   return (
     <div className="inline-flex flex-col items-center gap-1.5 rounded-2xl bg-white p-2.5 shadow-xl shadow-indigo-950/50">
+      {/* eslint-disable-next-line @next/next/no-img-element -- QR code is an in-memory data URL, so render it directly without routing it through next/image. */}
       <img
         src={dataUrl}
         alt={`Oda davet QR kodu: ${url}`}
