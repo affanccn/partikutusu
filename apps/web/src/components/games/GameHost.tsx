@@ -2,6 +2,7 @@
 
 import {
   BLUFF_GAME_ID,
+  BACKROOMS_GAME_ID,
   BOMB_GAME_ID,
   CLOSEST_GAME_ID,
   DELAY_GAME_ID,
@@ -39,6 +40,7 @@ import {
   WORD_CHAIN_GAME_ID,
   type BluffGamePrivateState,
   type BluffGamePublicState,
+  type BackroomsPublicState,
   type BombGamePrivateState,
   type BombGamePublicState,
   type ClosestGamePrivateState,
@@ -135,6 +137,7 @@ const BluffGameView = dynamic(() => import('./BluffGameView').then((m) => m.Bluf
   ssr: false,
   loading: GameLoadingSkeleton,
 });
+const BackroomsGame = dynamic(() => import('../../app/backrooms/BackroomsGame'), { ssr: false, loading: GameLoadingSkeleton });
 const BombGameView = dynamic(() => import('./BombGameView').then((m) => m.BombGameView), {
   ssr: false,
   loading: GameLoadingSkeleton,
@@ -382,6 +385,17 @@ export function GameHost({
 
   const renderGameBody = () => {
     switch (gamePublic.gameId) {
+      case BACKROOMS_GAME_ID:
+        return (
+          <BackroomsGame multiplayer={{
+            state: gamePublic.state as BackroomsPublicState,
+            currentPlayerId,
+            onSendStream,
+            onSubscribeStream,
+            onReturnToLobby,
+          }} />
+        );
+
       case SECRET_COUNTER_GAME_ID:
         return (
           <SecretCounterView

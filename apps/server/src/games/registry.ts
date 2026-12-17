@@ -1,5 +1,6 @@
 import { getSharedGameMetadata, type GameModule, type GameSummary } from '@parti/shared';
 import { bluffGame } from './bluffGame';
+import { backroomsGame } from './backrooms';
 import { bombGame } from './bombGame';
 import { closestGame } from './closestGame';
 import { delayGame } from './delayGame';
@@ -80,6 +81,7 @@ export class GameRegistry {
 
 export function createDefaultGameRegistry(): GameRegistry {
   const registry = new GameRegistry();
+  registry.register(backroomsGame);
   registry.register(secretCounterGame);
   registry.register(spyGame);
   registry.register(bluffGame);

@@ -277,7 +277,9 @@ export class RoomService {
       throw new AppError(ERROR_CODES.GAME_ALREADY_STARTED);
     }
 
-    if (room.players.size >= room.maxPlayers) {
+    const selectedGame = this.registry.get(room.selectedGameId);
+    const roomCapacity = Math.min(room.maxPlayers, selectedGame?.maxPlayers ?? room.maxPlayers);
+    if (room.players.size >= roomCapacity) {
       throw new AppError(ERROR_CODES.ROOM_FULL);
     }
 

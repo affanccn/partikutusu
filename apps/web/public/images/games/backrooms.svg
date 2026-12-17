@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="960" y2="720" gradientUnits="userSpaceOnUse"><stop stop-color="#77713d"/><stop offset="1" stop-color="#16180f"/></linearGradient>
+    <linearGradient id="hall" x1="485" y1="120" x2="485" y2="650" gradientUnits="userSpaceOnUse"><stop stop-color="#d0c36b"/><stop offset="1" stop-color="#554d26"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#fff2a9" stop-opacity=".95"/><stop offset="1" stop-color="#f6d860" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h960v720H0z"/>
+  <path fill="#b7aa54" d="M0 0h960v105L606 163H357L0 105z"/>
+  <path fill="#c3b75e" d="M0 0h357v163L205 720H0z"/>
+  <path fill="#a29747" d="M606 163V0h354v720H757z"/>
+  <path fill="url(#hall)" d="M357 163h249l151 557H205z"/>
+  <path fill="#f8db65" fill-opacity=".28" d="M380 39h194v25H380z"/>
+  <ellipse cx="477" cy="55" fill="url(#glow)" rx="170" ry="135"/>
+  <path stroke="#15150f" stroke-opacity=".72" stroke-width="12" d="m357 163-152 557m401-557 151 557"/>
+  <path fill="#0b0e0b" d="M0 0h960v12H0z"/>
+  <path fill="#b8ffdc" d="m670 534 35 48-36 44-47-20-6-50z"/>
+  <circle cx="653" cy="556" r="44" fill="#58ffca" fill-opacity=".22"/>
+  <path fill="#f5e9b2" fill-opacity=".9" d="M54 590h312v8H54zm0 20h209v5H54z"/>
+  <text x="56" y="565" fill="#f4e8b1" font-family="monospace" font-size="22" font-weight="700" letter-spacing="8">SEVİYE 0</text>
+  <text x="56" y="652" fill="#f4e8b1" font-family="Arial,sans-serif" font-size="56" font-weight="900" letter-spacing="-3">SON KAT</text>
+</svg>

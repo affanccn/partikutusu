@@ -1,4 +1,7 @@
 import {
+  BACKROOMS_GAME_ID,
+  BACKROOMS_MAX_PLAYERS,
+  BACKROOMS_MIN_PLAYERS,
   BLUFF_GAME_ID,
   BLUFF_MAX_PLAYERS,
   BLUFF_MIN_PLAYERS,
@@ -135,6 +138,21 @@ function formatPlayersLabel(minPlayers: number, maxPlayers: number): string {
 }
 
 export const GAME_CATALOG: Record<string, GameVisualMeta> = {
+  [BACKROOMS_GAME_ID]: {
+    id: BACKROOMS_GAME_ID,
+    name: 'Son Kat: Backrooms',
+    tagline: '1–4 kişi aynı labirentte sinyal parçalarını bulup birlikte çıkışa ulaşın.',
+    category: '3D Co-op Korku',
+    minPlayers: BACKROOMS_MIN_PLAYERS,
+    maxPlayers: BACKROOMS_MAX_PLAYERS,
+    playersLabel: '1-4 oyuncu',
+    estimatedDuration: '8-15 dk',
+    coverImage: '/images/games/backrooms.svg',
+    accentGradient: 'from-amber-300 via-lime-500 to-emerald-700',
+    glowShadow: 'hover:shadow-lime-500/25',
+    badgeClass: 'bg-lime-500/20 text-lime-200 border-lime-400/30',
+    featuredOnHome: true,
+  },
   [DRAW_GAME_ID]: {
     id: DRAW_GAME_ID,
     name: 'Çiz & Tahmin Et',

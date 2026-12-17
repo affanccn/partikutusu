@@ -1,4 +1,5 @@
 export * from './appearance';
+export * from './backroomsGame';
 export * from './bluffGame';
 export * from './bluffQuestions';
 export * from './bombGame';
