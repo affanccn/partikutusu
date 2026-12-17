@@ -3,7 +3,8 @@ import BackroomsLobby from './BackroomsLobby';
 
 export const metadata: Metadata = {
   title: 'Son Kat | Parti Kutusu',
-  description: 'Prosedürel Backrooms labirentinde anahtarları bul ve çıkışa ulaş.',
+  description:
+    'Geniş, tohumla değişen Backrooms katını keşfet; sinyal parçalarını bul ve çıkışa ulaş.',
 };
 
 export default function BackroomsPage() {

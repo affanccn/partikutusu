@@ -108,7 +108,8 @@ export const backroomsGame: GameModule<
 > = {
   id: BACKROOMS_GAME_ID,
   name: 'Son Kat: Backrooms',
-  description: '1–4 kişi procedural labirentte sinyal parçalarını toplayıp birlikte kaçın.',
+  description:
+    '1–4 kişi geniş Backrooms alanlarını keşfedin, sinyal parçalarını toplayıp birlikte kaçın.',
   minPlayers: BACKROOMS_MIN_PLAYERS,
   maxPlayers: BACKROOMS_MAX_PLAYERS,
   tickIntervalMs: 100,

@@ -119,8 +119,8 @@ export default function BackroomsLobby() {
                 SON KAT
               </h1>
               <p className="mt-5 max-w-xl text-sm leading-7 text-white/65">
-                Tohumla değişen Backrooms labirentinde sinyal parçalarını bulun, pilinizi idare edin
-                ve peşinizdeki varlıktan hep birlikte kaçın.
+                Tohumla değişen geniş Backrooms katını keşfedin: ofisleri, arşivleri ve servis
+                alanlarını dolaşın, sinyal parçalarını bulun ve peşinizdeki varlıktan kaçın.
               </p>
               <div className="mt-7 flex flex-wrap gap-2 text-xs font-bold text-white/60">
                 <span className="border border-white/10 bg-black/20 px-3 py-2">1–4 oyuncu</span>
