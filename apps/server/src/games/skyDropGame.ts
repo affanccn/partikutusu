@@ -1,8 +1,11 @@
 import crypto from 'node:crypto';
 import {
+  SKY_DROP_BUMP_PAIR_COOLDOWN_MS,
+  SKY_DROP_CHAOS_START_MS,
   SKY_DROP_COUNTDOWN_MS,
   SKY_DROP_FALL_OUT_Y,
   SKY_DROP_GAME_ID,
+  SKY_DROP_GOLD_DECAY_MULTIPLIER,
   SKY_DROP_HEX_GRID,
   SKY_DROP_LAYER_SPACING,
   SKY_DROP_MAX_PLAYERS,
@@ -15,8 +18,13 @@ import {
   ERROR_CODES,
   buildStandingsFromScores,
   computeSkyDropSpawnPositions,
+  detectSkyDropDashBumps,
   findSkyDropHexAt,
+  generateSkyDropTileKinds,
+  getSkyDropHexNeighbors,
+  resolveSkyDropLayerAtOrBelow,
   skyDropActionSchema,
+  skyDropChaosIntervalMs,
   skyDropLayerY,
   skyDropSettingsSchema,
   skyDropStreamSchema,
@@ -26,6 +34,7 @@ import {
   type GameModule,
   type GamePlayerInfo,
   type SkyDropAction,
+  type SkyDropKnockbackEvent,
   type SkyDropPhase,
   type SkyDropPlayerPublic,
   type SkyDropPublicState,
@@ -33,6 +42,7 @@ import {
   type SkyDropStar,
   type SkyDropStream,
   type SkyDropStreamBroadcast,
+  type SkyDropTileKind,
   type SkyDropTileStatus,
 } from '@parti/shared';
 import { resolveNextInt, resolveNow, type PartyPackDeps } from './partyPackHelpers';
@@ -47,11 +57,18 @@ export interface SkyDropGameState {
   phaseEndsAt: number | null;
   hostPlayerId: string;
   tileStates: SkyDropTileStatus[];
+  tileKinds: SkyDropTileKind[];
   tileCrackedAt: Record<number, number>;
   stars: SkyDropStar[];
   nextStarSpawnAt: number;
   starSeq: number;
   players: SkyDropPlayerPublic[];
+  /** Turun başındaki aktif oyuncu sayısı (1 ise solo kuralları geçerli) */
+  roundPlayerCount: number;
+  chaosStartsAt: number | null;
+  nextChaosAt: number;
+  /** `saldırgan>hedef` çifti için bir sonraki itme izni zamanı */
+  bumpCooldowns: Record<string, number>;
   eliminationSeq: number;
   lastRoundWinnerIds: string[];
   winnerIds: string[];
@@ -61,6 +78,8 @@ export interface SkyDropGameState {
 
 const STAR_SPAWN_INTERVAL_MS = 4_800;
 const MAX_ACTIVE_STARS = 4;
+/** Sunucu, itilen oyuncunun kayıtlı konumunu bu kadar kaydırır (botlar için kritik) */
+const KNOCK_SERVER_SHIFT = 1.1;
 
 export function createSkyDropGame(
   deps: PartyPackDeps = {},
@@ -124,22 +143,28 @@ export function createSkyDropGame(
       };
     });
 
+    const seed = nextInt(1, 0xffffff);
     const totalTiles = settings.layerCount * SKY_DROP_TILES_PER_LAYER;
     return {
       settings,
       phase: 'COUNTDOWN',
       roundNumber,
-      seed: nextInt(1, 0xffffff),
+      seed,
       clockMs: baseClock,
       roundStartedAt: baseClock + SKY_DROP_COUNTDOWN_MS,
       phaseEndsAt: baseClock + SKY_DROP_COUNTDOWN_MS,
       hostPlayerId,
       tileStates: Array<SkyDropTileStatus>(totalTiles).fill(0),
+      tileKinds: generateSkyDropTileKinds(seed, settings.layerCount),
       tileCrackedAt: {},
       stars: [],
       nextStarSpawnAt: baseClock + SKY_DROP_COUNTDOWN_MS + 3_200,
       starSeq: 0,
       players,
+      roundPlayerCount: activeEntries.length,
+      chaosStartsAt: null,
+      nextChaosAt: Number.POSITIVE_INFINITY,
+      bumpCooldowns: {},
       eliminationSeq: 0,
       lastRoundWinnerIds: [],
       winnerIds: [],
@@ -166,10 +191,14 @@ export function createSkyDropGame(
     return pool.filter((p) => p.totalScore === top).map((p) => p.id);
   };
 
-  const finalizeRound = (state: SkyDropGameState, currentClock: number): SkyDropGameState => {
+  const finalizeRound = (
+    state: SkyDropGameState,
+    currentClock: number,
+    markDirty = false,
+  ): SkyDropGameState => {
     const active = state.players.filter((p) => !p.isRemoved);
     const alive = active.filter((p) => p.alive);
-    const isSoloMode = active.length <= 1;
+    const isSoloMode = state.roundPlayerCount <= 1;
 
     const survivalSeconds = Math.max(0, Math.floor((currentClock - state.roundStartedAt) / 1000));
     const bonusByPlayerId = new Map<string, number>();
@@ -179,7 +208,7 @@ export function createSkyDropGame(
         bonusByPlayerId.set(p.id, survivalSeconds * 2);
       }
     } else {
-      const maxElim = active.length;
+      const maxElim = Math.max(active.length, state.roundPlayerCount);
       for (const p of active) {
         if (p.alive) {
           bonusByPlayerId.set(p.id, maxElim * 15 + 25);
@@ -247,7 +276,7 @@ export function createSkyDropGame(
       statusMessage: winnerNames
         ? `${state.roundNumber}. turu ${winnerNames} kazandı!`
         : `${state.roundNumber}. tur tamamlandı!`,
-      dirtyPublic: false,
+      dirtyPublic: markDirty,
     };
   };
 
@@ -256,11 +285,12 @@ export function createSkyDropGame(
     const active = state.players.filter((p) => !p.isRemoved);
     if (active.length === 0) return true;
     const alive = active.filter((p) => p.alive);
-    if (active.length === 1) {
+    if (state.roundPlayerCount <= 1) {
       return (
         alive.length === 0 || (state.phaseEndsAt !== null && currentClock >= state.phaseEndsAt)
       );
     }
+    // Çok oyunculu başlayan turda son ayakta kalan (veya kimse kalmazsa) turu bitirir
     if (alive.length <= 1) return true;
     return state.phaseEndsAt !== null && currentClock >= state.phaseEndsAt;
   };
@@ -294,6 +324,35 @@ export function createSkyDropGame(
     };
   };
 
+  /** Kaos için çatlatılacak karo: önce oyuncuların bulunduğu katlar, yoksa herhangi bir sağlam karo */
+  const pickChaosTile = (
+    tileStates: readonly SkyDropTileStatus[],
+    players: readonly SkyDropPlayerPublic[],
+    layerCount: number,
+  ): number | null => {
+    const occupiedLayers = new Set<number>();
+    for (const p of players) {
+      if (p.alive && !p.isRemoved) {
+        occupiedLayers.add(resolveSkyDropLayerAtOrBelow(p.y, layerCount));
+      }
+    }
+    const collect = (onlyOccupied: boolean): number[] => {
+      const result: number[] = [];
+      for (let layer = 0; layer < layerCount; layer += 1) {
+        if (onlyOccupied && !occupiedLayers.has(layer)) continue;
+        for (let cellIdx = 0; cellIdx < SKY_DROP_TILES_PER_LAYER; cellIdx += 1) {
+          const flatIdx = skyDropTileFlatIndex(layer, cellIdx);
+          if (tileStates[flatIdx] === 0) result.push(flatIdx);
+        }
+      }
+      return result;
+    };
+    let candidates = collect(true);
+    if (candidates.length === 0) candidates = collect(false);
+    if (candidates.length === 0) return null;
+    return candidates[nextInt(0, candidates.length - 1)] ?? null;
+  };
+
   const toPublicState = (state: SkyDropGameState): SkyDropPublicState => ({
     phase: state.phase,
     roundNumber: state.roundNumber,
@@ -306,6 +365,8 @@ export function createSkyDropGame(
     tileStates: state.tileStates,
     stars: state.stars,
     players: state.players,
+    roundStartedAt: state.roundStartedAt,
+    chaosStartsAt: state.chaosStartsAt,
     lastRoundWinnerIds: state.lastRoundWinnerIds,
     winnerIds: state.winnerIds,
     statusMessage: state.statusMessage,
@@ -401,7 +462,7 @@ export function createSkyDropGame(
       // Sunucu tarafı anti-teleport kontrolü (atılma + ağ gecikmesi toleranslı)
       const horizDelta = Math.hypot(stream.x - player.x, stream.z - player.z);
       const vertDelta = Math.abs(stream.y - player.y);
-      if (horizDelta > 5.0 || vertDelta > SKY_DROP_LAYER_SPACING + 3.0) {
+      if (horizDelta > 5.0 || vertDelta > SKY_DROP_LAYER_SPACING + 4.5) {
         return { ok: false };
       }
 
@@ -476,19 +537,55 @@ export function createSkyDropGame(
       const nextPlayers = [...state.players];
       nextPlayers[playerIdx] = updatedPlayer;
 
+      // Atılırken rakibe çarpma → itme (her saldırgan-hedef çifti için kısa bekleme süresi)
+      let knockbacks: SkyDropKnockbackEvent[] | undefined;
+      let nextBumpCooldowns = state.bumpCooldowns;
+      let bumpMessage: string | null = null;
+      if (!fellOut && stream.dashing) {
+        const candidates = state.players.filter(
+          (p) => p.id !== playerId && p.alive && !p.isRemoved,
+        );
+        const hits = detectSkyDropDashBumps(
+          { id: playerId, x: stream.x, y: stream.y, z: stream.z, yaw: stream.yaw },
+          candidates,
+        );
+        for (const hit of hits) {
+          const key = `${playerId}>${hit.targetId}`;
+          if ((nextBumpCooldowns[key] ?? 0) > currentClock) continue;
+          if (nextBumpCooldowns === state.bumpCooldowns) {
+            nextBumpCooldowns = { ...state.bumpCooldowns };
+          }
+          nextBumpCooldowns[key] = currentClock + SKY_DROP_BUMP_PAIR_COOLDOWN_MS;
+          const targetIdx = nextPlayers.findIndex((p) => p.id === hit.targetId);
+          if (targetIdx < 0) continue;
+          const target = nextPlayers[targetIdx]!;
+          nextPlayers[targetIdx] = {
+            ...target,
+            x: Math.max(-28, Math.min(28, target.x + hit.dirX * KNOCK_SERVER_SHIFT)),
+            z: Math.max(-28, Math.min(28, target.z + hit.dirZ * KNOCK_SERVER_SHIFT)),
+            grounded: false,
+          };
+          (knockbacks ??= []).push(hit);
+          bumpMessage = `${player.nickname}, ${target.nickname} oyuncusunu itti!`;
+        }
+      }
+
       let nextState: SkyDropGameState = {
         ...state,
         tileStates: nextTileStates,
         tileCrackedAt: nextCrackedAt,
         stars: nextStars,
         players: nextPlayers,
+        bumpCooldowns: nextBumpCooldowns,
         eliminationSeq: nextElimSeq,
-        statusMessage: fellOut ? `${player.nickname} aşağı düştü!` : state.statusMessage,
+        statusMessage: fellOut
+          ? `${player.nickname} aşağı düştü!`
+          : (bumpMessage ?? state.statusMessage),
         dirtyPublic: true,
       };
 
       if (shouldRoundEnd(nextState, currentClock)) {
-        nextState = finalizeRound(nextState, currentClock);
+        nextState = finalizeRound(nextState, currentClock, true);
       }
 
       const broadcast: SkyDropStreamBroadcast = {
@@ -502,6 +599,7 @@ export function createSkyDropGame(
         grounded: updatedPlayer.grounded,
         dashing: updatedPlayer.dashing,
         ...(crackedTileKey !== undefined ? { crackedTileKey } : {}),
+        ...(knockbacks ? { knockbacks } : {}),
       };
 
       return { ok: true, state: nextState, broadcast };
@@ -524,6 +622,9 @@ export function createSkyDropGame(
           roundStartedAt: nextClock,
           phaseEndsAt: nextClock + SKY_DROP_MAX_ROUND_MS,
           nextStarSpawnAt: nextClock + 3_200,
+          chaosStartsAt: nextClock + SKY_DROP_CHAOS_START_MS,
+          nextChaosAt: nextClock + SKY_DROP_CHAOS_START_MS,
+          bumpCooldowns: {},
           statusMessage: 'Hayatta kal! Karolar bastığın anda çatlar!',
           dirtyPublic: false,
         };
@@ -531,6 +632,9 @@ export function createSkyDropGame(
 
       if (state.phase === 'ROUND_RESULT') {
         if (state.phaseEndsAt !== null && nextClock < state.phaseEndsAt) {
+          if (state.dirtyPublic) {
+            return { ...state, clockMs: nextClock, dirtyPublic: false };
+          }
           return state;
         }
         const nextRoundNum = state.roundNumber + 1;
@@ -547,11 +651,17 @@ export function createSkyDropGame(
       let nextTileStates = state.tileStates;
       let nextCrackedAt = state.tileCrackedAt;
       let tilesChanged = false;
+      let bombMessage: string | null = null;
 
       const crackEntries = Object.entries(state.tileCrackedAt);
       for (const [keyStr, crackedAt] of crackEntries) {
-        if (nextClock - crackedAt >= state.settings.tileDecayMs) {
-          const flatIdx = Number(keyStr);
+        const flatIdx = Number(keyStr);
+        const kind = state.tileKinds[flatIdx] ?? 'normal';
+        const effectiveDecayMs =
+          kind === 'gold'
+            ? state.settings.tileDecayMs * SKY_DROP_GOLD_DECAY_MULTIPLIER
+            : state.settings.tileDecayMs;
+        if (nextClock - crackedAt >= effectiveDecayMs) {
           if (!tilesChanged) {
             nextTileStates = [...state.tileStates];
             nextCrackedAt = { ...state.tileCrackedAt };
@@ -559,6 +669,19 @@ export function createSkyDropGame(
           }
           nextTileStates[flatIdx] = 2;
           delete nextCrackedAt[flatIdx];
+
+          if (kind === 'bomb') {
+            const layer = Math.floor(flatIdx / SKY_DROP_TILES_PER_LAYER);
+            const tileIdx = flatIdx % SKY_DROP_TILES_PER_LAYER;
+            for (const neighborIdx of getSkyDropHexNeighbors(tileIdx)) {
+              const neighborFlat = skyDropTileFlatIndex(layer, neighborIdx);
+              if (nextTileStates[neighborFlat] === 0) {
+                nextTileStates[neighborFlat] = 1;
+                nextCrackedAt[neighborFlat] = nextClock;
+              }
+            }
+            bombMessage = '💥 Şok karosu patladı!';
+          }
         }
       }
 
@@ -579,6 +702,28 @@ export function createSkyDropGame(
           nextTileStates[flatIdx] = 1;
           nextCrackedAt[flatIdx] = nextClock;
         }
+      }
+
+      // Kaos: tur uzadıkça sağlam karolar kendiliğinden çatlamaya başlar (giderek hızlanır)
+      let nextChaosAt = state.nextChaosAt;
+      let chaosChanged = false;
+      let chaosMessage: string | null = null;
+      if (state.chaosStartsAt !== null && nextClock >= state.nextChaosAt) {
+        const chaosTile = pickChaosTile(nextTileStates, state.players, state.settings.layerCount);
+        if (chaosTile !== null) {
+          if (!tilesChanged) {
+            nextTileStates = [...state.tileStates];
+            nextCrackedAt = { ...state.tileCrackedAt };
+            tilesChanged = true;
+          }
+          nextTileStates[chaosTile] = 1;
+          nextCrackedAt[chaosTile] = nextClock;
+        }
+        if (state.nextChaosAt === state.chaosStartsAt) {
+          chaosMessage = 'KAOS! Karolar kendiliğinden çökmeye başladı!';
+        }
+        nextChaosAt = nextClock + skyDropChaosIntervalMs(nextClock - state.chaosStartsAt);
+        chaosChanged = true;
       }
 
       // Altın yıldız doğurma
@@ -603,7 +748,13 @@ export function createSkyDropGame(
 
       const roundShouldEnd = shouldRoundEnd(state, nextClock);
 
-      if (!tilesChanged && !starsChanged && !state.dirtyPublic && !roundShouldEnd) {
+      if (
+        !tilesChanged &&
+        !starsChanged &&
+        !chaosChanged &&
+        !state.dirtyPublic &&
+        !roundShouldEnd
+      ) {
         return state;
       }
 
@@ -615,6 +766,8 @@ export function createSkyDropGame(
         stars: nextStars,
         nextStarSpawnAt,
         starSeq: nextStarSeq,
+        nextChaosAt,
+        statusMessage: chaosMessage ?? bombMessage ?? state.statusMessage,
         dirtyPublic: false,
       };
 

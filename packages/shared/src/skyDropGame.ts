@@ -15,6 +15,8 @@ export const SKY_DROP_COUNTDOWN_MS = 3_200;
 export const SKY_DROP_ROUND_RESULT_MS = 4_500;
 export const SKY_DROP_MAX_ROUND_MS = 150_000;
 export const SKY_DROP_STAR_BONUS = 15;
+export const SKY_DROP_BOUNCE_VELOCITY = 16.4;
+export const SKY_DROP_GOLD_DECAY_MULTIPLIER = 2;
 
 export const skyDropSettingsSchema = z.object({
   layerCount: z.union([z.literal(2), z.literal(3), z.literal(4)]).default(3),
@@ -61,6 +63,16 @@ export interface SkyDropHexCell {
 /** 0 = sağlam, 1 = çatlıyor, 2 = düştü */
 export type SkyDropTileStatus = 0 | 1 | 2;
 
+/**
+ * Özel altıgen karo türleri (sunucu ve istemci seed üzerinden deterministik türetir):
+ * - normal: standart karo
+ * - bounce: bastığında yükseğe fırlatır
+ * - ice: kaygan buz karosu (momentum korunur)
+ * - gold: 2 kat daha uzun süre dayanır
+ * - bomb: çökünce çevresindeki komşu karoları da çatlatır
+ */
+export type SkyDropTileKind = 'normal' | 'bounce' | 'ice' | 'gold' | 'bomb';
+
 export interface SkyDropStar {
   id: string;
   layer: number;
@@ -104,6 +116,10 @@ export interface SkyDropPublicState {
   tileStates: SkyDropTileStatus[];
   stars: SkyDropStar[];
   players: SkyDropPlayerPublic[];
+  /** PLAYING fazının başladığı sunucu zamanı (geri sayımdayken planlanan başlangıç) */
+  roundStartedAt?: number;
+  /** Kaos (karoların kendiliğinden çöküşü) başlangıç zamanı; yoksa null */
+  chaosStartsAt?: number | null;
   lastRoundWinnerIds: string[];
   winnerIds: string[];
   statusMessage: string | null;
@@ -120,6 +136,14 @@ export interface SkyDropStreamBroadcast {
   grounded: boolean;
   dashing: boolean;
   crackedTileKey?: number;
+  /** Bu hareketle atılan oyuncunun çarpıp ittiği rakipler */
+  knockbacks?: SkyDropKnockbackEvent[];
+}
+
+export interface SkyDropKnockbackEvent {
+  targetId: string;
+  dirX: number;
+  dirZ: number;
 }
 
 export function generateSkyDropHexGrid(gridRadius = SKY_DROP_GRID_RADIUS): SkyDropHexCell[] {
@@ -209,4 +233,61 @@ export function computeSkyDropSpawnPositions(
     });
   }
   return positions;
+}
+
+const HEX_NEIGHBOR_CACHE: number[][] = (() => {
+  const maxNeighborDist = SKY_DROP_HEX_RADIUS * 1.95;
+  return SKY_DROP_HEX_GRID.map((cell) =>
+    SKY_DROP_HEX_GRID.filter(
+      (other) =>
+        other.index !== cell.index &&
+        Math.hypot(other.x - cell.x, other.z - cell.z) <= maxNeighborDist,
+    ).map((other) => other.index),
+  );
+})();
+
+export function getSkyDropHexNeighbors(tileIndex: number): readonly number[] {
+  return HEX_NEIGHBOR_CACHE[tileIndex] ?? [];
+}
+
+/**
+ * Tohum ve kat sayısına göre her karoya deterministik olarak özel tür atar.
+ * Başlangıç halkasındaki (Kat 0) güvenli doğma karoları her zaman 'normal' bırakılır.
+ */
+export function generateSkyDropTileKinds(seed: number, layerCount: number): SkyDropTileKind[] {
+  const total = Math.max(1, layerCount) * SKY_DROP_TILES_PER_LAYER;
+  const kinds: SkyDropTileKind[] = Array<SkyDropTileKind>(total).fill('normal');
+
+  // Spawn halkasındaki karoları belirle (en fazla 6 oyuncu için güvenli bölge)
+  const reservedLayer0 = new Set<number>();
+  for (const sp of computeSkyDropSpawnPositions(6, Math.max(1, layerCount))) {
+    const cell = findSkyDropHexAt(sp.x, sp.z);
+    if (cell) reservedLayer0.add(cell.index);
+  }
+  const center = findSkyDropHexAt(0, 0);
+  if (center) reservedLayer0.add(center.index);
+
+  let state = (seed ^ 0x9e3779b9) >>> 0;
+  const nextRand = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+
+  for (let layer = 0; layer < layerCount; layer += 1) {
+    for (let idx = 0; idx < SKY_DROP_TILES_PER_LAYER; idx += 1) {
+      const roll = nextRand();
+      if (layer === 0 && reservedLayer0.has(idx)) continue;
+      const flat = skyDropTileFlatIndex(layer, idx);
+      if (roll < 0.065) {
+        kinds[flat] = 'bounce';
+      } else if (roll < 0.145) {
+        kinds[flat] = 'ice';
+      } else if (roll < 0.205) {
+        kinds[flat] = 'gold';
+      } else if (roll < 0.26) {
+        kinds[flat] = 'bomb';
+      }
+    }
+  }
+  return kinds;
 }

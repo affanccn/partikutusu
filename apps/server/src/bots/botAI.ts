@@ -27,10 +27,8 @@ import {
   ONE_TWO_GAME_ID,
   PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
+  SKY_DROP_FALL_OUT_Y,
   SKY_DROP_GAME_ID,
-  SKY_DROP_HEX_GRID,
-  SKY_DROP_LAYER_SPACING,
-  SKY_DROP_TILES_PER_LAYER,
   SORT_GAME_ID,
   SPOONERISM_GAME_ID,
   SPOONERISM_ITEMS,
@@ -50,8 +48,14 @@ import {
   WHO_MOST_GAME_ID,
   WHO_SAID_GAME_ID,
   WORD_CHAIN_GAME_ID,
+  applySkyDropKnockback,
+  chooseSkyDropBotInput,
   createBackroomsMaze,
+  createLocalPhysicsBody,
+  createSkyDropBotBrain,
+  generateSkyDropTileKinds,
   isRealOkeyTile,
+  stepLocalPlayerPhysics,
   type BackroomsPublicState,
   type BluffGamePrivateState,
   type BluffGamePublicState,
@@ -77,6 +81,7 @@ import {
   type HerdGamePublicState,
   type HigherLowerGamePrivateState,
   type HigherLowerGamePublicState,
+  type LocalPhysicsBody,
   type MafiaGamePrivateState,
   type MafiaGamePublicState,
   type MangalaPrivateState,
@@ -96,7 +101,9 @@ import {
   type PistiPublicState,
   type SecretCounterPrivateState,
   type SecretCounterPublicState,
+  type SkyDropBotBrain,
   type SkyDropPublicState,
+  type SkyDropTileKind,
   type SortGamePrivateState,
   type SortGamePublicState,
   type SpoonerismGamePrivateState,
@@ -153,6 +160,15 @@ export interface BotDecisionContext {
 export type BotDecision =
   | { kind: 'action'; action: unknown }
   | { kind: 'stream'; payloads: unknown[]; thenAction?: unknown };
+
+interface SkyDropBotMemory {
+  roundNumber: number;
+  seed: number;
+  tileKinds: SkyDropTileKind[];
+  body: LocalPhysicsBody;
+  brain: SkyDropBotBrain;
+  lastSimAt: number;
+}
 
 function pick<T>(items: readonly T[], rng: () => number): T | undefined {
   if (items.length === 0) {
@@ -1252,124 +1268,91 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       const me = pub.players.find((p) => p.id === ctx.botId);
       if (!me || !me.alive || me.isRemoved) return null;
 
-      // Hangi katta olduğumuzu belirle
-      let currentLayer = pub.layerCount - 1;
-      for (let layer = 0; layer < pub.layerCount; layer += 1) {
-        const ly = (pub.layerCount - 1 - layer) * SKY_DROP_LAYER_SPACING;
-        if (me.y >= ly - 0.8) {
-          currentLayer = layer;
-          break;
-        }
-      }
-      const layerY = (pub.layerCount - 1 - currentLayer) * SKY_DROP_LAYER_SPACING;
-
-      // Mevcut kattaki veya düşecekse bir alt kattaki en güvenli karo hedefini seç
-      const scoreCell = (layer: number, idx: number, x: number, z: number): number => {
-        const status = pub.tileStates[layer * SKY_DROP_TILES_PER_LAYER + idx] ?? 2;
-        if (status === 2) return -9999;
-        let s = status === 0 ? 40 : -15;
-        const dist = Math.hypot(x - me.x, z - me.z);
-        s -= dist * 4.5;
-        // Çevresinde kaç sağlam komşu var
-        for (const n of SKY_DROP_HEX_GRID) {
-          if (n.index === idx) continue;
-          if (Math.hypot(n.x - x, n.z - z) < 2.25) {
-            const ns = pub.tileStates[layer * SKY_DROP_TILES_PER_LAYER + n.index] ?? 2;
-            if (ns === 0) s += 6;
-          }
-        }
-        // Yakındaki yıldız bonusu
-        for (const star of pub.stars) {
-          if (star.layer === layer && star.tileIndex === idx) {
-            s += 28;
-          }
-        }
-        return s;
-      };
-
-      let bestTarget: { x: number; z: number; layer: number } | null = null;
-      let bestScore = -9000;
-      for (const cell of SKY_DROP_HEX_GRID) {
-        const s = scoreCell(currentLayer, cell.index, cell.x, cell.z);
-        if (s > bestScore) {
-          bestScore = s;
-          bestTarget = { x: cell.x, z: cell.z, layer: currentLayer };
-        }
+      // Bot, gerçek oyuncularla aynı fizik + karar motorunu kullanır (boşluk üstünde süzülmez)
+      const memKey = `skydrop:${ctx.botId}`;
+      let mem = ctx.memory.get(memKey) as SkyDropBotMemory | undefined;
+      if (!mem || mem.roundNumber !== pub.roundNumber || mem.seed !== pub.seed) {
+        mem = {
+          roundNumber: pub.roundNumber,
+          seed: pub.seed,
+          tileKinds: generateSkyDropTileKinds(pub.seed, pub.layerCount),
+          body: createLocalPhysicsBody({ x: me.x, y: me.y, z: me.z, yaw: me.yaw }),
+          brain: createSkyDropBotBrain({ x: me.x, z: me.z }, ctx.botId.length % 4),
+          lastSimAt: ctx.now - 100,
+        };
+        ctx.memory.set(memKey, mem);
       }
 
-      let nextX = me.x;
-      let nextY = layerY;
-      let nextZ = me.z;
-      let nextVy = 0;
-      let grounded = true;
-      let dashing = false;
-
-      if (bestTarget && bestScore > -100) {
-        const dx = bestTarget.x - me.x;
-        const dz = bestTarget.z - me.z;
-        const dist = Math.hypot(dx, dz);
-        const step = Math.min(dist, 2.2);
-        if (dist > 0.05) {
-          nextX = me.x + (dx / dist) * step;
-          nextZ = me.z + (dz / dist) * step;
-        }
-        dashing = dist > 2.6;
-        // Eğer hedef karoya uzak zıplıyorsa kısa sıçrama efekti
-        nextY = dist > 1.85 ? layerY + 0.45 : layerY;
-        grounded = dist <= 1.85;
-      } else if (currentLayer < pub.layerCount - 1) {
-        // Alt kata düş
-        const lowerLayer = currentLayer + 1;
-        const lowerY = (pub.layerCount - 1 - lowerLayer) * SKY_DROP_LAYER_SPACING;
-        let fallTarget: { x: number; z: number } | null = null;
-        let fallBest = -9000;
-        for (const cell of SKY_DROP_HEX_GRID) {
-          const s = scoreCell(lowerLayer, cell.index, cell.x, cell.z);
-          if (s > fallBest) {
-            fallBest = s;
-            fallTarget = { x: cell.x, z: cell.z };
-          }
-        }
-        if (fallTarget) {
-          const dx = fallTarget.x - me.x;
-          const dz = fallTarget.z - me.z;
-          const dist = Math.hypot(dx, dz);
-          const step = Math.min(dist, 2.0);
-          if (dist > 0.05) {
-            nextX = me.x + (dx / dist) * step;
-            nextZ = me.z + (dz / dist) * step;
-          }
-        }
-        nextY = Math.max(lowerY, me.y - 3.6);
-        nextVy = -6;
-        grounded = Math.abs(nextY - lowerY) < 0.2;
-      } else {
-        // En alt katta da karo kalmadı — boşluğa düş
-        nextY = Math.max(-10, me.y - 4.5);
-        nextVy = -14;
-        grounded = false;
+      // Sunucu konumu bizimkinden saptıysa (ör. başka oyuncu bizi itti) onu benimse ve savrul
+      const driftX = me.x - mem.body.x;
+      const driftZ = me.z - mem.body.z;
+      if (Math.hypot(driftX, driftZ) > 0.35) {
+        mem.body = applySkyDropKnockback(
+          { ...mem.body, x: me.x, y: me.y, z: me.z, vy: me.vy },
+          driftX,
+          driftZ,
+          0.75,
+        );
+      } else if (Math.abs(me.y - mem.body.y) > 2.5) {
+        mem.body = { ...mem.body, x: me.x, y: me.y, z: me.z, vy: me.vy };
       }
 
-      const yaw =
-        Math.hypot(nextX - me.x, nextZ - me.z) > 0.02
-          ? Math.atan2(-(nextX - me.x), -(nextZ - me.z))
-          : me.yaw;
+      const elapsedSec = ctx.fastMode
+        ? 0.1
+        : Math.min(0.6, Math.max(0.05, (ctx.now - mem.lastSimAt) / 1000));
+      mem.lastSimAt = ctx.now;
 
-      return {
-        kind: 'stream',
-        payloads: [
+      const opponents = pub.players
+        .filter((p) => p.id !== ctx.botId && p.alive && !p.isRemoved)
+        .map((p) => ({ id: p.id, x: p.x, y: p.y, z: p.z }));
+
+      const payloads: Array<Record<string, unknown>> = [];
+      const subSteps = Math.max(1, Math.ceil(elapsedSec / 0.05));
+      const subDt = elapsedSec / subSteps;
+      let sinceEmit = 0;
+      for (let i = 0; i < subSteps; i += 1) {
+        const input = chooseSkyDropBotInput(
+          mem.brain,
+          mem.body,
           {
-            type: 'SYNC',
-            x: Math.max(-28, Math.min(28, nextX)),
-            y: Math.max(-18, Math.min(38, nextY)),
-            z: Math.max(-28, Math.min(28, nextZ)),
-            yaw,
-            vy: nextVy,
-            grounded,
-            dashing,
+            tileStates: pub.tileStates,
+            tileKinds: mem.tileKinds,
+            stars: pub.stars,
+            layerCount: pub.layerCount,
+            opponents,
+            difficulty: 'normal',
+            rng: ctx.rng,
           },
-        ],
-      };
+          subDt,
+        );
+        mem.body = stepLocalPlayerPhysics(
+          mem.body,
+          input,
+          pub.tileStates,
+          pub.layerCount,
+          subDt,
+          mem.tileKinds,
+        ).body;
+        sinceEmit += subDt;
+        const fellOut = mem.body.y < SKY_DROP_FALL_OUT_Y;
+        // Uzun düşüşlerde sunucunun teleport kontrolüne takılmamak için ara konumlar da gönderilir
+        if (sinceEmit >= 0.1 || i === subSteps - 1 || fellOut) {
+          sinceEmit = 0;
+          payloads.push({
+            type: 'SYNC',
+            x: Math.max(-28, Math.min(28, mem.body.x)),
+            y: Math.max(-19, Math.min(38, mem.body.y)),
+            z: Math.max(-28, Math.min(28, mem.body.z)),
+            yaw: Math.max(-100, Math.min(100, mem.body.yaw)),
+            vy: Math.max(-39, Math.min(29, mem.body.vy)),
+            grounded: mem.body.grounded,
+            dashing: mem.body.dashing,
+          });
+        }
+        if (fellOut) break;
+      }
+
+      return { kind: 'stream', payloads };
     }
 
     default:

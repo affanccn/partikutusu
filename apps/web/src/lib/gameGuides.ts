@@ -497,14 +497,14 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
   [SKY_DROP_GAME_ID]: {
     id: SKY_DROP_GAME_ID,
     summary:
-      'Çok katlı altıgen arenada bastığın her karo saniyeler içinde düşer — son ayakta kalan ol!',
+      'Çok katlı altıgen arenada bastığın her karo saniyeler içinde düşer — özel karoları kullan, rakiplerini it ve son ayakta kalan ol!',
     steps: [
       'PC’de WASD + Boşluk ile zıpla, Shift ile atıl; mobilde joystick + Zıpla ve Atıl tuşlarını kullan.',
-      'Üzerine bastığın altıgen karolar hemen çatlar ve düşer; komşu karolara atlayarak ilerle.',
-      'Altın yıldızlar +15 bonus puan verir. Alt kata düştüğünde alttaki katlara inebilirsin!',
+      'Yeşil zıplama karosu fırlatır, buz kaydırır, altın 2 kat dayanır, kırmızı şok karosu çökünce çevresini çatlatır!',
+      'Atılırken rakibe çarparsan onu savurabilirsin; altın yıldızlar +15 puan verir ve atılma süreni sıfırlar.',
     ],
     winTip:
-      'Atılma (Shift) ile boşlukların üzerinden karşı adalara geçebilir ve rakiplerinin yolunu kesebilirsin.',
+      'Yıldız toplayarak atılma (Shift) bekleme süreni anında sıfırlayabilir, rakiplerini kenardan itebilirsin.',
     animationKind: 'hex-drop',
   },
 };

@@ -39,6 +39,7 @@ export * from './room';
 export * from './schemas';
 export * from './serverUrl';
 export * from './skyDropGame';
+export * from './skyDropPhysics';
 export * from './sortGame';
 export * from './sortSets';
 export * from './spoonerismGame';

@@ -11,12 +11,13 @@ import {
 } from '@parti/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { JoinRoomCard } from '../../components/JoinRoomCard';
 import { useConnectionState } from '../../hooks/useRoom';
 import { saveRoomSession, withDevSlotQuery } from '../../lib/sessionStorage';
 import { emitWithAck } from '../../lib/socket';
 import SkyDropGame from './SkyDropGame';
+import { DEFAULT_SOLO_SKY_DROP_CONFIG, type SoloSkyDropConfig } from './skyDropPhysics';
 
 export default function SkyDropLobby() {
   const router = useRouter();
@@ -26,7 +27,18 @@ export default function SkyDropLobby() {
   const [isJoining, setIsJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [solo, setSolo] = useState(false);
+  const [soloConfig, setSoloConfig] = useState<SoloSkyDropConfig>(DEFAULT_SOLO_SKY_DROP_CONFIG);
+  const [bestScore, setBestScore] = useState(0);
   const isConnected = status === 'connected' && !configError;
+
+  useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem('parti:skydrop-best') ?? '0');
+      if (Number.isFinite(saved) && saved > 0) setBestScore(Math.floor(saved));
+    } catch {
+      // Depolama kısıtlıysa sessizce geç
+    }
+  }, [solo]);
 
   const handleCreate = async (event: FormEvent) => {
     event.preventDefault();
@@ -93,7 +105,9 @@ export default function SkyDropLobby() {
     }
   };
 
-  if (solo) return <SkyDropGame />;
+  if (solo) {
+    return <SkyDropGame soloConfig={soloConfig} onExitSolo={() => setSolo(false)} />;
+  }
 
   return (
     <div className="min-h-[100dvh] bg-[radial-gradient(ellipse_at_50%_12%,rgba(56,189,248,.18),transparent_52%),#070b1e] px-4 pb-12 pt-20 text-white sm:px-7 sm:pt-24">
@@ -113,15 +127,21 @@ export default function SkyDropLobby() {
         <section className="mb-8 overflow-hidden rounded-3xl border border-cyan-300/25 bg-slate-900/75 p-6 shadow-2xl sm:p-8">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div className="max-w-xl">
-              <div className="mb-2 font-mono text-[11px] font-bold uppercase tracking-[0.25em] text-cyan-300">
-                1–6 KİŞİ · GERÇEK ZAMANLI 3D
+              <div className="mb-2 flex flex-wrap items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.25em] text-cyan-300">
+                <span>1–6 KİŞİ · GERÇEK ZAMANLI 3D</span>
+                {bestScore > 0 && (
+                  <span className="rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-0.5 text-[10px] tracking-wider text-amber-200">
+                    🏆 REKORUN: {bestScore} PUAN
+                  </span>
+                )}
               </div>
               <h1 className="font-display text-3xl font-black tracking-tight text-white sm:text-4xl">
                 Gökyüzü Parkuru
               </h1>
               <p className="mt-2 text-sm leading-6 text-slate-300">
                 Kat kat dizili altıgen karolar bastığın anda çatlar ve düşer! Altın yıldızları kap,
-                boşlukların üzerinden atıl ve en son ayakta kalan ol.
+                atılma ile rakiplerini itip boşluklardan aş, 45. saniyede başlayan Kaos’ta son
+                ayakta kalan ol.
               </p>
             </div>
             <button
@@ -131,6 +151,101 @@ export default function SkyDropLobby() {
             >
               Botlara Karşı Hemen Oyna ↗
             </button>
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-4 sm:grid-cols-3 lg:grid-cols-5">
+            <SoloSettingSelect
+              label="Zorluk"
+              value={soloConfig.difficulty}
+              onChange={(val) =>
+                setSoloConfig((prev) => ({
+                  ...prev,
+                  difficulty: val as SoloSkyDropConfig['difficulty'],
+                }))
+              }
+              options={[
+                { value: 'easy', label: 'Kolay' },
+                { value: 'normal', label: 'Normal' },
+                { value: 'hard', label: 'Zor' },
+              ]}
+            />
+            <SoloSettingSelect
+              label="Bot Sayısı"
+              value={String(soloConfig.botCount)}
+              onChange={(val) =>
+                setSoloConfig((prev) => ({
+                  ...prev,
+                  botCount: Number(val) as SoloSkyDropConfig['botCount'],
+                }))
+              }
+              options={[
+                { value: '1', label: '1 Bot' },
+                { value: '2', label: '2 Bot' },
+                { value: '3', label: '3 Bot' },
+                { value: '4', label: '4 Bot' },
+                { value: '5', label: '5 Bot' },
+              ]}
+            />
+            <SoloSettingSelect
+              label="Kat"
+              value={String(soloConfig.layerCount)}
+              onChange={(val) =>
+                setSoloConfig((prev) => ({
+                  ...prev,
+                  layerCount: Number(val) as SoloSkyDropConfig['layerCount'],
+                }))
+              }
+              options={[
+                { value: '2', label: '2 Kat' },
+                { value: '3', label: '3 Kat' },
+                { value: '4', label: '4 Kat' },
+              ]}
+            />
+            <SoloSettingSelect
+              label="Karo Hızı"
+              value={String(soloConfig.tileDecayMs)}
+              onChange={(val) =>
+                setSoloConfig((prev) => ({
+                  ...prev,
+                  tileDecayMs: Number(val) as SoloSkyDropConfig['tileDecayMs'],
+                }))
+              }
+              options={[
+                { value: '500', label: '0.5 sn (Hızlı)' },
+                { value: '700', label: '0.7 sn (Normal)' },
+                { value: '950', label: '0.95 sn (Rahat)' },
+              ]}
+            />
+            <SoloSettingSelect
+              label="Tur"
+              value={String(soloConfig.roundCount)}
+              onChange={(val) =>
+                setSoloConfig((prev) => ({
+                  ...prev,
+                  roundCount: Number(val) as SoloSkyDropConfig['roundCount'],
+                }))
+              }
+              options={[
+                { value: '1', label: '1 Tur' },
+                { value: '3', label: '3 Tur' },
+                { value: '5', label: '5 Tur' },
+              ]}
+            />
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-white/10 pt-3 text-[11px] font-bold text-slate-200">
+            <span className="rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-emerald-200">
+              🟢 Zıplama Karosu: Yükseğe fırlatır
+            </span>
+            <span className="rounded-lg border border-sky-300/35 bg-sky-400/15 px-2.5 py-1 text-sky-100">
+              ❄️ Buz Karosu: Kaygan hızlanma
+            </span>
+            <span className="rounded-lg border border-amber-300/35 bg-amber-400/15 px-2.5 py-1 text-amber-200">
+              🟡 Altın Karo: 2 kat dayanıklı
+            </span>
+            <span className="rounded-lg border border-rose-400/35 bg-rose-500/15 px-2.5 py-1 text-rose-200">
+              🔴 Şok Karosu: Çökünce komşuları çatlatır
+            </span>
           </div>
         </section>
 
@@ -185,5 +300,34 @@ export default function SkyDropLobby() {
         </div>
       </div>
     </div>
+  );
+}
+
+function SoloSettingSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: ReadonlyArray<{ value: string; label: string }>;
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+      <span>{label}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="min-h-11 rounded-xl border border-white/15 bg-slate-950/80 px-2.5 py-2 text-xs font-semibold text-white outline-none focus:border-cyan-400"
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ERROR_CODES,
+  SKY_DROP_BUMP_PAIR_COOLDOWN_MS,
+  SKY_DROP_CHAOS_START_MS,
   SKY_DROP_COUNTDOWN_MS,
   SKY_DROP_GAME_ID,
   SKY_DROP_HEX_GRID,
@@ -11,6 +13,7 @@ import {
   skyDropTileFlatIndex,
   type GamePlayerInfo,
   type SkyDropPublicState,
+  type SkyDropStreamBroadcast,
 } from '@parti/shared';
 import { decideBotDecision } from '../bots/botAI';
 import { loadConfig } from '../config';
@@ -273,5 +276,173 @@ describe('Gökyüzü Parkuru (Sky Drop) Oyun Modülü', () => {
     expect(moves).toBeGreaterThan(0);
 
     service.destroy();
+  });
+
+  it('atılma ile çarpışma (dash-bump) rakibi iter, mesaj yazar ve bekleme süresinde tekrar tetiklenmez', () => {
+    let clock = 10_000;
+    const game = createSkyDropGame({ nextInt: (min) => min, now: () => clock });
+    let state = game.createInitialState(makePlayers(2), {
+      layerCount: 3,
+      tileDecayMs: 700,
+      roundCount: 1,
+    });
+    clock += SKY_DROP_COUNTDOWN_MS;
+    state = game.onTick!(state, SKY_DROP_COUNTDOWN_MS);
+
+    const layer0Y = skyDropLayerY(0, 3);
+    state = {
+      ...state,
+      players: state.players.map((p) =>
+        p.id === 'p1' ? { ...p, x: 0, y: layer0Y, z: 0 } : { ...p, x: 0.4, y: layer0Y, z: -0.4 },
+      ),
+    };
+
+    const hitRes = game.handleStream!(state, 'p1', {
+      type: 'SYNC',
+      x: 0.1,
+      y: layer0Y,
+      z: -0.1,
+      yaw: 0,
+      vy: 1,
+      grounded: false,
+      dashing: true,
+    });
+    expect(hitRes.ok).toBe(true);
+    if (!hitRes.ok) return;
+    const broadcast = hitRes.broadcast as SkyDropStreamBroadcast;
+    expect(broadcast.knockbacks).toHaveLength(1);
+    expect(broadcast.knockbacks![0]!.targetId).toBe('p2');
+    state = hitRes.state;
+    const pushedP2 = state.players.find((p) => p.id === 'p2')!;
+    expect(Math.hypot(pushedP2.x - 0.4, pushedP2.z + 0.4)).toBeGreaterThan(0.5);
+    expect(state.statusMessage).toContain('itti');
+
+    // Bekleme süresi dolmadan ikinci çarpışma üretilmemeli
+    clock += Math.floor(SKY_DROP_BUMP_PAIR_COOLDOWN_MS / 2);
+    const repeatRes = game.handleStream!(state, 'p1', {
+      type: 'SYNC',
+      x: pushedP2.x - 0.2,
+      y: layer0Y,
+      z: pushedP2.z,
+      yaw: 0,
+      vy: 1,
+      grounded: false,
+      dashing: true,
+    });
+    expect(repeatRes.ok).toBe(true);
+    if (!repeatRes.ok) return;
+    const repeatBroadcast = repeatRes.broadcast as SkyDropStreamBroadcast;
+    expect(repeatBroadcast.knockbacks).toBeUndefined();
+  });
+
+  it('Kaos zamanı dolduğunda karolar kendiliğinden çatlar ve Kaos mesajı yayınlanır', () => {
+    let clock = 10_000;
+    const game = createSkyDropGame({ nextInt: (min) => min, now: () => clock });
+    let state = game.createInitialState(makePlayers(2), {
+      layerCount: 2,
+      tileDecayMs: 700,
+      roundCount: 1,
+    });
+    clock += SKY_DROP_COUNTDOWN_MS;
+    state = game.onTick!(state, SKY_DROP_COUNTDOWN_MS);
+    // Tüm oyuncuları havada tut ki AFK karo çatlatması karışmasın
+    state = {
+      ...state,
+      players: state.players.map((p) => ({ ...p, grounded: false, y: p.y + 1.5 })),
+    };
+
+    clock += SKY_DROP_CHAOS_START_MS;
+    state = game.onTick!(state, SKY_DROP_CHAOS_START_MS);
+    expect(state.tileStates.some((st) => st === 1)).toBe(true);
+    expect(state.statusMessage).toContain('KAOS');
+  });
+
+  it('ROUND_RESULT fazında dirtyPublic bayrağı ilk onTick ile yayınlanır, sonraki erken tickte referans korunur', () => {
+    let clock = 10_000;
+    const game = createSkyDropGame({ nextInt: (min) => min, now: () => clock });
+    let state = game.createInitialState(makePlayers(2), {
+      layerCount: 2,
+      tileDecayMs: 700,
+      roundCount: 3,
+    });
+    clock += SKY_DROP_COUNTDOWN_MS;
+    state = game.onTick!(state, SKY_DROP_COUNTDOWN_MS);
+
+    state = {
+      ...state,
+      players: state.players.map((p) => (p.id === 'p2' ? { ...p, y: -4 } : p)),
+    };
+    const fallRes = game.handleStream!(state, 'p2', {
+      type: 'SYNC',
+      x: 0,
+      y: -8,
+      z: 0,
+      yaw: 0,
+      vy: -20,
+      grounded: false,
+      dashing: false,
+    });
+    expect(fallRes.ok).toBe(true);
+    if (!fallRes.ok) return;
+    state = fallRes.state;
+    expect(state.phase).toBe('ROUND_RESULT');
+    expect(state.dirtyPublic).toBe(true);
+
+    clock += 60;
+    const published = game.onTick!(state, 60);
+    expect(published).not.toBe(state);
+    expect(published.dirtyPublic).toBe(false);
+
+    clock += 60;
+    const steady = game.onTick!(published, 60);
+    expect(steady).toBe(published);
+  });
+
+  it('altındaki karoları düşmüş bot yerçekimiyle aşağı düşer (havada süzülmez)', () => {
+    let clock = 10_000;
+    const game = createSkyDropGame({ nextInt: (min) => min, now: () => clock });
+    let state = game.createInitialState(makePlayers(2), {
+      layerCount: 3,
+      tileDecayMs: 700,
+      roundCount: 1,
+    });
+    clock += SKY_DROP_COUNTDOWN_MS;
+    state = game.onTick!(state, SKY_DROP_COUNTDOWN_MS);
+
+    // 0. kattaki tüm karoları yok et
+    state = {
+      ...state,
+      tileStates: state.tileStates.map((st, idx) => (idx < SKY_DROP_TILES_PER_LAYER ? 2 : st)),
+    };
+    const pub = game.getPublicState(state);
+    const bot = pub.players[1]!;
+    const startY = bot.y;
+    const memory = new Map<string, unknown>();
+
+    let currentY = startY;
+    for (let step = 0; step < 5; step += 1) {
+      clock += 150;
+      const decision = decideBotDecision({
+        gameId: SKY_DROP_GAME_ID,
+        botId: bot.id,
+        publicState: game.getPublicState(state),
+        privateState: null,
+        now: clock,
+        memory,
+        rng: () => 0.5,
+      });
+      expect(decision?.kind).toBe('stream');
+      if (decision?.kind === 'stream') {
+        for (const payload of decision.payloads) {
+          const parsed = game.streamSchema!.parse(payload);
+          const res = game.handleStream!(state, bot.id, parsed);
+          expect(res.ok).toBe(true);
+          if (res.ok) state = res.state;
+        }
+      }
+      currentY = game.getPublicState(state).players[1]!.y;
+    }
+
+    expect(currentY).toBeLessThan(startY - 1.5);
   });
 });
