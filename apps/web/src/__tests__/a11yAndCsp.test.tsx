@@ -58,11 +58,13 @@ describe('CSP ve Erişilebilirlik (axe-core + WCAG AA)', () => {
     expect(prodCsp).toContain('https://parti-kutusu-server.onrender.com');
     expect(prodCsp).toContain('wss://parti-kutusu-server.onrender.com');
     expect(prodCsp).toContain("script-src 'self' 'unsafe-inline'");
+    expect(prodCsp).not.toContain("'unsafe-eval'");
     expect(prodCsp).toContain("style-src 'self' 'unsafe-inline'");
     expect(prodCsp).toContain("frame-ancestors 'none'");
     expect(prodCsp).not.toContain('http://localhost:*');
 
     const devCsp = buildContentSecurityPolicy('http://localhost:4000', false);
+    expect(devCsp).toContain("'unsafe-eval'");
     expect(devCsp).toContain('http://localhost:4000');
     expect(devCsp).toContain('ws://localhost:4000');
     expect(devCsp).toContain('http://127.0.0.1:*');
