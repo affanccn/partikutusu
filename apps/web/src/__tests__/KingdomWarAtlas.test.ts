@@ -146,7 +146,29 @@ describe('Krallıkların Savaşı — Atlas Kare, Animasyon ve Cache-Busting Do�
       ...buildArenaZonesForPlayers(four),
     ];
 
-    // Merkez savaş koridoru (x: 310..1610, y: 290..1118) tamamen açık olmalı
+    // Sunucu oynanabilir savaş alanı (x: 278..1642, y: 264..1144) tamamen açık olmalı
+    const distPointToSegment = (
+      px: number,
+      py: number,
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number,
+    ): number => {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    };
+
+    const zoneCenters = allZones.map((z) => ({
+      x: (z.minX + z.maxX) / 2,
+      y: (z.minY + z.maxY) / 2,
+    }));
+    const arenaCenter = { x: 960, y: 704 };
+
     for (const d of ARENA_PERIMETER_DECOR) {
       for (const z of allZones) {
         expect(
@@ -154,11 +176,19 @@ describe('Krallıkların Savaşı — Atlas Kare, Animasyon ve Cache-Busting Do�
           `Dekor (${d.variant} @ ${d.x},${d.y}) ${z.slot} bölgesine giriyor!`,
         ).toBe(false);
       }
-      const inCenterCorridor = d.x >= 300 && d.x <= 1620 && d.y >= 280 && d.y <= 1128;
+      const inPlayableBattlefield = d.x >= 278 && d.x <= 1642 && d.y >= 264 && d.y <= 1144;
       expect(
-        inCenterCorridor,
-        `Dekor (${d.variant} @ ${d.x},${d.y}) orta savaş yolunu kapatıyor!`,
+        inPlayableBattlefield,
+        `Dekor (${d.variant} @ ${d.x},${d.y}) oynanabilir savaş alanına giriyor!`,
       ).toBe(false);
+
+      // Hiçbir dekor, herhangi bir oyuncu bölgesi merkezinden arena merkezine giden yürüyüş yoluna yaklaşmamalı
+      for (const c of zoneCenters) {
+        expect(
+          distPointToSegment(d.x, d.y, c.x, c.y, arenaCenter.x, arenaCenter.y),
+          `Dekor (${d.variant} @ ${d.x},${d.y}) merkez yürüyüş yolunu kapatıyor!`,
+        ).toBeGreaterThanOrEqual(40);
+      }
     }
 
     for (const [slot, camp] of Object.entries(ARENA_CAMP_ANCHORS)) {
@@ -168,6 +198,11 @@ describe('Krallıkların Savaşı — Atlas Kare, Animasyon ve Cache-Busting Do�
           `Kamp (${slot} @ ${camp.x},${camp.y}) ${z.slot} bölgesine giriyor!`,
         ).toBe(false);
       }
+      const campInsidePlayable = camp.x >= 278 && camp.x <= 1642 && camp.y >= 264 && camp.y <= 1144;
+      expect(
+        campInsidePlayable,
+        `Kamp (${slot} @ ${camp.x},${camp.y}) oynanabilir savaş alanına giriyor!`,
+      ).toBe(false);
     }
   });
 });

@@ -93,11 +93,17 @@ const ARENA_COL_MAX = 27;
 const ARENA_ROW_MIN = 2;
 const ARENA_ROW_MAX = 19;
 
-// Merkez toprak savaş meydanı (tamamen düz, yürünebilir açık alan)
-const DIRT_COL_MIN = 11;
-const DIRT_COL_MAX = 18;
+// Merkez toprak savaş meydanı (geniş, tamamen düz ve yürünebilir açık alan)
+const DIRT_COL_MIN = 10;
+const DIRT_COL_MAX = 19;
 const DIRT_ROW_MIN = 6;
 const DIRT_ROW_MAX = 15;
+
+// Kamplardan orta toprak meydana bağlanan düz toprak yürüyüş yolları (sıfır engel)
+const WAR_ROAD_HORIZ_COLS: readonly [number, number] = [5, 24];
+const WAR_ROAD_HORIZ_ROWS: readonly [number, number] = [10, 11];
+const WAR_ROAD_VERT_COLS: readonly [number, number] = [14, 15];
+const WAR_ROAD_VERT_ROWS: readonly [number, number] = [4, 17];
 
 const MIN_ZOOM = 0.36;
 const MAX_ZOOM = 1.65;
@@ -160,17 +166,21 @@ export const ARENA_PERIMETER_DECOR: readonly ArenaDecorItem[] = [
 
   // Batı dış kenar orman & kayalıkları (x <= 258, kamp konumlarıyla çakışmaz)
   { x: 176, y: 318, kind: 'tree', variant: 'tree3' },
+  { x: 244, y: 356, kind: 'rock', variant: 'rock_2' },
   { x: 184, y: 586, kind: 'rock', variant: 'rock_3' },
   { x: 244, y: 610, kind: 'stump', variant: 'stump_1' },
   { x: 182, y: 822, kind: 'bush', variant: 'bush1' },
+  { x: 244, y: 842, kind: 'stump', variant: 'stump_4' },
   { x: 178, y: 1096, kind: 'tree', variant: 'tree4' },
   { x: 246, y: 1120, kind: 'rock', variant: 'rock_4' },
 
   // Doğu dış kenar orman & kayalıkları (x >= 1662, kamp konumlarıyla çakışmaz)
   { x: 1742, y: 318, kind: 'tree', variant: 'tree1' },
+  { x: 1676, y: 356, kind: 'rock', variant: 'rock_3' },
   { x: 1736, y: 586, kind: 'rock', variant: 'rock_2' },
   { x: 1676, y: 610, kind: 'stump', variant: 'stump_3' },
   { x: 1738, y: 822, kind: 'bush', variant: 'bush2' },
+  { x: 1676, y: 842, kind: 'stump', variant: 'stump_2' },
   { x: 1742, y: 1096, kind: 'tree', variant: 'tree2' },
   { x: 1674, y: 1120, kind: 'rock', variant: 'rock_1' },
 ];
@@ -240,6 +250,7 @@ export function createKingdomWarArenaSceneClass(
     private waterPhase = 0;
     private cullables: CullableEntry[] = [];
     private swayingFlags: PhaserType.GameObjects.Image[] = [];
+    private driftingClouds: Array<{ sprite: PhaserType.GameObjects.Image; speed: number }> = [];
     private unitVisuals = new Map<string, ArenaUnitVisual>();
     private hpBarGraphics: PhaserType.GameObjects.Graphics | null = null;
     private flyingArrows: FlyingArrowVisual[] = [];
@@ -498,26 +509,77 @@ export function createKingdomWarArenaSceneClass(
         }
       }
 
-      // Ortada sıcak toprak savaş meydanı (Tiny Swords Tilemap_color4 9-slice, toprak tonlaması)
-      for (let r = DIRT_ROW_MIN; r <= DIRT_ROW_MAX; r += 1) {
-        for (let c = DIRT_COL_MIN; c <= DIRT_COL_MAX; c += 1) {
-          const tc = c === DIRT_COL_MIN ? 0 : c === DIRT_COL_MAX ? 2 : 1;
-          const tr = r === DIRT_ROW_MIN ? 0 : r === DIRT_ROW_MAX ? 2 : 1;
-          const x = c * KINGDOM_WAR_TILE_SIZE;
-          const y = r * KINGDOM_WAR_TILE_SIZE;
-          const frame = `dirt_c${tc}_r${tr}`;
-          if (!this.hasAtlasFrame('world', frame)) continue;
-          const tile = this.add
-            .image(x, y, 'world', frame)
-            .setOrigin(0, 0)
-            .setTint(0xd7b68a)
-            .setDepth(7);
-          this.cullables.push({
-            x: x + KINGDOM_WAR_TILE_SIZE / 2,
-            y: y + KINGDOM_WAR_TILE_SIZE / 2,
-            objects: [tile],
-          });
+      // Kamplardan merkeze uzanan düz toprak savaş yolları (Tiny Swords Tilemap_color4)
+      const paintDirtStrip = (
+        cMin: number,
+        cMax: number,
+        rMin: number,
+        rMax: number,
+        depth: number,
+        tint: number,
+      ) => {
+        for (let r = rMin; r <= rMax; r += 1) {
+          for (let c = cMin; c <= cMax; c += 1) {
+            const tc = c === cMin ? 0 : c === cMax ? 2 : 1;
+            const tr = r === rMin ? 0 : r === rMax ? 2 : 1;
+            const x = c * KINGDOM_WAR_TILE_SIZE;
+            const y = r * KINGDOM_WAR_TILE_SIZE;
+            const frame = `dirt_c${tc}_r${tr}`;
+            if (!this.hasAtlasFrame('world', frame)) continue;
+            const tile = this.add
+              .image(x, y, 'world', frame)
+              .setOrigin(0, 0)
+              .setTint(tint)
+              .setDepth(depth);
+            this.cullables.push({
+              x: x + KINGDOM_WAR_TILE_SIZE / 2,
+              y: y + KINGDOM_WAR_TILE_SIZE / 2,
+              objects: [tile],
+            });
+          }
         }
+      };
+
+      paintDirtStrip(
+        WAR_ROAD_HORIZ_COLS[0],
+        WAR_ROAD_HORIZ_COLS[1],
+        WAR_ROAD_HORIZ_ROWS[0],
+        WAR_ROAD_HORIZ_ROWS[1],
+        6,
+        0xcba87d,
+      );
+      paintDirtStrip(
+        WAR_ROAD_VERT_COLS[0],
+        WAR_ROAD_VERT_COLS[1],
+        WAR_ROAD_VERT_ROWS[0],
+        WAR_ROAD_VERT_ROWS[1],
+        6,
+        0xcba87d,
+      );
+
+      // Ortada sıcak toprak savaş meydanı (Tiny Swords Tilemap_color4 9-slice, toprak tonlaması)
+      paintDirtStrip(DIRT_COL_MIN, DIRT_COL_MAX, DIRT_ROW_MIN, DIRT_ROW_MAX, 7, 0xd9b88c);
+
+      // Savaş alanı üzerinde yüksekte yavaşça süzülen Tiny Swords bulutları (saf atmosfer)
+      const cloudSpots: ReadonlyArray<{
+        frame: string;
+        x: number;
+        y: number;
+        scale: number;
+        speed: number;
+      }> = [
+        { frame: 'cloud_1', x: 320, y: 150, scale: 0.9, speed: 12 },
+        { frame: 'cloud_2', x: 1340, y: 190, scale: 0.82, speed: 9 },
+        { frame: 'cloud_1', x: 860, y: 1245, scale: 0.85, speed: 11 },
+      ];
+      for (const c of cloudSpots) {
+        if (!this.hasAtlasFrame('world', c.frame)) continue;
+        const cloud = this.add
+          .image(c.x, c.y, 'world', c.frame)
+          .setScale(c.scale)
+          .setAlpha(0.2)
+          .setDepth(4500);
+        this.driftingClouds.push({ sprite: cloud, speed: c.speed });
       }
 
       // Toprak meydan ortasında yola engel olmayan zemin savaş izleri (düşmüş silahlar & oklar)
@@ -643,18 +705,27 @@ export function createKingdomWarArenaSceneClass(
           this.cullables.push({ x: anchor.x, y: anchor.y, objects: [shadow, house] });
         }
 
-        // Takım renginde rüzgarda dalgalanan bayrak flaması
+        // Takım renginde rüzgarda dalgalanan ikiz kamp bayrak flamaları
         if (this.hasAtlasFrame('world', flagFrame)) {
-          const flagOffsetX = z.slot === 'south' ? -56 : z.facingLeft ? -44 : 44;
-          const flagX = anchor.x + flagOffsetX;
-          const flagY = anchor.y - 34;
-          const flag = this.add
-            .image(flagX, flagY, 'world', flagFrame)
-            .setDisplaySize(32, 38)
-            .setOrigin(0.5, 0.2)
-            .setDepth(depth + 6);
-          this.swayingFlags.push(flag);
-          this.cullables.push({ x: flagX, y: flagY, objects: [flag] });
+          const flagPositions =
+            z.slot === 'south'
+              ? [
+                  { x: anchor.x - 56, y: anchor.y - 34 },
+                  { x: anchor.x + 56, y: anchor.y - 34 },
+                ]
+              : [
+                  { x: anchor.x + (z.facingLeft ? -44 : 44), y: anchor.y - 38 },
+                  { x: anchor.x + (z.facingLeft ? -44 : 44), y: anchor.y + 8 },
+                ];
+          for (const fp of flagPositions) {
+            const flag = this.add
+              .image(fp.x, fp.y, 'world', flagFrame)
+              .setDisplaySize(30, 36)
+              .setOrigin(0.5, 0.2)
+              .setDepth(depth + 6);
+            this.swayingFlags.push(flag);
+            this.cullables.push({ x: fp.x, y: fp.y, objects: [flag] });
+          }
         }
 
         // Kamp ateşi (kampın yanında, bölge dışında)
@@ -1339,6 +1410,14 @@ export function createKingdomWarArenaSceneClass(
       this.swayingFlags.forEach((flag, idx) => {
         flag.rotation = Math.sin(this.waterPhase * 2.3 + idx * 1.1) * 0.09;
       });
+
+      // Arena bulutlarının yavaş süzülüşü
+      for (const c of this.driftingClouds) {
+        c.sprite.x += c.speed * dtSec;
+        if (c.sprite.x > KINGDOM_WAR_ARENA_WIDTH + 180) {
+          c.sprite.x = -180;
+        }
+      }
 
       const cam = this.cameras.main;
       const uiScale = Phaser.Math.Clamp(1 / Math.sqrt(cam.zoom), 0.9, 1.38);
