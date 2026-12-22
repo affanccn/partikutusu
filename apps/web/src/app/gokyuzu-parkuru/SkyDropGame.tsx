@@ -1023,10 +1023,7 @@ export default function SkyDropGame({ multiplayer, soloConfig, onExitSolo }: Sky
       pcDragMovedRef.current = true;
     }
     cameraYawRef.current -= dx * 0.005;
-    cameraPitchRef.current = Math.max(
-      0.16,
-      Math.min(0.95, cameraPitchRef.current + dy * 0.0038),
-    );
+    cameraPitchRef.current = Math.max(0.16, Math.min(0.95, cameraPitchRef.current + dy * 0.0038));
     pcDragPosRef.current = { x: event.clientX, y: event.clientY };
   };
 
@@ -1126,10 +1123,7 @@ export default function SkyDropGame({ multiplayer, soloConfig, onExitSolo }: Sky
   );
 
   const radarTileKinds = useMemo(
-    () =>
-      activeState
-        ? generateSkyDropTileKinds(activeState.seed, activeState.layerCount)
-        : [],
+    () => (activeState ? generateSkyDropTileKinds(activeState.seed, activeState.layerCount) : []),
     [activeState?.seed, activeState?.layerCount],
   );
 
@@ -1709,7 +1703,14 @@ function SkyDropMiniRadar({
       aria-hidden="true"
     >
       <svg viewBox="-12 -12 24 24" className="h-24 w-24">
-        <circle cx="0" cy="0" r="11.2" fill="rgba(15,23,42,0.75)" stroke="rgba(56,189,248,0.28)" strokeWidth="0.35" />
+        <circle
+          cx="0"
+          cy="0"
+          r="11.2"
+          fill="rgba(15,23,42,0.75)"
+          stroke="rgba(56,189,248,0.28)"
+          strokeWidth="0.35"
+        />
         {SKY_DROP_HEX_GRID.map((cell) => {
           const flat = skyDropTileFlatIndex(safeLayer, cell.index);
           const status = state.tileStates[flat] ?? 2;
@@ -1741,7 +1742,15 @@ function SkyDropMiniRadar({
         {state.stars
           .filter((s) => s.layer === safeLayer)
           .map((s) => (
-            <circle key={s.id} cx={s.x} cy={s.z} r={0.55} fill="#fef08a" stroke="#0f172a" strokeWidth="0.2" />
+            <circle
+              key={s.id}
+              cx={s.x}
+              cy={s.z}
+              r={0.55}
+              fill="#fef08a"
+              stroke="#0f172a"
+              strokeWidth="0.2"
+            />
           ))}
         {state.players
           .filter((p) => p.alive && !p.isRemoved)

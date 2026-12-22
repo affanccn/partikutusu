@@ -630,7 +630,11 @@ export function createSkyDropWorld(layerCount: number): SkyDropWorldController {
           crackStartedAt[flatIdx] = -1;
           const pulse = 0.5 + 0.5 * Math.sin(timeSec * 4.5 + flatIdx * 0.7);
           if (kind === 'bounce') {
-            tempObj.position.set(cell.x, ly - 0.15 + Math.sin(timeSec * 5 + flatIdx) * 0.035, cell.z);
+            tempObj.position.set(
+              cell.x,
+              ly - 0.15 + Math.sin(timeSec * 5 + flatIdx) * 0.035,
+              cell.z,
+            );
             tempObj.scale.set(1.01, 1.12, 1.01);
             tempColor.copy(specialBounceA).lerp(specialBounceB, pulse * 0.75);
           } else if (kind === 'ice') {
