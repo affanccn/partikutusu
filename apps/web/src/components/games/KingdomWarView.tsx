@@ -1,12 +1,16 @@
 'use client';
 
 import {
+  KINGDOM_WAR_BATTLE_ORDERS,
+  KINGDOM_WAR_COMMAND_SCOPES,
   KINGDOM_WAR_FORMATION_PRESETS,
   KINGDOM_WAR_MAX_POPULATION,
   KINGDOM_WAR_TOWN_HALL_LEVELS,
   KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
   KINGDOM_WAR_UNIT_SPECS,
   KINGDOM_WAR_UNIT_TYPES,
+  type KingdomWarBattleOrder,
+  type KingdomWarCommandScope,
   type KingdomWarFactionColor,
   type KingdomWarFormationPreset,
   type KingdomWarPrivateState,
@@ -22,7 +26,9 @@ import {
   Clock,
   Coins,
   Crown,
+  Crosshair,
   Eye,
+  Flag,
   HelpCircle,
   LocateFixed,
   LogOut,
@@ -34,6 +40,7 @@ import {
   RotateCw,
   Share,
   Shield,
+  Skull,
   Smartphone,
   Swords,
   Target,
@@ -100,6 +107,34 @@ const PRESET_LABELS: Record<KingdomWarFormationPreset, string> = {
   balanced: 'Dengeli',
   defense: 'Savunma',
   offense: 'Hücum',
+};
+
+const BATTLE_ORDER_META: Record<
+  KingdomWarBattleOrder,
+  { label: string; activeClass: string; idleClass: string }
+> = {
+  attack: {
+    label: 'Saldır',
+    activeClass: 'border-rose-200 bg-rose-500 text-white shadow-md shadow-rose-500/30',
+    idleClass: 'border-rose-400/35 bg-rose-500/15 text-rose-100 hover:bg-rose-500/25',
+  },
+  defend: {
+    label: 'Savun',
+    activeClass: 'border-sky-200 bg-sky-500 text-slate-950 shadow-md shadow-sky-500/30',
+    idleClass: 'border-sky-400/35 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25',
+  },
+  retreat: {
+    label: 'Geri Çekil',
+    activeClass: 'border-amber-200 bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30',
+    idleClass: 'border-amber-400/35 bg-amber-500/15 text-amber-100 hover:bg-amber-500/25',
+  },
+};
+
+const COMMAND_SCOPE_LABELS: Record<KingdomWarCommandScope, string> = {
+  all: 'Tümü',
+  infantry: 'Piyade',
+  archer: 'Okçu',
+  lancer: 'Mızraklı',
 };
 
 const TASK_BUTTONS: ReadonlyArray<{
@@ -251,6 +286,8 @@ export function KingdomWarView({
   const [sceneReady, setSceneReady] = useState(false);
   const [selectedVillagerId, setSelectedVillagerId] = useState<string | null>(null);
   const [selectedUnitType, setSelectedUnitType] = useState<KingdomWarUnitType | null>(null);
+  const [battleScope, setBattleScope] = useState<KingdomWarCommandScope>('all');
+  const battleScopeRef = useRef<KingdomWarCommandScope>('all');
   const [isBarracksOpen, setIsBarracksOpen] = useState(false);
   const [isTownHallOpen, setIsTownHallOpen] = useState(false);
   const [hasOpenedBuildingOnce, setHasOpenedBuildingOnce] = useState(false);
@@ -270,10 +307,13 @@ export function KingdomWarView({
   latestPublicRef.current = publicState;
   latestPrivateRef.current = privateState;
   onActionRef.current = onAction;
+  battleScopeRef.current = battleScope;
 
   const phase = publicState.phase;
   const isPreparation = phase === 'PREPARATION';
   const isFormation = phase === 'FORMATION';
+  const isBattle = phase === 'BATTLE';
+  const isArenaPhase = isFormation || isBattle;
   const isGameOver = phase === 'GAME_OVER';
   const factionColor = privateState?.factionColor ?? 'blue';
   const isAnyFullscreen = isNativeFullscreen || isPseudoFullscreen;
@@ -367,6 +407,9 @@ export function KingdomWarView({
     } else {
       setSelectedUnitType(null);
     }
+    if (phase === 'BATTLE') {
+      setBattleScope('all');
+    }
   }, [phase]);
 
   // Mobil dikey ekran algılama
@@ -457,9 +500,10 @@ export function KingdomWarView({
     }, 2_200);
   }, []);
 
-  // Phaser 3'ü yalnızca harita fazlarında (PREPARATION / FORMATION) dinamik olarak yükle
+  // Phaser 3'ü yalnızca harita fazlarında (PREPARATION / FORMATION / BATTLE) dinamik olarak yükle
+  // FORMATION -> BATTLE geçişinde arena sahnesi kapatılmaz, kesintisiz devam eder.
   useEffect(() => {
-    if (!isPreparation && !isFormation) {
+    if (!isPreparation && !isArenaPhase) {
       prepSceneHandleRef.current = null;
       arenaSceneHandleRef.current = null;
       setSceneReady(false);
@@ -554,6 +598,19 @@ export function KingdomWarView({
             onOutOfZoneTap: () => {
               triggerZoneWarning();
             },
+            onSelectBattleTarget: (targetPlayerId) => {
+              const priv = latestPrivateRef.current;
+              if (!priv || priv.isEliminated || priv.isSpectator) return;
+              const scope = battleScopeRef.current;
+              const refUnit: KingdomWarUnitType = scope === 'all' ? 'infantry' : scope;
+              const currentOrder = priv.battleOrders?.[refUnit]?.order ?? 'attack';
+              void onActionRef.current({
+                type: 'SET_BATTLE_ORDER',
+                scope,
+                order: currentOrder === 'retreat' ? 'attack' : currentOrder,
+                targetPlayerId,
+              });
+            },
             onDebugInspect: (snapshot) => {
               if (!cancelled) setDebugSnapshot(snapshot);
             },
@@ -605,7 +662,7 @@ export function KingdomWarView({
         phaserGame = null;
       }
     };
-  }, [isPreparation, isFormation, factionColor, currentPlayerId, debugMode, triggerZoneWarning]);
+  }, [isPreparation, isArenaPhase, factionColor, currentPlayerId, debugMode, triggerZoneWarning]);
 
   useEffect(() => {
     prepSceneHandleRef.current?.setDebugInspectOnly(debugInspectOnly);
@@ -638,7 +695,7 @@ export function KingdomWarView({
 
   // ResizeObserver + döndürme + tam ekran + visualViewport olaylarında Phaser scale & kamera viewport'unu yenile
   useEffect(() => {
-    if (typeof window === 'undefined' || (!isPreparation && !isFormation)) return;
+    if (typeof window === 'undefined' || (!isPreparation && !isArenaPhase)) return;
     const host = canvasHostRef.current;
     if (!host) return;
 
@@ -685,7 +742,7 @@ export function KingdomWarView({
     };
   }, [
     isPreparation,
-    isFormation,
+    isArenaPhase,
     isAnyFullscreen,
     isBottomBarCollapsed,
     sceneReady,
@@ -697,10 +754,10 @@ export function KingdomWarView({
     if (isPreparation && privateState && prepSceneHandleRef.current) {
       prepSceneHandleRef.current.syncState(privateState);
     }
-    if (isFormation && arenaSceneHandleRef.current) {
+    if (isArenaPhase && arenaSceneHandleRef.current) {
       arenaSceneHandleRef.current.syncState(publicState, privateState);
     }
-  }, [isPreparation, isFormation, publicState, privateState]);
+  }, [isPreparation, isArenaPhase, publicState, privateState]);
 
   // Seçili asker grubunu arena sahnesine aktar
   useEffect(() => {
@@ -771,20 +828,20 @@ export function KingdomWarView({
   const handleCenterCamera = useCallback(() => {
     if (isPreparation) {
       prepSceneHandleRef.current?.centerOnCastle();
-    } else if (isFormation) {
+    } else if (isArenaPhase) {
       arenaSceneHandleRef.current?.centerOnMyZone();
     }
-  }, [isPreparation, isFormation]);
+  }, [isPreparation, isArenaPhase]);
 
   const handleZoom = useCallback(
     (delta: number) => {
       if (isPreparation) {
         prepSceneHandleRef.current?.adjustZoom(delta);
-      } else if (isFormation) {
+      } else if (isArenaPhase) {
         arenaSceneHandleRef.current?.adjustZoom(delta);
       }
     },
-    [isPreparation, isFormation],
+    [isPreparation, isArenaPhase],
   );
 
   const handleAdjustTask = useCallback(
@@ -851,6 +908,34 @@ export function KingdomWarView({
     const nextReady = !(privateState?.formationReady ?? false);
     void onAction({ type: 'SET_FORMATION_READY', ready: nextReady });
   }, [onAction, privateState?.formationReady]);
+
+  const handleSetBattleOrder = useCallback(
+    (order: KingdomWarBattleOrder) => {
+      const refUnit: KingdomWarUnitType = battleScope === 'all' ? 'infantry' : battleScope;
+      const currentTarget = privateState?.battleOrders?.[refUnit]?.targetPlayerId ?? null;
+      void onAction({
+        type: 'SET_BATTLE_ORDER',
+        scope: battleScope,
+        order,
+        targetPlayerId: currentTarget,
+      });
+    },
+    [onAction, battleScope, privateState?.battleOrders],
+  );
+
+  const handleSelectBattleTarget = useCallback(
+    (targetPlayerId: string | null) => {
+      const refUnit: KingdomWarUnitType = battleScope === 'all' ? 'infantry' : battleScope;
+      const currentOrder = privateState?.battleOrders?.[refUnit]?.order ?? 'attack';
+      void onAction({
+        type: 'SET_BATTLE_ORDER',
+        scope: battleScope,
+        order: currentOrder === 'retreat' && targetPlayerId ? 'attack' : currentOrder,
+        targetPlayerId,
+      });
+    },
+    [onAction, battleScope, privateState?.battleOrders],
+  );
 
   // Ortak türetilmiş veriler
   const resources = privateState?.resources ?? { wood: 0, gold: 0, food: 0 };
@@ -935,8 +1020,34 @@ export function KingdomWarView({
     ? (privateState?.villagers.find((v) => v.id === selectedVillagerId) ?? null)
     : null;
   const isSpectator = privateState?.isSpectator ?? false;
+  const isEliminated = privateState?.isEliminated ?? false;
   const isFormationReady = privateState?.formationReady ?? false;
   const activePreset = privateState?.activePreset ?? null;
+
+  // Savaş sırasında oyuncunun kendi yaşayan birim sayıları (birim tipine göre)
+  const myAliveBattleCounts: Record<KingdomWarUnitType, number> = {
+    infantry: 0,
+    archer: 0,
+    lancer: 0,
+  };
+  if (isBattle && publicState.battle) {
+    for (const u of publicState.battle.units) {
+      if (u.ownerId === currentPlayerId) {
+        myAliveBattleCounts[u.unitType] += 1;
+      }
+    }
+  }
+  const myTotalAliveBattleUnits =
+    myAliveBattleCounts.infantry + myAliveBattleCounts.archer + myAliveBattleCounts.lancer;
+
+  const activeBattleRefUnit: KingdomWarUnitType = battleScope === 'all' ? 'infantry' : battleScope;
+  const activeBattleOrderState = privateState?.battleOrders?.[activeBattleRefUnit] ?? {
+    order: 'attack' as KingdomWarBattleOrder,
+    targetPlayerId: null,
+  };
+  const livingEnemyPlayers = publicState.players.filter(
+    (p) => p.id !== currentPlayerId && !p.isEliminated && !p.isRemoved && p.aliveUnits > 0,
+  );
 
   const summary = publicState.finalSummary ?? [];
   const winnerSet = new Set(publicState.winnerIds);
@@ -1188,7 +1299,7 @@ export function KingdomWarView({
                   ) : null}
                 </div>
               </div>
-            ) : (
+            ) : isFormation ? (
               /* FORMATION ÜST ÇUBUK */
               <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
                 <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-300/45 bg-amber-400/20 px-2.5 py-0.5 text-xs font-black text-amber-100">
@@ -1212,6 +1323,38 @@ export function KingdomWarView({
                   </span>
                 ) : null}
               </div>
+            ) : (
+              /* BATTLE ÜST ÇUBUK: Canlı ordu durumları */
+              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/55 bg-rose-500/25 px-2 py-0.5 text-xs font-black text-rose-100">
+                  <Swords className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                  Savaş
+                </span>
+                {publicState.players.map((p) => {
+                  const meta = FACTION_META[p.factionColor];
+                  const isSelf = p.id === currentPlayerId;
+                  return (
+                    <span
+                      key={p.id}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold ${
+                        p.isEliminated || p.aliveUnits <= 0
+                          ? 'border-white/10 bg-slate-900/70 text-slate-400 line-through'
+                          : isSelf
+                            ? `${meta.badgeClass} ring-1 ring-amber-300/60`
+                            : meta.badgeClass
+                      }`}
+                    >
+                      <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+                      <span className="max-w-[72px] truncate">{p.nickname}</span>
+                      {p.isEliminated || p.aliveUnits <= 0 ? (
+                        <Skull className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                      ) : (
+                        <span className="font-mono text-white">⚔{p.aliveUnits}</span>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
             )}
 
             <div className="flex shrink-0 items-center gap-1.5">
@@ -1230,8 +1373,16 @@ export function KingdomWarView({
               <button
                 type="button"
                 onClick={handleCenterCamera}
-                aria-label={isPreparation ? 'Kamerayı kaleye ortala' : 'Kamerayı bölgeme ortala'}
-                title={isPreparation ? 'Kaleye Ortala' : 'Bölgeme Ortala'}
+                aria-label={
+                  isPreparation
+                    ? 'Kamerayı kaleye ortala'
+                    : isBattle
+                      ? 'Kamerayı savaş meydanına ortala'
+                      : 'Kamerayı bölgeme ortala'
+                }
+                title={
+                  isPreparation ? 'Kaleye Ortala' : isBattle ? 'Arenayı Ortala' : 'Bölgeme Ortala'
+                }
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-100 hover:bg-white/20"
               >
                 <LocateFixed className="h-4 w-4" />
@@ -1930,7 +2081,9 @@ export function KingdomWarView({
                 className="absolute bottom-2 left-1/2 z-20 inline-flex min-h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-amber-300/55 bg-slate-950/90 px-3.5 py-1 text-xs font-black text-amber-100 shadow-lg backdrop-blur transition active:scale-95"
               >
                 <ChevronUp className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                <span>{isPreparation ? 'Komutlar' : 'Dizilim Çubuğu'}</span>
+                <span>
+                  {isPreparation ? 'Komutlar' : isBattle ? 'Savaş Emirleri' : 'Dizilim Çubuğu'}
+                </span>
                 {isPreparation && taskCounts.idle > 0 ? (
                   <span className="rounded bg-amber-400 px-1.5 text-[10px] font-black text-slate-950">
                     {taskCounts.idle} boşta
@@ -2055,6 +2208,149 @@ export function KingdomWarView({
                     </button>
                   </div>
                 </div>
+              ) : isBattle ? (
+                isEliminated || isSpectator ? (
+                  /* BATTLE İZLEYİCİ ÇUBUĞU */
+                  <div className="mx-auto flex min-h-10 max-w-4xl items-center justify-between gap-2 px-2 text-xs font-bold text-slate-200 [@media(max-height:480px)]:min-h-8">
+                    <div className="flex items-center gap-2">
+                      <Eye className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
+                      <span>
+                        Ordun elendiği için izleyici modundasın · Kalan krallıkların savaşını
+                        izleyebilirsin.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsBottomBarCollapsed(true)}
+                      aria-label="Alt çubuğu gizle"
+                      title="Çubuğu Gizle"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
+                    >
+                      <ChevronDown className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  /* BATTLE SAVAŞ EMİR ÇUBUĞU: Kapsam + Saldır/Savun/Geri Çekil + Hedef */
+                  <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto [@media(max-height:480px)]:gap-1">
+                    {/* Kapsam: Tümü / Piyade / Okçu / Mızraklı */}
+                    <div className="flex shrink-0 items-center gap-1">
+                      {KINGDOM_WAR_COMMAND_SCOPES.map((scope) => {
+                        const count =
+                          scope === 'all' ? myTotalAliveBattleUnits : myAliveBattleCounts[scope];
+                        const isSelected = battleScope === scope;
+                        return (
+                          <button
+                            key={scope}
+                            type="button"
+                            disabled={scope !== 'all' && count <= 0}
+                            aria-pressed={isSelected}
+                            onClick={() => setBattleScope(scope)}
+                            className={`inline-flex min-h-10 items-center gap-1 rounded-xl border px-2 text-[11px] font-black transition active:scale-95 disabled:opacity-35 [@media(max-height:480px)]:min-h-8 [@media(max-height:480px)]:px-1.5 ${
+                              isSelected
+                                ? 'border-amber-200 bg-amber-400 text-slate-950 shadow'
+                                : 'border-white/20 bg-white/10 text-white hover:bg-white/15'
+                            }`}
+                          >
+                            {scope !== 'all' ? (
+                              <UnitIcon unitType={scope} className="h-3 w-3" />
+                            ) : null}
+                            <span>{COMMAND_SCOPE_LABELS[scope]}</span>
+                            <span
+                              className={`rounded px-1 text-[10px] font-black ${
+                                isSelected
+                                  ? 'bg-slate-950/20 text-slate-950'
+                                  : 'bg-slate-950/60 text-amber-200'
+                              }`}
+                            >
+                              {count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Emirler: Saldır / Savun / Geri Çekil */}
+                    <div className="flex shrink-0 items-center gap-1 border-x border-white/15 px-1.5">
+                      {KINGDOM_WAR_BATTLE_ORDERS.map((order) => {
+                        const meta = BATTLE_ORDER_META[order];
+                        const isActive = activeBattleOrderState.order === order;
+                        return (
+                          <button
+                            key={order}
+                            type="button"
+                            disabled={isActionPending}
+                            aria-pressed={isActive}
+                            onClick={() => handleSetBattleOrder(order)}
+                            className={`inline-flex min-h-10 items-center gap-1 rounded-xl border px-2.5 text-xs font-black transition active:scale-95 disabled:opacity-50 [@media(max-height:480px)]:min-h-8 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:text-[11px] ${
+                              isActive ? meta.activeClass : meta.idleClass
+                            }`}
+                          >
+                            {order === 'attack' ? (
+                              <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : order === 'defend' ? (
+                              <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            <span>{meta.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Hedef Seçimi: En Yakın (Oto) veya belirli rakip krallık */}
+                    <div className="flex min-w-0 flex-1 items-center gap-1">
+                      <Crosshair
+                        className="hidden h-3.5 w-3.5 shrink-0 text-amber-300 sm:block"
+                        aria-hidden="true"
+                      />
+                      <button
+                        type="button"
+                        disabled={isActionPending}
+                        aria-pressed={activeBattleOrderState.targetPlayerId === null}
+                        onClick={() => handleSelectBattleTarget(null)}
+                        className={`inline-flex min-h-10 shrink-0 items-center rounded-xl border px-2 text-[11px] font-extrabold transition [@media(max-height:480px)]:min-h-8 ${
+                          activeBattleOrderState.targetPlayerId === null
+                            ? 'border-emerald-300 bg-emerald-400/25 text-emerald-100'
+                            : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
+                        }`}
+                      >
+                        Oto
+                      </button>
+                      {livingEnemyPlayers.map((enemy) => {
+                        const meta = FACTION_META[enemy.factionColor];
+                        const isTargeted = activeBattleOrderState.targetPlayerId === enemy.id;
+                        return (
+                          <button
+                            key={enemy.id}
+                            type="button"
+                            disabled={isActionPending}
+                            aria-pressed={isTargeted}
+                            onClick={() => handleSelectBattleTarget(enemy.id)}
+                            className={`inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl border px-2 text-[11px] font-extrabold transition [@media(max-height:480px)]:min-h-8 ${
+                              isTargeted
+                                ? 'border-rose-200 bg-rose-500/35 text-white ring-1 ring-rose-300'
+                                : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
+                            }`}
+                          >
+                            <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+                            <span className="max-w-[68px] truncate">{enemy.nickname}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsBottomBarCollapsed(true)}
+                      aria-label="Alt savaş çubuğunu gizle"
+                      title="Çubuğu Gizle"
+                      className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20 [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:w-8"
+                    >
+                      <ChevronDown className="h-4 w-4" />
+                    </button>
+                  </div>
+                )
               ) : isSpectator ? (
                 /* FORMATION İZLEYİCİ ÇUBUĞU */
                 <div className="mx-auto flex min-h-10 max-w-4xl items-center justify-between gap-2 px-2 text-xs font-bold text-slate-200 [@media(max-height:480px)]:min-h-8">
@@ -2171,7 +2467,7 @@ export function KingdomWarView({
       )}
 
       {/* MOBİL DİKEY EKRAN UYARISI (Harita fazlarında) */}
-      {(isPreparation || isFormation) && isPortraitMobile ? (
+      {(isPreparation || isArenaPhase) && isPortraitMobile ? (
         <div
           role="dialog"
           aria-modal="true"

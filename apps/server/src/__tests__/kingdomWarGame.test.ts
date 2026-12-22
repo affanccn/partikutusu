@@ -2,6 +2,8 @@ import {
   ERROR_CODES,
   KINGDOM_WAR_ARENA_HEIGHT,
   KINGDOM_WAR_ARENA_WIDTH,
+  KINGDOM_WAR_BATTLE_DURATION_MS,
+  KINGDOM_WAR_COUNTER_MULTIPLIER,
   KINGDOM_WAR_FORMATION_DURATION_MS,
   KINGDOM_WAR_GAME_ID,
   KINGDOM_WAR_INITIAL_FOOD,
@@ -17,6 +19,7 @@ import {
   KINGDOM_WAR_VILLAGER_COST_FOOD,
   KINGDOM_WAR_VILLAGER_TRAIN_MS,
   buildArenaZonesForPlayers,
+  getKingdomWarDamageMultiplier,
   isPointInArenaZone,
   kingdomWarActionSchema,
   type GamePlayerInfo,
@@ -737,11 +740,14 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     state = game.onTick!(state, 119_000);
     expect(game.getPublicState(state).phase).toBe('FORMATION');
 
-    // +1 sn (toplam 120 sn) -> otomatik GAME_OVER
+    // +1 sn (toplam 120 sn) -> iki ordusu da olduğu için otomatik BATTLE fazına geçer
     clock += 1_000;
     state = game.onTick!(state, 1_000);
-    expect(game.isFinished(state)).toBe(true);
-    expect(game.getPublicState(state).phase).toBe('GAME_OVER');
+    expect(game.isFinished(state)).toBe(false);
+    const battlePub = game.getPublicState(state);
+    expect(battlePub.phase).toBe('BATTLE');
+    expect(battlePub.phaseEndsAt).toBe(clock + KINGDOM_WAR_BATTLE_DURATION_MS);
+    expect(battlePub.battle?.units).toHaveLength(2);
   });
 
   it('botlar FORMATION fazında önce hazır dizilim seçer sonra SET_FORMATION_READY(true) gönderir; izleyici bot beklemez', () => {
@@ -1070,14 +1076,23 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(p1Form.arenaUnits.length).toBe(p1Form.soldiers.length);
     expect(p2Form.arenaUnits.length).toBeGreaterThanOrEqual(1);
 
-    // İkisi de dizilim yapıp Hazırım deyince oyun GAME_OVER'a geçer
+    // İkisi de dizilim yapıp Hazırım deyince oyun BATTLE fazına geçer, savaşarak GAME_OVER'a ulaşır
     const r1 = game.handleAction(state, 'p1', { type: 'SET_FORMATION_READY', ready: true });
     expect(r1.ok).toBe(true);
     if (r1.ok) state = r1.state;
     const r2 = game.handleAction(state, 'p2', { type: 'SET_FORMATION_READY', ready: true });
     expect(r2.ok).toBe(true);
     if (r2.ok) state = r2.state;
+    expect(game.getPublicState(state).phase).toBe('BATTLE');
+
+    // En fazla 3 dakikalık (720 x 250ms) savaş simülasyonu kesintisiz GAME_OVER'a ulaşmalı
+    for (let bt = 0; bt < 720 && !game.isFinished(state); bt += 1) {
+      clock += 250;
+      state = game.onTick!(state, 250);
+    }
     expect(game.isFinished(state)).toBe(true);
+    expect(game.getPublicState(state).phase).toBe('GAME_OVER');
+    expect(game.getPublicState(state).winnerIds.length).toBeGreaterThanOrEqual(1);
   });
 
   it('büyütülmüş hazırlık haritasında Yönetim Binası, Kışla, kaynaklar, köylüler ve asker safları üst üste binmez', () => {
@@ -1135,5 +1150,279 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         ).toBeGreaterThanOrEqual(44);
       }
     }
+  });
+
+  // ==================== 4. AŞAMA: SAVAŞ (BATTLE) TESTLERİ ====================
+
+  function createBattleMatch(
+    armies: Array<{
+      playerId: string;
+      nickname: string;
+      infantry?: number;
+      archer?: number;
+      lancer?: number;
+    }>,
+    startClock = 100_000,
+  ) {
+    let clock = startClock;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(
+      armies.map((a) => ({ id: a.playerId, nickname: a.nickname })),
+      { prepDurationSeconds: 180 },
+    );
+    for (const a of armies) {
+      const k = state.kingdomsByPlayerId[a.playerId]!;
+      k.soldiers = [];
+      let seq = 0;
+      const addType = (unitType: 'infantry' | 'archer' | 'lancer', count: number) => {
+        for (let i = 0; i < count; i += 1) {
+          seq += 1;
+          k.soldiers.push({
+            id: `s-${seq}`,
+            unitType,
+            activity: 'idle',
+            x: 1000,
+            y: 700,
+            targetX: 1000,
+            targetY: 700,
+            facingLeft: false,
+          });
+        }
+      };
+      addType('infantry', a.infantry ?? 0);
+      addType('archer', a.archer ?? 0);
+      addType('lancer', a.lancer ?? 0);
+    }
+
+    // Hazırlığı bitir -> FORMATION
+    clock += 180_000;
+    state = game.onTick!(state, 180_000);
+
+    // Tüm ordusu olanları hazırla -> BATTLE
+    for (const a of armies) {
+      const total = (a.infantry ?? 0) + (a.archer ?? 0) + (a.lancer ?? 0);
+      if (total > 0) {
+        const r = game.handleAction(state, a.playerId, {
+          type: 'SET_FORMATION_READY',
+          ready: true,
+        });
+        if (r.ok) state = r.state;
+      }
+    }
+
+    return {
+      game,
+      getState: () => state,
+      setState: (next: typeof state) => {
+        state = next;
+      },
+      step: (ms = 250) => {
+        clock += ms;
+        state = game.onTick!(state, ms);
+        return state;
+      },
+      getClock: () => clock,
+    };
+  }
+
+  it('birim istatistikleri ve ×1.5 karşıt üçgeni (mızraklı > piyade > okçu > mızraklı) birebir eşleşir', () => {
+    expect(KINGDOM_WAR_UNIT_SPECS.infantry).toMatchObject({
+      maxHp: 120,
+      attackDamage: 18,
+      attackCooldownMs: 1_000,
+      isRanged: false,
+    });
+    expect(KINGDOM_WAR_UNIT_SPECS.archer).toMatchObject({
+      maxHp: 65,
+      attackDamage: 22,
+      attackCooldownMs: 2_000,
+      isRanged: true,
+    });
+    expect(KINGDOM_WAR_UNIT_SPECS.lancer).toMatchObject({
+      maxHp: 110,
+      attackDamage: 15,
+      attackCooldownMs: 1_200,
+      isRanged: false,
+    });
+
+    expect(getKingdomWarDamageMultiplier('lancer', 'infantry')).toBe(
+      KINGDOM_WAR_COUNTER_MULTIPLIER,
+    );
+    expect(getKingdomWarDamageMultiplier('infantry', 'archer')).toBe(
+      KINGDOM_WAR_COUNTER_MULTIPLIER,
+    );
+    expect(getKingdomWarDamageMultiplier('archer', 'lancer')).toBe(KINGDOM_WAR_COUNTER_MULTIPLIER);
+    expect(getKingdomWarDamageMultiplier('infantry', 'lancer')).toBe(1);
+    expect(getKingdomWarDamageMultiplier('archer', 'infantry')).toBe(1);
+    expect(getKingdomWarDamageMultiplier('lancer', 'archer')).toBe(1);
+
+    // Gerçek arena savaşında 5v5 üçgen denge testi:
+    const matchups: Array<{
+      strong: 'infantry' | 'archer' | 'lancer';
+      weak: 'infantry' | 'archer' | 'lancer';
+    }> = [
+      { strong: 'lancer', weak: 'infantry' },
+      { strong: 'infantry', weak: 'archer' },
+      { strong: 'archer', weak: 'lancer' },
+    ];
+
+    for (const { strong, weak } of matchups) {
+      const m = createBattleMatch([
+        { playerId: 'p1', nickname: 'Güçlü', [strong]: 5 },
+        { playerId: 'p2', nickname: 'Zayıf', [weak]: 5 },
+      ]);
+      expect(m.game.getPublicState(m.getState()).phase).toBe('BATTLE');
+      for (let t = 0; t < 300 && !m.game.isFinished(m.getState()); t += 1) {
+        m.step(250);
+      }
+      const pub = m.game.getPublicState(m.getState());
+      expect(pub.phase).toBe('GAME_OVER');
+      expect(pub.winnerIds).toEqual(['p1']);
+    }
+  });
+
+  it('Saldır / Savun / Geri Çekil / Hedef Seç emirleri birim tipine veya tüm orduya uygulanır, okçular ok fırlatır ve ölüm olayı oluşur', () => {
+    const m = createBattleMatch([
+      { playerId: 'p1', nickname: 'Mavi', infantry: 3, archer: 3 },
+      { playerId: 'p2', nickname: 'Kızıl', lancer: 4 },
+      { playerId: 'p3', nickname: 'Altın', infantry: 4 },
+    ]);
+
+    // p1: sadece okçulara Geri Çekil + piyadeye p3 hedefi ver
+    let r = m.game.handleAction(m.getState(), 'p1', {
+      type: 'SET_BATTLE_ORDER',
+      scope: 'archer',
+      order: 'retreat',
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) m.setState(r.state);
+
+    r = m.game.handleAction(m.getState(), 'p1', {
+      type: 'SET_BATTLE_ORDER',
+      scope: 'infantry',
+      order: 'attack',
+      targetPlayerId: 'p3',
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) m.setState(r.state);
+
+    // Kendi kendini hedef seçmek reddedilmeli
+    const selfTarget = m.game.handleAction(m.getState(), 'p1', {
+      type: 'SET_BATTLE_ORDER',
+      scope: 'all',
+      order: 'attack',
+      targetPlayerId: 'p1',
+    });
+    expect(selfTarget.ok).toBe(false);
+
+    const p1Priv = m.game.getPrivateState(m.getState(), 'p1')!;
+    expect(p1Priv.battleOrders.archer.order).toBe('retreat');
+    expect(p1Priv.battleOrders.infantry).toEqual({ order: 'attack', targetPlayerId: 'p3' });
+    expect(p1Priv.battleOrders.lancer.order).toBe('attack');
+
+    // Okçulara tekrar Saldır verip ok fırlatma + ölüm olaylarını gözlemle
+    r = m.game.handleAction(m.getState(), 'p1', {
+      type: 'SET_BATTLE_ORDER',
+      scope: 'archer',
+      order: 'attack',
+      targetPlayerId: 'p2',
+    });
+    if (r.ok) m.setState(r.state);
+
+    let sawProjectile = false;
+    let sawDeath = false;
+    for (let t = 0; t < 240 && !m.game.isFinished(m.getState()); t += 1) {
+      m.step(250);
+      const pub = m.game.getPublicState(m.getState());
+      if ((pub.battle?.projectiles.length ?? 0) > 0) sawProjectile = true;
+      if ((pub.battle?.recentDeaths.length ?? 0) > 0) sawDeath = true;
+    }
+
+    expect(sawProjectile).toBe(true);
+    expect(sawDeath).toBe(true);
+  });
+
+  it('askeri biten oyuncu elenip izleyici olur ve artık savaş emri veremez; 3 dk dolunca kalan cana göre kazanan seçilir', () => {
+    // 1) Elenme -> izleyici kontrolü (3 oyuncu: p3 zayıf, önce elenir; p1 ve p2 devam eder)
+    const m1 = createBattleMatch([
+      { playerId: 'p1', nickname: 'Mavi', infantry: 6 },
+      { playerId: 'p2', nickname: 'Kızıl', infantry: 6 },
+      { playerId: 'p3', nickname: 'Altın', archer: 1 },
+    ]);
+
+    let p3EliminatedDuringBattle = false;
+    for (let t = 0; t < 200 && !m1.game.isFinished(m1.getState()); t += 1) {
+      m1.step(250);
+      const p3 = m1.game.getPrivateState(m1.getState(), 'p3')!;
+      if (p3.isEliminated) {
+        p3EliminatedDuringBattle = true;
+        expect(p3.isSpectator).toBe(true);
+        const blocked = m1.game.handleAction(m1.getState(), 'p3', {
+          type: 'SET_BATTLE_ORDER',
+          scope: 'all',
+          order: 'attack',
+        });
+        expect(blocked.ok).toBe(false);
+        break;
+      }
+    }
+    expect(p3EliminatedDuringBattle).toBe(true);
+
+    // 2) 3 dakika (180 sn) zaman aşımında iki ordu da geri çekilirse kalan canı yüksek olan kazanır
+    const m2 = createBattleMatch([
+      { playerId: 'p1', nickname: 'Güçlü', infantry: 4 }, // 480 HP
+      { playerId: 'p2', nickname: 'Zayıf', infantry: 2 }, // 240 HP
+    ]);
+    for (const pid of ['p1', 'p2']) {
+      const r = m2.game.handleAction(m2.getState(), pid, {
+        type: 'SET_BATTLE_ORDER',
+        scope: 'all',
+        order: 'retreat',
+      });
+      expect(r.ok).toBe(true);
+      if (r.ok) m2.setState(r.state);
+    }
+
+    // 180 sn ilerlet (720 x 250ms)
+    for (let t = 0; t < 720 && !m2.game.isFinished(m2.getState()); t += 1) {
+      m2.step(250);
+    }
+    const pub2 = m2.game.getPublicState(m2.getState());
+    expect(pub2.phase).toBe('GAME_OVER');
+    expect(pub2.winnerIds).toEqual(['p1']);
+    expect(pub2.finalSummary![0]!.playerId).toBe('p1');
+    expect(pub2.finalSummary![0]!.remainingHp).toBeGreaterThan(pub2.finalSummary![1]!.remainingHp);
+  });
+
+  it('botlar BATTLE fazında yaşayan rakibe karşı SET_BATTLE_ORDER komutu üretir ve bağlantı kopma/dönüş savaşı kilitlemez', () => {
+    const m = createBattleMatch([
+      { playerId: 'p1', nickname: 'Mavi', infantry: 3 },
+      { playerId: 'p2', nickname: 'Bot', lancer: 3 },
+    ]);
+
+    const botDecision = decideBotDecision({
+      gameId: KINGDOM_WAR_GAME_ID,
+      botId: 'p2',
+      publicState: m.game.getPublicState(m.getState()),
+      privateState: m.game.getPrivateState(m.getState(), 'p2'),
+      now: m.getClock() + 5_000,
+      rng: () => 0.3,
+      memory: new Map(),
+      fastMode: true,
+    });
+    expect(botDecision?.kind).toBe('action');
+    if (botDecision?.kind === 'action') {
+      expect((botDecision.action as { type: string }).type).toBe('SET_BATTLE_ORDER');
+      const applied = m.game.handleAction(m.getState(), 'p2', botDecision.action as never);
+      expect(applied.ok).toBe(true);
+      if (applied.ok) m.setState(applied.state);
+    }
+
+    // p1 geçici kopup geri dönse bile birimleri savaşmaya devam eder
+    m.setState(m.game.onPlayerLeave!(m.getState(), 'p1', false));
+    m.step(250);
+    m.setState(m.game.onPlayerReturn!(m.getState(), 'p1'));
+    expect(m.game.getPublicState(m.getState()).phase).toBe('BATTLE');
+    expect(m.game.getPublicState(m.getState()).battle!.units.length).toBeGreaterThan(0);
   });
 });

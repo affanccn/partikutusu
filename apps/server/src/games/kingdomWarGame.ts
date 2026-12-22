@@ -2,6 +2,8 @@ import {
   ERROR_CODES,
   KINGDOM_WAR_ARENA_HEIGHT,
   KINGDOM_WAR_ARENA_WIDTH,
+  KINGDOM_WAR_BATTLE_DURATION_MS,
+  KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER,
   KINGDOM_WAR_FACTION_COLORS,
   KINGDOM_WAR_FORMATION_DURATION_MS,
   KINGDOM_WAR_GAME_ID,
@@ -25,6 +27,7 @@ import {
   buildStandingsFromScores,
   computeFormationGroupPositions,
   computePresetGroupAnchors,
+  getKingdomWarDamageMultiplier,
   isPointInArenaZone,
   kingdomWarActionSchema,
   kingdomWarSettingsSchema,
@@ -36,6 +39,10 @@ import {
   type KingdomWarArenaUnit,
   type KingdomWarArenaZone,
   type KingdomWarBarracksQueueItem,
+  type KingdomWarBattleDeathEvent,
+  type KingdomWarBattleOrdersByType,
+  type KingdomWarBattleProjectilePublic,
+  type KingdomWarBattleUnitActivity,
   type KingdomWarBuilding,
   type KingdomWarFactionColor,
   type KingdomWarFinalSummary,
@@ -59,6 +66,23 @@ import { resolveNow, type PartyPackDeps } from './partyPackHelpers';
 
 interface ServerVillager extends KingdomWarVillagerPublic {
   workTimerMs: number;
+}
+
+export interface ServerBattleUnit {
+  id: string;
+  ownerId: string;
+  factionColor: KingdomWarFactionColor;
+  unitType: KingdomWarUnitType;
+  x: number;
+  y: number;
+  homeX: number;
+  homeY: number;
+  facingLeft: boolean;
+  hp: number;
+  maxHp: number;
+  attackCooldownMs: number;
+  state: KingdomWarBattleUnitActivity;
+  lastAttackSeq: number;
 }
 
 export interface ServerKingdomState {
@@ -86,11 +110,15 @@ export interface ServerKingdomState {
   soldierSeq: number;
   trainSeq: number;
   barracksTrainSeq: number;
-  /** 3. aşama ortak arena & dizilim (4. aşama savaş verisine hazır) */
+  /** 3. aşama ortak arena & dizilim + 4. aşama savaş */
   isSpectator: boolean;
+  isEliminated: boolean;
   formationReady: boolean;
   activePreset: KingdomWarFormationPreset | null;
   arenaUnits: KingdomWarArenaUnit[];
+  battleOrders: KingdomWarBattleOrdersByType;
+  kills: number;
+  losses: number;
 }
 
 export interface KingdomWarGameState {
@@ -101,8 +129,30 @@ export interface KingdomWarGameState {
   playerOrder: string[];
   kingdomsByPlayerId: Record<string, ServerKingdomState>;
   arena: KingdomWarArenaPublic | null;
+  battleUnits: ServerBattleUnit[];
+  battleProjectiles: KingdomWarBattleProjectilePublic[];
+  battleDeaths: KingdomWarBattleDeathEvent[];
+  projectileSeq: number;
+  deathSeq: number;
+  battleHadCombat: boolean;
   winnerIds: string[];
   statusMessage: string | null;
+}
+
+/** Ortak arenada askerlerin yürüyebileceği açık savaş meydanı sınırları (kenar orman ve kalıntıların içi hariç) */
+const ARENA_PLAYABLE_MIN_X = 278;
+const ARENA_PLAYABLE_MAX_X = 1642;
+const ARENA_PLAYABLE_MIN_Y = 264;
+const ARENA_PLAYABLE_MAX_Y = 1144;
+const PROJECTILE_TTL_MS = 700;
+const DEATH_EVENT_TTL_MS = 1_200;
+
+function createDefaultBattleOrders(): KingdomWarBattleOrdersByType {
+  return {
+    infantry: { order: 'attack', targetPlayerId: null },
+    archer: { order: 'attack', targetPlayerId: null },
+    lancer: { order: 'attack', targetPlayerId: null },
+  };
 }
 
 const CASTLE_POS = { x: 960, y: 680 };
@@ -251,9 +301,13 @@ function createInitialKingdom(
     trainSeq: 0,
     barracksTrainSeq: 0,
     isSpectator: false,
+    isEliminated: false,
     formationReady: false,
     activePreset: null,
     arenaUnits: [],
+    battleOrders: createDefaultBattleOrders(),
+    kills: 0,
+    losses: 0,
   };
 }
 
@@ -611,25 +665,63 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
   };
 }
 
+function computePlayerBattleSnapshot(
+  state: KingdomWarGameState,
+  playerId: string,
+): { aliveUnits: number; remainingHp: number } {
+  let aliveUnits = 0;
+  let remainingHp = 0;
+  for (const u of state.battleUnits) {
+    if (u.ownerId === playerId && u.hp > 0) {
+      aliveUnits += 1;
+      remainingHp += u.hp;
+    }
+  }
+  return { aliveUnits, remainingHp };
+}
+
 function buildFinalSummary(state: KingdomWarGameState): KingdomWarFinalSummary[] {
-  return state.playerOrder
-    .map((pid) => {
-      const k = state.kingdomsByPlayerId[pid]!;
-      return {
-        playerId: k.playerId,
-        nickname: k.nickname,
-        factionColor: k.factionColor,
-        wood: unitsToWhole(k.woodUnits),
-        gold: unitsToWhole(k.goldUnits),
-        food: unitsToWhole(k.foodUnits),
-        villagerCount: k.villagers.length,
-        soldierCount: k.soldiers.length,
-        unitCounts: computeUnitCounts(k.soldiers),
-        townHallLevel: k.townHallLevel,
-        score: computeKingdomScore(k),
-      };
-    })
-    .sort((a, b) => b.score - a.score);
+  const rows: KingdomWarFinalSummary[] = state.playerOrder.map((pid) => {
+    const k = state.kingdomsByPlayerId[pid]!;
+    const battleStats = computePlayerBattleSnapshot(state, pid);
+    const econScore = computeKingdomScore(k);
+    const battleScore = state.battleHadCombat
+      ? battleStats.remainingHp * 2 + battleStats.aliveUnits * 120 + k.kills * 75
+      : 0;
+    return {
+      playerId: k.playerId,
+      nickname: k.nickname,
+      factionColor: k.factionColor,
+      wood: unitsToWhole(k.woodUnits),
+      gold: unitsToWhole(k.goldUnits),
+      food: unitsToWhole(k.foodUnits),
+      totalWoodGathered: unitsToWhole(k.totalWoodUnits),
+      totalGoldGathered: unitsToWhole(k.totalGoldUnits),
+      totalFoodGathered: unitsToWhole(k.totalFoodUnits),
+      villagerCount: k.villagers.length,
+      soldierCount: k.soldiers.length,
+      aliveUnits: battleStats.aliveUnits,
+      remainingHp: battleStats.remainingHp,
+      kills: k.kills,
+      losses: k.losses,
+      isEliminated: k.isEliminated,
+      unitCounts: computeUnitCounts(k.soldiers),
+      townHallLevel: k.townHallLevel,
+      score: state.battleHadCombat ? battleScore : econScore,
+    };
+  });
+
+  if (state.battleHadCombat) {
+    return rows.sort((a, b) => {
+      if (a.isEliminated !== b.isEliminated) return a.isEliminated ? 1 : -1;
+      if (b.remainingHp !== a.remainingHp) return b.remainingHp - a.remainingHp;
+      if (b.aliveUnits !== a.aliveUnits) return b.aliveUnits - a.aliveUnits;
+      if (b.kills !== a.kills) return b.kills - a.kills;
+      return b.score - a.score;
+    });
+  }
+
+  return rows.sort((a, b) => b.score - a.score);
 }
 
 function buildPresetArenaUnits(
@@ -686,12 +778,30 @@ function finishGame(
   state: KingdomWarGameState,
   currentClock: number,
   customMessage?: string,
+  explicitWinnerIds?: string[],
 ): KingdomWarGameState {
   const summary = buildFinalSummary(state);
   const activeSummary = summary.filter((s) => !state.kingdomsByPlayerId[s.playerId]?.isRemoved);
   const pool = activeSummary.length > 0 ? activeSummary : summary;
-  const topScore = pool.length > 0 ? pool[0]!.score : 0;
-  const winnerIds = pool.filter((s) => s.score === topScore).map((s) => s.playerId);
+
+  let winnerIds: string[];
+  if (explicitWinnerIds && explicitWinnerIds.length > 0) {
+    winnerIds = explicitWinnerIds;
+  } else if (state.battleHadCombat && pool.length > 0) {
+    const best = pool[0]!;
+    winnerIds = pool
+      .filter(
+        (s) =>
+          s.isEliminated === best.isEliminated &&
+          s.remainingHp === best.remainingHp &&
+          s.aliveUnits === best.aliveUnits,
+      )
+      .map((s) => s.playerId);
+  } else {
+    const topScore = pool.length > 0 ? pool[0]!.score : 0;
+    winnerIds = pool.filter((s) => s.score === topScore).map((s) => s.playerId);
+  }
+
   const winnerNames = pool
     .filter((s) => winnerIds.includes(s.playerId))
     .map((s) => s.nickname)
@@ -706,9 +816,459 @@ function finishGame(
     statusMessage:
       customMessage ??
       (winnerNames
-        ? `Ordu dizilimi tamamlandı! En güçlü krallık: ${winnerNames}`
+        ? state.battleHadCombat
+          ? `Savaş sona erdi! Zafer: ${winnerNames}`
+          : `Ordu dizilimi tamamlandı! En güçlü krallık: ${winnerNames}`
         : 'Oyun tamamlandı!'),
   };
+}
+
+function getZoneRetreatPoint(zone: KingdomWarArenaZone | undefined): { x: number; y: number } {
+  if (!zone) {
+    return { x: KINGDOM_WAR_ARENA_WIDTH / 2, y: KINGDOM_WAR_ARENA_HEIGHT / 2 };
+  }
+  const cx = (zone.minX + zone.maxX) / 2;
+  const cy = (zone.minY + zone.maxY) / 2;
+  if (zone.slot === 'south') {
+    return { x: cx, y: Math.min(ARENA_PLAYABLE_MAX_Y - 24, zone.maxY - 26) };
+  }
+  const rearX = zone.facingLeft
+    ? Math.min(ARENA_PLAYABLE_MAX_X - 24, zone.maxX - 28)
+    : Math.max(ARENA_PLAYABLE_MIN_X + 24, zone.minX + 28);
+  return { x: rearX, y: cy };
+}
+
+function arePlayersAllied(_state: KingdomWarGameState, playerA: string, playerB: string): boolean {
+  return playerA === playerB;
+}
+
+function enterBattlePhase(state: KingdomWarGameState, currentClock: number): KingdomWarGameState {
+  const battleUnits: ServerBattleUnit[] = [];
+  const activeArmies: string[] = [];
+  const nextKingdoms: Record<string, ServerKingdomState> = {};
+
+  for (const pid of state.playerOrder) {
+    const k = state.kingdomsByPlayerId[pid]!;
+    const hasActiveUnits = !k.isRemoved && !k.isSpectator && k.arenaUnits.length > 0;
+    if (hasActiveUnits) {
+      activeArmies.push(pid);
+      for (const u of k.arenaUnits) {
+        const spec = KINGDOM_WAR_UNIT_SPECS[u.unitType];
+        battleUnits.push({
+          id: `${pid}:${u.id}`,
+          ownerId: pid,
+          factionColor: k.factionColor,
+          unitType: u.unitType,
+          x: Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, u.x)),
+          y: Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, u.y)),
+          homeX: u.x,
+          homeY: u.y,
+          facingLeft: u.facingLeft,
+          hp: spec.maxHp,
+          maxHp: spec.maxHp,
+          attackCooldownMs: 0,
+          state: 'idle',
+          lastAttackSeq: 0,
+        });
+      }
+      nextKingdoms[pid] = {
+        ...k,
+        isEliminated: false,
+        battleOrders: createDefaultBattleOrders(),
+        kills: 0,
+        losses: 0,
+      };
+    } else {
+      nextKingdoms[pid] = {
+        ...k,
+        isSpectator: true,
+        isEliminated: true,
+        battleOrders: createDefaultBattleOrders(),
+        kills: 0,
+        losses: 0,
+      };
+    }
+  }
+
+  // Savaşmak için en az 2 rakip ordu yoksa doğrudan sonuç ekranına geç
+  if (activeArmies.length < 2) {
+    const soloWinner = activeArmies.length === 1 ? [activeArmies[0]!] : undefined;
+    const soloName = soloWinner ? state.kingdomsByPlayerId[soloWinner[0]!]?.nickname : null;
+    return finishGame(
+      {
+        ...state,
+        kingdomsByPlayerId: nextKingdoms,
+        battleUnits,
+        battleProjectiles: [],
+        battleDeaths: [],
+        battleHadCombat: false,
+      },
+      currentClock,
+      soloName
+        ? `Rakip ordu olmadığı için ${soloName} doğrudan kazandı!`
+        : 'Savaşacak ordu bulunmadığı için oyun tamamlandı.',
+      soloWinner,
+    );
+  }
+
+  return {
+    ...state,
+    clockMs: currentClock,
+    phase: 'BATTLE',
+    phaseEndsAt: currentClock + KINGDOM_WAR_BATTLE_DURATION_MS,
+    kingdomsByPlayerId: nextKingdoms,
+    battleUnits,
+    battleProjectiles: [],
+    battleDeaths: [],
+    projectileSeq: 0,
+    deathSeq: 0,
+    battleHadCombat: true,
+    statusMessage: 'Savaş başladı! Orduna Saldır, Savun veya Geri Çekil emri ver.',
+  };
+}
+
+function advanceBattle(
+  state: KingdomWarGameState,
+  dtMs: number,
+  nextClock: number,
+): KingdomWarGameState {
+  const dtSec = dtMs / 1000;
+  const units = state.battleUnits.map((u) => ({
+    ...u,
+    attackCooldownMs: u.attackCooldownMs > 0 ? u.attackCooldownMs - dtMs : 0,
+  }));
+
+  const zoneByPlayerId = new Map<string, KingdomWarArenaZone>();
+  for (const z of state.arena?.zones ?? []) {
+    zoneByPlayerId.set(z.playerId, z);
+  }
+
+  const pendingHits: Array<{
+    attackerIdx: number;
+    targetIdx: number;
+    damage: number;
+    isRanged: boolean;
+  }> = [];
+
+  const unitCount = units.length;
+  const pendingDamage = new Float64Array(unitCount);
+
+  for (let i = 0; i < unitCount; i += 1) {
+    const u = units[i]!;
+    if (u.hp <= 0) continue;
+
+    const owner = state.kingdomsByPlayerId[u.ownerId];
+    const orderState = owner?.battleOrders[u.unitType] ?? { order: 'attack', targetPlayerId: null };
+    const spec = KINGDOM_WAR_UNIT_SPECS[u.unitType];
+    const rangeSq = spec.attackRangePx * spec.attackRangePx;
+
+    // Hedef düşman birimini seç:
+    // 1) Öncelikli hedef oyuncu varsa onun birimleri tercih edilir.
+    // 2) Menzil içinde zaten bu tick'te ölmeye mahkum olmayan (overkill önleyen) en yakın düşman tercih edilir.
+    let prefAliveInRangeIdx = -1;
+    let prefAliveInRangeDistSq = Infinity;
+    let anyAliveInRangeIdx = -1;
+    let anyAliveInRangeDistSq = Infinity;
+    let preferredIdx = -1;
+    let preferredDistSq = Infinity;
+    let nearestIdx = -1;
+    let nearestDistSq = Infinity;
+
+    for (let j = 0; j < unitCount; j += 1) {
+      if (i === j) continue;
+      const other = units[j]!;
+      if (other.hp <= 0 || arePlayersAllied(state, u.ownerId, other.ownerId)) continue;
+      const dx = other.x - u.x;
+      const dy = other.y - u.y;
+      const dSq = dx * dx + dy * dy;
+      const notDoomed = other.hp - pendingDamage[j]! > 0;
+      const isPreferred =
+        orderState.targetPlayerId !== null && other.ownerId === orderState.targetPlayerId;
+
+      if (dSq < nearestDistSq) {
+        nearestDistSq = dSq;
+        nearestIdx = j;
+      }
+      if (isPreferred && dSq < preferredDistSq) {
+        preferredDistSq = dSq;
+        preferredIdx = j;
+      }
+      if (dSq <= rangeSq && notDoomed) {
+        if (dSq < anyAliveInRangeDistSq) {
+          anyAliveInRangeDistSq = dSq;
+          anyAliveInRangeIdx = j;
+        }
+        if (isPreferred && dSq < prefAliveInRangeDistSq) {
+          prefAliveInRangeDistSq = dSq;
+          prefAliveInRangeIdx = j;
+        }
+      }
+    }
+
+    let targetIdx: number;
+    let targetDistSq: number;
+    if (prefAliveInRangeIdx >= 0) {
+      targetIdx = prefAliveInRangeIdx;
+      targetDistSq = prefAliveInRangeDistSq;
+    } else if (preferredIdx >= 0) {
+      targetIdx = preferredIdx;
+      targetDistSq = preferredDistSq;
+    } else if (anyAliveInRangeIdx >= 0) {
+      targetIdx = anyAliveInRangeIdx;
+      targetDistSq = anyAliveInRangeDistSq;
+    } else {
+      targetIdx = nearestIdx;
+      targetDistSq = nearestDistSq;
+    }
+    const targetDist = targetIdx >= 0 ? Math.sqrt(targetDistSq) : Infinity;
+
+    const attackUnit = (tIdx: number) => {
+      const target = units[tIdx]!;
+      u.facingLeft = target.x < u.x;
+      u.state = 'attacking';
+      if (u.attackCooldownMs <= 0) {
+        const mult = getKingdomWarDamageMultiplier(u.unitType, target.unitType);
+        const targetOwner = state.kingdomsByPlayerId[target.ownerId];
+        const targetOrder = targetOwner?.battleOrders[target.unitType]?.order;
+        const defendMul = targetOrder === 'defend' ? KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER : 1;
+        const damage = Math.max(1, Math.round(spec.attackDamage * mult * defendMul));
+        u.attackCooldownMs = Math.max(0, u.attackCooldownMs + spec.attackCooldownMs);
+        u.lastAttackSeq += 1;
+        pendingDamage[tIdx] = (pendingDamage[tIdx] ?? 0) + damage;
+        pendingHits.push({
+          attackerIdx: i,
+          targetIdx: tIdx,
+          damage,
+          isRanged: spec.isRanged,
+        });
+      }
+    };
+
+    const moveToward = (tx: number, ty: number, speedMul = 1) => {
+      const dx = tx - u.x;
+      const dy = ty - u.y;
+      const dist = Math.hypot(dx, dy);
+      const step = spec.moveSpeedPxPerSec * speedMul * dtSec;
+      u.attackCooldownMs = Math.max(0, u.attackCooldownMs);
+      if (dist <= 4) {
+        u.state = 'idle';
+        return;
+      }
+      const move = Math.min(dist, step);
+      u.x += (dx / dist) * move;
+      u.y += (dy / dist) * move;
+      u.facingLeft = dx < 0;
+      u.state = 'moving';
+    };
+
+    if (orderState.order === 'retreat') {
+      const retreatPt = getZoneRetreatPoint(zoneByPlayerId.get(u.ownerId));
+      const distToRetreat = Math.hypot(retreatPt.x - u.x, retreatPt.y - u.y);
+      if (distToRetreat > 36) {
+        moveToward(retreatPt.x, retreatPt.y, 1.12);
+      } else if (targetIdx >= 0 && targetDist <= spec.attackRangePx) {
+        attackUnit(targetIdx);
+      } else {
+        u.state = 'idle';
+      }
+    } else if (orderState.order === 'defend') {
+      const aggroRange = spec.isRanged ? spec.attackRangePx + 90 : 280;
+      const distFromHome = Math.hypot(u.x - u.homeX, u.y - u.homeY);
+      if (targetIdx >= 0 && targetDist <= spec.attackRangePx) {
+        attackUnit(targetIdx);
+      } else if (targetIdx >= 0 && targetDist <= aggroRange && distFromHome < 140) {
+        const target = units[targetIdx]!;
+        moveToward(target.x, target.y, 0.92);
+      } else if (distFromHome > 18) {
+        moveToward(u.homeX, u.homeY, 0.95);
+      } else {
+        u.state = 'idle';
+      }
+    } else {
+      // 'attack'
+      if (targetIdx >= 0) {
+        const target = units[targetIdx]!;
+        if (targetDist <= spec.attackRangePx) {
+          attackUnit(targetIdx);
+        } else {
+          moveToward(target.x, target.y, 1);
+        }
+      } else {
+        u.state = 'idle';
+      }
+    }
+  }
+
+  // Yumuşak birim ayrıştırma (askerler üst üste tek piksele yığılmasın)
+  const sepMinDist = 20;
+  const sepMinSq = sepMinDist * sepMinDist;
+  for (let i = 0; i < unitCount; i += 1) {
+    const a = units[i]!;
+    if (a.hp <= 0) continue;
+    let pushX = 0;
+    let pushY = 0;
+    for (let j = i + 1; j < unitCount; j += 1) {
+      const b = units[j]!;
+      if (b.hp <= 0) continue;
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > 0.01 && dSq < sepMinSq) {
+        const d = Math.sqrt(dSq);
+        const force = (sepMinDist - d) * 0.25;
+        const nx = (dx / d) * force;
+        const ny = (dy / d) * force;
+        pushX += nx;
+        pushY += ny;
+        b.x = Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, b.x - nx));
+        b.y = Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, b.y - ny));
+      }
+    }
+    a.x = Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, a.x + pushX));
+    a.y = Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, a.y + pushY));
+  }
+
+  // Eşzamanlı hasar uygulama, oklar ve ölüm olayları
+  let projectileSeq = state.projectileSeq;
+  let deathSeq = state.deathSeq;
+  const nextProjectiles = state.battleProjectiles.filter(
+    (p) => nextClock - p.launchedAt < PROJECTILE_TTL_MS,
+  );
+  const nextDeaths = state.battleDeaths.filter((d) => nextClock - d.at < DEATH_EVENT_TTL_MS);
+
+  const killDeltaByPlayer = new Map<string, number>();
+  const lossDeltaByPlayer = new Map<string, number>();
+
+  for (const hit of pendingHits) {
+    const attacker = units[hit.attackerIdx]!;
+    const target = units[hit.targetIdx]!;
+    if (hit.isRanged) {
+      projectileSeq += 1;
+      nextProjectiles.push({
+        id: `proj-${projectileSeq}`,
+        ownerId: attacker.ownerId,
+        factionColor: attacker.factionColor,
+        fromX: Math.round(attacker.x),
+        fromY: Math.round(attacker.y - 16),
+        toX: Math.round(target.x),
+        toY: Math.round(target.y - 12),
+        launchedAt: nextClock,
+      });
+    }
+    if (target.hp <= 0) continue;
+    target.hp = Math.max(0, target.hp - hit.damage);
+    if (target.hp <= 0) {
+      deathSeq += 1;
+      nextDeaths.push({
+        id: `death-${deathSeq}`,
+        ownerId: target.ownerId,
+        factionColor: target.factionColor,
+        unitType: target.unitType,
+        x: Math.round(target.x),
+        y: Math.round(target.y),
+        at: nextClock,
+      });
+      killDeltaByPlayer.set(attacker.ownerId, (killDeltaByPlayer.get(attacker.ownerId) ?? 0) + 1);
+      lossDeltaByPlayer.set(target.ownerId, (lossDeltaByPlayer.get(target.ownerId) ?? 0) + 1);
+    }
+  }
+
+  const aliveUnits = units.filter((u) => u.hp > 0);
+  const aliveCountByPlayer = new Map<string, number>();
+  for (const u of aliveUnits) {
+    aliveCountByPlayer.set(u.ownerId, (aliveCountByPlayer.get(u.ownerId) ?? 0) + 1);
+  }
+
+  let statusMessage = state.statusMessage;
+  const nextKingdoms: Record<string, ServerKingdomState> = {};
+  const survivingPlayers: string[] = [];
+
+  for (const pid of state.playerOrder) {
+    const k = state.kingdomsByPlayerId[pid]!;
+    const alive = aliveCountByPlayer.get(pid) ?? 0;
+    const kills = k.kills + (killDeltaByPlayer.get(pid) ?? 0);
+    const losses = k.losses + (lossDeltaByPlayer.get(pid) ?? 0);
+
+    if (!k.isEliminated && alive === 0) {
+      statusMessage = `${k.nickname} ordusu yok edildi ve elendi!`;
+      nextKingdoms[pid] = {
+        ...k,
+        kills,
+        losses,
+        isEliminated: true,
+        isSpectator: true,
+      };
+    } else {
+      if (alive > 0 && !k.isRemoved) {
+        survivingPlayers.push(pid);
+      }
+      nextKingdoms[pid] = {
+        ...k,
+        kills,
+        losses,
+      };
+    }
+  }
+
+  const updated: KingdomWarGameState = {
+    ...state,
+    clockMs: nextClock,
+    kingdomsByPlayerId: nextKingdoms,
+    battleUnits: aliveUnits,
+    battleProjectiles: nextProjectiles.slice(-48),
+    battleDeaths: nextDeaths.slice(-48),
+    projectileSeq,
+    deathSeq,
+    statusMessage,
+  };
+
+  // Kalan düşman tarafları kontrol et
+  const hasAnyHostilePair = survivingPlayers.some((a, idx) =>
+    survivingPlayers.slice(idx + 1).some((b) => !arePlayersAllied(updated, a, b)),
+  );
+
+  if (!hasAnyHostilePair) {
+    const winners = survivingPlayers.length > 0 ? survivingPlayers : undefined;
+    const names = (winners ?? [])
+      .map((id) => updated.kingdomsByPlayerId[id]?.nickname ?? '')
+      .filter(Boolean)
+      .join(' & ');
+    return finishGame(
+      updated,
+      nextClock,
+      names ? `Savaş bitti! Zafer: ${names}` : 'Tüm ordular yok oldu, savaş berabere bitti!',
+      winners,
+    );
+  }
+
+  if (state.phaseEndsAt !== null && nextClock >= state.phaseEndsAt) {
+    const summary = buildFinalSummary(updated);
+    const top = summary[0];
+    const winners = top
+      ? summary
+          .filter(
+            (s) =>
+              s.isEliminated === top.isEliminated &&
+              s.remainingHp === top.remainingHp &&
+              s.aliveUnits === top.aliveUnits,
+          )
+          .map((s) => s.playerId)
+      : undefined;
+    const names = (winners ?? [])
+      .map((id) => updated.kingdomsByPlayerId[id]?.nickname ?? '')
+      .filter(Boolean)
+      .join(' & ');
+    return finishGame(
+      updated,
+      nextClock,
+      names
+        ? `3 dakikalık savaş süresi doldu! Kalan cana göre zafer: ${names}`
+        : 'Savaş süresi doldu!',
+      winners,
+    );
+  }
+
+  return updated;
 }
 
 function enterFormationPhase(
@@ -808,7 +1368,7 @@ export function createKingdomWarGame(
     minPlayers: KINGDOM_WAR_MIN_PLAYERS,
     maxPlayers: KINGDOM_WAR_MAX_PLAYERS,
     minPlayersToContinue: KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE,
-    tickIntervalMs: 500,
+    tickIntervalMs: 250,
     actionSchema: kingdomWarActionSchema,
     settingsSchema: kingdomWarSettingsSchema,
 
@@ -835,6 +1395,12 @@ export function createKingdomWarGame(
         playerOrder,
         kingdomsByPlayerId,
         arena: null,
+        battleUnits: [],
+        battleProjectiles: [],
+        battleDeaths: [],
+        projectileSeq: 0,
+        deathSeq: 0,
+        battleHadCombat: false,
         winnerIds: [],
         statusMessage: 'Hazırlık başladı! Köylülerini kaynaklara ata ve kışladan ordunu kur.',
       };
@@ -859,6 +1425,75 @@ export function createKingdomWarGame(
           ok: false,
           code: ERROR_CODES.INVALID_ACTION,
           message: 'Oyun sona erdiği için yeni komut verilemez.',
+        };
+      }
+
+      // 4. AŞAMA — SAVAŞ EMİR KOMUTLARI (Saldır / Savun / Geri Çekil + Hedef Seç)
+      if (action.type === 'SET_BATTLE_ORDER') {
+        if (state.phase !== 'BATTLE') {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Savaş emirleri yalnızca savaş aşamasında verilebilir.',
+          };
+        }
+        if (kingdom.isEliminated || kingdom.isSpectator) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Ordun elendiği için izleyici modundasın; emir veremezsin.',
+          };
+        }
+        let resolvedTargetId: string | null = action.targetPlayerId ?? null;
+        if (resolvedTargetId !== null) {
+          if (resolvedTargetId === playerId) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Kendi krallığını hedef seçemezsin.',
+            };
+          }
+          const targetKingdom = state.kingdomsByPlayerId[resolvedTargetId];
+          if (!targetKingdom || targetKingdom.isRemoved || targetKingdom.isEliminated) {
+            resolvedTargetId = null;
+          } else if (arePlayersAllied(state, playerId, resolvedTargetId)) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Müttefikine saldıramazsın.',
+            };
+          }
+        }
+
+        const nextOrders: KingdomWarBattleOrdersByType = {
+          infantry: { ...kingdom.battleOrders.infantry },
+          archer: { ...kingdom.battleOrders.archer },
+          lancer: { ...kingdom.battleOrders.lancer },
+        };
+        const scopes: readonly KingdomWarUnitType[] =
+          action.scope === 'all' ? KINGDOM_WAR_UNIT_TYPES : [action.scope];
+        for (const uType of scopes) {
+          nextOrders[uType] = {
+            order: action.order,
+            targetPlayerId:
+              action.targetPlayerId !== undefined
+                ? resolvedTargetId
+                : nextOrders[uType].targetPlayerId,
+          };
+        }
+
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: {
+                ...kingdom,
+                battleOrders: nextOrders,
+              },
+            },
+          },
         };
       }
 
@@ -966,11 +1601,7 @@ export function createKingdomWarGame(
         if (activeCount > 0 && readyCount >= activeCount) {
           return {
             ok: true,
-            state: finishGame(
-              nextState,
-              Math.max(nextState.clockMs, now()),
-              'Tüm ordular hazır! Dizilim aşaması tamamlandı.',
-            ),
+            state: enterBattlePhase(nextState, Math.max(nextState.clockMs, now())),
           };
         }
         return { ok: true, state: nextState };
@@ -1353,7 +1984,15 @@ export function createKingdomWarGame(
         if (effectiveNow < state.phaseEndsAt) {
           return state;
         }
-        return finishGame(state, effectiveNow);
+        return enterBattlePhase(state, effectiveNow);
+      }
+
+      if (state.phase === 'BATTLE') {
+        const remainingMs =
+          state.phaseEndsAt !== null ? Math.max(0, state.phaseEndsAt - state.clockMs) : dtMs;
+        const effectiveMs = Math.min(Math.max(0, dtMs), remainingMs);
+        const nextClock = state.clockMs + effectiveMs;
+        return advanceBattle(state, effectiveMs, nextClock);
       }
 
       const remainingPrepMs =
@@ -1404,12 +2043,25 @@ export function createKingdomWarGame(
         ...state,
         kingdomsByPlayerId: {
           ...state.kingdomsByPlayerId,
-          [playerId]: { ...kingdom, isConnected: false, isRemoved: true },
+          [playerId]: {
+            ...kingdom,
+            isConnected: false,
+            isRemoved: true,
+            isEliminated: state.phase === 'BATTLE' ? true : kingdom.isEliminated,
+          },
         },
+        battleUnits:
+          state.phase === 'BATTLE'
+            ? state.battleUnits.filter((u) => u.ownerId !== playerId)
+            : state.battleUnits,
         statusMessage: `${kingdom.nickname} oyundan ayrıldı.`,
       };
 
-      if (state.phase === 'PREPARATION' || state.phase === 'FORMATION') {
+      if (
+        state.phase === 'PREPARATION' ||
+        state.phase === 'FORMATION' ||
+        state.phase === 'BATTLE'
+      ) {
         const activeCount = state.playerOrder.filter(
           (pid) => !nextState.kingdomsByPlayerId[pid]!.isRemoved,
         ).length;
@@ -1419,7 +2071,28 @@ export function createKingdomWarGame(
         if (state.phase === 'FORMATION') {
           const { readyCount, activeCount: formActive } = getFormationCounts(nextState);
           if (formActive === 0 || readyCount >= formActive) {
-            return finishGame(nextState, Math.max(state.clockMs, now()));
+            return enterBattlePhase(nextState, Math.max(state.clockMs, now()));
+          }
+        }
+        if (state.phase === 'BATTLE') {
+          const surviving = state.playerOrder.filter((pid) => {
+            const k = nextState.kingdomsByPlayerId[pid]!;
+            return (
+              !k.isRemoved &&
+              !k.isEliminated &&
+              nextState.battleUnits.some((u) => u.ownerId === pid && u.hp > 0)
+            );
+          });
+          const hasHostile = surviving.some((a, idx) =>
+            surviving.slice(idx + 1).some((b) => !arePlayersAllied(nextState, a, b)),
+          );
+          if (!hasHostile) {
+            return finishGame(
+              nextState,
+              Math.max(state.clockMs, now()),
+              undefined,
+              surviving.length > 0 ? surviving : undefined,
+            );
           }
         }
       }
@@ -1441,6 +2114,7 @@ export function createKingdomWarGame(
 
     getPublicState(state: KingdomWarGameState): KingdomWarPublicState {
       const { readyCount, activeCount } = getFormationCounts(state);
+      const revealCombatStats = state.phase === 'BATTLE' || state.phase === 'GAME_OVER';
       return {
         phase: state.phase,
         prepDurationSeconds: state.settings.prepDurationSeconds,
@@ -1448,6 +2122,9 @@ export function createKingdomWarGame(
         serverNow: Math.max(state.clockMs, now()),
         players: state.playerOrder.map((pid) => {
           const k = state.kingdomsByPlayerId[pid]!;
+          const combat = revealCombatStats
+            ? computePlayerBattleSnapshot(state, pid)
+            : { aliveUnits: 0, remainingHp: 0 };
           return {
             id: k.playerId,
             nickname: k.nickname,
@@ -1455,10 +2132,35 @@ export function createKingdomWarGame(
             isConnected: k.isConnected,
             isRemoved: k.isRemoved,
             isSpectator: k.isSpectator,
+            isEliminated: k.isEliminated,
             formationReady: k.formationReady,
+            aliveUnits: combat.aliveUnits,
+            remainingHp: combat.remainingHp,
+            kills: revealCombatStats ? k.kills : 0,
+            losses: revealCombatStats ? k.losses : 0,
           };
         }),
         arena: state.arena,
+        battle:
+          state.phase === 'BATTLE'
+            ? {
+                units: state.battleUnits.map((u) => ({
+                  id: u.id,
+                  ownerId: u.ownerId,
+                  factionColor: u.factionColor,
+                  unitType: u.unitType,
+                  x: Math.round(u.x),
+                  y: Math.round(u.y),
+                  facingLeft: u.facingLeft,
+                  hp: u.hp,
+                  maxHp: u.maxHp,
+                  state: u.state,
+                  lastAttackSeq: u.lastAttackSeq,
+                })),
+                projectiles: state.battleProjectiles,
+                recentDeaths: state.battleDeaths,
+              }
+            : null,
         formationReadyCount: readyCount,
         formationActiveCount: activeCount,
         finalSummary: state.phase === 'GAME_OVER' ? buildFinalSummary(state) : null,
@@ -1547,20 +2249,29 @@ export function createKingdomWarGame(
           food: unitsToWhole(kingdom.totalFoodUnits),
         },
         isSpectator: kingdom.isSpectator,
+        isEliminated: kingdom.isEliminated,
         formationReady: kingdom.formationReady,
         activePreset: kingdom.activePreset,
         myZone: state.arena?.zones.find((z) => z.playerId === playerId) ?? null,
         arenaUnits: kingdom.arenaUnits.map((u) => ({ ...u })),
+        battleOrders: {
+          infantry: { ...kingdom.battleOrders.infantry },
+          archer: { ...kingdom.battleOrders.archer },
+          lancer: { ...kingdom.battleOrders.lancer },
+        },
       };
     },
 
     isFinished: (state: KingdomWarGameState) => state.phase === 'GAME_OVER',
 
     getFinalStandings(state: KingdomWarGameState) {
+      const summary = buildFinalSummary(state);
       return buildStandingsFromScores(
-        state.playerOrder.map((pid) => ({
-          playerId: pid,
-          score: computeKingdomScore(state.kingdomsByPlayerId[pid]!),
+        summary.map((row) => ({
+          playerId: row.playerId,
+          score: state.battleHadCombat
+            ? (row.isEliminated ? 0 : 1_000_000) + row.remainingHp * 10 + row.aliveUnits
+            : row.score,
         })),
       );
     },

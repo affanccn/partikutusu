@@ -1,12 +1,17 @@
 import {
   KINGDOM_WAR_ARENA_HEIGHT,
   KINGDOM_WAR_ARENA_WIDTH,
+  KINGDOM_WAR_FACTION_COLORS,
   KINGDOM_WAR_TILE_SIZE,
   computeFormationGroupPositions,
   isPointInArenaZone,
   type KingdomWarArenaUnit,
   type KingdomWarArenaZone,
   type KingdomWarArenaZoneSlot,
+  type KingdomWarBattleDeathEvent,
+  type KingdomWarBattleProjectilePublic,
+  type KingdomWarBattleUnitActivity,
+  type KingdomWarBattleUnitPublic,
   type KingdomWarFactionColor,
   type KingdomWarPrivateState,
   type KingdomWarPublicState,
@@ -27,6 +32,7 @@ export interface KingdomWarArenaSceneCallbacks {
   getInitialPrivateState: () => KingdomWarPrivateState | null;
   onPlaceGroup: (unitType: KingdomWarUnitType, x: number, y: number) => void;
   onOutOfZoneTap: () => void;
+  onSelectBattleTarget?: (playerId: string) => void;
   onDebugInspect?: (snapshot: DebugSceneSnapshot) => void;
   onReady: () => void;
 }
@@ -42,13 +48,32 @@ export interface KingdomWarArenaSceneHandle {
 
 interface ArenaUnitVisual {
   id: string;
+  ownerId: string;
+  factionColor: KingdomWarFactionColor;
+  factionKey: string;
   unitType: KingdomWarUnitType;
   sprite: PhaserType.GameObjects.Sprite;
   shadow: PhaserType.GameObjects.Image;
   targetX: number;
   targetY: number;
   facingLeft: boolean;
+  hp: number;
+  maxHp: number;
+  battleState: KingdomWarBattleUnitActivity;
+  lastAttackSeq: number;
+  attackAnimUntilMs: number;
   currentAnimKey: string;
+}
+
+interface FlyingArrowVisual {
+  sprite: PhaserType.GameObjects.Image;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  arcHeight: number;
+  elapsedMs: number;
+  durationMs: number;
 }
 
 interface ZoneLabelEntry {
@@ -197,6 +222,12 @@ function getUnitAnimKey(unitType: KingdomWarUnitType, moving: boolean, factionKe
   return `${factionKey}_${base}_${moving ? 'run' : 'idle'}`;
 }
 
+function getUnitAttackAnimKey(unitType: KingdomWarUnitType, factionKey: string): string {
+  if (unitType === 'infantry') return `${factionKey}_warrior_attack`;
+  if (unitType === 'archer') return `${factionKey}_archer_shoot`;
+  return `${factionKey}_lancer_attack`;
+}
+
 export function createKingdomWarArenaSceneClass(
   Phaser: typeof PhaserType,
   callbacks: KingdomWarArenaSceneCallbacks,
@@ -210,6 +241,10 @@ export function createKingdomWarArenaSceneClass(
     private cullables: CullableEntry[] = [];
     private swayingFlags: PhaserType.GameObjects.Image[] = [];
     private unitVisuals = new Map<string, ArenaUnitVisual>();
+    private hpBarGraphics: PhaserType.GameObjects.Graphics | null = null;
+    private flyingArrows: FlyingArrowVisual[] = [];
+    private seenProjectileIds = new Set<string>();
+    private seenDeathIds = new Set<string>();
     private zoneGraphics: PhaserType.GameObjects.Graphics | null = null;
     private ownZonePulseGraphics: PhaserType.GameObjects.Graphics | null = null;
     private zoneLabels: ZoneLabelEntry[] = [];
@@ -217,6 +252,7 @@ export function createKingdomWarArenaSceneClass(
     private ghostFadeTween: PhaserType.Tweens.Tween | null = null;
 
     private zonesBuilt = false;
+    private lastSyncedPhase: KingdomWarPublicState['phase'] | null = null;
     private latestPublic: KingdomWarPublicState | null = null;
     private latestPrivate: KingdomWarPrivateState | null = null;
     private selectedUnitType: KingdomWarUnitType | null = null;
@@ -245,8 +281,13 @@ export function createKingdomWarArenaSceneClass(
       if (!this.textures.exists('world')) {
         this.load.atlas('world', worldUrls.png, worldUrls.json);
       }
-      if (!this.textures.exists(factionKey)) {
-        this.load.atlas(factionKey, factionUrls.png, factionUrls.json);
+      // Savaş aşamasında tüm takımların gerçek Tiny Swords sprite'larını çizmek için 4 rengi yükle
+      for (const color of KINGDOM_WAR_FACTION_COLORS) {
+        const key = `faction_${color}`;
+        if (!this.textures.exists(key)) {
+          const urls = getFactionAtlasUrls(color);
+          this.load.atlas(key, urls.png, urls.json);
+        }
       }
     }
 
@@ -255,6 +296,7 @@ export function createKingdomWarArenaSceneClass(
       this.buildArenaTerrain();
       this.zoneGraphics = this.add.graphics().setDepth(20);
       this.ownZonePulseGraphics = this.add.graphics().setDepth(22).setAlpha(0);
+      this.hpBarGraphics = this.add.graphics().setDepth(3950);
       this.buildGhostPool();
       this.setupCameraAndInput();
 
@@ -327,6 +369,7 @@ export function createKingdomWarArenaSceneClass(
       framePrefix: string,
       frameCount: number,
       frameRate: number,
+      repeat = -1,
     ): boolean {
       if (this.anims.exists(key)) return true;
       if (!this.textures.exists(atlasKey)) return false;
@@ -342,7 +385,7 @@ export function createKingdomWarArenaSceneClass(
         key: atlasKey,
         frame: f.frame,
       }));
-      this.anims.create({ key, frames, frameRate, repeat: -1 });
+      this.anims.create({ key, frames, frameRate, repeat });
       return true;
     }
 
@@ -365,13 +408,20 @@ export function createKingdomWarArenaSceneClass(
       this.ensureAnim('kw_bush1', 'world', 'bush1', 8, 6);
       this.ensureAnim('kw_bush2', 'world', 'bush2', 8, 6);
       this.ensureAnim('kw_fire', 'world', 'fire', 8, 9);
+      this.ensureAnim('kw_dust', 'world', 'dust', 8, 14, 0);
 
-      this.ensureAnim(`${factionKey}_warrior_idle`, factionKey, 'warrior_idle', 8, 8);
-      this.ensureAnim(`${factionKey}_warrior_run`, factionKey, 'warrior_run', 6, 10);
-      this.ensureAnim(`${factionKey}_archer_idle`, factionKey, 'archer_idle', 6, 8);
-      this.ensureAnim(`${factionKey}_archer_run`, factionKey, 'archer_run', 4, 10);
-      this.ensureAnim(`${factionKey}_lancer_idle`, factionKey, 'lancer_idle', 12, 9);
-      this.ensureAnim(`${factionKey}_lancer_run`, factionKey, 'lancer_run', 6, 10);
+      for (const color of KINGDOM_WAR_FACTION_COLORS) {
+        const key = `faction_${color}`;
+        this.ensureAnim(`${key}_warrior_idle`, key, 'warrior_idle', 8, 8);
+        this.ensureAnim(`${key}_warrior_run`, key, 'warrior_run', 6, 10);
+        this.ensureAnim(`${key}_warrior_attack`, key, 'warrior_attack', 4, 10, 0);
+        this.ensureAnim(`${key}_archer_idle`, key, 'archer_idle', 6, 8);
+        this.ensureAnim(`${key}_archer_run`, key, 'archer_run', 4, 10);
+        this.ensureAnim(`${key}_archer_shoot`, key, 'archer_shoot', 8, 12, 0);
+        this.ensureAnim(`${key}_lancer_idle`, key, 'lancer_idle', 12, 9);
+        this.ensureAnim(`${key}_lancer_run`, key, 'lancer_run', 6, 10);
+        this.ensureAnim(`${key}_lancer_attack`, key, 'lancer_attack', 3, 9, 0);
+      }
     }
 
     private spawnCampfire(x: number, y: number): void {
@@ -715,6 +765,7 @@ export function createKingdomWarArenaSceneClass(
 
       const g = this.zoneGraphics;
       g.clear();
+      const isBattlePhase = pub.phase === 'BATTLE';
 
       for (const z of arena.zones) {
         const isMine = z.playerId === callbacks.currentPlayerId && !priv?.isSpectator;
@@ -722,7 +773,13 @@ export function createKingdomWarArenaSceneClass(
         const w = z.maxX - z.minX;
         const h = z.maxY - z.minY;
 
-        if (isMine) {
+        if (isBattlePhase) {
+          // Savaşta sis yok; tüm ordular net görünür, yalnızca hafif sınır çerçevesi kalır
+          g.fillStyle(hex, isMine ? 0.07 : 0.04);
+          g.lineStyle(2, hex, isMine ? 0.52 : 0.3);
+          g.fillRoundedRect(z.minX, z.minY, w, h, 16);
+          g.strokeRoundedRect(z.minX, z.minY, w, h, 16);
+        } else if (isMine) {
           g.fillStyle(hex, 0.16);
           g.lineStyle(4, hex, 0.96);
           g.fillRoundedRect(z.minX, z.minY, w, h, 16);
@@ -775,7 +832,15 @@ export function createKingdomWarArenaSceneClass(
         const player = pub.players.find((p) => p.id === entry.playerId);
         const isMine = entry.playerId === callbacks.currentPlayerId;
         if (!player) continue;
-        if (player.isSpectator) {
+        if (isBattlePhase) {
+          if (player.isEliminated || player.aliveUnits <= 0) {
+            entry.textObj.setText(`${player.nickname} · 💀 Elendi`);
+          } else if (isMine) {
+            entry.textObj.setText(`★ ${player.nickname} · ⚔️ ${player.aliveUnits}`);
+          } else {
+            entry.textObj.setText(`${player.nickname} · ⚔️ ${player.aliveUnits}`);
+          }
+        } else if (player.isSpectator) {
           entry.textObj.setText(`${player.nickname} · İzleyici`);
         } else if (isMine) {
           entry.textObj.setText(
@@ -790,8 +855,9 @@ export function createKingdomWarArenaSceneClass(
     }
 
     private refreshSelectedTint(): void {
+      const isBattlePhase = this.latestPublic?.phase === 'BATTLE';
       for (const visual of this.unitVisuals.values()) {
-        if (this.selectedUnitType && visual.unitType === this.selectedUnitType) {
+        if (!isBattlePhase && this.selectedUnitType && visual.unitType === this.selectedUnitType) {
           visual.sprite.setTint(0xfef9c3);
         } else {
           visual.sprite.clearTint();
@@ -822,12 +888,20 @@ export function createKingdomWarArenaSceneClass(
 
           visual = {
             id: u.id,
+            ownerId: u.ownerId,
+            factionColor: callbacks.factionColor,
+            factionKey,
             unitType: u.unitType,
             sprite,
             shadow,
             targetX: u.x,
             targetY: u.y,
             facingLeft: u.facingLeft,
+            hp: u.hp,
+            maxHp: u.maxHp,
+            battleState: 'idle',
+            lastAttackSeq: 0,
+            attackAnimUntilMs: 0,
             currentAnimKey: idleKey,
           };
           this.unitVisuals.set(u.id, visual);
@@ -835,6 +909,8 @@ export function createKingdomWarArenaSceneClass(
           visual.targetX = u.x;
           visual.targetY = u.y;
           visual.facingLeft = u.facingLeft;
+          visual.hp = u.hp;
+          visual.maxHp = u.maxHp;
         }
       }
 
@@ -849,9 +925,169 @@ export function createKingdomWarArenaSceneClass(
       this.refreshSelectedTint();
     }
 
+    private spawnProjectileVisual(p: KingdomWarBattleProjectilePublic): void {
+      if (!this.hasAtlasFrame('world', 'arrow')) return;
+      const dist = Math.hypot(p.toX - p.fromX, p.toY - p.fromY);
+      const durationMs = Phaser.Math.Clamp(Math.round(dist * 1.15), 210, 420);
+      const arcHeight = Math.min(54, dist * 0.16);
+      const initialAngle = Math.atan2(p.toY - p.fromY - arcHeight, p.toX - p.fromX);
+
+      const sprite = this.add
+        .image(p.fromX, p.fromY, 'world', 'arrow')
+        .setScale(0.76)
+        .setRotation(initialAngle)
+        .setDepth(3900);
+
+      this.flyingArrows.push({
+        sprite,
+        fromX: p.fromX,
+        fromY: p.fromY,
+        toX: p.toX,
+        toY: p.toY,
+        arcHeight,
+        elapsedMs: 0,
+        durationMs,
+      });
+    }
+
+    private spawnDeathBurst(d: KingdomWarBattleDeathEvent): void {
+      if (!this.hasAtlasFrame('world', 'dust_0')) return;
+      const dust = this.add
+        .sprite(d.x, d.y - 6, 'world', 'dust_0')
+        .setOrigin(0.5, 0.72)
+        .setScale(1.05)
+        .setDepth(Math.round(d.y) + 8);
+      if (this.anims.exists('kw_dust')) {
+        dust.play('kw_dust');
+        dust.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+          dust.destroy();
+        });
+      } else {
+        this.tweens.add({
+          targets: dust,
+          alpha: 0,
+          scale: 1.4,
+          duration: 360,
+          onComplete: () => dust.destroy(),
+        });
+      }
+    }
+
+    private syncBattleState(
+      units: readonly KingdomWarBattleUnitPublic[],
+      projectiles: readonly KingdomWarBattleProjectilePublic[],
+      deaths: readonly KingdomWarBattleDeathEvent[],
+    ): void {
+      const nowMs = this.time?.now ?? 0;
+      const liveIds = new Set<string>();
+
+      for (const u of units) {
+        liveIds.add(u.id);
+        const uFactionKey = `faction_${u.factionColor}`;
+        let visual = this.unitVisuals.get(u.id);
+
+        if (!visual) {
+          const shadow = this.add
+            .image(u.x, u.y + 3, 'world', 'shadow')
+            .setScale(0.76, 0.36)
+            .setAlpha(0.36)
+            .setDepth(Math.round(u.y) - 1);
+
+          const idleKey = getUnitAnimKey(u.unitType, false, uFactionKey);
+          const sprite = this.add
+            .sprite(u.x, u.y, uFactionKey, getUnitInitialFrame(u.unitType))
+            .setOrigin(0.5, getUnitOriginY(u.unitType))
+            .setFlipX(u.facingLeft)
+            .setDepth(Math.round(u.y))
+            .setData('debugTag', `battleUnit:${u.id}:${u.unitType}:${u.factionColor}`);
+          this.safePlay(sprite, idleKey, false);
+
+          visual = {
+            id: u.id,
+            ownerId: u.ownerId,
+            factionColor: u.factionColor,
+            factionKey: uFactionKey,
+            unitType: u.unitType,
+            sprite,
+            shadow,
+            targetX: u.x,
+            targetY: u.y,
+            facingLeft: u.facingLeft,
+            hp: u.hp,
+            maxHp: u.maxHp,
+            battleState: u.state,
+            lastAttackSeq: u.lastAttackSeq,
+            attackAnimUntilMs: 0,
+            currentAnimKey: idleKey,
+          };
+          this.unitVisuals.set(u.id, visual);
+        } else {
+          visual.targetX = u.x;
+          visual.targetY = u.y;
+          visual.facingLeft = u.facingLeft;
+          visual.hp = u.hp;
+          visual.maxHp = u.maxHp;
+          visual.battleState = u.state;
+
+          if (u.lastAttackSeq > visual.lastAttackSeq) {
+            visual.lastAttackSeq = u.lastAttackSeq;
+            const atkKey = getUnitAttackAnimKey(u.unitType, visual.factionKey);
+            visual.currentAnimKey = atkKey;
+            visual.attackAnimUntilMs = nowMs + (u.unitType === 'archer' ? 660 : 420);
+            this.safePlay(visual.sprite, atkKey, false);
+          }
+        }
+      }
+
+      for (const [id, visual] of this.unitVisuals.entries()) {
+        if (!liveIds.has(id)) {
+          visual.sprite.destroy();
+          visual.shadow.destroy();
+          this.unitVisuals.delete(id);
+        }
+      }
+
+      for (const p of projectiles) {
+        if (!this.seenProjectileIds.has(p.id)) {
+          this.seenProjectileIds.add(p.id);
+          this.spawnProjectileVisual(p);
+        }
+      }
+      if (this.seenProjectileIds.size > 300) {
+        const keep = new Set(projectiles.map((p) => p.id));
+        this.seenProjectileIds = keep;
+      }
+
+      for (const d of deaths) {
+        if (!this.seenDeathIds.has(d.id)) {
+          this.seenDeathIds.add(d.id);
+          this.spawnDeathBurst(d);
+        }
+      }
+      if (this.seenDeathIds.size > 300) {
+        const keep = new Set(deaths.map((d) => d.id));
+        this.seenDeathIds = keep;
+      }
+    }
+
     private applyState(pub: KingdomWarPublicState, priv: KingdomWarPrivateState | null): void {
+      const enteringBattle = pub.phase === 'BATTLE' && this.lastSyncedPhase !== 'BATTLE';
+      this.lastSyncedPhase = pub.phase;
       this.drawZones(pub, priv);
-      this.syncOwnArenaUnits(priv?.arenaUnits ?? []);
+
+      if (pub.phase === 'BATTLE' && pub.battle) {
+        if (enteringBattle) {
+          this.hideGhosts();
+          this.selectedUnitType = null;
+          if (!this.hasUserMovedCamera) {
+            this.centerCameraSmooth();
+          }
+        }
+        this.syncBattleState(pub.battle.units, pub.battle.projectiles, pub.battle.recentDeaths);
+      } else {
+        this.hpBarGraphics?.clear();
+        this.syncOwnArenaUnits(priv?.arenaUnits ?? []);
+      }
     }
 
     private getMinZoom(viewW = this.scale.width, viewH = this.scale.height): number {
@@ -938,6 +1174,7 @@ export function createKingdomWarArenaSceneClass(
           },
           onMouseHover: (canvasX, canvasY) => {
             if (
+              this.latestPublic?.phase !== 'FORMATION' ||
               !this.selectedUnitType ||
               !this.latestPrivate ||
               this.latestPrivate.isSpectator ||
@@ -973,6 +1210,34 @@ export function createKingdomWarArenaSceneClass(
               if (this.debugInspectOnly) {
                 return;
               }
+            }
+
+            // BATTLE fazında rakip askere veya rakip bölgeye dokunarak hızlı hedef seç
+            if (this.latestPublic?.phase === 'BATTLE') {
+              if (!callbacks.onSelectBattleTarget) return;
+              let closestEnemyId: string | null = null;
+              let closestDist = 56;
+              for (const visual of this.unitVisuals.values()) {
+                if (visual.ownerId === callbacks.currentPlayerId) continue;
+                const d = Math.hypot(visual.sprite.x - worldPt.x, visual.sprite.y - worldPt.y);
+                if (d < closestDist) {
+                  closestDist = d;
+                  closestEnemyId = visual.ownerId;
+                }
+              }
+              if (!closestEnemyId && this.latestPublic.arena) {
+                for (const z of this.latestPublic.arena.zones) {
+                  if (z.playerId === callbacks.currentPlayerId) continue;
+                  if (isPointInArenaZone(z, worldPt.x, worldPt.y)) {
+                    closestEnemyId = z.playerId;
+                    break;
+                  }
+                }
+              }
+              if (closestEnemyId) {
+                callbacks.onSelectBattleTarget(closestEnemyId);
+              }
+              return;
             }
 
             const priv = this.latestPrivate;
@@ -1020,8 +1285,9 @@ export function createKingdomWarArenaSceneClass(
       const h = this.scale.height || 450;
       const minZoom = this.getMinZoom(w, h);
       const isCompactPhone = w < 1024 || h < 520;
+      const isBattlePhase = this.latestPublic?.phase === 'BATTLE';
       const zone = this.latestPrivate?.myZone;
-      if (zone && !this.latestPrivate?.isSpectator) {
+      if (!isBattlePhase && zone && !this.latestPrivate?.isSpectator) {
         // Kendi bölgesi ile merkez toprak meydan arası dengeli bakış
         const zcx = (zone.minX + zone.maxX) / 2;
         const zcy = (zone.minY + zone.maxY) / 2;
@@ -1036,8 +1302,9 @@ export function createKingdomWarArenaSceneClass(
           zoom: Phaser.Math.Clamp(Math.min(fitW, fitH), minZoom, upper),
         };
       }
-      const fitW = w / 1840;
-      const fitH = h / 1320;
+      // Savaş aşamasında veya izleyicide tüm savaş meydanını gösteren geniş kadraj
+      const fitW = w / (isCompactPhone ? 1680 : 1760);
+      const fitH = h / (isCompactPhone ? 1140 : 1220);
       return {
         x: KINGDOM_WAR_ARENA_WIDTH / 2,
         y: KINGDOM_WAR_ARENA_HEIGHT / 2,
@@ -1094,12 +1361,19 @@ export function createKingdomWarArenaSceneClass(
         }
       }
 
-      const lerpAlpha = 1 - Math.exp(-delta * 0.014);
+      const isBattlePhase = this.latestPublic?.phase === 'BATTLE';
+      const nowMs = this.time?.now ?? 0;
+      const hpGfx = this.hpBarGraphics;
+      if (hpGfx) {
+        hpGfx.clear();
+      }
+
+      const lerpAlpha = 1 - Math.exp(-delta * (isBattlePhase ? 0.011 : 0.014));
       for (const visual of this.unitVisuals.values()) {
         const dx = visual.targetX - visual.sprite.x;
         const dy = visual.targetY - visual.sprite.y;
         const dist = Math.hypot(dx, dy);
-        const moving = dist > 5;
+        const moving = dist > 4;
 
         const nx = moving
           ? Phaser.Math.Linear(visual.sprite.x, visual.targetX, lerpAlpha)
@@ -1110,21 +1384,75 @@ export function createKingdomWarArenaSceneClass(
         const depth = Math.round(ny);
 
         visual.sprite.setPosition(nx, ny);
-        visual.sprite.setFlipX(moving ? dx < 0 : visual.facingLeft);
+        visual.sprite.setFlipX(
+          isBattlePhase ? visual.facingLeft : moving ? dx < 0 : visual.facingLeft,
+        );
         visual.sprite.setDepth(depth);
 
         visual.shadow.setPosition(nx, ny + 3);
         visual.shadow.setDepth(depth - 1);
 
-        const nextAnim = getUnitAnimKey(visual.unitType, moving, factionKey);
-        if (visual.currentAnimKey !== nextAnim) {
-          visual.currentAnimKey = nextAnim;
-          this.safePlay(visual.sprite, nextAnim, true);
+        if (nowMs >= visual.attackAnimUntilMs) {
+          const isVisuallyMoving = isBattlePhase
+            ? visual.battleState === 'moving' || moving
+            : moving;
+          const nextAnim = getUnitAnimKey(visual.unitType, isVisuallyMoving, visual.factionKey);
+          if (visual.currentAnimKey !== nextAnim) {
+            visual.currentAnimKey = nextAnim;
+            this.safePlay(visual.sprite, nextAnim, true);
+          }
         }
 
         const inView = nx >= left && nx <= right && ny >= top && ny <= bottom;
         visual.sprite.setVisible(inView);
         visual.shadow.setVisible(inView);
+
+        // Savaş aşamasında ekrandaki her birim için tek Graphics üstünde yüksek performanslı can çubuğu
+        if (isBattlePhase && inView && hpGfx && visual.maxHp > 0) {
+          const ratio = Math.max(0, Math.min(1, visual.hp / visual.maxHp));
+          const barW = 28;
+          const barH = 4;
+          const bx = nx - barW / 2;
+          const by = ny - (visual.unitType === 'lancer' ? 42 : 36);
+          const teamHex = FACTION_HEX[visual.factionColor] ?? 0x38bdf8;
+          const fillHex = ratio > 0.5 ? 0x22c55e : ratio > 0.25 ? 0xf59e0b : 0xef4444;
+
+          hpGfx.fillStyle(0x020617, 0.85);
+          hpGfx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+          hpGfx.fillStyle(fillHex, 0.96);
+          hpGfx.fillRect(bx, by, Math.max(1, Math.round(barW * ratio)), barH);
+          // Takım rengi ince sol uç işaretçisi
+          hpGfx.fillStyle(teamHex, 1);
+          hpGfx.fillRect(bx - 3, by - 1, 2, barH + 2);
+        }
+      }
+
+      // Uçan ok animasyonlarını parabolik yay ile güncelle
+      for (let i = this.flyingArrows.length - 1; i >= 0; i -= 1) {
+        const arrow = this.flyingArrows[i]!;
+        arrow.elapsedMs += delta;
+        const t = Math.min(1, arrow.elapsedMs / arrow.durationMs);
+        const prevT = Math.max(0, t - 0.05);
+
+        const curX = Phaser.Math.Linear(arrow.fromX, arrow.toX, t);
+        const curY =
+          Phaser.Math.Linear(arrow.fromY, arrow.toY, t) - 4 * arrow.arcHeight * t * (1 - t);
+        const prevX = Phaser.Math.Linear(arrow.fromX, arrow.toX, prevT);
+        const prevY =
+          Phaser.Math.Linear(arrow.fromY, arrow.toY, prevT) -
+          4 * arrow.arcHeight * prevT * (1 - prevT);
+
+        arrow.sprite.setPosition(curX, curY);
+        if (t > 0.02) {
+          arrow.sprite.setRotation(Math.atan2(curY - prevY, curX - prevX));
+        }
+        if (t >= 0.85) {
+          arrow.sprite.setAlpha((1 - t) / 0.15);
+        }
+        if (t >= 1) {
+          arrow.sprite.destroy();
+          this.flyingArrows.splice(i, 1);
+        }
       }
     }
   };

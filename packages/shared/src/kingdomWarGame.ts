@@ -7,6 +7,9 @@ export const KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE = 2;
 
 export const KINGDOM_WAR_PREP_DURATION_MS = 300_000;
 export const KINGDOM_WAR_FORMATION_DURATION_MS = 120_000;
+export const KINGDOM_WAR_BATTLE_DURATION_MS = 180_000;
+export const KINGDOM_WAR_COUNTER_MULTIPLIER = 1.5;
+export const KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER = 0.8;
 export const KINGDOM_WAR_INITIAL_WOOD = 300;
 export const KINGDOM_WAR_INITIAL_GOLD = 200;
 export const KINGDOM_WAR_INITIAL_FOOD = 300;
@@ -80,8 +83,13 @@ export interface KingdomWarUnitSpec {
   readonly gold: number;
   readonly trainMs: number;
   readonly scoreValue: number;
-  /** 4. aşama savaş fazı için taban can değeri */
+  /** 4. aşama savaş istatistikleri */
   readonly maxHp: number;
+  readonly attackDamage: number;
+  readonly attackCooldownMs: number;
+  readonly attackRangePx: number;
+  readonly moveSpeedPxPerSec: number;
+  readonly isRanged: boolean;
 }
 
 export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSpec> = {
@@ -93,7 +101,12 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     gold: 20,
     trainMs: 15_000,
     scoreValue: 90,
-    maxHp: 100,
+    maxHp: 120,
+    attackDamage: 18,
+    attackCooldownMs: 1_000,
+    attackRangePx: 42,
+    moveSpeedPxPerSec: 94,
+    isRanged: false,
   },
   archer: {
     id: 'archer',
@@ -104,6 +117,11 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     trainMs: 20_000,
     scoreValue: 85,
     maxHp: 65,
+    attackDamage: 22,
+    attackCooldownMs: 2_000,
+    attackRangePx: 335,
+    moveSpeedPxPerSec: 86,
+    isRanged: true,
   },
   lancer: {
     id: 'lancer',
@@ -113,9 +131,32 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     gold: 0,
     trainMs: 18_000,
     scoreValue: 80,
-    maxHp: 85,
+    maxHp: 110,
+    attackDamage: 15,
+    attackCooldownMs: 1_200,
+    attackRangePx: 96,
+    moveSpeedPxPerSec: 98,
+    isRanged: false,
   },
 };
+
+/**
+ * Taş-kağıt-makas savaş çarpanı:
+ * Mızraklı > Piyade > Okçu > Mızraklı (×1.5 hasar)
+ */
+export function getKingdomWarDamageMultiplier(
+  attacker: KingdomWarUnitType,
+  defender: KingdomWarUnitType,
+): number {
+  if (
+    (attacker === 'lancer' && defender === 'infantry') ||
+    (attacker === 'infantry' && defender === 'archer') ||
+    (attacker === 'archer' && defender === 'lancer')
+  ) {
+    return KINGDOM_WAR_COUNTER_MULTIPLIER;
+  }
+  return 1;
+}
 
 /** Hazırlık haritası dünya boyutları (36x24 karo, 64px karo — ferah, üst üste binmeyen yerleşim) */
 export const KINGDOM_WAR_TILE_SIZE = 64;
@@ -139,13 +180,21 @@ export type KingdomWarVillagerTask = (typeof KINGDOM_WAR_VILLAGER_TASKS)[number]
 export const KINGDOM_WAR_FORMATION_PRESETS = ['balanced', 'defense', 'offense'] as const;
 export type KingdomWarFormationPreset = (typeof KINGDOM_WAR_FORMATION_PRESETS)[number];
 
+export const KINGDOM_WAR_BATTLE_ORDERS = ['attack', 'defend', 'retreat'] as const;
+export type KingdomWarBattleOrder = (typeof KINGDOM_WAR_BATTLE_ORDERS)[number];
+
+export const KINGDOM_WAR_COMMAND_SCOPES = ['all', 'infantry', 'archer', 'lancer'] as const;
+export type KingdomWarCommandScope = (typeof KINGDOM_WAR_COMMAND_SCOPES)[number];
+
 export type KingdomWarResourceKind = 'wood' | 'gold' | 'food';
 
 export type KingdomWarVillagerActivity = 'idle' | 'moving_to_node' | 'working' | 'returning';
 
 export type KingdomWarSoldierActivity = 'moving' | 'idle';
 
-export type KingdomWarPhase = 'PREPARATION' | 'FORMATION' | 'GAME_OVER';
+export type KingdomWarBattleUnitActivity = 'idle' | 'moving' | 'attacking';
+
+export type KingdomWarPhase = 'PREPARATION' | 'FORMATION' | 'BATTLE' | 'GAME_OVER';
 
 export type KingdomWarArenaZoneSlot = 'west' | 'east' | 'nw' | 'ne' | 'sw' | 'se' | 'south';
 
@@ -205,6 +254,12 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('SET_FORMATION_READY'),
     ready: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('SET_BATTLE_ORDER'),
+    scope: z.enum(['all', 'infantry', 'archer', 'lancer']),
+    order: z.enum(['attack', 'defend', 'retreat']),
+    targetPlayerId: z.string().trim().min(1).max(64).nullable().optional(),
   }),
 ]);
 
@@ -280,6 +335,54 @@ export interface KingdomWarArenaPublic {
   zones: KingdomWarArenaZone[];
 }
 
+export interface KingdomWarBattleUnitPublic {
+  id: string;
+  ownerId: string;
+  factionColor: KingdomWarFactionColor;
+  unitType: KingdomWarUnitType;
+  x: number;
+  y: number;
+  facingLeft: boolean;
+  hp: number;
+  maxHp: number;
+  state: KingdomWarBattleUnitActivity;
+  lastAttackSeq: number;
+}
+
+export interface KingdomWarBattleProjectilePublic {
+  id: string;
+  ownerId: string;
+  factionColor: KingdomWarFactionColor;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  launchedAt: number;
+}
+
+export interface KingdomWarBattleDeathEvent {
+  id: string;
+  ownerId: string;
+  factionColor: KingdomWarFactionColor;
+  unitType: KingdomWarUnitType;
+  x: number;
+  y: number;
+  at: number;
+}
+
+export interface KingdomWarBattlePublic {
+  units: KingdomWarBattleUnitPublic[];
+  projectiles: KingdomWarBattleProjectilePublic[];
+  recentDeaths: KingdomWarBattleDeathEvent[];
+}
+
+export interface KingdomWarUnitOrderState {
+  order: KingdomWarBattleOrder;
+  targetPlayerId: string | null;
+}
+
+export type KingdomWarBattleOrdersByType = Record<KingdomWarUnitType, KingdomWarUnitOrderState>;
+
 export interface KingdomWarTrainQueueItem {
   id: string;
   remainingMs: number;
@@ -316,7 +419,13 @@ export interface KingdomWarPublicPlayer {
   isConnected: boolean;
   isRemoved: boolean;
   isSpectator: boolean;
+  isEliminated: boolean;
   formationReady: boolean;
+  /** Yalnızca BATTLE ve GAME_OVER'da dolu; PREPARATION/FORMATION'da 0 (gizlilik) */
+  aliveUnits: number;
+  remainingHp: number;
+  kills: number;
+  losses: number;
 }
 
 export interface KingdomWarFinalSummary {
@@ -326,8 +435,16 @@ export interface KingdomWarFinalSummary {
   wood: number;
   gold: number;
   food: number;
+  totalWoodGathered: number;
+  totalGoldGathered: number;
+  totalFoodGathered: number;
   villagerCount: number;
   soldierCount: number;
+  aliveUnits: number;
+  remainingHp: number;
+  kills: number;
+  losses: number;
+  isEliminated: boolean;
   unitCounts: Record<KingdomWarUnitType, number>;
   townHallLevel: KingdomWarTownHallLevel;
   score: number;
@@ -344,6 +461,7 @@ export interface KingdomWarPublicState {
   serverNow: number;
   players: KingdomWarPublicPlayer[];
   arena: KingdomWarArenaPublic | null;
+  battle: KingdomWarBattlePublic | null;
   formationReadyCount: number;
   formationActiveCount: number;
   finalSummary: KingdomWarFinalSummary[] | null;
@@ -391,10 +509,13 @@ export interface KingdomWarPrivateState {
   };
   /** 3. aşama ortak arena & dizilim (yalnızca kendi bölgesi ve kendi askerleri) */
   isSpectator: boolean;
+  isEliminated: boolean;
   formationReady: boolean;
   activePreset: KingdomWarFormationPreset | null;
   myZone: KingdomWarArenaZone | null;
   arenaUnits: KingdomWarArenaUnit[];
+  /** 4. aşama savaş emirleri (birim tipine göre Saldır / Savun / Geri Çekil + Hedef) */
+  battleOrders: KingdomWarBattleOrdersByType;
 }
 
 // ---------------------------------------------------------------------------

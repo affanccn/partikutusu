@@ -1368,6 +1368,32 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       const priv = ctx.privateState as KingdomWarPrivateState | null;
       if (!priv) return null;
 
+      // 4. aşama BATTLE fazında bot düşmanlara karşı saldırı/savunma/hedef emri verir
+      if (pub.phase === 'BATTLE') {
+        if (priv.isSpectator || priv.isEliminated) return null;
+        if (!isReadyForKey(ctx, `kw:battle-cmd:${Math.floor(ctx.now / 4_000)}`, 1_200, 3_200)) {
+          return null;
+        }
+        const enemies = pub.players.filter(
+          (p) => p.id !== ctx.botId && !p.isRemoved && !p.isEliminated && p.aliveUnits > 0,
+        );
+        if (enemies.length === 0) return null;
+        // En zayıf rakibi hedef al
+        const target = [...enemies].sort((a, b) => a.remainingHp - b.remainingHp)[0]!;
+        const me = pub.players.find((p) => p.id === ctx.botId);
+        const myUnits = me?.aliveUnits ?? 0;
+        const order = myUnits > 0 && myUnits <= 2 && ctx.rng() < 0.3 ? 'defend' : 'attack';
+        return {
+          kind: 'action',
+          action: {
+            type: 'SET_BATTLE_ORDER',
+            scope: 'all',
+            order,
+            targetPlayerId: target.id,
+          },
+        };
+      }
+
       // 3. aşama FORMATION fazında bot hazır dizilim seçip Hazırım der
       if (pub.phase === 'FORMATION') {
         if (priv.isSpectator || priv.formationReady) return null;

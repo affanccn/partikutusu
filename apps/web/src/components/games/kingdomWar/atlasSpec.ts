@@ -21,6 +21,7 @@ export const REQUIRED_WORLD_ANIMS: readonly AtlasAnimSpec[] = [
   { prefix: 'gold_hl', count: 6, frameRate: 7 },
   { prefix: 'sheep_grass', count: 12, frameRate: 7 },
   { prefix: 'sheep_idle', count: 6, frameRate: 6 },
+  { prefix: 'dust', count: 8, frameRate: 14, repeat: 0 },
 ];
 
 export const REQUIRED_WORLD_STATIC_FRAMES: readonly string[] = [
