@@ -23,6 +23,7 @@ import {
   Plus,
   RotateCcw,
   RotateCw,
+  Share,
   Shield,
   Smartphone,
   Swords,
@@ -127,6 +128,40 @@ function UnitIcon({
   return <Shield className={className} aria-hidden="true" />;
 }
 
+const IOS_A2HS_HINT_STORAGE_KEY = 'parti:kw-ios-a2hs-hint:v1';
+
+interface FullscreenElementWithWebkit extends HTMLDivElement {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+}
+
+interface DocumentWithWebkitFullscreen extends Document {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+}
+
+function isIPhoneBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /iPhone|iPod/i.test(navigator.userAgent);
+}
+
+function isStandalonePwa(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return (
+    Boolean(nav.standalone) ||
+    (typeof window.matchMedia === 'function' &&
+      window.matchMedia('(display-mode: standalone)').matches)
+  );
+}
+
+function supportsNativeFullscreen(el: FullscreenElementWithWebkit | null): boolean {
+  if (!el || typeof document === 'undefined' || isIPhoneBrowser()) return false;
+  if (document.fullscreenEnabled === false) return false;
+  return (
+    typeof el.requestFullscreen === 'function' || typeof el.webkitRequestFullscreen === 'function'
+  );
+}
+
 export function KingdomWarView({
   publicState,
   privateState,
@@ -150,7 +185,9 @@ export function KingdomWarView({
   const [isBarracksOpen, setIsBarracksOpen] = useState(false);
   const [hasOpenedBarracksOnce, setHasOpenedBarracksOnce] = useState(false);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
+  const [showIosA2hsHint, setShowIosA2hsHint] = useState(false);
   const [showQuickHelp, setShowQuickHelp] = useState(false);
 
   latestPrivateRef.current = privateState;
@@ -158,6 +195,24 @@ export function KingdomWarView({
 
   const isPreparation = publicState.phase === 'PREPARATION';
   const factionColor = privateState?.factionColor ?? 'blue';
+  const isAnyFullscreen = isNativeFullscreen || isPseudoFullscreen;
+
+  // Mobilde oyun açılınca doğrudan tam ekran (sahte tam ekran) moduna geç; iPhone'da 1 kez A2HS ipucu göster
+  useEffect(() => {
+    if (!isPreparation || typeof window === 'undefined') return;
+    if (window.innerWidth < 1024) {
+      setIsPseudoFullscreen(true);
+    }
+    if (isIPhoneBrowser() && !isStandalonePwa()) {
+      try {
+        if (!window.localStorage.getItem(IOS_A2HS_HINT_STORAGE_KEY)) {
+          setShowIosA2hsHint(true);
+        }
+      } catch {
+        setShowIosA2hsHint(true);
+      }
+    }
+  }, [isPreparation]);
 
   // Mobil dikey ekran algılama
   useEffect(() => {
@@ -176,28 +231,40 @@ export function KingdomWarView({
     };
   }, []);
 
-  // Tam ekran durumu dinleyicisi
+  // Yerel tam ekran durumu dinleyicisi (standart + webkit)
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    const doc = document as DocumentWithWebkitFullscreen;
     const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const active = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+      setIsNativeFullscreen(active);
+      if (active) {
+        setIsPseudoFullscreen(false);
+      }
     };
     document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+    };
   }, []);
 
-  // Hazırlık fazında arka plan sayfa kaymasını kilitle
+  // Sahte tam ekran (veya yerel tam ekran) aktifken site başlığı/kartları gizle, ESC ile çıkılabilsin
   useEffect(() => {
-    if (!isPreparation || typeof document === 'undefined') return;
-    const prevOverflow = document.body.style.overflow;
-    const prevOverscroll = document.body.style.overscrollBehavior;
-    document.body.style.overflow = 'hidden';
-    document.body.style.overscrollBehavior = 'none';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      document.body.style.overscrollBehavior = prevOverscroll;
+    if (!isPreparation || !isAnyFullscreen || typeof document === 'undefined') return;
+    document.documentElement.classList.add('kw-pseudo-fullscreen');
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && isPseudoFullscreen) {
+        setIsPseudoFullscreen(false);
+      }
     };
-  }, [isPreparation]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.documentElement.classList.remove('kw-pseudo-fullscreen');
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isPreparation, isAnyFullscreen, isPseudoFullscreen]);
 
   // Phaser 3'ü yalnızca bu oyun açıldığında dinamik olarak yükle
   useEffect(() => {
@@ -296,6 +363,15 @@ export function KingdomWarView({
     };
   }, [isPreparation, factionColor]);
 
+  // Tam ekran geçişinde Phaser tuvalini yeni boyutlara anında uyarla
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const raf = window.requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [isAnyFullscreen]);
+
   // Sunucudan gelen yeni privateState'i Phaser sahnesine aktar
   useEffect(() => {
     if (privateState && sceneHandleRef.current) {
@@ -308,18 +384,63 @@ export function KingdomWarView({
     sceneHandleRef.current?.setSelectedVillager(null);
   }, []);
 
-  const handleToggleFullscreen = useCallback(async () => {
-    if (typeof document === 'undefined') return;
+  const handleDismissIosA2hsHint = useCallback(() => {
+    setShowIosA2hsHint(false);
     try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-      } else if (shellRef.current?.requestFullscreen) {
-        await shellRef.current.requestFullscreen();
-      }
+      window.localStorage.setItem(IOS_A2HS_HINT_STORAGE_KEY, '1');
     } catch {
-      // Bazı mobil tarayıcılar fullscreen API'yi kısıtlar
+      // gizli modda localStorage erişilemeyebilir
     }
   }, []);
+
+  const handleToggleFullscreen = useCallback(async () => {
+    if (typeof document === 'undefined') return;
+    const doc = document as DocumentWithWebkitFullscreen;
+    const el = shellRef.current as FullscreenElementWithWebkit | null;
+
+    // 1. Yerel tam ekrandan çık
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      try {
+        if (doc.exitFullscreen) {
+          await doc.exitFullscreen();
+        } else if (doc.webkitExitFullscreen) {
+          await doc.webkitExitFullscreen();
+        }
+      } catch (err) {
+        console.error('[KingdomWar] Tam ekrandan çıkılamadı:', err);
+      } finally {
+        setIsNativeFullscreen(false);
+        setIsPseudoFullscreen(false);
+      }
+      return;
+    }
+
+    // 2. Sahte tam ekrandan çık
+    if (isPseudoFullscreen) {
+      setIsPseudoFullscreen(false);
+      return;
+    }
+
+    // 3. Destekleniyorsa yerel requestFullscreen kullan (Android, iPad, PC)
+    if (supportsNativeFullscreen(el)) {
+      try {
+        if (el?.requestFullscreen) {
+          await el.requestFullscreen();
+        } else if (el?.webkitRequestFullscreen) {
+          await el.webkitRequestFullscreen();
+        }
+        return;
+      } catch (err) {
+        console.error('[KingdomWar] requestFullscreen başarısız oldu, yedek moda geçiliyor:', err);
+      }
+    }
+
+    // 4. Desteklenmiyorsa (iPhone) veya hata olursa sahte tam ekrana geç
+    setIsPseudoFullscreen(true);
+    if (typeof window !== 'undefined') {
+      window.scrollTo(0, 1);
+    }
+  }, [isPseudoFullscreen]);
 
   const handleAdjustTask = useCallback(
     (task: Exclude<KingdomWarVillagerTask, 'idle'>, delta: 1 | -1) => {
@@ -532,13 +653,21 @@ export function KingdomWarView({
   return (
     <div
       ref={shellRef}
-      style={{
-        paddingTop: 'env(safe-area-inset-top)',
-        paddingBottom: 'env(safe-area-inset-bottom)',
-        paddingLeft: 'env(safe-area-inset-left)',
-        paddingRight: 'env(safe-area-inset-right)',
-      }}
-      className="fixed inset-0 z-40 flex h-[100dvh] w-screen flex-col overflow-hidden overscroll-none bg-[#0b2333] text-white select-none"
+      style={
+        isAnyFullscreen
+          ? {
+              paddingTop: 'env(safe-area-inset-top)',
+              paddingBottom: 'env(safe-area-inset-bottom)',
+              paddingLeft: 'env(safe-area-inset-left)',
+              paddingRight: 'env(safe-area-inset-right)',
+            }
+          : undefined
+      }
+      className={
+        isAnyFullscreen
+          ? 'fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col overflow-hidden overscroll-none bg-[#0b2333] text-white select-none'
+          : 'relative flex h-[min(78dvh,720px)] min-h-[340px] w-full flex-col overflow-hidden rounded-2xl border border-amber-300/30 bg-[#0b2333] text-white shadow-2xl select-none'
+      }
     >
       {/* ÜST İNCE KAYNAK ÇUBUĞU */}
       <header className="z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-slate-950/88 px-2.5 backdrop-blur-md">
@@ -639,11 +768,25 @@ export function KingdomWarView({
           <button
             type="button"
             onClick={() => void handleToggleFullscreen()}
-            aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran yap'}
-            title={isFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran'}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-100 hover:bg-white/20"
+            aria-label={isAnyFullscreen ? 'Tam ekrandan çık' : 'Tam ekran yap'}
+            title={isAnyFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran'}
+            className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-extrabold transition ${
+              isAnyFullscreen
+                ? 'border-amber-300/60 bg-amber-400/20 text-amber-100 hover:bg-amber-400/30'
+                : 'border-white/15 bg-white/10 text-slate-100 hover:bg-white/20'
+            }`}
           >
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            {isAnyFullscreen ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Çıkış</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Tam Ekran</span>
+              </>
+            )}
           </button>
 
           {isHost ? (
@@ -732,6 +875,25 @@ export function KingdomWarView({
               </span>
             ) : null}
           </button>
+        ) : null}
+
+        {/* iPhone tek seferlik "Ana Ekrana Ekle" gerçek tam ekran ipucu */}
+        {showIosA2hsHint ? (
+          <div
+            role="status"
+            className="absolute top-2.5 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-sky-300/50 bg-slate-950/92 px-3 py-1.5 text-[11px] font-bold text-sky-100 shadow-lg backdrop-blur"
+          >
+            <Share className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
+            <span>Gerçek tam ekran için Paylaş &gt; Ana Ekrana Ekle</span>
+            <button
+              type="button"
+              onClick={handleDismissIosA2hsHint}
+              aria-label="İpucunu kapat"
+              className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-black text-white hover:bg-white/20"
+            >
+              Tamam
+            </button>
+          </div>
         ) : null}
 
         {/* Hata bildirimi */}

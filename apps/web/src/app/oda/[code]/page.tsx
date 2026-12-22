@@ -170,7 +170,10 @@ export default function RoomPage() {
         }`}
       >
         {/* Oda Üst Çubuğu: Oda Kodu, Turnuva Durumu ve İzole Emoji Tepki Çubuğu */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#14102b]/95 px-3.5 py-2 shadow-md">
+        <div
+          data-room-chrome
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#14102b]/95 px-3.5 py-2 shadow-md"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-xl border border-white/15 bg-black/30 px-2.5 py-1 font-mono text-xs font-black tracking-wider text-amber-300">
               Oda #{room.code}

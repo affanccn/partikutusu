@@ -644,3 +644,141 @@ for (const faction of FACTIONS) {
   );
   packAtlas(`faction-${faction.id}`, fItems);
 }
+
+// 3. Nasıl Oynanır kartı için gerçek Tiny Swords sahne önizlemesi (480x208)
+function blitRgba(dst, dstW, dstH, src, sx, sy, sw, sh, dx, dy, scale = 1, alphaMul = 1) {
+  const outW = Math.round(sw * scale);
+  const outH = Math.round(sh * scale);
+  for (let y = 0; y < outH; y += 1) {
+    const ty = dy + y;
+    if (ty < 0 || ty >= dstH) continue;
+    const srcY = sy + Math.min(sh - 1, Math.floor(y / scale));
+    for (let x = 0; x < outW; x += 1) {
+      const tx = dx + x;
+      if (tx < 0 || tx >= dstW) continue;
+      const srcX = sx + Math.min(sw - 1, Math.floor(x / scale));
+      const sIdx = (srcY * src.width + srcX) * 4;
+      const sa = (src.data[sIdx + 3] / 255) * alphaMul;
+      if (sa <= 0.001) continue;
+      const dIdx = (ty * dstW + tx) * 4;
+      const da = dst[dIdx + 3] / 255;
+      const outA = sa + da * (1 - sa);
+      if (outA <= 0) continue;
+      dst[dIdx] = Math.round((src.data[sIdx] * sa + dst[dIdx] * da * (1 - sa)) / outA);
+      dst[dIdx + 1] = Math.round((src.data[sIdx + 1] * sa + dst[dIdx + 1] * da * (1 - sa)) / outA);
+      dst[dIdx + 2] = Math.round((src.data[sIdx + 2] * sa + dst[dIdx + 2] * da * (1 - sa)) / outA);
+      dst[dIdx + 3] = Math.round(outA * 255);
+    }
+  }
+}
+
+function generateGuideScene() {
+  const W = 480;
+  const H = 208;
+  const buf = Buffer.alloc(W * H * 4);
+  const load = (rel) => decodePngRgba(path.join(ASSETS_ROOT, rel));
+
+  const water = load('Terrain/Tileset/Water Background color.png');
+  const tilemap = load('Terrain/Tileset/Tilemap_color1.png');
+  const foam = load('Terrain/Tileset/Water Foam.png');
+  const shadow = load('Terrain/Tileset/Shadow.png');
+  const castle = load('Buildings/Blue Buildings/Castle.png');
+  const barracks = load('Buildings/Blue Buildings/Barracks.png');
+  const tree1 = load('Terrain/Resources/Wood/Trees/Tree1.png');
+  const goldStone = load('Terrain/Resources/Gold/Gold Stones/Gold Stone 1.png');
+  const sheep = load('Terrain/Resources/Meat/Sheep/Sheep_Idle.png');
+  const pawn = load('Units/Blue Units/Pawn/Pawn_Interact Axe.png');
+  const warrior = load('Units/Blue Units/Warrior/Warrior_Idle.png');
+  const archer = load('Units/Blue Units/Archer/Archer_Idle.png');
+  const lancer = load('Units/Blue Units/Lancer/Lancer_Idle.png');
+
+  // Deniz tabanı
+  for (let y = 0; y < H; y += 64) {
+    for (let x = 0; x < W; x += 64) {
+      blitRgba(buf, W, H, water, 0, 0, 64, 64, x, y, 1);
+    }
+  }
+
+  // Kıyı köpüğü (ada kenarına bitişik yumuşak dalga halkası)
+  for (let c = 0; c < 13; c += 1) {
+    blitRgba(buf, W, H, foam, 192 * ((c * 3) % 16), 0, 192, 192, 32 + c * 32 - 34, -22, 0.52, 0.72);
+    blitRgba(
+      buf,
+      W,
+      H,
+      foam,
+      192 * ((c * 3 + 6) % 16),
+      0,
+      192,
+      192,
+      32 + c * 32 - 34,
+      130,
+      0.52,
+      0.72,
+    );
+  }
+
+  // Ada çim karoları (32px ölçekte 13x5 karo)
+  const tileScale = 0.5;
+  const startX = 32;
+  const startY = 24;
+  const cols = 13;
+  const rows = 5;
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const tc = c === 0 ? 0 : c === cols - 1 ? 2 : 1;
+      const tr = r === 0 ? 0 : r === rows - 1 ? 2 : 1;
+      blitRgba(
+        buf,
+        W,
+        H,
+        tilemap,
+        tc * 64,
+        tr * 64,
+        64,
+        64,
+        startX + c * 32,
+        startY + r * 32,
+        tileScale,
+      );
+    }
+  }
+
+  // Gölgeler
+  blitRgba(buf, W, H, shadow, 0, 0, 192, 192, 134, 56, 0.72, 0.32);
+  blitRgba(buf, W, H, shadow, 0, 0, 192, 192, 294, 62, 0.52, 0.32);
+
+  // Ağaçlar (sol orman) & altın kayası (sağ üst)
+  blitRgba(buf, W, H, tree1, 0, 0, 192, 256, 16, -4, 0.56);
+  blitRgba(buf, W, H, tree1, 192 * 2, 0, 192, 256, 62, 22, 0.54);
+  blitRgba(buf, W, H, goldStone, 0, 0, 128, 128, 386, 26, 0.65);
+  blitRgba(buf, W, H, goldStone, 0, 0, 128, 128, 404, 58, 0.6);
+
+  // Binalar: Kale (Yönetim Binası) + Kışla
+  blitRgba(buf, W, H, castle, 0, 0, 320, 256, 114, 16, 0.52);
+  blitRgba(buf, W, H, barracks, 0, 0, 192, 256, 286, 28, 0.5);
+
+  // Köylü (odun kesen) + koyunlar + askerler (Piyade, Okçu, Mızraklı)
+  blitRgba(buf, W, H, pawn, 192 * 2, 0, 192, 192, 72, 86, 0.52);
+  blitRgba(buf, W, H, sheep, 0, 0, 128, 128, 152, 120, 0.58);
+  blitRgba(buf, W, H, sheep, 128 * 2, 0, 128, 128, 194, 126, 0.58);
+  blitRgba(buf, W, H, warrior, 0, 0, 192, 192, 276, 102, 0.54);
+  blitRgba(buf, W, H, lancer, 0, 0, 320, 320, 306, 70, 0.44);
+  blitRgba(buf, W, H, archer, 0, 0, 192, 192, 356, 104, 0.54);
+
+  const outPath = path.join(
+    REPO_ROOT,
+    'apps',
+    'web',
+    'public',
+    'images',
+    'games',
+    'kingdom-war',
+    'guide-scene.png',
+  );
+  const png = encodePngRgba(W, H, buf);
+  fs.writeFileSync(outPath, png);
+  console.log(`[guide] guide-scene.png: ${W}x${H} (${(png.length / 1024).toFixed(1)} KB)`);
+}
+
+generateGuideScene();

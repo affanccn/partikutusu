@@ -204,6 +204,27 @@ function GuideMiniAnimation({ kind }: { kind: GuideAnimationKind }) {
         </div>
       );
 
+    case 'kingdom-scene':
+      return (
+        <div className="relative h-24 w-full overflow-hidden rounded-xl border border-emerald-400/35 bg-[#1b6d85] shadow-inner">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/games/kingdom-war/guide-scene.png"
+            alt="Krallıkların Savaşı adası: kale, kışla, köylü ve askerler"
+            width={480}
+            height={208}
+            loading="lazy"
+            className="h-full w-full object-cover"
+            style={{ imageRendering: 'pixelated' }}
+          />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent px-2.5 py-1">
+            <span className="text-[10px] font-extrabold text-amber-200">
+              👑 Yönetim · ⚔️ Kışla · 🪵🪙🍖 Ekonomi
+            </span>
+          </div>
+        </div>
+      );
+
     default:
       return (
         <div className="relative flex h-24 w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-indigo-400/25 bg-[#110d2d] px-4">

@@ -69,6 +69,11 @@ export const metadata: Metadata = {
     canonical: '/',
   },
   manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Parti Kutusu',
+  },
   icons: {
     icon: '/icons/icon-192.png',
     apple: '/apple-touch-icon.png',
@@ -120,7 +125,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <PartyBackdrop />
 
         <div className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col px-3 py-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:px-8 xl:px-10">
-          <header className="relative mb-4 flex items-center justify-between gap-2 overflow-hidden rounded-2xl border border-white/10 bg-[#141126]/95 px-3.5 py-2.5 shadow-lg shadow-black/45 sm:mb-6 sm:gap-3 sm:rounded-3xl sm:px-5 sm:py-3">
+          <header
+            data-site-header
+            className="relative mb-4 flex items-center justify-between gap-2 overflow-hidden rounded-2xl border border-white/10 bg-[#141126]/95 px-3.5 py-2.5 shadow-lg shadow-black/45 sm:mb-6 sm:gap-3 sm:rounded-3xl sm:px-5 sm:py-3"
+          >
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-violet-500/60 via-amber-400/70 to-pink-500/60"
@@ -164,7 +172,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             {children}
           </main>
 
-          <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs text-slate-400">
+          <footer
+            data-site-footer
+            className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs text-slate-400"
+          >
             <div className="flex items-center gap-3">
               <span className="font-bold text-slate-300">Parti Kutusu</span>
               <span>•</span>

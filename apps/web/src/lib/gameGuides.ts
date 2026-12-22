@@ -64,7 +64,8 @@ export type GuideAnimationKind =
   | 'swap-tiles'
   | 'delay-shift'
   | 'counter-vault'
-  | 'hex-drop';
+  | 'hex-drop'
+  | 'kingdom-scene';
 
 export interface GameHowToPlayGuide {
   id: string;
@@ -519,7 +520,7 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     ],
     winTip:
       'İlk dakikada yiyecek ve oduna ağırlık verip nüfusunu hızla büyüt, sonra kışla kuyruğunu boş bırakma!',
-    animationKind: 'water-grid',
+    animationKind: 'kingdom-scene',
   },
 };
 

@@ -431,3 +431,18 @@
     box-shadow: 0 12px 32px -8px rgba(139, 92, 246, 0.35);
   }
 }
+
+/* iPhone ve yedek tam ekran modu: site başlığı, alt bilgi ve oda kartlarını gizle */
+html.kw-pseudo-fullscreen,
+html.kw-pseudo-fullscreen body {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  height: 100dvh !important;
+}
+
+html.kw-pseudo-fullscreen [data-site-header],
+html.kw-pseudo-fullscreen [data-site-footer],
+html.kw-pseudo-fullscreen [data-room-chrome],
+html.kw-pseudo-fullscreen [data-game-chrome] {
+  display: none !important;
+}
