@@ -124,9 +124,9 @@ export const KINGDOM_WAR_MAP_ROWS = 24;
 export const KINGDOM_WAR_MAP_WIDTH = KINGDOM_WAR_MAP_COLS * KINGDOM_WAR_TILE_SIZE;
 export const KINGDOM_WAR_MAP_HEIGHT = KINGDOM_WAR_MAP_ROWS * KINGDOM_WAR_TILE_SIZE;
 
-/** Ortak arena dünya boyutları (25x19 karo, 64px karo) */
-export const KINGDOM_WAR_ARENA_COLS = 25;
-export const KINGDOM_WAR_ARENA_ROWS = 19;
+/** Ortak arena dünya boyutları (30x22 karo, 64px karo — merkez toprak meydan + kenar orman/kalıntı/kamp kuşağı) */
+export const KINGDOM_WAR_ARENA_COLS = 30;
+export const KINGDOM_WAR_ARENA_ROWS = 22;
 export const KINGDOM_WAR_ARENA_WIDTH = KINGDOM_WAR_ARENA_COLS * KINGDOM_WAR_TILE_SIZE;
 export const KINGDOM_WAR_ARENA_HEIGHT = KINGDOM_WAR_ARENA_ROWS * KINGDOM_WAR_TILE_SIZE;
 
@@ -412,19 +412,19 @@ interface ArenaZoneTemplate {
 
 const ARENA_ZONE_TEMPLATES: Record<2 | 3 | 4, readonly ArenaZoneTemplate[]> = {
   2: [
-    { slot: 'west', minX: 168, maxX: 552, minY: 208, maxY: 1008, facingLeft: false },
-    { slot: 'east', minX: 1048, maxX: 1432, minY: 208, maxY: 1008, facingLeft: true },
+    { slot: 'west', minX: 310, maxX: 700, minY: 320, maxY: 1088, facingLeft: false },
+    { slot: 'east', minX: 1220, maxX: 1610, minY: 320, maxY: 1088, facingLeft: true },
   ],
   3: [
-    { slot: 'nw', minX: 168, maxX: 608, minY: 184, maxY: 544, facingLeft: false },
-    { slot: 'ne', minX: 992, maxX: 1432, minY: 184, maxY: 544, facingLeft: true },
-    { slot: 'south', minX: 540, maxX: 1060, minY: 720, maxY: 1040, facingLeft: false },
+    { slot: 'nw', minX: 310, maxX: 760, minY: 290, maxY: 640, facingLeft: false },
+    { slot: 'ne', minX: 1160, maxX: 1610, minY: 290, maxY: 640, facingLeft: true },
+    { slot: 'south', minX: 690, maxX: 1230, minY: 790, maxY: 1110, facingLeft: false },
   ],
   4: [
-    { slot: 'nw', minX: 168, maxX: 608, minY: 184, maxY: 544, facingLeft: false },
-    { slot: 'ne', minX: 992, maxX: 1432, minY: 184, maxY: 544, facingLeft: true },
-    { slot: 'sw', minX: 168, maxX: 608, minY: 672, maxY: 1032, facingLeft: false },
-    { slot: 'se', minX: 992, maxX: 1432, minY: 672, maxY: 1032, facingLeft: true },
+    { slot: 'nw', minX: 310, maxX: 760, minY: 290, maxY: 640, facingLeft: false },
+    { slot: 'ne', minX: 1160, maxX: 1610, minY: 290, maxY: 640, facingLeft: true },
+    { slot: 'sw', minX: 310, maxX: 760, minY: 768, maxY: 1118, facingLeft: false },
+    { slot: 'se', minX: 1160, maxX: 1610, minY: 768, maxY: 1118, facingLeft: true },
   ],
 };
 

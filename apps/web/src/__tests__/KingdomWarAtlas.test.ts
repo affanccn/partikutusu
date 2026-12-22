@@ -1,8 +1,16 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { KINGDOM_WAR_FACTION_COLORS } from '@parti/shared';
+import {
+  KINGDOM_WAR_FACTION_COLORS,
+  buildArenaZonesForPlayers,
+  isPointInArenaZone,
+} from '@parti/shared';
 import { describe, expect, it } from 'vitest';
+import {
+  ARENA_CAMP_ANCHORS,
+  ARENA_PERIMETER_DECOR,
+} from '../components/games/kingdomWar/KingdomWarArenaScene';
 import { KINGDOM_WAR_ATLAS_HASHES } from '../components/games/kingdomWar/atlasHashes';
 import {
   REQUIRED_FACTION_ANIMS,
@@ -124,4 +132,42 @@ describe('Krallıkların Savaşı — Atlas Kare, Animasyon ve Cache-Busting Do�
       }
     });
   }
+
+  it('savaş arenası engelleri (orman, kaya, kütük, kalıntı ve kamplar) hiçbir oyuncu bölgesini veya orta savaş yolunu kapatmaz', () => {
+    const four = [
+      { playerId: 'p1', nickname: 'A', factionColor: 'blue' as const },
+      { playerId: 'p2', nickname: 'B', factionColor: 'red' as const },
+      { playerId: 'p3', nickname: 'C', factionColor: 'yellow' as const },
+      { playerId: 'p4', nickname: 'D', factionColor: 'purple' as const },
+    ];
+    const allZones = [
+      ...buildArenaZonesForPlayers(four.slice(0, 2)),
+      ...buildArenaZonesForPlayers(four.slice(0, 3)),
+      ...buildArenaZonesForPlayers(four),
+    ];
+
+    // Merkez savaş koridoru (x: 310..1610, y: 290..1118) tamamen açık olmalı
+    for (const d of ARENA_PERIMETER_DECOR) {
+      for (const z of allZones) {
+        expect(
+          isPointInArenaZone(z, d.x, d.y),
+          `Dekor (${d.variant} @ ${d.x},${d.y}) ${z.slot} bölgesine giriyor!`,
+        ).toBe(false);
+      }
+      const inCenterCorridor = d.x >= 300 && d.x <= 1620 && d.y >= 280 && d.y <= 1128;
+      expect(
+        inCenterCorridor,
+        `Dekor (${d.variant} @ ${d.x},${d.y}) orta savaş yolunu kapatıyor!`,
+      ).toBe(false);
+    }
+
+    for (const [slot, camp] of Object.entries(ARENA_CAMP_ANCHORS)) {
+      for (const z of allZones) {
+        expect(
+          isPointInArenaZone(z, camp.x, camp.y),
+          `Kamp (${slot} @ ${camp.x},${camp.y}) ${z.slot} bölgesine giriyor!`,
+        ).toBe(false);
+      }
+    }
+  });
 });

@@ -248,6 +248,28 @@ function addTilemapFrames(items, relPath, tileSize = 64) {
   }
 }
 
+function addTilemapRegionFrames(
+  items,
+  prefix,
+  relPath,
+  colStart,
+  colEnd,
+  rowStart,
+  rowEnd,
+  tileSize = 64,
+) {
+  const fullPath = path.join(ASSETS_ROOT, relPath);
+  const img = decodePngRgba(fullPath);
+  for (let r = rowStart; r <= rowEnd; r += 1) {
+    for (let c = colStart; c <= colEnd; c += 1) {
+      items.push({
+        name: `${prefix}_c${c - colStart}_r${r - rowStart}`,
+        ...cropRegion(img, c * tileSize, r * tileSize, tileSize, tileSize, false),
+      });
+    }
+  }
+}
+
 function nextPow2(v) {
   let p = 64;
   while (p < v) p *= 2;
@@ -382,9 +404,11 @@ function packAtlas(atlasName, items, maxWidth = 2048) {
   return hash;
 }
 
-// 1. World Atlas (terrain, water, trees, gold stones, sheep, shadows, clouds, FX, icons)
+// 1. World Atlas (terrain, water, trees, gold stones, sheep, shadows, clouds, FX, icons, arena battlefield props)
 const worldItems = [];
 addTilemapFrames(worldItems, 'Terrain/Tileset/Tilemap_color1.png', 64);
+// Savaş arenası merkez toprak/bozkır meydanı (Tilemap_color4 düz 9-slice)
+addTilemapRegionFrames(worldItems, 'dirt', 'Terrain/Tileset/Tilemap_color4.png', 0, 2, 0, 2, 64);
 addStripFrames(worldItems, 'water_bg', 'Terrain/Tileset/Water Background color.png', 64, 64, false);
 addStripFrames(worldItems, 'shadow', 'Terrain/Tileset/Shadow.png', 192, 192, true);
 addStripFrames(worldItems, 'water_foam', 'Terrain/Tileset/Water Foam.png', 192, 192, true);
@@ -397,14 +421,52 @@ addStripFrames(
   true,
 );
 addStripFrames(worldItems, 'tree1', 'Terrain/Resources/Wood/Trees/Tree1.png', 192, 256, true);
+addStripFrames(worldItems, 'tree2', 'Terrain/Resources/Wood/Trees/Tree2.png', 192, 256, true);
 addStripFrames(worldItems, 'tree3', 'Terrain/Resources/Wood/Trees/Tree3.png', 192, 192, true);
+addStripFrames(worldItems, 'tree4', 'Terrain/Resources/Wood/Trees/Tree4.png', 192, 192, true);
 addStripFrames(worldItems, 'stump_1', 'Terrain/Resources/Wood/Trees/Stump 1.png', 192, 256, true);
+addStripFrames(worldItems, 'stump_2', 'Terrain/Resources/Wood/Trees/Stump 2.png', 192, 256, true);
+addStripFrames(worldItems, 'stump_3', 'Terrain/Resources/Wood/Trees/Stump 3.png', 192, 256, true);
+addStripFrames(worldItems, 'stump_4', 'Terrain/Resources/Wood/Trees/Stump 4.png', 192, 256, true);
 addStripFrames(worldItems, 'bush1', 'Terrain/Decorations/Bushes/Bushe1.png', 128, 128, true);
+addStripFrames(worldItems, 'bush2', 'Terrain/Decorations/Bushes/Bushe2.png', 128, 128, true);
 addStripFrames(worldItems, 'rock_1', 'Terrain/Decorations/Rocks/Rock1.png', 64, 64, true);
 addStripFrames(worldItems, 'rock_2', 'Terrain/Decorations/Rocks/Rock2.png', 64, 64, true);
 addStripFrames(worldItems, 'rock_3', 'Terrain/Decorations/Rocks/Rock3.png', 64, 64, true);
+addStripFrames(worldItems, 'rock_4', 'Terrain/Decorations/Rocks/Rock4.png', 64, 64, true);
 addStripFrames(worldItems, 'cloud_1', 'Terrain/Decorations/Clouds/Clouds_01.png', 576, 256, true);
 addStripFrames(worldItems, 'cloud_2', 'Terrain/Decorations/Clouds/Clouds_02.png', 576, 256, true);
+addStripFrames(worldItems, 'fire', 'Particle FX/Fire_01.png', 64, 64, true);
+// Yıkık/eski savaş alanı kalıntı yapıları (Black Buildings)
+addStripFrames(worldItems, 'ruin_tower', 'Buildings/Black Buildings/Tower.png', 128, 256, true);
+addStripFrames(worldItems, 'ruin_house_1', 'Buildings/Black Buildings/House1.png', 128, 192, true);
+addStripFrames(worldItems, 'ruin_house_2', 'Buildings/Black Buildings/House2.png', 128, 192, true);
+// Ortak arenadaki tüm takımların renkli kamp yapıları ve bayrakları
+for (const tc of [
+  { id: 'blue', folder: 'Blue' },
+  { id: 'red', folder: 'Red' },
+  { id: 'yellow', folder: 'Yellow' },
+  { id: 'purple', folder: 'Purple' },
+]) {
+  addStripFrames(
+    worldItems,
+    `camp_${tc.id}`,
+    `Buildings/${tc.folder} Buildings/House1.png`,
+    128,
+    192,
+    true,
+  );
+  const ribbonImg = decodePngRgba(
+    path.join(
+      ASSETS_ROOT,
+      `UI Elements/UI Banners from the store page/Ribbons/Ribbon_${tc.folder}.png`,
+    ),
+  );
+  worldItems.push({
+    name: `flag_${tc.id}`,
+    ...cropRegion(ribbonImg, 0, 384, 192, 192, true),
+  });
+}
 addStripFrames(
   worldItems,
   'gold_stone_1',
