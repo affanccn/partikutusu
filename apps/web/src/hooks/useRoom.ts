@@ -234,6 +234,7 @@ export function useRoom(roomCode: string): UseRoomResult {
   const [session, setSession] = useState<RoomSession | null>(null);
   const [isRestoring, setIsRestoring] = useState<boolean>(true);
   const [isActionPending, setIsActionPending] = useState<boolean>(false);
+  const pendingAckCountRef = useRef<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [kickedReason, setKickedReason] = useState<string | null>(null);
@@ -435,6 +436,7 @@ export function useRoom(roomCode: string): UseRoomResult {
   }, [attemptReconnect, roomCode]);
 
   const runAck = useCallback(async <T>(event: string, payload?: unknown): Promise<T | null> => {
+    pendingAckCountRef.current += 1;
     setIsActionPending(true);
     setErrorMessage(null);
     try {
@@ -445,7 +447,8 @@ export function useRoom(roomCode: string): UseRoomResult {
       }
       return res.data;
     } finally {
-      setIsActionPending(false);
+      pendingAckCountRef.current = Math.max(0, pendingAckCountRef.current - 1);
+      setIsActionPending(pendingAckCountRef.current > 0);
     }
   }, []);
 

@@ -951,4 +951,132 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     });
     expect(decision).toEqual({ kind: 'action', action: { type: 'UPGRADE_TOWN_HALL' } });
   });
+
+  it('5 dakikalık (300 sn / 600 tick) tam maç simülasyonu: kesintisiz köylü+asker üretimi, Sv.2/Sv.3 yükseltme ve FORMATION->GAME_OVER kilitlenmeden biter', () => {
+    let clock = 1_000_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 300 });
+    const botMemory = new Map<string, unknown>();
+
+    // Başlangıçta p1'in 5 köylüsünü dengeli dağıt (2 yiyecek, 2 odun, 1 altın)
+    for (const task of ['food', 'food', 'wood', 'wood', 'gold'] as const) {
+      const r = game.handleAction(state, 'p1', { type: 'ADJUST_TASK', task, delta: 1 });
+      expect(r.ok).toBe(true);
+      if (r.ok) state = r.state;
+    }
+
+    let trainedUnitsCount = 0;
+    const unitCycle = ['infantry', 'archer', 'lancer'] as const;
+
+    // 600 x 500ms = tam 300 saniye (5 dakika)
+    for (let tick = 1; tick <= 600; tick += 1) {
+      clock += 500;
+      state = game.onTick!(state, 500);
+
+      const pub = game.getPublicState(state);
+      if (pub.phase !== 'PREPARATION') {
+        expect(tick).toBe(600);
+        break;
+      }
+
+      const p1 = game.getPrivateState(state, 'p1')!;
+
+      // Boşta doğan köylüyü hemen en az çalışan kaynağa ata
+      if (p1.taskCounts.idle > 0) {
+        const task =
+          p1.taskCounts.food <= p1.taskCounts.wood && p1.taskCounts.food <= p1.taskCounts.gold
+            ? 'food'
+            : p1.taskCounts.wood <= p1.taskCounts.gold
+              ? 'wood'
+              : 'gold';
+        const a = game.handleAction(state, 'p1', { type: 'ADJUST_TASK', task, delta: 1 });
+        expect(a.ok).toBe(true);
+        if (a.ok) state = a.state;
+      }
+
+      // 14 köylüye kadar sürekli köylü eğit
+      const p1Mid = game.getPrivateState(state, 'p1')!;
+      if (
+        p1Mid.villagers.length + p1Mid.trainingQueue.length < 14 &&
+        p1Mid.population.used < p1Mid.population.max &&
+        p1Mid.resources.food >= KINGDOM_WAR_VILLAGER_COST_FOOD &&
+        p1Mid.trainingQueue.length < 2
+      ) {
+        const tv = game.handleAction(state, 'p1', { type: 'TRAIN_VILLAGER' });
+        expect(tv.ok).toBe(true);
+        if (tv.ok) state = tv.state;
+      }
+
+      // Kaynak yettiğinde Yönetim Binasını Sv.2 ve Sv.3'e yükselt
+      const p1Up = game.getPrivateState(state, 'p1')!;
+      if (p1Up.townHallLevel < 3 && p1Up.townHallUpgrade === null) {
+        const nextSpec = KINGDOM_WAR_TOWN_HALL_LEVELS[(p1Up.townHallLevel + 1) as 2 | 3];
+        if (
+          p1Up.resources.wood >= nextSpec.upgradeWoodCost &&
+          p1Up.resources.gold >= nextSpec.upgradeGoldCost
+        ) {
+          const up = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+          expect(up.ok).toBe(true);
+          if (up.ok) state = up.state;
+        }
+      }
+
+      // Kışlada sürekli 3 tip asker üret (5 dakikanın sonuna kadar hiç kilitlenmemeli)
+      const p1Bar = game.getPrivateState(state, 'p1')!;
+      if (p1Bar.population.used < p1Bar.population.max && p1Bar.barracksQueue.length < 2) {
+        const candidate = unitCycle[trainedUnitsCount % unitCycle.length]!;
+        const spec = KINGDOM_WAR_UNIT_SPECS[candidate];
+        if (
+          p1Bar.resources.food >= spec.food &&
+          p1Bar.resources.wood >= spec.wood &&
+          p1Bar.resources.gold >= spec.gold
+        ) {
+          const tu = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: candidate });
+          expect(tu.ok).toBe(true);
+          if (tu.ok) {
+            state = tu.state;
+            trainedUnitsCount += 1;
+          }
+        }
+      }
+
+      // Bot (p2) da 5 dakika boyunca oynasın
+      if (tick % 4 === 0) {
+        const decision = decideBotDecision({
+          gameId: KINGDOM_WAR_GAME_ID,
+          botId: 'p2',
+          publicState: game.getPublicState(state),
+          privateState: game.getPrivateState(state, 'p2'),
+          now: clock,
+          rng: () => (tick % 7) / 7,
+          memory: botMemory,
+          fastMode: true,
+        });
+        if (decision?.kind === 'action') {
+          const br = game.handleAction(state, 'p2', decision.action as never);
+          if (br.ok) state = br.state;
+        }
+      }
+    }
+
+    // 5 dakika sonunda FORMATION fazına geçilmiş olmalı, p1 en az Sv.2 ve 3 birim tipinden asker üretmiş olmalı
+    expect(game.getPublicState(state).phase).toBe('FORMATION');
+    const p1Form = game.getPrivateState(state, 'p1')!;
+    const p2Form = game.getPrivateState(state, 'p2')!;
+    expect(p1Form.townHallLevel).toBeGreaterThanOrEqual(2);
+    expect(p1Form.unitCounts.infantry).toBeGreaterThanOrEqual(3);
+    expect(p1Form.unitCounts.archer).toBeGreaterThanOrEqual(3);
+    expect(p1Form.unitCounts.lancer).toBeGreaterThanOrEqual(3);
+    expect(p1Form.arenaUnits.length).toBe(p1Form.soldiers.length);
+    expect(p2Form.arenaUnits.length).toBeGreaterThanOrEqual(1);
+
+    // İkisi de dizilim yapıp Hazırım deyince oyun GAME_OVER'a geçer
+    const r1 = game.handleAction(state, 'p1', { type: 'SET_FORMATION_READY', ready: true });
+    expect(r1.ok).toBe(true);
+    if (r1.ok) state = r1.state;
+    const r2 = game.handleAction(state, 'p2', { type: 'SET_FORMATION_READY', ready: true });
+    expect(r2.ok).toBe(true);
+    if (r2.ok) state = r2.state;
+    expect(game.isFinished(state)).toBe(true);
+  });
 });

@@ -1468,7 +1468,11 @@ export function KingdomWarView({
                       </h2>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-sky-200">
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                          hasPopRoom ? 'bg-white/10 text-sky-200' : 'bg-rose-500/30 text-rose-200'
+                        }`}
+                      >
                         Nüfus {population.used}/{population.max}
                       </span>
                       <button
@@ -1481,6 +1485,35 @@ export function KingdomWarView({
                       </button>
                     </div>
                   </div>
+
+                  {!hasPopRoom ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/45 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-bold text-amber-100">
+                      <span>
+                        Nüfus dolu ({population.used}/{population.max})!
+                        {townHallLevel < KINGDOM_WAR_TOWN_HALL_MAX_LEVEL
+                          ? ` Yönetim Binasını Sv.${townHallLevel + 1}'e yükselt.`
+                          : ' Maksimum nüfusa ulaşıldı.'}
+                      </span>
+                      {townHallLevel < KINGDOM_WAR_TOWN_HALL_MAX_LEVEL ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsBarracksOpen(false);
+                            setIsTownHallOpen(true);
+                          }}
+                          className="shrink-0 rounded-lg bg-amber-400 px-2 py-1 text-[10px] font-black text-slate-950"
+                        >
+                          Yönetim
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : barracksQueue.length >= (privateState?.maxBarracksQueue ?? 5) ? (
+                    <div className="rounded-xl border border-sky-400/40 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-bold text-sky-100">
+                      Kışla kuyruğu dolu ({barracksQueue.length}/
+                      {privateState?.maxBarracksQueue ?? 5}) — sıradaki asker bitince yeni emir
+                      verebilirsin.
+                    </div>
+                  ) : null}
 
                   <div className="flex flex-col gap-1.5">
                     {KINGDOM_WAR_UNIT_TYPES.map((unitType) => {
