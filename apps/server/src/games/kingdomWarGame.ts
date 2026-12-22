@@ -105,33 +105,35 @@ export interface KingdomWarGameState {
   statusMessage: string | null;
 }
 
-const CASTLE_POS = { x: 768, y: 512 };
-const BARRACKS_POS = { x: 1008, y: 544 };
-const DROP_OFF_POS = { x: 768, y: 608 };
-const BARRACKS_SPAWN_POS = { x: 1008, y: 606 };
+const CASTLE_POS = { x: 960, y: 680 };
+const BARRACKS_POS = { x: 1520, y: 660 };
+const DROP_OFF_POS = { x: 960, y: 785 };
+const BARRACKS_SPAWN_POS = { x: 1520, y: 742 };
 
 /** 1 kaynak = 6_000_000 birim (60_000 ms * 100% toplama katsayısı) -> 0 kayan nokta sapması */
 const RESOURCE_SCALE = 6_000_000;
-const VILLAGER_SPEED_PX_PER_SEC = 96;
-const SOLDIER_SPEED_PX_PER_SEC = 104;
+const VILLAGER_SPEED_PX_PER_SEC = 104;
+const SOLDIER_SPEED_PX_PER_SEC = 116;
 const WORK_CYCLE_DURATION_MS = 3_200;
 
-/** Kışla önünde 30+ askere kadar çakışmasız dizilim ızgarası (4 sıra x 8 sütun = 32 yer) */
+/** Kışla güney-doğusunda 50 askere kadar düzenli, çakışmasız saf ızgarası (5 sıra x 10 sütun = 50 yer) */
 const BARRACKS_FORMATION_ROWS: ReadonlyArray<ReadonlyArray<{ x: number; y: number }>> = [
   // Sıra 0 (ön saf — Piyadelerin öncelikli sırası)
-  Array.from({ length: 8 }, (_, c) => ({ x: 944 + c * 42, y: 632 })),
-  // Sıra 1 (orta saf — Mızraklıların öncelikli sırası)
-  Array.from({ length: 8 }, (_, c) => ({ x: 944 + c * 42, y: 670 })),
-  // Sıra 2 (arka saf — Okçuların öncelikli sırası)
-  Array.from({ length: 8 }, (_, c) => ({ x: 944 + c * 42, y: 708 })),
-  // Sıra 3 (yedek taşma sırası)
-  Array.from({ length: 8 }, (_, c) => ({ x: 964 + c * 42, y: 744 })),
+  Array.from({ length: 10 }, (_, c) => ({ x: 1340 + c * 48, y: 848 })),
+  // Sıra 1 (ikinci saf — Piyade / Mızraklı)
+  Array.from({ length: 10 }, (_, c) => ({ x: 1340 + c * 48, y: 896 })),
+  // Sıra 2 (orta saf — Mızraklıların öncelikli sırası)
+  Array.from({ length: 10 }, (_, c) => ({ x: 1340 + c * 48, y: 944 })),
+  // Sıra 3 (arka saf — Okçuların öncelikli sırası)
+  Array.from({ length: 10 }, (_, c) => ({ x: 1340 + c * 48, y: 992 })),
+  // Sıra 4 (yedek arka saf — Sv.3 50 nüfus desteği)
+  Array.from({ length: 10 }, (_, c) => ({ x: 1340 + c * 48, y: 1040 })),
 ];
 
 const UNIT_PREFERRED_ROW_ORDER: Record<KingdomWarUnitType, readonly number[]> = {
-  infantry: [0, 1, 2, 3],
-  lancer: [1, 0, 2, 3],
-  archer: [2, 1, 3, 0],
+  infantry: [0, 1, 2, 3, 4],
+  lancer: [2, 1, 0, 3, 4],
+  archer: [3, 4, 2, 1, 0],
 };
 
 function unitsToWhole(units: number): number {
@@ -153,22 +155,24 @@ function createIslandBuildings(): KingdomWarBuilding[] {
 
 function createIslandResourceNodes(): KingdomWarResourceNode[] {
   return [
-    // Batı & Kuzeybatı Ormanı (Odun)
-    { id: 'wood-1', kind: 'wood', variant: 0, x: 384, y: 344 },
-    { id: 'wood-2', kind: 'wood', variant: 1, x: 492, y: 280 },
-    { id: 'wood-3', kind: 'wood', variant: 0, x: 344, y: 472 },
-    { id: 'wood-4', kind: 'wood', variant: 1, x: 452, y: 428 },
-    { id: 'wood-5', kind: 'wood', variant: 0, x: 388, y: 604 },
-    // Kuzeydoğu Altın Kayalıkları (Altın)
-    { id: 'gold-1', kind: 'gold', variant: 0, x: 1120, y: 296 },
-    { id: 'gold-2', kind: 'gold', variant: 1, x: 1236, y: 348 },
-    { id: 'gold-3', kind: 'gold', variant: 2, x: 1188, y: 432 },
-    { id: 'gold-4', kind: 'gold', variant: 0, x: 1292, y: 444 },
-    // Güney Çayırı — Koyunlar (Yiyecek)
-    { id: 'food-1', kind: 'food', variant: 0, x: 584, y: 760 },
-    { id: 'food-2', kind: 'food', variant: 1, x: 720, y: 796 },
-    { id: 'food-3', kind: 'food', variant: 0, x: 868, y: 768 },
-    { id: 'food-4', kind: 'food', variant: 1, x: 1004, y: 784 },
+    // Batı & Kuzeybatı Ormanı (Odun — binalardan uzak, geniş ormanlık alan)
+    { id: 'wood-1', kind: 'wood', variant: 0, x: 360, y: 340 },
+    { id: 'wood-2', kind: 'wood', variant: 1, x: 520, y: 280 },
+    { id: 'wood-3', kind: 'wood', variant: 0, x: 330, y: 520 },
+    { id: 'wood-4', kind: 'wood', variant: 1, x: 500, y: 480 },
+    { id: 'wood-5', kind: 'wood', variant: 0, x: 360, y: 720 },
+    { id: 'wood-6', kind: 'wood', variant: 1, x: 520, y: 690 },
+    // Kuzeydoğu Altın Kayalıkları Platosu (Altın — yüksek kaya platosu, Kışladan uzak)
+    { id: 'gold-1', kind: 'gold', variant: 0, x: 1696, y: 300 },
+    { id: 'gold-2', kind: 'gold', variant: 1, x: 1860, y: 290 },
+    { id: 'gold-3', kind: 'gold', variant: 2, x: 1760, y: 424 },
+    { id: 'gold-4', kind: 'gold', variant: 0, x: 1940, y: 432 },
+    // Güneybatı Çayırı — Koyunlar (Yiyecek — meydandan ve talim saflarından ayrı)
+    { id: 'food-1', kind: 'food', variant: 0, x: 470, y: 1140 },
+    { id: 'food-2', kind: 'food', variant: 1, x: 630, y: 1220 },
+    { id: 'food-3', kind: 'food', variant: 0, x: 790, y: 1145 },
+    { id: 'food-4', kind: 'food', variant: 1, x: 950, y: 1225 },
+    { id: 'food-5', kind: 'food', variant: 0, x: 1090, y: 1155 },
   ];
 }
 
@@ -176,8 +180,8 @@ function getIdleSpot(index: number): { x: number; y: number } {
   const col = index % 5;
   const row = Math.floor(index / 5);
   return {
-    x: 648 + col * 52 + (row % 2) * 18,
-    y: 620 + row * 36,
+    x: 840 + col * 58 + (row % 2) * 16,
+    y: 825 + row * 40,
   };
 }
 
@@ -196,8 +200,8 @@ function pickBarracksRallySpot(
       }
     }
   }
-  // Teorik üst sınır (30 nüfus) içinde yukarıdaki 32 yer her zaman yeterli; güvenlik yedeği:
-  return { x: 960 + (soldiers.length % 7) * 40, y: 632 + Math.floor(soldiers.length / 7) * 34 };
+  // 50 nüfus üst sınırı için 50 saf yeri her zaman yeterli; güvenlik yedeği:
+  return { x: 1340 + (soldiers.length % 10) * 48, y: 1088 + Math.floor(soldiers.length / 10) * 46 };
 }
 
 function createInitialKingdom(

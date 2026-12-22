@@ -17,6 +17,8 @@ import {
 import {
   ArrowUpCircle,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Coins,
   Crown,
@@ -249,6 +251,7 @@ export function KingdomWarView({
   const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
   const [showIosA2hsHint, setShowIosA2hsHint] = useState(false);
   const [showQuickHelp, setShowQuickHelp] = useState(false);
+  const [isBottomBarCollapsed, setIsBottomBarCollapsed] = useState(false);
 
   latestPublicRef.current = publicState;
   latestPrivateRef.current = privateState;
@@ -514,14 +517,14 @@ export function KingdomWarView({
     };
   }, [isPreparation, isFormation, factionColor, currentPlayerId, triggerZoneWarning]);
 
-  // Tam ekran geçişinde Phaser tuvalini yeni boyutlara anında uyarla
+  // Tam ekran veya alt çubuk gizleme geçişinde Phaser tuvalini yeni boyutlara anında uyarla
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const raf = window.requestAnimationFrame(() => {
       window.dispatchEvent(new Event('resize'));
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [isAnyFullscreen, phase]);
+  }, [isAnyFullscreen, isBottomBarCollapsed, phase]);
 
   // Sunucudan gelen yeni durumları aktif Phaser sahnesine aktar
   useEffect(() => {
@@ -935,7 +938,7 @@ export function KingdomWarView({
       ) : (
         <>
           {/* ==================== ÜST İNCE ÇUBUK (PREPARATION & FORMATION) ==================== */}
-          <header className="z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-slate-950/88 px-2.5 backdrop-blur-md">
+          <header className="z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-slate-950/88 px-2.5 backdrop-blur-md [@media(max-height:480px)]:h-9">
             {isPreparation ? (
               <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
                 <span
@@ -1709,190 +1712,241 @@ export function KingdomWarView({
                 </div>
               </div>
             ) : null}
+            {/* Alt çubuk gizliyken haritanın alt ortasında tek dokunuşla geri açma kulakçığı */}
+            {isBottomBarCollapsed ? (
+              <button
+                type="button"
+                onClick={() => setIsBottomBarCollapsed(false)}
+                aria-label="Alt komut çubuğunu göster"
+                className="absolute bottom-2 left-1/2 z-20 inline-flex min-h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-amber-300/55 bg-slate-950/90 px-3.5 py-1 text-xs font-black text-amber-100 shadow-lg backdrop-blur transition active:scale-95"
+              >
+                <ChevronUp className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                <span>{isPreparation ? 'Komutlar' : 'Dizilim Çubuğu'}</span>
+                {isPreparation && taskCounts.idle > 0 ? (
+                  <span className="rounded bg-amber-400 px-1.5 text-[10px] font-black text-slate-950">
+                    {taskCounts.idle} boşta
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
           </main>
 
-          {/* ==================== ALT KOMUT ÇUBUĞU (PREPARATION vs FORMATION) ==================== */}
-          <footer className="z-20 shrink-0 border-t border-amber-300/20 bg-slate-950/92 px-2 py-1.5 backdrop-blur-md">
-            {isPreparation ? (
-              <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto">
-                <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
-                  {TASK_BUTTONS.map((item) => {
-                    const count = taskCounts[item.task];
-                    const canAdd = taskCounts.idle > 0 && !isActionPending;
-                    const canRemove = count > 0 && !isActionPending;
-                    return (
-                      <div
-                        key={item.task}
-                        className={`flex min-h-12 items-center justify-between gap-1 rounded-xl border px-1.5 py-1 ${item.accentClass}`}
-                      >
-                        <button
-                          type="button"
-                          disabled={!canRemove}
-                          onClick={() => handleAdjustTask(item.task, -1)}
-                          aria-label={`${item.label} görevinden 1 köylü çıkar`}
-                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-950/55 text-white transition active:scale-95 disabled:opacity-35"
+          {/* ==================== ALT KOMUT ÇUBUĞU (Yatay telefonda ince + gizlenebilir) ==================== */}
+          {!isBottomBarCollapsed ? (
+            <footer className="z-20 shrink-0 border-t border-amber-300/20 bg-slate-950/92 px-2 py-1.5 backdrop-blur-md [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1">
+              {isPreparation ? (
+                <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto [@media(max-height:480px)]:gap-1">
+                  <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5 [@media(max-height:480px)]:gap-1">
+                    {TASK_BUTTONS.map((item) => {
+                      const count = taskCounts[item.task];
+                      const canAdd = taskCounts.idle > 0 && !isActionPending;
+                      const canRemove = count > 0 && !isActionPending;
+                      return (
+                        <div
+                          key={item.task}
+                          className={`flex min-h-11 items-center justify-between gap-1 rounded-xl border px-1.5 py-0.5 [@media(max-height:480px)]:min-h-9 [@media(max-height:480px)]:px-1 ${item.accentClass}`}
                         >
-                          <Minus className="h-4 w-4" />
-                        </button>
+                          <button
+                            type="button"
+                            disabled={!canRemove}
+                            onClick={() => handleAdjustTask(item.task, -1)}
+                            aria-label={`${item.label} görevinden 1 köylü çıkar`}
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-950/55 text-white transition active:scale-95 disabled:opacity-35 [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:w-8"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
 
-                        <div className="flex min-w-0 flex-col items-center leading-tight">
-                          <div className="flex items-center gap-1 text-[11px] font-black">
-                            <TaskIcon kind={item.icon} className="h-3.5 w-3.5 shrink-0" />
-                            <span className="truncate">{item.label}</span>
+                          <div className="flex min-w-0 flex-col items-center leading-tight">
+                            <div className="flex items-center gap-1 text-[11px] font-black [@media(max-height:480px)]:text-[10px]">
+                              <TaskIcon kind={item.icon} className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">{item.label}</span>
+                            </div>
+                            <div className="text-xs font-black text-white [@media(max-height:480px)]:text-[11px]">
+                              {count}
+                              <span className="ml-1 hidden text-[10px] font-semibold opacity-75 sm:inline [@media(max-height:480px)]:hidden">
+                                ({item.rateLabel})
+                              </span>
+                            </div>
                           </div>
-                          <div className="text-xs font-black text-white">
-                            {count}
-                            <span className="ml-1 hidden text-[10px] font-semibold opacity-75 sm:inline">
-                              ({item.rateLabel})
-                            </span>
-                          </div>
+
+                          <button
+                            type="button"
+                            disabled={!canAdd}
+                            onClick={() => handleAdjustTask(item.task, 1)}
+                            aria-label={`${item.label} görevine 1 köylü ata`}
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white transition active:scale-95 disabled:opacity-35 [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:w-8"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
                         </div>
+                      );
+                    })}
+                  </div>
 
-                        <button
-                          type="button"
-                          disabled={!canAdd}
-                          onClick={() => handleAdjustTask(item.task, 1)}
-                          aria-label={`${item.label} görevine 1 köylü ata`}
-                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white transition active:scale-95 disabled:opacity-35"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                      </div>
-                    );
-                  })}
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={!canTrainVillager || isActionPending}
+                      onClick={handleTrainVillager}
+                      aria-label="Yeni köylü eğit (50 yiyecek, 10 saniye)"
+                      className="relative flex min-h-11 min-w-[132px] flex-col items-center justify-center overflow-hidden rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-400 to-orange-500 px-2.5 py-0.5 text-slate-950 shadow-md transition active:scale-95 disabled:border-white/15 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-300 sm:min-w-[156px] [@media(max-height:480px)]:min-h-9 [@media(max-height:480px)]:min-w-[116px] [@media(max-height:480px)]:px-2"
+                    >
+                      {headTrain ? (
+                        <span
+                          style={{ width: `${trainPct}%` }}
+                          className="pointer-events-none absolute inset-y-0 left-0 bg-white/25 transition-[width] duration-300"
+                        />
+                      ) : null}
+                      <span className="relative flex items-center gap-1 text-xs font-black [@media(max-height:480px)]:text-[11px]">
+                        <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>+ Köylü</span>
+                        {queue.length > 0 ? (
+                          <span className="rounded-md bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                            {queue.length} · {trainSecLeft}s
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="relative text-[10px] font-extrabold opacity-85 [@media(max-height:480px)]:hidden">
+                        {privateState?.villagerCostFood ?? 50} yiyecek · 10 sn
+                      </span>
+                    </button>
+
+                    {queue.length > 0 ? (
+                      <button
+                        type="button"
+                        disabled={isActionPending}
+                        onClick={() => handleCancelTrain()}
+                        aria-label="Son köylü eğitimini iptal et ve yiyeceği iade al"
+                        title="Eğitimi İptal Et (+50 yiyecek)"
+                        className="inline-flex h-11 w-9 items-center justify-center rounded-xl border border-rose-400/45 bg-rose-500/20 text-rose-200 transition active:scale-95 [@media(max-height:480px)]:h-9 [@media(max-height:480px)]:w-8"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      onClick={() => setIsBottomBarCollapsed(true)}
+                      aria-label="Alt komut çubuğunu gizle"
+                      title="Çubuğu Gizle"
+                      className="inline-flex h-11 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20 [@media(max-height:480px)]:h-9 [@media(max-height:480px)]:w-8"
+                    >
+                      <ChevronDown className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-
-                <div className="flex shrink-0 items-center gap-1">
+              ) : isSpectator ? (
+                /* FORMATION İZLEYİCİ ÇUBUĞU */
+                <div className="mx-auto flex min-h-10 max-w-4xl items-center justify-between gap-2 px-2 text-xs font-bold text-slate-200 [@media(max-height:480px)]:min-h-8">
+                  <div className="flex items-center gap-2">
+                    <Eye className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
+                    <span>
+                      Askerin olmadığı için izleyici modundasın · Diğer oyuncular dizilimlerini
+                      ayarlıyor ({publicState.formationReadyCount}/
+                      {publicState.formationActiveCount} hazır)
+                    </span>
+                  </div>
                   <button
                     type="button"
-                    disabled={!canTrainVillager || isActionPending}
-                    onClick={handleTrainVillager}
-                    aria-label="Yeni köylü eğit (50 yiyecek, 10 saniye)"
-                    className="relative flex min-h-12 min-w-[144px] flex-col items-center justify-center overflow-hidden rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-1 text-slate-950 shadow-md transition active:scale-95 disabled:border-white/15 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-300 sm:min-w-[168px]"
+                    onClick={() => setIsBottomBarCollapsed(true)}
+                    aria-label="Alt çubuğu gizle"
+                    title="Çubuğu Gizle"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
                   >
-                    {headTrain ? (
-                      <span
-                        style={{ width: `${trainPct}%` }}
-                        className="pointer-events-none absolute inset-y-0 left-0 bg-white/25 transition-[width] duration-300"
-                      />
-                    ) : null}
-                    <span className="relative flex items-center gap-1.5 text-xs font-black">
-                      <UserPlus className="h-4 w-4" aria-hidden="true" />
-                      <span>+ Köylü</span>
-                      {queue.length > 0 ? (
-                        <span className="rounded-md bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
-                          {queue.length} · {trainSecLeft}s
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="relative text-[10px] font-extrabold opacity-85">
-                      {privateState?.villagerCostFood ?? 50} yiyecek · 10 sn
-                    </span>
+                    <ChevronDown className="h-4 w-4" />
                   </button>
+                </div>
+              ) : (
+                /* FORMATION ORDU DİZİLİM ÇUBUĞU */
+                <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto [@media(max-height:480px)]:gap-1">
+                  {/* 3 Birim Grubu Seçicisi */}
+                  <div className="flex shrink-0 items-center gap-1.5 [@media(max-height:480px)]:gap-1">
+                    {KINGDOM_WAR_UNIT_TYPES.map((unitType) => {
+                      const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
+                      const count = unitCounts[unitType];
+                      const isSelected = selectedUnitType === unitType && count > 0;
+                      return (
+                        <button
+                          key={unitType}
+                          type="button"
+                          disabled={count <= 0}
+                          aria-pressed={isSelected}
+                          onClick={() =>
+                            setSelectedUnitType((prev) => (prev === unitType ? null : unitType))
+                          }
+                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-black transition active:scale-95 disabled:opacity-35 [@media(max-height:480px)]:min-h-9 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:text-[11px] ${
+                            isSelected
+                              ? 'scale-[1.02] border-amber-200 bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/35 ring-2 ring-amber-200'
+                              : 'border-white/20 bg-white/10 text-white hover:bg-white/15'
+                          }`}
+                        >
+                          <UnitIcon unitType={unitType} className="h-3.5 w-3.5" />
+                          <span>{spec.name}</span>
+                          <span
+                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                              isSelected
+                                ? 'bg-slate-950/20 text-slate-950'
+                                : 'bg-slate-950/60 text-amber-200'
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                  {queue.length > 0 ? (
+                  {/* Hazır Dizilimler */}
+                  <div className="flex flex-1 items-center justify-center gap-1 border-x border-white/10 px-1.5">
+                    {KINGDOM_WAR_FORMATION_PRESETS.map((preset) => {
+                      const isActive = activePreset === preset;
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => handleApplyPreset(preset)}
+                          className={`inline-flex min-h-10 items-center justify-center rounded-xl border px-2.5 text-[11px] font-extrabold transition active:scale-95 [@media(max-height:480px)]:min-h-9 [@media(max-height:480px)]:px-2 ${
+                            isActive
+                              ? 'border-sky-300 bg-sky-400/25 text-sky-100'
+                              : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
+                          }`}
+                        >
+                          {PRESET_LABELS[preset]}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Hazırım Butonu + Gizle */}
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       disabled={isActionPending}
-                      onClick={() => handleCancelTrain()}
-                      aria-label="Son köylü eğitimini iptal et ve yiyeceği iade al"
-                      title="Eğitimi İptal Et (+50 yiyecek)"
-                      className="inline-flex h-12 w-10 items-center justify-center rounded-xl border border-rose-400/45 bg-rose-500/20 text-rose-200 transition active:scale-95"
+                      onClick={handleToggleFormationReady}
+                      className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-black shadow-md transition active:scale-95 disabled:opacity-50 [@media(max-height:480px)]:min-h-9 [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:text-[11px] ${
+                        isFormationReady
+                          ? 'border-emerald-200 bg-emerald-400 text-slate-950 ring-2 ring-emerald-200/70'
+                          : 'border-emerald-400/60 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-105'
+                      }`}
                     >
-                      <X className="h-4 w-4" />
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                      <span>{isFormationReady ? 'Hazırsın ✓' : 'Hazırım'}</span>
                     </button>
-                  ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setIsBottomBarCollapsed(true)}
+                      aria-label="Alt dizilim çubuğunu gizle"
+                      title="Çubuğu Gizle"
+                      className="inline-flex h-11 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20 [@media(max-height:480px)]:h-9 [@media(max-height:480px)]:w-8"
+                    >
+                      <ChevronDown className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ) : isSpectator ? (
-              /* FORMATION İZLEYİCİ ÇUBUĞU */
-              <div className="mx-auto flex min-h-12 max-w-4xl items-center justify-center gap-2 px-2 text-center text-xs font-bold text-slate-200">
-                <Eye className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
-                <span>
-                  Askerin olmadığı için izleyici modundasın · Diğer oyuncular dizilimlerini
-                  ayarlıyor ({publicState.formationReadyCount}/{publicState.formationActiveCount}{' '}
-                  hazır)
-                </span>
-              </div>
-            ) : (
-              /* FORMATION ORDU DİZİLİM ÇUBUĞU */
-              <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto">
-                {/* 3 Birim Grubu Seçicisi */}
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {KINGDOM_WAR_UNIT_TYPES.map((unitType) => {
-                    const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
-                    const count = unitCounts[unitType];
-                    const isSelected = selectedUnitType === unitType && count > 0;
-                    return (
-                      <button
-                        key={unitType}
-                        type="button"
-                        disabled={count <= 0}
-                        aria-pressed={isSelected}
-                        onClick={() =>
-                          setSelectedUnitType((prev) => (prev === unitType ? null : unitType))
-                        }
-                        className={`inline-flex min-h-12 items-center gap-1.5 rounded-xl border px-3 text-xs font-black transition active:scale-95 disabled:opacity-35 ${
-                          isSelected
-                            ? 'scale-[1.02] border-amber-200 bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/35 ring-2 ring-amber-200'
-                            : 'border-white/20 bg-white/10 text-white hover:bg-white/15'
-                        }`}
-                      >
-                        <UnitIcon unitType={unitType} className="h-4 w-4" />
-                        <span>{spec.name}</span>
-                        <span
-                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
-                            isSelected
-                              ? 'bg-slate-950/20 text-slate-950'
-                              : 'bg-slate-950/60 text-amber-200'
-                          }`}
-                        >
-                          {count}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Hazır Dizilimler */}
-                <div className="flex flex-1 items-center justify-center gap-1 border-x border-white/10 px-1.5">
-                  {KINGDOM_WAR_FORMATION_PRESETS.map((preset) => {
-                    const isActive = activePreset === preset;
-                    return (
-                      <button
-                        key={preset}
-                        type="button"
-                        disabled={isActionPending}
-                        onClick={() => handleApplyPreset(preset)}
-                        className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-2.5 text-[11px] font-extrabold transition active:scale-95 ${
-                          isActive
-                            ? 'border-sky-300 bg-sky-400/25 text-sky-100'
-                            : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
-                        }`}
-                      >
-                        {PRESET_LABELS[preset]}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Hazırım Butonu */}
-                <button
-                  type="button"
-                  disabled={isActionPending}
-                  onClick={handleToggleFormationReady}
-                  className={`inline-flex min-h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-4 text-xs font-black shadow-md transition active:scale-95 disabled:opacity-50 ${
-                    isFormationReady
-                      ? 'border-emerald-200 bg-emerald-400 text-slate-950 ring-2 ring-emerald-200/70'
-                      : 'border-emerald-400/60 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-105'
-                  }`}
-                >
-                  <Check className="h-4 w-4" aria-hidden="true" />
-                  <span>{isFormationReady ? 'Hazırsın ✓' : 'Hazırım'}</span>
-                </button>
-              </div>
-            )}
-          </footer>
+              )}
+            </footer>
+          ) : null}
         </>
       )}
 

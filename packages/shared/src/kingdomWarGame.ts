@@ -117,10 +117,10 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
   },
 };
 
-/** Hazırlık haritası dünya boyutları (25x17 karo, 64px karo) */
+/** Hazırlık haritası dünya boyutları (36x24 karo, 64px karo — ferah, üst üste binmeyen yerleşim) */
 export const KINGDOM_WAR_TILE_SIZE = 64;
-export const KINGDOM_WAR_MAP_COLS = 25;
-export const KINGDOM_WAR_MAP_ROWS = 17;
+export const KINGDOM_WAR_MAP_COLS = 36;
+export const KINGDOM_WAR_MAP_ROWS = 24;
 export const KINGDOM_WAR_MAP_WIDTH = KINGDOM_WAR_MAP_COLS * KINGDOM_WAR_TILE_SIZE;
 export const KINGDOM_WAR_MAP_HEIGHT = KINGDOM_WAR_MAP_ROWS * KINGDOM_WAR_TILE_SIZE;
 

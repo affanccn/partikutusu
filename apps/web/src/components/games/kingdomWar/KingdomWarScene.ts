@@ -92,58 +92,61 @@ interface CloudEntry {
 }
 
 const ISLAND_COL_MIN = 3;
-const ISLAND_COL_MAX = 21;
+const ISLAND_COL_MAX = 32;
 const ISLAND_ROW_MIN = 2;
-const ISLAND_ROW_MAX = 14;
+const ISLAND_ROW_MAX = 21;
 
-const PLATEAU_COL_MIN = 17;
-const PLATEAU_COL_MAX = 20;
+const PLATEAU_COL_MIN = 25;
+const PLATEAU_COL_MAX = 31;
 const PLATEAU_ROW_MIN = 3;
-const PLATEAU_ROW_MAX = 6;
+const PLATEAU_ROW_MAX = 7;
 
-const MIN_ZOOM = 0.65;
-const MAX_ZOOM = 1.8;
-const CULL_MARGIN_PX = 220;
+const MIN_ZOOM = 0.38;
+const MAX_ZOOM = 1.65;
+const CULL_MARGIN_PX = 260;
 const BAR_FILL_MAX_W = 86;
 
 const DECOR_BUSHES: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 288, y: 248 },
-  { x: 564, y: 242 },
-  { x: 642, y: 312 },
-  { x: 292, y: 694 },
-  { x: 486, y: 726 },
-  { x: 1316, y: 744 },
-  { x: 1312, y: 632 },
-  { x: 916, y: 300 },
+  { x: 268, y: 236 },
+  { x: 740, y: 256 },
+  { x: 1180, y: 274 },
+  { x: 1410, y: 340 },
+  { x: 290, y: 950 },
+  { x: 350, y: 1290 },
+  { x: 1240, y: 1280 },
+  { x: 1960, y: 760 },
+  { x: 1980, y: 1180 },
+  { x: 1740, y: 1290 },
 ];
 
 const DECOR_ROCKS: ReadonlyArray<{ x: number; y: number; frame: string }> = [
-  { x: 320, y: 388, frame: 'rock_1' },
-  { x: 528, y: 492, frame: 'rock_2' },
-  { x: 1126, y: 516, frame: 'rock_3' },
-  { x: 1316, y: 544, frame: 'rock_2' },
-  { x: 632, y: 842, frame: 'rock_1' },
-  { x: 944, y: 848, frame: 'rock_3' },
-  { x: 1134, y: 238, frame: 'rock_1' },
-  { x: 1276, y: 274, frame: 'rock_2' },
+  { x: 276, y: 640, frame: 'rock_1' },
+  { x: 670, y: 430, frame: 'rock_2' },
+  { x: 1240, y: 470, frame: 'rock_3' },
+  { x: 1960, y: 620, frame: 'rock_2' },
+  { x: 1980, y: 960, frame: 'rock_1' },
+  { x: 560, y: 980, frame: 'rock_3' },
+  { x: 1210, y: 1160, frame: 'rock_1' },
+  { x: 1620, y: 1260, frame: 'rock_2' },
 ];
 
 const DECOR_STUMPS: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 432, y: 534 },
-  { x: 524, y: 364 },
+  { x: 610, y: 370 },
+  { x: 600, y: 590 },
+  { x: 430, y: 840 },
 ];
 
 const WATER_ROCK_SPOTS: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 108, y: 212 },
-  { x: 128, y: 540 },
-  { x: 144, y: 868 },
-  { x: 460, y: 78 },
-  { x: 1044, y: 74 },
-  { x: 1476, y: 248 },
-  { x: 1484, y: 660 },
-  { x: 1438, y: 948 },
-  { x: 760, y: 1018 },
-  { x: 1188, y: 1004 },
+  { x: 108, y: 260 },
+  { x: 116, y: 720 },
+  { x: 124, y: 1180 },
+  { x: 640, y: 68 },
+  { x: 1480, y: 72 },
+  { x: 2180, y: 310 },
+  { x: 2200, y: 820 },
+  { x: 2170, y: 1260 },
+  { x: 760, y: 1468 },
+  { x: 1580, y: 1464 },
 ];
 
 function buildAnimFrames(prefix: string, count: number): Array<{ key: string; frame: string }> {
@@ -225,9 +228,9 @@ export function createKingdomWarSceneClass(
     private selectedVillagerId: string | null = null;
     private pendingState: KingdomWarPrivateState | null = null;
     private worldBuilt = false;
-    private townHallPos = { x: 768, y: 512 };
-    private barracksPos = { x: 1008, y: 544 };
-    private dropOffPos = { x: 768, y: 520 };
+    private townHallPos = { x: 960, y: 680 };
+    private barracksPos = { x: 1520, y: 660 };
+    private dropOffPos = { x: 960, y: 668 };
     private floatIconPool: PhaserType.GameObjects.Image[] = [];
     private resourceTargets: ResourceHitTarget[] = [];
     private cleanupGestures: (() => void) | null = null;
@@ -562,7 +565,14 @@ export function createKingdomWarSceneClass(
     }
 
     private buildBarracksTrainingYard(bx: number, by: number): void {
-      // Kışla önünde Tiny Swords silah ekipmanlarıyla talim alanı (kılıç, oklar, balta, hançer)
+      // Talim meydanı sınır çerçevesi (asker saflarına taşmayan yumuşak zemin çizgisi)
+      const yardGfx = this.add.graphics().setDepth(9);
+      yardGfx.fillStyle(0x785a32, 0.14);
+      yardGfx.lineStyle(2, 0xfef08a, 0.28);
+      yardGfx.fillRoundedRect(1306, 804, 500, 272, 18);
+      yardGfx.strokeRoundedRect(1306, 804, 500, 272, 18);
+
+      // Talim alanı kenar ekipmanları (asker sıralarının dışında, sol/sağ köşelerde)
       const props: ReadonlyArray<{
         atlas: string;
         frame: string;
@@ -574,15 +584,15 @@ export function createKingdomWarSceneClass(
         {
           atlas: factionKey,
           frame: 'faction_sword',
-          x: bx - 88,
-          y: by + 44,
+          x: bx - 228,
+          y: by + 168,
           scale: 0.42,
           angle: -82,
         },
-        { atlas: 'world', frame: 'tool_axe', x: bx - 66, y: by + 54, scale: 0.68, angle: 16 },
-        { atlas: 'world', frame: 'tool_dagger', x: bx + 84, y: by + 48, scale: 0.66, angle: -24 },
-        { atlas: 'world', frame: 'arrow', x: bx + 106, y: by + 56, scale: 0.72, angle: 28 },
-        { atlas: 'world', frame: 'arrow', x: bx + 114, y: by + 44, scale: 0.68, angle: 22 },
+        { atlas: 'world', frame: 'tool_axe', x: bx - 210, y: by + 206, scale: 0.68, angle: 16 },
+        { atlas: 'world', frame: 'tool_dagger', x: bx + 306, y: by + 172, scale: 0.66, angle: -24 },
+        { atlas: 'world', frame: 'arrow', x: bx + 318, y: by + 206, scale: 0.72, angle: 28 },
+        { atlas: 'world', frame: 'arrow', x: bx + 324, y: by + 194, scale: 0.68, angle: 22 },
       ];
 
       for (const prop of props) {
@@ -767,9 +777,9 @@ export function createKingdomWarSceneClass(
 
     private buildClouds(): void {
       const specs = [
-        { x: 260, y: 170, frame: 'cloud_1', speed: 8, scale: 0.72, alpha: 0.2 },
-        { x: 1120, y: 230, frame: 'cloud_2', speed: 11, scale: 0.8, alpha: 0.18 },
-        { x: 680, y: 890, frame: 'cloud_2', speed: 7, scale: 0.75, alpha: 0.16 },
+        { x: 340, y: 210, frame: 'cloud_1', speed: 8, scale: 0.78, alpha: 0.2 },
+        { x: 1480, y: 270, frame: 'cloud_2', speed: 11, scale: 0.85, alpha: 0.18 },
+        { x: 960, y: 1220, frame: 'cloud_2', speed: 7, scale: 0.8, alpha: 0.16 },
       ];
       for (const spec of specs) {
         const sprite = this.add
@@ -1168,20 +1178,23 @@ export function createKingdomWarSceneClass(
     private computeFitZoom(): number {
       const w = this.scale.width || 800;
       const h = this.scale.height || 450;
-      const fitW = w / 1180;
-      const fitH = h / 760;
-      return Phaser.Math.Clamp(Math.max(fitW, fitH), 0.72, 1.15);
+      const isCompactPhone = w < 1024 || h < 520;
+      // Telefonda daha uzak açılış: Yönetim Binası, Kışla, talim alanı ve kaynaklar rahatça görünür
+      const targetViewW = isCompactPhone ? 1860 : 1680;
+      const targetViewH = isCompactPhone ? 1080 : 1020;
+      const fit = Math.min(w / targetViewW, h / targetViewH);
+      return Phaser.Math.Clamp(fit, isCompactPhone ? 0.42 : 0.56, isCompactPhone ? 0.7 : 0.96);
     }
 
     private centerCameraImmediate(): void {
       const cam = this.cameras.main;
       cam.setZoom(this.computeFitZoom());
-      cam.centerOn(830, 560);
+      cam.centerOn(1220, 740);
     }
 
     private centerCameraSmooth(): void {
       const cam = this.cameras.main;
-      cam.pan(830, 560, 280, 'Sine.easeOut');
+      cam.pan(1220, 740, 280, 'Sine.easeOut');
       cam.zoomTo(this.computeFitZoom(), 280, 'Sine.easeOut');
     }
 

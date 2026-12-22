@@ -1079,4 +1079,61 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     if (r2.ok) state = r2.state;
     expect(game.isFinished(state)).toBe(true);
   });
+
+  it('büyütülmüş hazırlık haritasında Yönetim Binası, Kışla, kaynaklar, köylüler ve asker safları üst üste binmez', () => {
+    let clock = 10_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 420 });
+    const k = state.kingdomsByPlayerId['p1']!;
+    k.foodUnits = 10_000 * 6_000_000;
+    k.woodUnits = 10_000 * 6_000_000;
+    k.goldUnits = 10_000 * 6_000_000;
+
+    // 18 asker (6 piyade, 6 okçu, 6 mızraklı) üretip düzenli saflara yerleştir
+    for (let batch = 0; batch < 6; batch += 1) {
+      for (const unitType of ['infantry', 'archer', 'lancer'] as const) {
+        const res = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType });
+        expect(res.ok).toBe(true);
+        if (res.ok) state = res.state;
+      }
+      clock += 60_000;
+      state = game.onTick!(state, 60_000);
+    }
+
+    const priv = game.getPrivateState(state, 'p1')!;
+    const townHall = priv.buildings.find((b) => b.kind === 'town_hall')!;
+    const barracks = priv.buildings.find((b) => b.kind === 'barracks')!;
+
+    // Yönetim Binası ile Kışla arasında geniş boşluk olmalı (>= 480px)
+    expect(Math.hypot(barracks.x - townHall.x, barracks.y - townHall.y)).toBeGreaterThanOrEqual(
+      480,
+    );
+
+    // Hiçbir kaynak düğümü binaların üstüne binmemeli (>= 240px mesafe)
+    for (const node of priv.resourceNodes) {
+      expect(Math.hypot(node.x - townHall.x, node.y - townHall.y)).toBeGreaterThanOrEqual(240);
+      expect(Math.hypot(node.x - barracks.x, node.y - barracks.y)).toBeGreaterThanOrEqual(240);
+    }
+
+    // 18 askerin hiçbiri bina, kaynak veya diğer bir askerle çakışmamalı
+    expect(priv.soldiers).toHaveLength(18);
+    for (let i = 0; i < priv.soldiers.length; i += 1) {
+      const s = priv.soldiers[i]!;
+      expect(Math.hypot(s.targetX - townHall.x, s.targetY - townHall.y)).toBeGreaterThanOrEqual(
+        260,
+      );
+      expect(Math.hypot(s.targetX - barracks.x, s.targetY - barracks.y)).toBeGreaterThanOrEqual(
+        140,
+      );
+      for (const node of priv.resourceNodes) {
+        expect(Math.hypot(s.targetX - node.x, s.targetY - node.y)).toBeGreaterThanOrEqual(160);
+      }
+      for (let j = i + 1; j < priv.soldiers.length; j += 1) {
+        const other = priv.soldiers[j]!;
+        expect(
+          Math.hypot(s.targetX - other.targetX, s.targetY - other.targetY),
+        ).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
 });
