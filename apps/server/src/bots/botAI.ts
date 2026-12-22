@@ -1368,14 +1368,78 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       const priv = ctx.privateState as KingdomWarPrivateState | null;
       if (!priv) return null;
 
-      // 4. aşama BATTLE fazında bot düşmanlara karşı saldırı/savunma/hedef emri verir
+      // 3+ oyunculu FORMATION veya BATTLE'da ittifak tekliflerini değerlendir
+      if (
+        (pub.phase === 'FORMATION' || pub.phase === 'BATTLE') &&
+        pub.maxAllianceSize >= 2 &&
+        !priv.isSpectator &&
+        !priv.isEliminated
+      ) {
+        if (priv.incomingAllianceProposals.length > 0) {
+          const offer = priv.incomingAllianceProposals[0]!;
+          if (
+            isReadyForKey(ctx, `kw:ally-resp:${offer.fromPlayerId}:${offer.createdAt}`, 900, 2_200)
+          ) {
+            const canAccept = priv.alliedPlayerIds.length + 1 < pub.maxAllianceSize;
+            return {
+              kind: 'action',
+              action: {
+                type: 'RESPOND_ALLIANCE',
+                fromPlayerId: offer.fromPlayerId,
+                accept: canAccept && ctx.rng() < 0.8,
+              },
+            };
+          }
+        }
+
+        // Henüz müttefiki yoksa ve teklif atmadıysa bir kez uygun oyuncuya ittifak teklif edebilir
+        const proposedKey = `kw:ally-proposed:${ctx.botId}`;
+        if (
+          priv.alliedPlayerIds.length === 0 &&
+          priv.outgoingAllianceProposals.length === 0 &&
+          !ctx.memory.get(proposedKey) &&
+          pub.players.length >= 3
+        ) {
+          const candidates = pub.players.filter(
+            (p) =>
+              p.id !== ctx.botId &&
+              !p.isRemoved &&
+              !p.isSpectator &&
+              !p.isEliminated &&
+              !pub.alliances.some(([a, b]) => a === p.id || b === p.id),
+          );
+          if (
+            candidates.length > 0 &&
+            isReadyForKey(ctx, `kw:ally-prop:${pub.phase}`, 1_800, 4_500)
+          ) {
+            ctx.memory.set(proposedKey, true);
+            if (ctx.rng() < 0.45) {
+              const target = pick(candidates, ctx.rng);
+              if (target) {
+                return {
+                  kind: 'action',
+                  action: { type: 'PROPOSE_ALLIANCE', targetPlayerId: target.id },
+                };
+              }
+            }
+          }
+        }
+      }
+
+      // 4. aşama BATTLE fazında bot düşmanlara karşı saldırı/savunma/hedef emri verir (müttefikleri hariç tutar)
       if (pub.phase === 'BATTLE') {
         if (priv.isSpectator || priv.isEliminated) return null;
         if (!isReadyForKey(ctx, `kw:battle-cmd:${Math.floor(ctx.now / 4_000)}`, 1_200, 3_200)) {
           return null;
         }
+        const alliedSet = new Set(priv.alliedPlayerIds);
         const enemies = pub.players.filter(
-          (p) => p.id !== ctx.botId && !p.isRemoved && !p.isEliminated && p.aliveUnits > 0,
+          (p) =>
+            p.id !== ctx.botId &&
+            !alliedSet.has(p.id) &&
+            !p.isRemoved &&
+            !p.isEliminated &&
+            p.aliveUnits > 0,
         );
         if (enemies.length === 0) return null;
         // En zayıf rakibi hedef al

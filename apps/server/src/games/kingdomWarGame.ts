@@ -15,6 +15,7 @@ import {
   KINGDOM_WAR_MAX_PLAYERS,
   KINGDOM_WAR_MAX_TRAIN_QUEUE,
   KINGDOM_WAR_MIN_PLAYERS,
+  KINGDOM_WAR_MIN_PLAYERS_FOR_ALLIANCE,
   KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE,
   KINGDOM_WAR_RATES_PER_MIN,
   KINGDOM_WAR_TOWN_HALL_LEVELS,
@@ -28,6 +29,7 @@ import {
   computeFormationGroupPositions,
   computePresetGroupAnchors,
   getKingdomWarDamageMultiplier,
+  getKingdomWarMaxAllianceSize,
   isPointInArenaZone,
   kingdomWarActionSchema,
   kingdomWarSettingsSchema,
@@ -35,6 +37,7 @@ import {
   type GameModule,
   type GamePlayerInfo,
   type KingdomWarAction,
+  type KingdomWarAllianceProposalPublic,
   type KingdomWarArenaPublic,
   type KingdomWarArenaUnit,
   type KingdomWarArenaZone,
@@ -132,6 +135,8 @@ export interface KingdomWarGameState {
   battleUnits: ServerBattleUnit[];
   battleProjectiles: KingdomWarBattleProjectilePublic[];
   battleDeaths: KingdomWarBattleDeathEvent[];
+  alliances: Array<[string, string]>;
+  allianceProposals: KingdomWarAllianceProposalPublic[];
   projectileSeq: number;
   deathSeq: number;
   battleHadCombat: boolean;
@@ -838,8 +843,162 @@ function getZoneRetreatPoint(zone: KingdomWarArenaZone | undefined): { x: number
   return { x: rearX, y: cy };
 }
 
-function arePlayersAllied(_state: KingdomWarGameState, playerA: string, playerB: string): boolean {
-  return playerA === playerB;
+function normalizeAlliancePair(a: string, b: string): [string, string] {
+  return a < b ? [a, b] : [b, a];
+}
+
+function getAllianceComponent(state: KingdomWarGameState, playerId: string): string[] {
+  const visited = new Set<string>([playerId]);
+  const queue = [playerId];
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    for (const [a, b] of state.alliances) {
+      if (a === cur && !visited.has(b)) {
+        visited.add(b);
+        queue.push(b);
+      } else if (b === cur && !visited.has(a)) {
+        visited.add(a);
+        queue.push(a);
+      }
+    }
+  }
+  return Array.from(visited);
+}
+
+function arePlayersAllied(state: KingdomWarGameState, playerA: string, playerB: string): boolean {
+  if (playerA === playerB) return true;
+  if (state.alliances.length === 0) return false;
+  return getAllianceComponent(state, playerA).includes(playerB);
+}
+
+function getAlliedPlayerIds(state: KingdomWarGameState, playerId: string): string[] {
+  return getAllianceComponent(state, playerId).filter((id) => id !== playerId);
+}
+
+function clearMutualTargetsForAllies(
+  kingdoms: Record<string, ServerKingdomState>,
+  groupMembers: readonly string[],
+): Record<string, ServerKingdomState> {
+  const groupSet = new Set(groupMembers);
+  const next = { ...kingdoms };
+  for (const pid of groupMembers) {
+    const k = next[pid];
+    if (!k) continue;
+    const nextOrders: KingdomWarBattleOrdersByType = {
+      infantry: {
+        ...k.battleOrders.infantry,
+        targetPlayerId:
+          k.battleOrders.infantry.targetPlayerId &&
+          groupSet.has(k.battleOrders.infantry.targetPlayerId)
+            ? null
+            : k.battleOrders.infantry.targetPlayerId,
+      },
+      archer: {
+        ...k.battleOrders.archer,
+        targetPlayerId:
+          k.battleOrders.archer.targetPlayerId && groupSet.has(k.battleOrders.archer.targetPlayerId)
+            ? null
+            : k.battleOrders.archer.targetPlayerId,
+      },
+      lancer: {
+        ...k.battleOrders.lancer,
+        targetPlayerId:
+          k.battleOrders.lancer.targetPlayerId && groupSet.has(k.battleOrders.lancer.targetPlayerId)
+            ? null
+            : k.battleOrders.lancer.targetPlayerId,
+      },
+    };
+    next[pid] = { ...k, battleOrders: nextOrders };
+  }
+  return next;
+}
+
+function acceptAllianceBetween(
+  state: KingdomWarGameState,
+  playerA: string,
+  playerB: string,
+  currentClock: number,
+): GameActionResult<KingdomWarGameState> {
+  const maxSize = getKingdomWarMaxAllianceSize(state.playerOrder.length);
+  if (maxSize < 2) {
+    return {
+      ok: false,
+      code: ERROR_CODES.INVALID_ACTION,
+      message: 'İttifak yalnızca 3 veya daha fazla oyunculu maçlarda kurulabilir.',
+    };
+  }
+  const compA = getAllianceComponent(state, playerA);
+  if (compA.includes(playerB)) {
+    return {
+      ok: false,
+      code: ERROR_CODES.INVALID_ACTION,
+      message: 'Bu krallıkla zaten müttefiksin.',
+    };
+  }
+  const compB = getAllianceComponent(state, playerB);
+  const merged = Array.from(new Set([...compA, ...compB]));
+  if (merged.length > maxSize) {
+    return {
+      ok: false,
+      code: ERROR_CODES.INVALID_ACTION,
+      message: `İttifak en fazla ${maxSize} krallıktan oluşabilir.`,
+    };
+  }
+
+  const pair = normalizeAlliancePair(playerA, playerB);
+  const nextAlliances: Array<[string, string]> = [...state.alliances, pair];
+  const nextKingdoms = clearMutualTargetsForAllies(state.kingdomsByPlayerId, merged);
+
+  const tempState: KingdomWarGameState = {
+    ...state,
+    alliances: nextAlliances,
+    kingdomsByPlayerId: nextKingdoms,
+  };
+  const nextProposals = state.allianceProposals.filter((prop) => {
+    if (arePlayersAllied(tempState, prop.fromPlayerId, prop.toPlayerId)) return false;
+    const gFrom = getAllianceComponent(tempState, prop.fromPlayerId);
+    const gTo = getAllianceComponent(tempState, prop.toPlayerId);
+    return gFrom.length + gTo.length <= maxSize;
+  });
+
+  const nameA = state.kingdomsByPlayerId[playerA]?.nickname ?? playerA;
+  const nameB = state.kingdomsByPlayerId[playerB]?.nickname ?? playerB;
+  const updated: KingdomWarGameState = {
+    ...tempState,
+    allianceProposals: nextProposals,
+    statusMessage: `🤝 ${nameA} ve ${nameB} ittifak kurdu!`,
+  };
+
+  if (updated.phase === 'BATTLE') {
+    const surviving = updated.playerOrder.filter((pid) => {
+      const k = updated.kingdomsByPlayerId[pid]!;
+      return (
+        !k.isRemoved &&
+        !k.isEliminated &&
+        updated.battleUnits.some((u) => u.ownerId === pid && u.hp > 0)
+      );
+    });
+    const hasAnyHostile = surviving.some((x, idx) =>
+      surviving.slice(idx + 1).some((y) => !arePlayersAllied(updated, x, y)),
+    );
+    if (!hasAnyHostile && surviving.length > 0) {
+      const names = surviving
+        .map((id) => updated.kingdomsByPlayerId[id]?.nickname ?? '')
+        .filter(Boolean)
+        .join(' & ');
+      return {
+        ok: true,
+        state: finishGame(
+          updated,
+          currentClock,
+          `🤝 İttifak zaferi! Ortak kazananlar: ${names}`,
+          surviving,
+        ),
+      };
+    }
+  }
+
+  return { ok: true, state: updated };
 }
 
 function enterBattlePhase(state: KingdomWarGameState, currentClock: number): KingdomWarGameState {
@@ -890,10 +1049,16 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
     }
   }
 
-  // Savaşmak için en az 2 rakip ordu yoksa doğrudan sonuç ekranına geç
-  if (activeArmies.length < 2) {
-    const soloWinner = activeArmies.length === 1 ? [activeArmies[0]!] : undefined;
-    const soloName = soloWinner ? state.kingdomsByPlayerId[soloWinner[0]!]?.nickname : null;
+  // Savaşmak için en az 2 düşman (müttefik olmayan) ordu yoksa doğrudan sonuç ekranına geç
+  const hasHostileArmies = activeArmies.some((a, idx) =>
+    activeArmies.slice(idx + 1).some((b) => !arePlayersAllied(state, a, b)),
+  );
+  if (activeArmies.length < 2 || !hasHostileArmies) {
+    const winners = activeArmies.length > 0 ? activeArmies : undefined;
+    const winnerNames = (winners ?? [])
+      .map((id) => state.kingdomsByPlayerId[id]?.nickname ?? '')
+      .filter(Boolean)
+      .join(' & ');
     return finishGame(
       {
         ...state,
@@ -904,10 +1069,12 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
         battleHadCombat: false,
       },
       currentClock,
-      soloName
-        ? `Rakip ordu olmadığı için ${soloName} doğrudan kazandı!`
-        : 'Savaşacak ordu bulunmadığı için oyun tamamlandı.',
-      soloWinner,
+      winners && winners.length > 1
+        ? `🤝 Tüm aktif ordular müttefik olduğu için ortak zafer: ${winnerNames}`
+        : winnerNames
+          ? `Rakip ordu olmadığı için ${winnerNames} doğrudan kazandı!`
+          : 'Savaşacak ordu bulunmadığı için oyun tamamlandı.',
+      winners,
     );
   }
 
@@ -1398,6 +1565,8 @@ export function createKingdomWarGame(
         battleUnits: [],
         battleProjectiles: [],
         battleDeaths: [],
+        alliances: [],
+        allianceProposals: [],
         projectileSeq: 0,
         deathSeq: 0,
         battleHadCombat: false,
@@ -1425,6 +1594,164 @@ export function createKingdomWarGame(
           ok: false,
           code: ERROR_CODES.INVALID_ACTION,
           message: 'Oyun sona erdiği için yeni komut verilemez.',
+        };
+      }
+
+      // İTTİFAK KOMUTLARI (3+ oyuncu, FORMATION ve BATTLE fazlarında)
+      if (
+        action.type === 'PROPOSE_ALLIANCE' ||
+        action.type === 'RESPOND_ALLIANCE' ||
+        action.type === 'BREAK_ALLIANCE'
+      ) {
+        if (state.phase !== 'FORMATION' && state.phase !== 'BATTLE') {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'İttifak yalnızca ordu dizilimi veya savaş aşamasında yönetilebilir.',
+          };
+        }
+        if (state.playerOrder.length < KINGDOM_WAR_MIN_PLAYERS_FOR_ALLIANCE) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'İttifak yalnızca 3 veya daha fazla oyunculu maçlarda kurulabilir.',
+          };
+        }
+        if (kingdom.isSpectator || kingdom.isEliminated) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'İzleyici veya elenmiş krallık ittifak işlemi yapamaz.',
+          };
+        }
+
+        const currentClock = Math.max(state.clockMs, now());
+
+        if (action.type === 'PROPOSE_ALLIANCE') {
+          if (action.targetPlayerId === playerId) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Kendine ittifak teklif edemezsin.',
+            };
+          }
+          const target = state.kingdomsByPlayerId[action.targetPlayerId];
+          if (!target || target.isRemoved || target.isSpectator || target.isEliminated) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Seçilen krallık şu an ittifak kuramaz.',
+            };
+          }
+          if (arePlayersAllied(state, playerId, action.targetPlayerId)) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Bu krallıkla zaten müttefiksin.',
+            };
+          }
+          const maxSize = getKingdomWarMaxAllianceSize(state.playerOrder.length);
+          const mergedSize =
+            getAllianceComponent(state, playerId).length +
+            getAllianceComponent(state, action.targetPlayerId).length;
+          if (mergedSize > maxSize) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: `İttifak en fazla ${maxSize} krallıktan oluşabilir.`,
+            };
+          }
+          const reverseExists = state.allianceProposals.some(
+            (p) => p.fromPlayerId === action.targetPlayerId && p.toPlayerId === playerId,
+          );
+          if (reverseExists) {
+            return acceptAllianceBetween(state, action.targetPlayerId, playerId, currentClock);
+          }
+          const alreadySent = state.allianceProposals.some(
+            (p) => p.fromPlayerId === playerId && p.toPlayerId === action.targetPlayerId,
+          );
+          if (alreadySent) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Bu krallığa zaten bekleyen bir ittifak teklifin var.',
+            };
+          }
+
+          return {
+            ok: true,
+            state: {
+              ...state,
+              allianceProposals: [
+                ...state.allianceProposals,
+                {
+                  fromPlayerId: playerId,
+                  toPlayerId: action.targetPlayerId,
+                  createdAt: currentClock,
+                },
+              ],
+            },
+          };
+        }
+
+        if (action.type === 'RESPOND_ALLIANCE') {
+          const propIdx = state.allianceProposals.findIndex(
+            (p) => p.fromPlayerId === action.fromPlayerId && p.toPlayerId === playerId,
+          );
+          if (propIdx < 0) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Yanıtlanacak bekleyen bir ittifak teklifi bulunamadı.',
+            };
+          }
+          if (!action.accept) {
+            const nextProposals = state.allianceProposals.filter((_, idx) => idx !== propIdx);
+            return {
+              ok: true,
+              state: {
+                ...state,
+                allianceProposals: nextProposals,
+              },
+            };
+          }
+          const proposer = state.kingdomsByPlayerId[action.fromPlayerId];
+          if (!proposer || proposer.isRemoved || proposer.isSpectator || proposer.isEliminated) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Teklif gönderen krallık artık oyunda değil.',
+            };
+          }
+          return acceptAllianceBetween(state, action.fromPlayerId, playerId, currentClock);
+        }
+
+        // BREAK_ALLIANCE
+        if (
+          action.targetPlayerId === playerId ||
+          !arePlayersAllied(state, playerId, action.targetPlayerId)
+        ) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Bu krallıkla aktif bir ittifakın bulunmuyor.',
+          };
+        }
+        const nextAlliances = state.alliances.filter(
+          ([a, b]) =>
+            !(
+              (a === playerId && b === action.targetPlayerId) ||
+              (b === playerId && a === action.targetPlayerId)
+            ),
+        );
+        const targetName = state.kingdomsByPlayerId[action.targetPlayerId]?.nickname ?? '';
+        return {
+          ok: true,
+          state: {
+            ...state,
+            alliances: nextAlliances,
+            statusMessage: `💔 ${kingdom.nickname} ile ${targetName} arasındaki ittifak bozuldu!`,
+          },
         };
       }
 
@@ -2050,6 +2377,10 @@ export function createKingdomWarGame(
             isEliminated: state.phase === 'BATTLE' ? true : kingdom.isEliminated,
           },
         },
+        alliances: state.alliances.filter(([a, b]) => a !== playerId && b !== playerId),
+        allianceProposals: state.allianceProposals.filter(
+          (p) => p.fromPlayerId !== playerId && p.toPlayerId !== playerId,
+        ),
         battleUnits:
           state.phase === 'BATTLE'
             ? state.battleUnits.filter((u) => u.ownerId !== playerId)
@@ -2161,6 +2492,8 @@ export function createKingdomWarGame(
                 recentDeaths: state.battleDeaths,
               }
             : null,
+        alliances: state.alliances.map(([a, b]) => [a, b] as [string, string]),
+        maxAllianceSize: getKingdomWarMaxAllianceSize(state.playerOrder.length),
         formationReadyCount: readyCount,
         formationActiveCount: activeCount,
         finalSummary: state.phase === 'GAME_OVER' ? buildFinalSummary(state) : null,
@@ -2259,6 +2592,13 @@ export function createKingdomWarGame(
           archer: { ...kingdom.battleOrders.archer },
           lancer: { ...kingdom.battleOrders.lancer },
         },
+        alliedPlayerIds: getAlliedPlayerIds(state, playerId),
+        incomingAllianceProposals: state.allianceProposals
+          .filter((p) => p.toPlayerId === playerId)
+          .map((p) => ({ ...p })),
+        outgoingAllianceProposals: state.allianceProposals
+          .filter((p) => p.fromPlayerId === playerId)
+          .map((p) => ({ ...p })),
       };
     },
 
@@ -2266,12 +2606,17 @@ export function createKingdomWarGame(
 
     getFinalStandings(state: KingdomWarGameState) {
       const summary = buildFinalSummary(state);
+      const winnerSet = new Set(state.winnerIds);
       return buildStandingsFromScores(
         summary.map((row) => ({
           playerId: row.playerId,
           score: state.battleHadCombat
-            ? (row.isEliminated ? 0 : 1_000_000) + row.remainingHp * 10 + row.aliveUnits
-            : row.score,
+            ? winnerSet.has(row.playerId)
+              ? 10_000_000
+              : (row.isEliminated ? 0 : 1_000_000) + row.remainingHp * 10 + row.aliveUnits
+            : winnerSet.has(row.playerId) && state.winnerIds.length > 1
+              ? 10_000_000
+              : row.score,
         })),
       );
     },

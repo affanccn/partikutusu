@@ -10,6 +10,19 @@ export const KINGDOM_WAR_FORMATION_DURATION_MS = 120_000;
 export const KINGDOM_WAR_BATTLE_DURATION_MS = 180_000;
 export const KINGDOM_WAR_COUNTER_MULTIPLIER = 1.5;
 export const KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER = 0.8;
+export const KINGDOM_WAR_MIN_PLAYERS_FOR_ALLIANCE = 3;
+
+/**
+ * Bir ittifakta yer alabilecek en fazla oyuncu sayısı:
+ * - 2 oyuncuda ittifak kapalı (1)
+ * - 3 oyuncuda 2 (2v1 mümkün, 3'lü ittifak kapalı)
+ * - 4+ oyuncuda en fazla oyuncu sayısının yarısı (4 oyuncuda 2 → 2v2, 3v1 kapalı)
+ */
+export function getKingdomWarMaxAllianceSize(playerCount: number): number {
+  if (playerCount < KINGDOM_WAR_MIN_PLAYERS_FOR_ALLIANCE) return 1;
+  if (playerCount === 3) return 2;
+  return Math.max(2, Math.floor(playerCount / 2));
+}
 export const KINGDOM_WAR_INITIAL_WOOD = 300;
 export const KINGDOM_WAR_INITIAL_GOLD = 200;
 export const KINGDOM_WAR_INITIAL_FOOD = 300;
@@ -261,6 +274,19 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
     order: z.enum(['attack', 'defend', 'retreat']),
     targetPlayerId: z.string().trim().min(1).max(64).nullable().optional(),
   }),
+  z.object({
+    type: z.literal('PROPOSE_ALLIANCE'),
+    targetPlayerId: z.string().trim().min(1).max(64),
+  }),
+  z.object({
+    type: z.literal('RESPOND_ALLIANCE'),
+    fromPlayerId: z.string().trim().min(1).max(64),
+    accept: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('BREAK_ALLIANCE'),
+    targetPlayerId: z.string().trim().min(1).max(64),
+  }),
 ]);
 
 export type KingdomWarAction = z.infer<typeof kingdomWarActionSchema>;
@@ -383,6 +409,12 @@ export interface KingdomWarUnitOrderState {
 
 export type KingdomWarBattleOrdersByType = Record<KingdomWarUnitType, KingdomWarUnitOrderState>;
 
+export interface KingdomWarAllianceProposalPublic {
+  fromPlayerId: string;
+  toPlayerId: string;
+  createdAt: number;
+}
+
 export interface KingdomWarTrainQueueItem {
   id: string;
   remainingMs: number;
@@ -462,6 +494,9 @@ export interface KingdomWarPublicState {
   players: KingdomWarPublicPlayer[];
   arena: KingdomWarArenaPublic | null;
   battle: KingdomWarBattlePublic | null;
+  /** Aktif ittifak çiftleri ([playerA, playerB], 3+ oyuncu) */
+  alliances: Array<[string, string]>;
+  maxAllianceSize: number;
   formationReadyCount: number;
   formationActiveCount: number;
   finalSummary: KingdomWarFinalSummary[] | null;
@@ -516,6 +551,10 @@ export interface KingdomWarPrivateState {
   arenaUnits: KingdomWarArenaUnit[];
   /** 4. aşama savaş emirleri (birim tipine göre Saldır / Savun / Geri Çekil + Hedef) */
   battleOrders: KingdomWarBattleOrdersByType;
+  /** İttifak bilgileri (3+ oyuncu) */
+  alliedPlayerIds: string[];
+  incomingAllianceProposals: KingdomWarAllianceProposalPublic[];
+  outgoingAllianceProposals: KingdomWarAllianceProposalPublic[];
 }
 
 // ---------------------------------------------------------------------------

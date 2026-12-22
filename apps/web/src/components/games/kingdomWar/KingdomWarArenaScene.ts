@@ -899,15 +899,19 @@ export function createKingdomWarArenaSceneClass(
         }
       }
 
+      const alliedSet = new Set(priv?.alliedPlayerIds ?? []);
       for (const entry of this.zoneLabels) {
         const player = pub.players.find((p) => p.id === entry.playerId);
         const isMine = entry.playerId === callbacks.currentPlayerId;
+        const isAlly = alliedSet.has(entry.playerId);
         if (!player) continue;
         if (isBattlePhase) {
           if (player.isEliminated || player.aliveUnits <= 0) {
             entry.textObj.setText(`${player.nickname} · 💀 Elendi`);
           } else if (isMine) {
             entry.textObj.setText(`★ ${player.nickname} · ⚔️ ${player.aliveUnits}`);
+          } else if (isAlly) {
+            entry.textObj.setText(`🤝 ${player.nickname} · ⚔️ ${player.aliveUnits}`);
           } else {
             entry.textObj.setText(`${player.nickname} · ⚔️ ${player.aliveUnits}`);
           }
@@ -916,6 +920,12 @@ export function createKingdomWarArenaSceneClass(
         } else if (isMine) {
           entry.textObj.setText(
             player.formationReady ? '★ Senin Bölgen · ✓ Hazır' : '★ Senin Bölgen',
+          );
+        } else if (isAlly) {
+          entry.textObj.setText(
+            player.formationReady
+              ? `🤝 ${player.nickname} · ✓ Hazır`
+              : `🤝 ${player.nickname} · Müttefik`,
           );
         } else {
           entry.textObj.setText(
@@ -1283,13 +1293,16 @@ export function createKingdomWarArenaSceneClass(
               }
             }
 
-            // BATTLE fazında rakip askere veya rakip bölgeye dokunarak hızlı hedef seç
+            // BATTLE fazında rakip askere veya rakip bölgeye dokunarak hızlı hedef seç (müttefik hariç)
             if (this.latestPublic?.phase === 'BATTLE') {
               if (!callbacks.onSelectBattleTarget) return;
+              const alliedSet = new Set(this.latestPrivate?.alliedPlayerIds ?? []);
               let closestEnemyId: string | null = null;
               let closestDist = 56;
               for (const visual of this.unitVisuals.values()) {
-                if (visual.ownerId === callbacks.currentPlayerId) continue;
+                if (visual.ownerId === callbacks.currentPlayerId || alliedSet.has(visual.ownerId)) {
+                  continue;
+                }
                 const d = Math.hypot(visual.sprite.x - worldPt.x, visual.sprite.y - worldPt.y);
                 if (d < closestDist) {
                   closestDist = d;
@@ -1298,7 +1311,9 @@ export function createKingdomWarArenaSceneClass(
               }
               if (!closestEnemyId && this.latestPublic.arena) {
                 for (const z of this.latestPublic.arena.zones) {
-                  if (z.playerId === callbacks.currentPlayerId) continue;
+                  if (z.playerId === callbacks.currentPlayerId || alliedSet.has(z.playerId)) {
+                    continue;
+                  }
                   if (isPointInArenaZone(z, worldPt.x, worldPt.y)) {
                     closestEnemyId = z.playerId;
                     break;

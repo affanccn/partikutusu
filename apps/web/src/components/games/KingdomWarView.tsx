@@ -29,6 +29,7 @@ import {
   Crosshair,
   Eye,
   Flag,
+  Handshake,
   HelpCircle,
   LocateFixed,
   LogOut,
@@ -290,6 +291,7 @@ export function KingdomWarView({
   const battleScopeRef = useRef<KingdomWarCommandScope>('all');
   const [isBarracksOpen, setIsBarracksOpen] = useState(false);
   const [isTownHallOpen, setIsTownHallOpen] = useState(false);
+  const [isAllianceOpen, setIsAllianceOpen] = useState(false);
   const [hasOpenedBuildingOnce, setHasOpenedBuildingOnce] = useState(false);
   const [localZoneWarning, setLocalZoneWarning] = useState<string | null>(null);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
@@ -396,6 +398,7 @@ export function KingdomWarView({
   useEffect(() => {
     setIsBarracksOpen(false);
     setIsTownHallOpen(false);
+    setIsAllianceOpen(false);
     setSelectedVillagerId(null);
     setShowQuickHelp(false);
     setLocalZoneWarning(null);
@@ -937,6 +940,27 @@ export function KingdomWarView({
     [onAction, battleScope, privateState?.battleOrders],
   );
 
+  const handleProposeAlliance = useCallback(
+    (targetPlayerId: string) => {
+      void onAction({ type: 'PROPOSE_ALLIANCE', targetPlayerId });
+    },
+    [onAction],
+  );
+
+  const handleRespondAlliance = useCallback(
+    (fromPlayerId: string, accept: boolean) => {
+      void onAction({ type: 'RESPOND_ALLIANCE', fromPlayerId, accept });
+    },
+    [onAction],
+  );
+
+  const handleBreakAlliance = useCallback(
+    (targetPlayerId: string) => {
+      void onAction({ type: 'BREAK_ALLIANCE', targetPlayerId });
+    },
+    [onAction],
+  );
+
   // Ortak türetilmiş veriler
   const resources = privateState?.resources ?? { wood: 0, gold: 0, food: 0 };
   const rates = privateState?.ratesPerMin ?? { wood: 0, gold: 0, food: 0 };
@@ -1045,9 +1069,32 @@ export function KingdomWarView({
     order: 'attack' as KingdomWarBattleOrder,
     targetPlayerId: null,
   };
+  const alliedPlayerIds = privateState?.alliedPlayerIds ?? [];
+  const alliedSet = new Set(alliedPlayerIds);
+  const incomingAllianceProposals = privateState?.incomingAllianceProposals ?? [];
+  const outgoingAllianceProposals = privateState?.outgoingAllianceProposals ?? [];
+  const canUseAlliances =
+    isArenaPhase &&
+    (publicState.maxAllianceSize ?? 1) >= 2 &&
+    publicState.players.length >= 3 &&
+    !isSpectator &&
+    !isEliminated;
+
   const livingEnemyPlayers = publicState.players.filter(
-    (p) => p.id !== currentPlayerId && !p.isEliminated && !p.isRemoved && p.aliveUnits > 0,
+    (p) =>
+      p.id !== currentPlayerId &&
+      !alliedSet.has(p.id) &&
+      !p.isEliminated &&
+      !p.isRemoved &&
+      p.aliveUnits > 0,
   );
+  const allianceCandidates = publicState.players.filter(
+    (p) => p.id !== currentPlayerId && !p.isRemoved && !p.isSpectator && !p.isEliminated,
+  );
+  const firstIncomingProposal = incomingAllianceProposals[0] ?? null;
+  const firstIncomingSender = firstIncomingProposal
+    ? publicState.players.find((p) => p.id === firstIncomingProposal.fromPlayerId)
+    : null;
 
   const summary = publicState.finalSummary ?? [];
   const winnerSet = new Set(publicState.winnerIds);
@@ -1333,6 +1380,7 @@ export function KingdomWarView({
                 {publicState.players.map((p) => {
                   const meta = FACTION_META[p.factionColor];
                   const isSelf = p.id === currentPlayerId;
+                  const isAlly = alliedSet.has(p.id);
                   return (
                     <span
                       key={p.id}
@@ -1341,10 +1389,13 @@ export function KingdomWarView({
                           ? 'border-white/10 bg-slate-900/70 text-slate-400 line-through'
                           : isSelf
                             ? `${meta.badgeClass} ring-1 ring-amber-300/60`
-                            : meta.badgeClass
+                            : isAlly
+                              ? `${meta.badgeClass} ring-1 ring-emerald-300/70`
+                              : meta.badgeClass
                       }`}
                     >
                       <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+                      {isAlly ? <span aria-label="Müttefik">🤝</span> : null}
                       <span className="max-w-[72px] truncate">{p.nickname}</span>
                       {p.isEliminated || p.aliveUnits <= 0 ? (
                         <Skull className="h-3 w-3 text-slate-400" aria-hidden="true" />
@@ -1369,6 +1420,34 @@ export function KingdomWarView({
                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{formatClock(safeRemainingMs)}</span>
               </div>
+
+              {canUseAlliances ? (
+                <button
+                  type="button"
+                  onClick={() => setIsAllianceOpen((prev) => !prev)}
+                  aria-label="İttifak panelini aç"
+                  title="İttifak Yönetimi"
+                  className={`relative inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-extrabold transition ${
+                    isAllianceOpen || incomingAllianceProposals.length > 0
+                      ? 'border-emerald-300/70 bg-emerald-500/25 text-emerald-100'
+                      : alliedPlayerIds.length > 0
+                        ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                        : 'border-white/15 bg-white/10 text-slate-100 hover:bg-white/20'
+                  }`}
+                >
+                  <Handshake className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">İttifak</span>
+                  {incomingAllianceProposals.length > 0 ? (
+                    <span className="flex h-4 min-w-4 animate-pulse items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-black text-slate-950">
+                      {incomingAllianceProposals.length}
+                    </span>
+                  ) : alliedPlayerIds.length > 0 ? (
+                    <span className="rounded bg-emerald-400/30 px-1 text-[10px] font-black text-emerald-100">
+                      {alliedPlayerIds.length}
+                    </span>
+                  ) : null}
+                </button>
+              ) : null}
 
               <button
                 type="button"
@@ -1591,6 +1670,163 @@ export function KingdomWarView({
                 >
                   Tamam
                 </button>
+              </div>
+            ) : null}
+
+            {/* Gelen İttifak Teklifi Anlık Şeridi (FORMATION / BATTLE, 3+ oyuncu) */}
+            {canUseAlliances && firstIncomingProposal && firstIncomingSender && !isAllianceOpen ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="absolute top-2.5 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border border-emerald-300/65 bg-slate-950/94 px-3 py-1.5 text-xs font-extrabold text-emerald-100 shadow-2xl backdrop-blur-md"
+              >
+                <Handshake className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                <span className="truncate">
+                  {firstIncomingSender.nickname} ittifak teklif ediyor!
+                </span>
+                <button
+                  type="button"
+                  disabled={isActionPending}
+                  onClick={() => handleRespondAlliance(firstIncomingProposal.fromPlayerId, true)}
+                  className="inline-flex min-h-9 shrink-0 items-center rounded-xl bg-emerald-400 px-3 text-xs font-black text-slate-950 transition active:scale-95 disabled:opacity-50"
+                >
+                  Kabul
+                </button>
+                <button
+                  type="button"
+                  disabled={isActionPending}
+                  onClick={() => handleRespondAlliance(firstIncomingProposal.fromPlayerId, false)}
+                  className="inline-flex min-h-9 shrink-0 items-center rounded-xl border border-rose-400/50 bg-rose-500/20 px-2.5 text-xs font-black text-rose-100 transition active:scale-95 disabled:opacity-50"
+                >
+                  Reddet
+                </button>
+              </div>
+            ) : null}
+
+            {/* İTTİFAK YÖNETİM PANELİ (FORMATION & BATTLE, 3+ oyuncu) */}
+            {canUseAlliances && isAllianceOpen ? (
+              <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/45 p-2 sm:p-3">
+                <button
+                  type="button"
+                  aria-label="İttifak panelini kapat"
+                  onClick={() => setIsAllianceOpen(false)}
+                  className="absolute inset-0 cursor-default"
+                />
+                <section
+                  role="dialog"
+                  aria-label="İttifak yönetimi"
+                  className="relative z-10 flex max-h-full w-full max-w-sm flex-col gap-2.5 overflow-y-auto rounded-2xl border border-emerald-300/45 bg-slate-950/95 p-3 shadow-2xl backdrop-blur-md"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-2">
+                      <Handshake className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                      <h2 className="font-display text-sm font-black text-white">
+                        İttifak (Maks. {publicState.maxAllianceSize} Krallık)
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsAllianceOpen(false)}
+                      aria-label="İttifak panelini kapat"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] font-medium text-slate-300">
+                    Müttefik ordular birbirine vurmaz ve ayakta kalan tek ittifak ortak kazanır.
+                  </p>
+
+                  <div className="flex flex-col gap-1.5">
+                    {allianceCandidates.map((other) => {
+                      const meta = FACTION_META[other.factionColor];
+                      const isAlly = alliedSet.has(other.id);
+                      const hasIncoming = incomingAllianceProposals.some(
+                        (p) => p.fromPlayerId === other.id,
+                      );
+                      const hasOutgoing = outgoingAllianceProposals.some(
+                        (p) => p.toPlayerId === other.id,
+                      );
+                      const otherAlliedCount = publicState.alliances.filter(
+                        ([a, b]) => a === other.id || b === other.id,
+                      ).length;
+                      const mySize = alliedPlayerIds.length + 1;
+                      const otherSize = otherAlliedCount + 1;
+                      const capReached = mySize + otherSize > publicState.maxAllianceSize;
+
+                      return (
+                        <div
+                          key={other.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/5 px-2.5 py-2"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`h-2.5 w-2.5 shrink-0 rounded-full ${meta.dotClass}`}
+                            />
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-black text-white">
+                                {other.nickname}
+                              </div>
+                              <div className="text-[10px] font-semibold text-slate-300">
+                                {isAlly
+                                  ? '🤝 Müttefik'
+                                  : hasIncoming
+                                    ? 'Teklif gönderdi'
+                                    : hasOutgoing
+                                      ? 'Yanıt bekleniyor…'
+                                      : meta.label}
+                              </div>
+                            </div>
+                          </div>
+
+                          {isAlly ? (
+                            <button
+                              type="button"
+                              disabled={isActionPending}
+                              onClick={() => handleBreakAlliance(other.id)}
+                              className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-rose-400/50 bg-rose-500/20 px-3 text-xs font-black text-rose-100 hover:bg-rose-500/35 disabled:opacity-45"
+                            >
+                              Boz
+                            </button>
+                          ) : hasIncoming ? (
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={isActionPending || capReached}
+                                onClick={() => handleRespondAlliance(other.id, true)}
+                                className="inline-flex min-h-10 items-center rounded-xl bg-emerald-400 px-2.5 text-xs font-black text-slate-950 disabled:opacity-45"
+                              >
+                                Kabul
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isActionPending}
+                                onClick={() => handleRespondAlliance(other.id, false)}
+                                className="inline-flex min-h-10 items-center rounded-xl border border-rose-400/50 bg-rose-500/20 px-2 text-xs font-black text-rose-100 disabled:opacity-45"
+                              >
+                                Ret
+                              </button>
+                            </div>
+                          ) : hasOutgoing ? (
+                            <span className="rounded-lg border border-amber-300/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">
+                              Gönderildi
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isActionPending || capReached}
+                              onClick={() => handleProposeAlliance(other.id)}
+                              className="inline-flex min-h-10 shrink-0 items-center rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3 text-xs font-black text-slate-950 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                            >
+                              {capReached ? 'Sınır Dolu' : 'Teklif Et'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
               </div>
             ) : null}
 

@@ -20,6 +20,7 @@ import {
   KINGDOM_WAR_VILLAGER_TRAIN_MS,
   buildArenaZonesForPlayers,
   getKingdomWarDamageMultiplier,
+  getKingdomWarMaxAllianceSize,
   isPointInArenaZone,
   kingdomWarActionSchema,
   type GamePlayerInfo,
@@ -1424,5 +1425,228 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     m.setState(m.game.onPlayerReturn!(m.getState(), 'p1'));
     expect(m.game.getPublicState(m.getState()).phase).toBe('BATTLE');
     expect(m.game.getPublicState(m.getState()).battle!.units.length).toBeGreaterThan(0);
+  });
+
+  // ==================== C AŞAMASI: İTTİFAK (3+ OYUNCU) TESTLERİ ====================
+
+  it('ittifak kuralları: 2 oyuncuda kapalı, 3-4 oyuncuda en fazla yarı sınırını uygular; teklif/ret/kabul/bozma çalışır', () => {
+    expect(getKingdomWarMaxAllianceSize(2)).toBe(1);
+    expect(getKingdomWarMaxAllianceSize(3)).toBe(2);
+    expect(getKingdomWarMaxAllianceSize(4)).toBe(2);
+
+    // 2 oyunculu maçta ittifak reddedilmeli
+    const m2 = createBattleMatch([
+      { playerId: 'p1', nickname: 'Mavi', infantry: 2 },
+      { playerId: 'p2', nickname: 'Kızıl', infantry: 2 },
+    ]);
+    const twoPlayerAlly = m2.game.handleAction(m2.getState(), 'p1', {
+      type: 'PROPOSE_ALLIANCE',
+      targetPlayerId: 'p2',
+    });
+    expect(twoPlayerAlly.ok).toBe(false);
+
+    // 4 oyunculu maçta 2v2 ittifak kurulabilir ama 3'lü ittifak (3v1) reddedilir
+    const m4 = createBattleMatch([
+      { playerId: 'p1', nickname: 'Mavi', infantry: 3 },
+      { playerId: 'p2', nickname: 'Kızıl', infantry: 3 },
+      { playerId: 'p3', nickname: 'Altın', infantry: 3 },
+      { playerId: 'p4', nickname: 'Mor', infantry: 3 },
+    ]);
+
+    // p1 -> p2 teklif, p2 önce reddeder
+    let r = m4.game.handleAction(m4.getState(), 'p1', {
+      type: 'PROPOSE_ALLIANCE',
+      targetPlayerId: 'p2',
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) m4.setState(r.state);
+    expect(m4.game.getPrivateState(m4.getState(), 'p2')!.incomingAllianceProposals).toHaveLength(1);
+    // Gizlilik: p3, p1->p2 bekleyen teklifini görmemeli
+    expect(m4.game.getPrivateState(m4.getState(), 'p3')!.incomingAllianceProposals).toHaveLength(0);
+
+    r = m4.game.handleAction(m4.getState(), 'p2', {
+      type: 'RESPOND_ALLIANCE',
+      fromPlayerId: 'p1',
+      accept: false,
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) m4.setState(r.state);
+    expect(m4.game.getPublicState(m4.getState()).alliances).toHaveLength(0);
+
+    // Tekrar teklif + kabul
+    r = m4.game.handleAction(m4.getState(), 'p1', {
+      type: 'PROPOSE_ALLIANCE',
+      targetPlayerId: 'p2',
+    });
+    if (r.ok) m4.setState(r.state);
+    r = m4.game.handleAction(m4.getState(), 'p2', {
+      type: 'RESPOND_ALLIANCE',
+      fromPlayerId: 'p1',
+      accept: true,
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) m4.setState(r.state);
+    expect(m4.game.getPublicState(m4.getState()).alliances).toEqual([['p1', 'p2']]);
+    expect(m4.game.getPrivateState(m4.getState(), 'p1')!.alliedPlayerIds).toEqual(['p2']);
+
+    // Müttefik hedef seçilemez
+    const targetAlly = m4.game.handleAction(m4.getState(), 'p1', {
+      type: 'SET_BATTLE_ORDER',
+      scope: 'all',
+      order: 'attack',
+      targetPlayerId: 'p2',
+    });
+    expect(targetAlly.ok).toBe(false);
+
+    // 3. kişi (p3) mevcut 2'li ittifaka katılamaz (maks 2 = oyuncu sayısının yarısı)
+    const thirdJoin = m4.game.handleAction(m4.getState(), 'p1', {
+      type: 'PROPOSE_ALLIANCE',
+      targetPlayerId: 'p3',
+    });
+    expect(thirdJoin.ok).toBe(false);
+
+    // Ama p3 ve p4 kendi ayrı 2'li ittifaklarını kurabilir (2v2)
+    r = m4.game.handleAction(m4.getState(), 'p3', {
+      type: 'PROPOSE_ALLIANCE',
+      targetPlayerId: 'p4',
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) m4.setState(r.state);
+    r = m4.game.handleAction(m4.getState(), 'p4', {
+      type: 'RESPOND_ALLIANCE',
+      fromPlayerId: 'p3',
+      accept: true,
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) m4.setState(r.state);
+    expect(m4.game.getPublicState(m4.getState()).alliances).toHaveLength(2);
+
+    // İttifak bozma
+    r = m4.game.handleAction(m4.getState(), 'p1', {
+      type: 'BREAK_ALLIANCE',
+      targetPlayerId: 'p2',
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) m4.setState(r.state);
+    expect(m4.game.getPrivateState(m4.getState(), 'p1')!.alliedPlayerIds).toEqual([]);
+  });
+
+  it('3 oyunculu FORMATION & BATTLE ittifakı: müttefikler birbirine vurmaz ve düşman elenince ortak kazanırlar', () => {
+    let clock = 200_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(PLAYERS, { prepDurationSeconds: 180 });
+    for (const [pid, count] of [
+      ['p1', 4],
+      ['p2', 4],
+      ['p3', 2],
+    ] as const) {
+      state.kingdomsByPlayerId[pid]!.soldiers = Array.from({ length: count }, (_, i) => ({
+        id: `s-${i}`,
+        unitType: 'infantry' as const,
+        activity: 'idle' as const,
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: false,
+      }));
+    }
+
+    // Hazırlık -> FORMATION
+    clock += 180_000;
+    state = game.onTick!(state, 180_000);
+    expect(game.getPublicState(state).phase).toBe('FORMATION');
+
+    // FORMATION aşamasında p1 ve p2 ittifak kurar
+    let r = game.handleAction(state, 'p1', { type: 'PROPOSE_ALLIANCE', targetPlayerId: 'p2' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    r = game.handleAction(state, 'p2', {
+      type: 'RESPOND_ALLIANCE',
+      fromPlayerId: 'p1',
+      accept: true,
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+
+    // Herkes Hazırım -> BATTLE
+    for (const pid of ['p1', 'p2', 'p3']) {
+      r = game.handleAction(state, pid, { type: 'SET_FORMATION_READY', ready: true });
+      if (r.ok) state = r.state;
+    }
+    expect(game.getPublicState(state).phase).toBe('BATTLE');
+
+    // Savaş p3 elenene kadar sürer; p1 ve p2 birbirine vurmadığı için ikisi de ayakta ve ORTAK kazanır!
+    for (let t = 0; t < 240 && !game.isFinished(state); t += 1) {
+      clock += 250;
+      state = game.onTick!(state, 250);
+    }
+
+    const pub = game.getPublicState(state);
+    expect(pub.phase).toBe('GAME_OVER');
+    expect(pub.winnerIds.sort()).toEqual(['p1', 'p2']);
+    const p3Summary = pub.finalSummary!.find((s) => s.playerId === 'p3')!;
+    expect(p3Summary.isEliminated).toBe(true);
+    // p1 ve p2 toplamda yalnızca p3'ün 2 askerini öldürmüş olmalı (dost ateşi yok!)
+    const p1Sum = pub.finalSummary!.find((s) => s.playerId === 'p1')!;
+    const p2Sum = pub.finalSummary!.find((s) => s.playerId === 'p2')!;
+    expect(p1Sum.kills + p2Sum.kills).toBe(2);
+    expect(p1Sum.losses + p2Sum.losses).toBeLessThanOrEqual(2);
+
+    // İttifak kazananları getFinalStandings'te 1. sırayı paylaşmalı
+    const standings = game.getFinalStandings(state);
+    expect(standings.find((s) => s.playerId === 'p1')!.rank).toBe(1);
+    expect(standings.find((s) => s.playerId === 'p2')!.rank).toBe(1);
+  });
+
+  it('botlar 3+ oyunculu maçta gelen ittifak teklifini yanıtlar ve müttefikini hedeflemez', () => {
+    const m = createBattleMatch([
+      { playerId: 'p1', nickname: 'İnsan', infantry: 3 },
+      { playerId: 'p2', nickname: 'Bot1', infantry: 3 },
+      { playerId: 'p3', nickname: 'Bot2', infantry: 3 },
+    ]);
+
+    const prop = m.game.handleAction(m.getState(), 'p1', {
+      type: 'PROPOSE_ALLIANCE',
+      targetPlayerId: 'p2',
+    });
+    expect(prop.ok).toBe(true);
+    if (prop.ok) m.setState(prop.state);
+
+    const botResp = decideBotDecision({
+      gameId: KINGDOM_WAR_GAME_ID,
+      botId: 'p2',
+      publicState: m.game.getPublicState(m.getState()),
+      privateState: m.game.getPrivateState(m.getState(), 'p2'),
+      now: m.getClock() + 5_000,
+      rng: () => 0.2,
+      memory: new Map(),
+      fastMode: true,
+    });
+    expect(botResp).toEqual({
+      kind: 'action',
+      action: { type: 'RESPOND_ALLIANCE', fromPlayerId: 'p1', accept: true },
+    });
+    if (botResp?.kind === 'action') {
+      const accepted = m.game.handleAction(m.getState(), 'p2', botResp.action as never);
+      expect(accepted.ok).toBe(true);
+      if (accepted.ok) m.setState(accepted.state);
+    }
+
+    // Kabul ettikten sonra bot BATTLE emrinde p1'i değil yalnızca düşman p3'ü hedef almalı
+    const botBattle = decideBotDecision({
+      gameId: KINGDOM_WAR_GAME_ID,
+      botId: 'p2',
+      publicState: m.game.getPublicState(m.getState()),
+      privateState: m.game.getPrivateState(m.getState(), 'p2'),
+      now: m.getClock() + 10_000,
+      rng: () => 0.5,
+      memory: new Map(),
+      fastMode: true,
+    });
+    expect(botBattle?.kind).toBe('action');
+    if (botBattle?.kind === 'action') {
+      expect((botBattle.action as { targetPlayerId?: string }).targetPlayerId).toBe('p3');
+    }
   });
 });
