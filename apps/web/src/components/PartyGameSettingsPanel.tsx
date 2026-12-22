@@ -20,6 +20,7 @@ import {
   HIGHER_LOWER_CATEGORIES_META,
   HIGHER_LOWER_GAME_ID,
   HIGHER_LOWER_MIXED_CATEGORY_ID,
+  KINGDOM_WAR_GAME_ID,
   MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
   OKEY101_GAME_ID,
@@ -52,6 +53,7 @@ import {
   flagCapitalSettingsSchema,
   herdSettingsSchema,
   higherLowerSettingsSchema,
+  kingdomWarSettingsSchema,
   mangalaSettingsSchema,
   nameCitySettingsSchema,
   okey101SettingsSchema,
@@ -895,6 +897,20 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
           { value: 1, label: '1 Tur' },
           { value: 3, label: '3 Tur' },
           { value: 5, label: '5 Tur' },
+        ],
+      },
+    ],
+  },
+  [KINGDOM_WAR_GAME_ID]: {
+    schema: kingdomWarSettingsSchema,
+    fields: [
+      {
+        key: 'prepDurationSeconds',
+        label: 'Hazırlık Süresi',
+        options: [
+          { value: 180, label: '3 dk' },
+          { value: 300, label: '5 dk' },
+          { value: 420, label: '7 dk' },
         ],
       },
     ],

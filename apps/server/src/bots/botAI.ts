@@ -16,6 +16,7 @@ import {
   FLAG_CAPITAL_GAME_ID,
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
+  KINGDOM_WAR_GAME_ID,
   MAFIA_GAME_ID,
   MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
@@ -81,6 +82,8 @@ import {
   type HerdGamePublicState,
   type HigherLowerGamePrivateState,
   type HigherLowerGamePublicState,
+  type KingdomWarPrivateState,
+  type KingdomWarPublicState,
   type LocalPhysicsBody,
   type MafiaGamePrivateState,
   type MafiaGamePublicState,
@@ -1353,6 +1356,59 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       }
 
       return { kind: 'stream', payloads };
+    }
+
+    case KINGDOM_WAR_GAME_ID: {
+      const pub = ctx.publicState as KingdomWarPublicState;
+      const priv = ctx.privateState as KingdomWarPrivateState | null;
+      if (!priv || pub.phase !== 'PREPARATION') return null;
+
+      // Boşta köylü varsa dengeli şekilde kaynaklara ata (yiyecek → odun → altın)
+      if (priv.taskCounts.idle > 0) {
+        if (
+          !isReadyForKey(
+            ctx,
+            `kw:assign:${priv.villagers.length}:${priv.taskCounts.idle}`,
+            700,
+            1_800,
+          )
+        ) {
+          return null;
+        }
+        const foodCount = priv.taskCounts.food;
+        const woodCount = priv.taskCounts.wood;
+        const goldCount = priv.taskCounts.gold;
+        let nextTask: 'food' | 'wood' | 'gold' = 'food';
+        if (foodCount <= woodCount && foodCount <= goldCount) {
+          nextTask = 'food';
+        } else if (woodCount <= goldCount) {
+          nextTask = 'wood';
+        } else {
+          nextTask = 'gold';
+        }
+        return { kind: 'action', action: { type: 'ADJUST_TASK', task: nextTask, delta: 1 } };
+      }
+
+      // Yiyecek yeterliyse yeni köylü eğit
+      if (
+        priv.resources.food >= priv.villagerCostFood &&
+        priv.trainingQueue.length < 2 &&
+        priv.villagers.length + priv.trainingQueue.length < priv.maxVillagers
+      ) {
+        if (
+          !isReadyForKey(
+            ctx,
+            `kw:train:${priv.villagers.length}:${priv.trainingQueue.length}`,
+            1_400,
+            3_200,
+          )
+        ) {
+          return null;
+        }
+        return { kind: 'action', action: { type: 'TRAIN_VILLAGER' } };
+      }
+
+      return null;
     }
 
     default:

@@ -26,6 +26,7 @@ export * from './higherLower/engine';
 export * from './higherLower/format';
 export * from './higherLower/metadata';
 export * from './higherLower/types';
+export * from './kingdomWarGame';
 export * from './mafiaGame';
 export * from './nameCityGame';
 export * from './oneCardGame';

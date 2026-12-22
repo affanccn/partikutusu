@@ -14,6 +14,7 @@ import {
   FLAG_CAPITAL_GAME_ID,
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
+  KINGDOM_WAR_GAME_ID,
   MAFIA_GAME_ID,
   MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
@@ -68,6 +69,8 @@ import {
   type HerdGamePublicState,
   type HigherLowerGamePrivateState,
   type HigherLowerGamePublicState,
+  type KingdomWarPrivateState,
+  type KingdomWarPublicState,
   type MafiaGamePrivateState,
   type MafiaGamePublicState,
   type MangalaPrivateState,
@@ -187,6 +190,10 @@ const HigherLowerGameView = dynamic(
   () => import('./HigherLowerGameView').then((m) => m.HigherLowerGameView),
   { ssr: false, loading: GameLoadingSkeleton },
 );
+const KingdomWarView = dynamic(() => import('./KingdomWarView').then((m) => m.KingdomWarView), {
+  ssr: false,
+  loading: GameLoadingSkeleton,
+});
 const MafiaGameView = dynamic(() => import('./MafiaGameView').then((m) => m.MafiaGameView), {
   ssr: false,
   loading: GameLoadingSkeleton,
@@ -374,6 +381,7 @@ export function GameHost({
     NIGHT: 'Gece aşaması başladı',
     MORNING: 'Sabah oldu',
     DISCUSSION: 'Tartışma aşaması başladı',
+    PREPARATION: 'Hazırlık aşaması başladı',
     REVEAL: 'Sonuçlar açıldı',
     ROUND_RESULT: 'Tur sonucu açıklandı',
     TURN_RESULT: 'Sıra sonucu açıklandı',
@@ -892,6 +900,21 @@ export function GameHost({
           <Okey101GameView
             publicState={gamePublic.state as Okey101PublicState}
             privateState={(gamePrivate?.state as Okey101PrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            actionError={actionError}
+            onClearError={onClearError}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case KINGDOM_WAR_GAME_ID:
+        return (
+          <KingdomWarView
+            publicState={gamePublic.state as KingdomWarPublicState}
+            privateState={(gamePrivate?.state as KingdomWarPrivateState | null) ?? null}
             currentPlayerId={currentPlayerId}
             isHost={isHost}
             isActionPending={isActionPending}

@@ -1,0 +1,863 @@
+import {
+  ERROR_CODES,
+  KINGDOM_WAR_FACTION_COLORS,
+  KINGDOM_WAR_GAME_ID,
+  KINGDOM_WAR_INITIAL_FOOD,
+  KINGDOM_WAR_INITIAL_GOLD,
+  KINGDOM_WAR_INITIAL_VILLAGERS,
+  KINGDOM_WAR_INITIAL_WOOD,
+  KINGDOM_WAR_MAX_PLAYERS,
+  KINGDOM_WAR_MAX_TRAIN_QUEUE,
+  KINGDOM_WAR_MAX_VILLAGERS,
+  KINGDOM_WAR_MIN_PLAYERS,
+  KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE,
+  KINGDOM_WAR_RATES_PER_MIN,
+  KINGDOM_WAR_VILLAGER_COST_FOOD,
+  KINGDOM_WAR_VILLAGER_TRAIN_MS,
+  buildStandingsFromScores,
+  kingdomWarActionSchema,
+  kingdomWarSettingsSchema,
+  type GameActionResult,
+  type GameModule,
+  type GamePlayerInfo,
+  type KingdomWarAction,
+  type KingdomWarBuilding,
+  type KingdomWarFactionColor,
+  type KingdomWarFinalSummary,
+  type KingdomWarPhase,
+  type KingdomWarPrivateState,
+  type KingdomWarPublicState,
+  type KingdomWarResourceKind,
+  type KingdomWarResourceNode,
+  type KingdomWarSettings,
+  type KingdomWarTrainQueueItem,
+  type KingdomWarVillagerActivity,
+  type KingdomWarVillagerPublic,
+  type KingdomWarVillagerTask,
+} from '@parti/shared';
+import { resolveNow, type PartyPackDeps } from './partyPackHelpers';
+
+interface ServerVillager extends KingdomWarVillagerPublic {
+  workTimerMs: number;
+}
+
+export interface ServerKingdomState {
+  playerId: string;
+  nickname: string;
+  factionColor: KingdomWarFactionColor;
+  isConnected: boolean;
+  isRemoved: boolean;
+  /** Kayan nokta sapmasını önlemek için 60_000 ölçekli tam sayı kaynak birikimleri */
+  woodUnits: number;
+  goldUnits: number;
+  foodUnits: number;
+  totalWoodUnits: number;
+  totalGoldUnits: number;
+  totalFoodUnits: number;
+  buildings: KingdomWarBuilding[];
+  resourceNodes: KingdomWarResourceNode[];
+  villagers: ServerVillager[];
+  trainingQueue: KingdomWarTrainQueueItem[];
+  villagerSeq: number;
+  trainSeq: number;
+}
+
+export interface KingdomWarGameState {
+  settings: KingdomWarSettings;
+  phase: KingdomWarPhase;
+  clockMs: number;
+  phaseEndsAt: number | null;
+  playerOrder: string[];
+  kingdomsByPlayerId: Record<string, ServerKingdomState>;
+  winnerIds: string[];
+  statusMessage: string | null;
+}
+
+const CASTLE_POS = { x: 768, y: 512 };
+const BARRACKS_POS = { x: 1008, y: 544 };
+const DROP_OFF_POS = { x: 768, y: 608 };
+const BUILD_WORK_SPOTS: ReadonlyArray<{ x: number; y: number }> = [
+  { x: 936, y: 604 },
+  { x: 1068, y: 604 },
+  { x: 674, y: 584 },
+  { x: 862, y: 584 },
+];
+const RESOURCE_SCALE = 60_000;
+const VILLAGER_SPEED_PX_PER_SEC = 96;
+const WORK_CYCLE_DURATION_MS = 3_200;
+
+function unitsToWhole(units: number): number {
+  return Math.floor(units / RESOURCE_SCALE);
+}
+
+function createIslandBuildings(): KingdomWarBuilding[] {
+  return [
+    {
+      id: 'b-town-hall',
+      kind: 'town_hall',
+      name: 'Yönetim Binası',
+      x: CASTLE_POS.x,
+      y: CASTLE_POS.y,
+    },
+    { id: 'b-barracks', kind: 'barracks', name: 'Kışla', x: BARRACKS_POS.x, y: BARRACKS_POS.y },
+  ];
+}
+
+function createIslandResourceNodes(): KingdomWarResourceNode[] {
+  return [
+    // Batı & Kuzeybatı Ormanı (Odun)
+    { id: 'wood-1', kind: 'wood', variant: 0, x: 384, y: 344 },
+    { id: 'wood-2', kind: 'wood', variant: 1, x: 492, y: 280 },
+    { id: 'wood-3', kind: 'wood', variant: 0, x: 344, y: 472 },
+    { id: 'wood-4', kind: 'wood', variant: 1, x: 452, y: 428 },
+    { id: 'wood-5', kind: 'wood', variant: 0, x: 388, y: 604 },
+    // Kuzeydoğu Altın Kayalıkları (Altın)
+    { id: 'gold-1', kind: 'gold', variant: 0, x: 1120, y: 296 },
+    { id: 'gold-2', kind: 'gold', variant: 1, x: 1236, y: 348 },
+    { id: 'gold-3', kind: 'gold', variant: 2, x: 1188, y: 432 },
+    { id: 'gold-4', kind: 'gold', variant: 0, x: 1292, y: 444 },
+    // Güney Çayırı — Koyunlar (Yiyecek)
+    { id: 'food-1', kind: 'food', variant: 0, x: 584, y: 760 },
+    { id: 'food-2', kind: 'food', variant: 1, x: 720, y: 796 },
+    { id: 'food-3', kind: 'food', variant: 0, x: 868, y: 768 },
+    { id: 'food-4', kind: 'food', variant: 1, x: 1004, y: 784 },
+  ];
+}
+
+function getIdleSpot(index: number): { x: number; y: number } {
+  const col = index % 5;
+  const row = Math.floor(index / 5);
+  return {
+    x: 648 + col * 58 + (row % 2) * 20,
+    y: 620 + row * 38,
+  };
+}
+
+function createInitialKingdom(
+  player: GamePlayerInfo,
+  factionColor: KingdomWarFactionColor,
+): ServerKingdomState {
+  const villagers: ServerVillager[] = [];
+  for (let i = 0; i < KINGDOM_WAR_INITIAL_VILLAGERS; i += 1) {
+    const spot = getIdleSpot(i);
+    villagers.push({
+      id: `v-${i + 1}`,
+      task: 'idle',
+      activity: 'idle',
+      x: spot.x,
+      y: spot.y,
+      targetX: spot.x,
+      targetY: spot.y,
+      facingLeft: false,
+      carrying: null,
+      assignedNodeId: null,
+      workTimerMs: 0,
+    });
+  }
+
+  return {
+    playerId: player.id,
+    nickname: player.nickname,
+    factionColor,
+    isConnected: true,
+    isRemoved: false,
+    woodUnits: KINGDOM_WAR_INITIAL_WOOD * RESOURCE_SCALE,
+    goldUnits: KINGDOM_WAR_INITIAL_GOLD * RESOURCE_SCALE,
+    foodUnits: KINGDOM_WAR_INITIAL_FOOD * RESOURCE_SCALE,
+    totalWoodUnits: 0,
+    totalGoldUnits: 0,
+    totalFoodUnits: 0,
+    buildings: createIslandBuildings(),
+    resourceNodes: createIslandResourceNodes(),
+    villagers,
+    trainingQueue: [],
+    villagerSeq: KINGDOM_WAR_INITIAL_VILLAGERS,
+    trainSeq: 0,
+  };
+}
+
+function computeTaskCounts(
+  villagers: readonly ServerVillager[],
+): Record<KingdomWarVillagerTask, number> {
+  const counts: Record<KingdomWarVillagerTask, number> = {
+    idle: 0,
+    wood: 0,
+    gold: 0,
+    food: 0,
+    build: 0,
+  };
+  for (const v of villagers) {
+    counts[v.task] += 1;
+  }
+  return counts;
+}
+
+function computeKingdomScore(k: ServerKingdomState): number {
+  const wood = unitsToWhole(k.woodUnits);
+  const gold = unitsToWhole(k.goldUnits);
+  const food = unitsToWhole(k.foodUnits);
+  return Math.floor(wood + gold * 1.25 + food + k.villagers.length * 40);
+}
+
+function pickNodeForTask(
+  kingdom: ServerKingdomState,
+  kind: KingdomWarResourceKind,
+  preferredNodeId?: string,
+): KingdomWarResourceNode {
+  const nodesOfKind = kingdom.resourceNodes.filter((n) => n.kind === kind);
+  if (preferredNodeId) {
+    const matched = nodesOfKind.find((n) => n.id === preferredNodeId);
+    if (matched) return matched;
+  }
+  // En az köylü atanmış kaynağı seç (köylüler haritaya doğal dağılsın)
+  let best = nodesOfKind[0]!;
+  let bestCount = Infinity;
+  for (const node of nodesOfKind) {
+    const assigned = kingdom.villagers.filter((v) => v.assignedNodeId === node.id).length;
+    if (assigned < bestCount) {
+      bestCount = assigned;
+      best = node;
+    }
+  }
+  return best;
+}
+
+function assignVillagerToTask(
+  kingdom: ServerKingdomState,
+  villagerIndex: number,
+  task: KingdomWarVillagerTask,
+  preferredNodeId?: string,
+): ServerKingdomState {
+  const current = kingdom.villagers[villagerIndex]!;
+  let assignedNodeId: string | null = null;
+  let targetX = current.x;
+  let targetY = current.y;
+  let activity: KingdomWarVillagerActivity = 'idle';
+
+  if (task === 'idle') {
+    const spot = getIdleSpot(villagerIndex);
+    targetX = spot.x;
+    targetY = spot.y;
+    activity = Math.hypot(targetX - current.x, targetY - current.y) > 8 ? 'returning' : 'idle';
+  } else if (task === 'build') {
+    const spot = BUILD_WORK_SPOTS[villagerIndex % BUILD_WORK_SPOTS.length]!;
+    targetX = spot.x;
+    targetY = spot.y;
+    activity = 'moving_to_node';
+  } else {
+    const node = pickNodeForTask(kingdom, task, preferredNodeId);
+    assignedNodeId = node.id;
+    const offsetAngle = (villagerIndex % 6) * (Math.PI / 3);
+    targetX = Math.round(node.x + Math.cos(offsetAngle) * 34);
+    targetY = Math.round(node.y + Math.sin(offsetAngle) * 20 + 14);
+    activity = 'moving_to_node';
+  }
+
+  const nextVillagers = [...kingdom.villagers];
+  nextVillagers[villagerIndex] = {
+    ...current,
+    task,
+    activity,
+    targetX,
+    targetY,
+    facingLeft: targetX < current.x,
+    carrying: null,
+    assignedNodeId,
+    workTimerMs: 0,
+  };
+
+  return {
+    ...kingdom,
+    villagers: nextVillagers,
+  };
+}
+
+function advanceVillager(
+  v: ServerVillager,
+  villagerIndex: number,
+  kingdom: ServerKingdomState,
+  dtMs: number,
+): ServerVillager {
+  const moveStep = (VILLAGER_SPEED_PX_PER_SEC * Math.min(dtMs, 1_500)) / 1000;
+
+  if (v.task === 'idle') {
+    if (v.activity === 'idle') return v;
+    const dx = v.targetX - v.x;
+    const dy = v.targetY - v.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= moveStep || dist < 4) {
+      return { ...v, x: v.targetX, y: v.targetY, activity: 'idle', carrying: null };
+    }
+    return {
+      ...v,
+      x: v.x + (dx / dist) * moveStep,
+      y: v.y + (dy / dist) * moveStep,
+      facingLeft: dx < 0,
+    };
+  }
+
+  if (v.activity === 'moving_to_node') {
+    const dx = v.targetX - v.x;
+    const dy = v.targetY - v.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= moveStep || dist < 6) {
+      return {
+        ...v,
+        x: v.targetX,
+        y: v.targetY,
+        activity: 'working',
+        workTimerMs: 0,
+        carrying: null,
+      };
+    }
+    return {
+      ...v,
+      x: v.x + (dx / dist) * moveStep,
+      y: v.y + (dy / dist) * moveStep,
+      facingLeft: dx < 0,
+    };
+  }
+
+  if (v.activity === 'working') {
+    if (v.task === 'build') {
+      // İnşaat/bakım görevinde köylü binanın yanında çekiç vurmaya devam eder
+      return { ...v, workTimerMs: (v.workTimerMs + dtMs) % WORK_CYCLE_DURATION_MS };
+    }
+    const nextTimer = v.workTimerMs + dtMs;
+    if (nextTimer >= WORK_CYCLE_DURATION_MS) {
+      return {
+        ...v,
+        activity: 'returning',
+        carrying: v.task,
+        targetX: DROP_OFF_POS.x + ((villagerIndex % 3) - 1) * 26,
+        targetY: DROP_OFF_POS.y,
+        facingLeft: DROP_OFF_POS.x < v.x,
+        workTimerMs: 0,
+      };
+    }
+    return { ...v, workTimerMs: nextTimer };
+  }
+
+  // returning -> Kaleye taşıyıp teslim ettikten sonra tekrar kaynağa döner
+  const dx = v.targetX - v.x;
+  const dy = v.targetY - v.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= moveStep || dist < 8) {
+    const node =
+      kingdom.resourceNodes.find((n) => n.id === v.assignedNodeId) ??
+      kingdom.resourceNodes.find((n) => n.kind === v.task);
+    const offsetAngle = (villagerIndex % 6) * (Math.PI / 3);
+    const nextTargetX = node ? Math.round(node.x + Math.cos(offsetAngle) * 34) : v.x;
+    const nextTargetY = node ? Math.round(node.y + Math.sin(offsetAngle) * 20 + 14) : v.y;
+    return {
+      ...v,
+      x: v.targetX,
+      y: v.targetY,
+      activity: 'moving_to_node',
+      carrying: null,
+      targetX: nextTargetX,
+      targetY: nextTargetY,
+      facingLeft: nextTargetX < v.targetX,
+      workTimerMs: 0,
+    };
+  }
+  return {
+    ...v,
+    x: v.x + (dx / dist) * moveStep,
+    y: v.y + (dy / dist) * moveStep,
+    facingLeft: dx < 0,
+  };
+}
+
+function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdomState {
+  if (kingdom.isRemoved || dtMs <= 0) return kingdom;
+
+  const counts = computeTaskCounts(kingdom.villagers);
+  const woodDeltaUnits = counts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * dtMs;
+  const goldDeltaUnits = counts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * dtMs;
+  const foodDeltaUnits = counts.food * KINGDOM_WAR_RATES_PER_MIN.food * dtMs;
+
+  let nextVillagers = kingdom.villagers.map((v, idx) => advanceVillager(v, idx, kingdom, dtMs));
+  let nextQueue = kingdom.trainingQueue;
+  let nextVillagerSeq = kingdom.villagerSeq;
+
+  if (kingdom.trainingQueue.length > 0) {
+    nextQueue = kingdom.trainingQueue.map((item) => ({ ...item }));
+    let remainingStep = dtMs;
+    while (remainingStep > 0 && nextQueue.length > 0) {
+      const head = nextQueue[0]!;
+      if (remainingStep >= head.remainingMs) {
+        remainingStep -= head.remainingMs;
+        nextQueue.shift();
+        nextVillagerSeq += 1;
+        const spawnSpot = getIdleSpot(nextVillagers.length);
+        nextVillagers = [
+          ...nextVillagers,
+          {
+            id: `v-${nextVillagerSeq}`,
+            task: 'idle',
+            activity: 'idle',
+            x: DROP_OFF_POS.x,
+            y: DROP_OFF_POS.y,
+            targetX: spawnSpot.x,
+            targetY: spawnSpot.y,
+            facingLeft: spawnSpot.x < DROP_OFF_POS.x,
+            carrying: null,
+            assignedNodeId: null,
+            workTimerMs: 0,
+          },
+        ];
+      } else {
+        head.remainingMs -= remainingStep;
+        remainingStep = 0;
+      }
+    }
+  }
+
+  return {
+    ...kingdom,
+    woodUnits: kingdom.woodUnits + woodDeltaUnits,
+    goldUnits: kingdom.goldUnits + goldDeltaUnits,
+    foodUnits: kingdom.foodUnits + foodDeltaUnits,
+    totalWoodUnits: kingdom.totalWoodUnits + woodDeltaUnits,
+    totalGoldUnits: kingdom.totalGoldUnits + goldDeltaUnits,
+    totalFoodUnits: kingdom.totalFoodUnits + foodDeltaUnits,
+    villagers: nextVillagers,
+    trainingQueue: nextQueue,
+    villagerSeq: nextVillagerSeq,
+  };
+}
+
+function buildFinalSummary(state: KingdomWarGameState): KingdomWarFinalSummary[] {
+  return state.playerOrder
+    .map((pid) => {
+      const k = state.kingdomsByPlayerId[pid]!;
+      return {
+        playerId: k.playerId,
+        nickname: k.nickname,
+        factionColor: k.factionColor,
+        wood: unitsToWhole(k.woodUnits),
+        gold: unitsToWhole(k.goldUnits),
+        food: unitsToWhole(k.foodUnits),
+        villagerCount: k.villagers.length,
+        score: computeKingdomScore(k),
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+}
+
+function finishPreparation(state: KingdomWarGameState, currentClock: number): KingdomWarGameState {
+  const summary = buildFinalSummary(state);
+  const activeSummary = summary.filter((s) => !state.kingdomsByPlayerId[s.playerId]?.isRemoved);
+  const pool = activeSummary.length > 0 ? activeSummary : summary;
+  const topScore = pool.length > 0 ? pool[0]!.score : 0;
+  const winnerIds = pool.filter((s) => s.score === topScore).map((s) => s.playerId);
+  const winnerNames = pool
+    .filter((s) => winnerIds.includes(s.playerId))
+    .map((s) => s.nickname)
+    .join(', ');
+
+  return {
+    ...state,
+    clockMs: currentClock,
+    phase: 'GAME_OVER',
+    phaseEndsAt: null,
+    winnerIds,
+    statusMessage: winnerNames
+      ? `Hazırlık tamamlandı! En güçlü ekonomi: ${winnerNames}`
+      : 'Hazırlık süresi tamamlandı!',
+  };
+}
+
+export function createKingdomWarGame(
+  deps: PartyPackDeps = {},
+): GameModule<
+  KingdomWarGameState,
+  KingdomWarPublicState,
+  KingdomWarPrivateState,
+  KingdomWarAction,
+  KingdomWarSettings
+> {
+  const now = resolveNow(deps);
+
+  return {
+    id: KINGDOM_WAR_GAME_ID,
+    name: 'Krallıkların Savaşı',
+    description:
+      '2–4 oyuncu 5 dakikalık hazırlıkta köylülerini odun, altın ve yiyeceğe ata, nüfusunu büyüt ve krallığının ekonomisini kur!',
+    minPlayers: KINGDOM_WAR_MIN_PLAYERS,
+    maxPlayers: KINGDOM_WAR_MAX_PLAYERS,
+    minPlayersToContinue: KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE,
+    tickIntervalMs: 500,
+    actionSchema: kingdomWarActionSchema,
+    settingsSchema: kingdomWarSettingsSchema,
+
+    createInitialState(players: GamePlayerInfo[], rawSettings?: unknown): KingdomWarGameState {
+      const parsed = kingdomWarSettingsSchema.safeParse(rawSettings ?? {});
+      const settings: KingdomWarSettings = parsed.success
+        ? parsed.data
+        : kingdomWarSettingsSchema.parse({});
+      const baseClock = now();
+      const kingdomsByPlayerId: Record<string, ServerKingdomState> = {};
+      const playerOrder: string[] = [];
+
+      players.forEach((player, idx) => {
+        const factionColor = KINGDOM_WAR_FACTION_COLORS[idx % KINGDOM_WAR_FACTION_COLORS.length]!;
+        kingdomsByPlayerId[player.id] = createInitialKingdom(player, factionColor);
+        playerOrder.push(player.id);
+      });
+
+      return {
+        settings,
+        phase: 'PREPARATION',
+        clockMs: baseClock,
+        phaseEndsAt: baseClock + settings.prepDurationSeconds * 1000,
+        playerOrder,
+        kingdomsByPlayerId,
+        winnerIds: [],
+        statusMessage: 'Hazırlık başladı! Köylülerini kaynaklara ata ve krallığını büyüt.',
+      };
+    },
+
+    handleAction(
+      state: KingdomWarGameState,
+      playerId: string,
+      action: KingdomWarAction,
+    ): GameActionResult<KingdomWarGameState> {
+      const kingdom = state.kingdomsByPlayerId[playerId];
+      if (!kingdom || kingdom.isRemoved) {
+        return {
+          ok: false,
+          code: ERROR_CODES.PLAYER_NOT_FOUND,
+          message: 'Bu oyunda kayıtlı bir krallığın bulunamadı.',
+        };
+      }
+
+      if (state.phase !== 'PREPARATION') {
+        return {
+          ok: false,
+          code: ERROR_CODES.INVALID_ACTION,
+          message: 'Hazırlık süresi sona erdiği için yeni komut verilemez.',
+        };
+      }
+
+      if (action.type === 'ASSIGN_VILLAGER') {
+        const idx = kingdom.villagers.findIndex((v) => v.id === action.villagerId);
+        if (idx < 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Seçilen köylü bulunamadı.',
+          };
+        }
+        const nextKingdom = assignVillagerToTask(kingdom, idx, action.task, action.nodeId);
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'ADJUST_TASK') {
+        if (action.delta === 1) {
+          const idleIdx = kingdom.villagers.findIndex((v) => v.task === 'idle');
+          if (idleIdx < 0) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Boşta köylü yok. Başka görevden köylü azalt veya yeni köylü eğit.',
+            };
+          }
+          const nextKingdom = assignVillagerToTask(kingdom, idleIdx, action.task);
+          return {
+            ok: true,
+            state: {
+              ...state,
+              kingdomsByPlayerId: {
+                ...state.kingdomsByPlayerId,
+                [playerId]: nextKingdom,
+              },
+            },
+          };
+        }
+
+        // delta === -1: ilgili görevdeki bir köylüyü boşa çek
+        let targetIdx = -1;
+        for (let i = kingdom.villagers.length - 1; i >= 0; i -= 1) {
+          if (kingdom.villagers[i]!.task === action.task) {
+            targetIdx = i;
+            break;
+          }
+        }
+        if (targetIdx < 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Bu görevde atanmış köylü bulunmuyor.',
+          };
+        }
+        const nextKingdom = assignVillagerToTask(kingdom, targetIdx, 'idle');
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'TRAIN_VILLAGER') {
+        if (kingdom.villagers.length + kingdom.trainingQueue.length >= KINGDOM_WAR_MAX_VILLAGERS) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `En fazla ${KINGDOM_WAR_MAX_VILLAGERS} köylüye ulaşabilirsin.`,
+          };
+        }
+        if (kingdom.trainingQueue.length >= KINGDOM_WAR_MAX_TRAIN_QUEUE) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Eğitim kuyruğu dolu (en fazla ${KINGDOM_WAR_MAX_TRAIN_QUEUE}).`,
+          };
+        }
+        if (unitsToWhole(kingdom.foodUnits) < KINGDOM_WAR_VILLAGER_COST_FOOD) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Yeni köylü için ${KINGDOM_WAR_VILLAGER_COST_FOOD} yiyecek gerekli.`,
+          };
+        }
+
+        const nextSeq = kingdom.trainSeq + 1;
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          foodUnits: kingdom.foodUnits - KINGDOM_WAR_VILLAGER_COST_FOOD * RESOURCE_SCALE,
+          trainSeq: nextSeq,
+          trainingQueue: [
+            ...kingdom.trainingQueue,
+            {
+              id: `train-${nextSeq}`,
+              remainingMs: KINGDOM_WAR_VILLAGER_TRAIN_MS,
+              totalMs: KINGDOM_WAR_VILLAGER_TRAIN_MS,
+            },
+          ],
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'CANCEL_TRAIN') {
+        if (kingdom.trainingQueue.length === 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'İptal edilecek köylü eğitimi yok.',
+          };
+        }
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          foodUnits: kingdom.foodUnits + KINGDOM_WAR_VILLAGER_COST_FOOD * RESOURCE_SCALE,
+          trainingQueue: kingdom.trainingQueue.slice(0, -1),
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      return {
+        ok: false,
+        code: ERROR_CODES.INVALID_ACTION,
+        message: 'Geçersiz krallık komutu.',
+      };
+    },
+
+    onTick(state: KingdomWarGameState, dtMs: number): KingdomWarGameState {
+      if (state.phase === 'GAME_OVER' || dtMs <= 0) return state;
+
+      const remainingPrepMs =
+        state.phaseEndsAt !== null ? Math.max(0, state.phaseEndsAt - state.clockMs) : dtMs;
+      const effectiveMs = Math.min(Math.max(0, dtMs), remainingPrepMs);
+      const nextClock = state.clockMs + effectiveMs;
+
+      const nextKingdoms: Record<string, ServerKingdomState> = {};
+      for (const pid of state.playerOrder) {
+        const k = state.kingdomsByPlayerId[pid]!;
+        nextKingdoms[pid] = advanceKingdom(k, effectiveMs);
+      }
+
+      const updated: KingdomWarGameState = {
+        ...state,
+        clockMs: nextClock,
+        kingdomsByPlayerId: nextKingdoms,
+      };
+
+      if (state.phaseEndsAt !== null && nextClock >= state.phaseEndsAt) {
+        return finishPreparation(updated, nextClock);
+      }
+
+      return updated;
+    },
+
+    onPlayerLeave(
+      state: KingdomWarGameState,
+      playerId: string,
+      permanent = false,
+    ): KingdomWarGameState {
+      const kingdom = state.kingdomsByPlayerId[playerId];
+      if (!kingdom) return state;
+
+      if (!permanent) {
+        if (!kingdom.isConnected) return state;
+        return {
+          ...state,
+          kingdomsByPlayerId: {
+            ...state.kingdomsByPlayerId,
+            [playerId]: { ...kingdom, isConnected: false },
+          },
+        };
+      }
+
+      if (kingdom.isRemoved) return state;
+      const nextState: KingdomWarGameState = {
+        ...state,
+        kingdomsByPlayerId: {
+          ...state.kingdomsByPlayerId,
+          [playerId]: { ...kingdom, isConnected: false, isRemoved: true },
+        },
+        statusMessage: `${kingdom.nickname} oyundan ayrıldı.`,
+      };
+
+      if (state.phase === 'PREPARATION') {
+        const activeCount = state.playerOrder.filter(
+          (pid) => !nextState.kingdomsByPlayerId[pid]!.isRemoved,
+        ).length;
+        if (activeCount < KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE) {
+          return finishPreparation(nextState, Math.max(state.clockMs, now()));
+        }
+      }
+
+      return nextState;
+    },
+
+    onPlayerReturn(state: KingdomWarGameState, playerId: string): KingdomWarGameState {
+      const kingdom = state.kingdomsByPlayerId[playerId];
+      if (!kingdom || kingdom.isRemoved || kingdom.isConnected) return state;
+      return {
+        ...state,
+        kingdomsByPlayerId: {
+          ...state.kingdomsByPlayerId,
+          [playerId]: { ...kingdom, isConnected: true },
+        },
+      };
+    },
+
+    getPublicState(state: KingdomWarGameState): KingdomWarPublicState {
+      return {
+        phase: state.phase,
+        prepDurationSeconds: state.settings.prepDurationSeconds,
+        phaseEndsAt: state.phaseEndsAt,
+        serverNow: Math.max(state.clockMs, now()),
+        players: state.playerOrder.map((pid) => {
+          const k = state.kingdomsByPlayerId[pid]!;
+          return {
+            id: k.playerId,
+            nickname: k.nickname,
+            factionColor: k.factionColor,
+            isConnected: k.isConnected,
+            isRemoved: k.isRemoved,
+          };
+        }),
+        finalSummary: state.phase === 'GAME_OVER' ? buildFinalSummary(state) : null,
+        winnerIds: state.winnerIds,
+        statusMessage: state.statusMessage,
+      };
+    },
+
+    getPrivateState(state: KingdomWarGameState, playerId: string): KingdomWarPrivateState | null {
+      const kingdom = state.kingdomsByPlayerId[playerId];
+      if (!kingdom) return null;
+
+      const taskCounts = computeTaskCounts(kingdom.villagers);
+      return {
+        playerId: kingdom.playerId,
+        factionColor: kingdom.factionColor,
+        resources: {
+          wood: unitsToWhole(kingdom.woodUnits),
+          gold: unitsToWhole(kingdom.goldUnits),
+          food: unitsToWhole(kingdom.foodUnits),
+        },
+        ratesPerMin: {
+          wood: taskCounts.wood * KINGDOM_WAR_RATES_PER_MIN.wood,
+          gold: taskCounts.gold * KINGDOM_WAR_RATES_PER_MIN.gold,
+          food: taskCounts.food * KINGDOM_WAR_RATES_PER_MIN.food,
+        },
+        taskCounts,
+        buildings: kingdom.buildings,
+        resourceNodes: kingdom.resourceNodes,
+        villagers: kingdom.villagers.map((v) => ({
+          id: v.id,
+          task: v.task,
+          activity: v.activity,
+          x: Math.round(v.x),
+          y: Math.round(v.y),
+          targetX: Math.round(v.targetX),
+          targetY: Math.round(v.targetY),
+          facingLeft: v.facingLeft,
+          carrying: v.carrying,
+          assignedNodeId: v.assignedNodeId,
+        })),
+        trainingQueue: kingdom.trainingQueue.map((q) => ({
+          id: q.id,
+          remainingMs: Math.ceil(q.remainingMs),
+          totalMs: q.totalMs,
+        })),
+        maxVillagers: KINGDOM_WAR_MAX_VILLAGERS,
+        maxTrainQueue: KINGDOM_WAR_MAX_TRAIN_QUEUE,
+        villagerCostFood: KINGDOM_WAR_VILLAGER_COST_FOOD,
+        villagerTrainMs: KINGDOM_WAR_VILLAGER_TRAIN_MS,
+        totalGathered: {
+          wood: unitsToWhole(kingdom.totalWoodUnits),
+          gold: unitsToWhole(kingdom.totalGoldUnits),
+          food: unitsToWhole(kingdom.totalFoodUnits),
+        },
+      };
+    },
+
+    isFinished: (state: KingdomWarGameState) => state.phase === 'GAME_OVER',
+
+    getFinalStandings(state: KingdomWarGameState) {
+      return buildStandingsFromScores(
+        state.playerOrder.map((pid) => ({
+          playerId: pid,
+          score: computeKingdomScore(state.kingdomsByPlayerId[pid]!),
+        })),
+      );
+    },
+  };
+}
+
+export const kingdomWarGame = createKingdomWarGame();

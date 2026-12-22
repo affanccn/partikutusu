@@ -38,6 +38,9 @@ import {
   HIGHER_LOWER_GAME_ID,
   HIGHER_LOWER_MAX_PLAYERS,
   HIGHER_LOWER_MIN_PLAYERS,
+  KINGDOM_WAR_GAME_ID,
+  KINGDOM_WAR_MAX_PLAYERS,
+  KINGDOM_WAR_MIN_PLAYERS,
   MAFIA_GAME_ID,
   MANGALA_GAME_ID,
   MANGALA_MAX_PLAYERS,
@@ -721,6 +724,22 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
     badgeClass: 'bg-violet-500/20 text-violet-200 border-violet-400/30',
     featuredOnHome: true,
   },
+  [KINGDOM_WAR_GAME_ID]: {
+    id: KINGDOM_WAR_GAME_ID,
+    name: 'Krallıkların Savaşı',
+    tagline:
+      'Köylülerini ormana, altın madenine ve çayırına gönder; 5 dakikalık hazırlıkta en güçlü ekonomiyi kur!',
+    category: 'Gerçek Zamanlı Strateji',
+    minPlayers: KINGDOM_WAR_MIN_PLAYERS,
+    maxPlayers: KINGDOM_WAR_MAX_PLAYERS,
+    playersLabel: formatPlayersLabel(KINGDOM_WAR_MIN_PLAYERS, KINGDOM_WAR_MAX_PLAYERS),
+    estimatedDuration: '5 dk',
+    coverImage: '/images/games/kingdom-war.svg',
+    accentGradient: 'from-emerald-400 via-amber-400 to-sky-500',
+    glowShadow: 'hover:shadow-emerald-500/25',
+    badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30',
+    featuredOnHome: true,
+  },
 };
 
 export const HOME_FEATURED_GAMES: GameVisualMeta[] = Object.values(GAME_CATALOG).filter(
@@ -777,6 +796,7 @@ const GAME_FILTER_GROUP_MAP: Record<string, Exclude<GameFilterGroup, 'all'>> = {
   [PISTI_GAME_ID]: 'realtime',
   [BACKROOMS_GAME_ID]: 'realtime',
   [SKY_DROP_GAME_ID]: 'realtime',
+  [KINGDOM_WAR_GAME_ID]: 'realtime',
 };
 
 export function getGameFilterGroup(gameId: string): Exclude<GameFilterGroup, 'all'> {

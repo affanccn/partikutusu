@@ -12,6 +12,7 @@ import { faucetGame } from './faucetGame';
 import { flagCapitalGame } from './flagCapitalGame';
 import { herdGame } from './herdGame';
 import { higherLowerGame } from './higherLowerGame';
+import { kingdomWarGame } from './kingdomWarGame';
 import { mafiaGame } from './mafiaGame';
 import { mangalaGame } from './mangalaGame';
 import { nameCityGame } from './nameCityGame';
@@ -120,5 +121,6 @@ export function createDefaultGameRegistry(): GameRegistry {
   registry.register(okey101Game);
   registry.register(backroomsGame);
   registry.register(skyDropGame);
+  registry.register(kingdomWarGame);
   return registry;
 }

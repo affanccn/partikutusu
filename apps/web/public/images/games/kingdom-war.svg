@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" fill="none">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="800" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e6b8a"/>
+      <stop offset="55%" stop-color="#154d6b"/>
+      <stop offset="100%" stop-color="#0d2f49"/>
+    </linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#65a30d"/>
+      <stop offset="100%" stop-color="#3f6212"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" rx="48" fill="url(#sea)"/>
+  <!-- Sea foam ripples -->
+  <ellipse cx="400" cy="368" rx="332" ry="178" fill="#7dd3fc" fill-opacity="0.22"/>
+  <ellipse cx="400" cy="364" rx="310" ry="160" fill="#bae6fd" fill-opacity="0.28"/>
+  <!-- Cliff base -->
+  <ellipse cx="400" cy="378" rx="284" ry="138" fill="#78350f"/>
+  <!-- Lush island top -->
+  <ellipse cx="400" cy="352" rx="282" ry="132" fill="url(#grass)" stroke="#bef264" stroke-width="5"/>
+  <!-- Gold rocky hill (right) -->
+  <path d="M518 338 Q568 272 628 318 Q656 346 616 376 L516 374 Z" fill="#64748b" stroke="#334155" stroke-width="4"/>
+  <polygon points="562,334 584,310 606,334 596,356 570,356" fill="#fbbf24" stroke="#b45309" stroke-width="3"/>
+  <polygon points="602,348 620,332 636,348 628,366 608,366" fill="#fde047" stroke="#b45309" stroke-width="3"/>
+  <!-- Pine forest (left) -->
+  <g stroke="#14532d" stroke-width="3">
+    <rect x="180" y="344" width="14" height="28" rx="4" fill="#78350f"/>
+    <polygon points="187,258 148,320 226,320" fill="#16a34a"/>
+    <polygon points="187,288 144,348 230,348" fill="#15803d"/>
+    <rect x="234" y="366" width="14" height="26" rx="4" fill="#78350f"/>
+    <polygon points="241,286 206,342 276,342" fill="#22c55e"/>
+    <polygon points="241,314 202,368 280,368" fill="#16a34a"/>
+  </g>
+  <!-- Castle shadow -->
+  <ellipse cx="394" cy="354" rx="108" ry="26" fill="#1e293b" fill-opacity="0.35"/>
+  <!-- Castle main keep -->
+  <rect x="318" y="236" width="152" height="114" rx="10" fill="url(#stone)" stroke="#334155" stroke-width="5"/>
+  <!-- Left & right towers -->
+  <rect x="296" y="200" width="54" height="150" rx="8" fill="url(#stone)" stroke="#334155" stroke-width="5"/>
+  <rect x="438" y="200" width="54" height="150" rx="8" fill="url(#stone)" stroke="#334155" stroke-width="5"/>
+  <!-- Blue faction roofs -->
+  <polygon points="323,144 286,204 360,204" fill="url(#roof)" stroke="#1e3a8a" stroke-width="5"/>
+  <polygon points="465,144 428,204 502,204" fill="url(#roof)" stroke="#1e3a8a" stroke-width="5"/>
+  <polygon points="394,166 346,238 442,238" fill="url(#roof)" stroke="#1e3a8a" stroke-width="5"/>
+  <!-- Castle gate -->
+  <path d="M370 350 V302 Q394 282 418 302 V350 Z" fill="#451a03" stroke="#1e293b" stroke-width="4"/>
+  <!-- Flags -->
+  <line x1="394" y1="166" x2="394" y2="128" stroke="#fef08a" stroke-width="4"/>
+  <polygon points="394,128 432,140 394,152" fill="#f59e0b"/>
+  <!-- Cute sheep on southern meadow -->
+  <g>
+    <ellipse cx="332" cy="420" rx="22" ry="15" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+    <circle cx="350" cy="416" r="8" fill="#1e293b"/>
+    <ellipse cx="448" cy="432" rx="22" ry="15" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+    <circle cx="430" cy="428" r="8" fill="#1e293b"/>
+  </g>
+  <!-- Resource pills at bottom -->
+  <g font-family="system-ui, sans-serif" font-weight="800" font-size="22">
+    <rect x="148" y="502" width="152" height="50" rx="18" fill="#0f172a" fill-opacity="0.82" stroke="#f59e0b" stroke-width="3"/>
+    <text x="224" y="535" text-anchor="middle" fill="#fde68a">🪵 300</text>
+    <rect x="324" y="502" width="152" height="50" rx="18" fill="#0f172a" fill-opacity="0.82" stroke="#facc15" stroke-width="3"/>
+    <text x="400" y="535" text-anchor="middle" fill="#fef08a">🪙 200</text>
+    <rect x="500" y="502" width="152" height="50" rx="18" fill="#0f172a" fill-opacity="0.82" stroke="#fb7185" stroke-width="3"/>
+    <text x="576" y="535" text-anchor="middle" fill="#fecdd3">🍖 300</text>
+  </g>
+</svg>

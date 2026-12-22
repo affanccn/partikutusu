@@ -1,0 +1,613 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+
+const REPO_ROOT = process.cwd();
+const ASSETS_ROOT = path.join(
+  REPO_ROOT,
+  'apps',
+  'web',
+  'public',
+  'images',
+  'games',
+  'kingdom-war',
+  'assets',
+  'Tiny Swords (Free Pack)',
+);
+const OUT_DIR = path.join(
+  REPO_ROOT,
+  'apps',
+  'web',
+  'public',
+  'images',
+  'games',
+  'kingdom-war',
+  'atlas',
+);
+
+const PNG_SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+// CRC32 table for PNG chunk checksums
+const CRC_TABLE = new Uint32Array(256);
+for (let n = 0; n < 256; n += 1) {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) {
+    c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  }
+  CRC_TABLE[n] = c >>> 0;
+}
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i += 1) {
+    c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function paethPredictor(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
+function decodePngRgba(filePath) {
+  const raw = fs.readFileSync(filePath);
+  if (!raw.subarray(0, 8).equals(PNG_SIG)) {
+    throw new Error(`Invalid PNG signature: ${filePath}`);
+  }
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  const idatChunks = [];
+
+  while (offset < raw.length) {
+    const len = raw.readUInt32BE(offset);
+    const type = raw.subarray(offset + 4, offset + 8).toString('ascii');
+    const data = raw.subarray(offset + 8, offset + 8 + len);
+    offset += 12 + len;
+
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8];
+      colorType = data[9];
+      if (bitDepth !== 8 || colorType !== 6) {
+        throw new Error(`Unsupported PNG format (bd=${bitDepth}, ct=${colorType}) in ${filePath}`);
+      }
+    } else if (type === 'IDAT') {
+      idatChunks.push(data);
+    } else if (type === 'IEND') {
+      break;
+    }
+  }
+
+  const inflated = zlib.inflateSync(Buffer.concat(idatChunks));
+  const bpp = 4;
+  const stride = width * bpp;
+  const out = Buffer.alloc(height * stride);
+
+  let inPos = 0;
+  for (let y = 0; y < height; y += 1) {
+    const filter = inflated[inPos++];
+    const rowStart = y * stride;
+    for (let x = 0; x < stride; x += 1) {
+      const val = inflated[inPos++];
+      const a = x >= bpp ? out[rowStart + x - bpp] : 0;
+      const b = y > 0 ? out[rowStart - stride + x] : 0;
+      const c = y > 0 && x >= bpp ? out[rowStart - stride + x - bpp] : 0;
+      let recon = val;
+      if (filter === 1) recon = (val + a) & 0xff;
+      else if (filter === 2) recon = (val + b) & 0xff;
+      else if (filter === 3) recon = (val + ((a + b) >> 1)) & 0xff;
+      else if (filter === 4) recon = (val + paethPredictor(a, b, c)) & 0xff;
+      out[rowStart + x] = recon;
+    }
+  }
+
+  return { width, height, data: out };
+}
+
+function makeChunk(typeStr, data) {
+  const type = Buffer.from(typeStr, 'ascii');
+  const lenBuf = Buffer.alloc(4);
+  lenBuf.writeUInt32BE(data.length, 0);
+  const crcInput = Buffer.concat([type, data]);
+  const crcBuf = Buffer.alloc(4);
+  crcBuf.writeUInt32BE(crc32(crcInput), 0);
+  return Buffer.concat([lenBuf, type, data, crcBuf]);
+}
+
+function encodePngRgba(width, height, rgba) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 6; // RGBA
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+
+  const stride = width * 4;
+  const rawScanlines = Buffer.alloc(height * (stride + 1));
+  for (let y = 0; y < height; y += 1) {
+    const outRow = y * (stride + 1);
+    rawScanlines[outRow] = 1; // Sub filter compresses pixel art tightly
+    const srcRow = y * stride;
+    for (let x = 0; x < stride; x += 1) {
+      const left = x >= 4 ? rgba[srcRow + x - 4] : 0;
+      rawScanlines[outRow + 1 + x] = (rgba[srcRow + x] - left) & 0xff;
+    }
+  }
+
+  const compressed = zlib.deflateSync(rawScanlines, { level: 9 });
+  return Buffer.concat([
+    PNG_SIG,
+    makeChunk('IHDR', ihdr),
+    makeChunk('IDAT', compressed),
+    makeChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+function cropRegion(img, rx, ry, rw, rh, trimAlpha = true) {
+  let minX = rw;
+  let minY = rh;
+  let maxX = -1;
+  let maxY = -1;
+
+  if (trimAlpha) {
+    for (let y = 0; y < rh; y += 1) {
+      for (let x = 0; x < rw; x += 1) {
+        const idx = ((ry + y) * img.width + (rx + x)) * 4;
+        if (img.data[idx + 3] > 0) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+  }
+
+  if (!trimAlpha || maxX < minX || maxY < minY) {
+    minX = 0;
+    minY = 0;
+    maxX = trimAlpha ? 0 : rw - 1;
+    maxY = trimAlpha ? 0 : rh - 1;
+  }
+
+  const tw = maxX - minX + 1;
+  const th = maxY - minY + 1;
+  const pixels = Buffer.alloc(tw * th * 4);
+  for (let y = 0; y < th; y += 1) {
+    const srcStart = ((ry + minY + y) * img.width + (rx + minX)) * 4;
+    img.data.copy(pixels, y * tw * 4, srcStart, srcStart + tw * 4);
+  }
+
+  return {
+    pixels,
+    w: tw,
+    h: th,
+    trimX: minX,
+    trimY: minY,
+    sourceW: rw,
+    sourceH: rh,
+    trimmed: trimAlpha && (tw !== rw || th !== rh),
+  };
+}
+
+function addStripFrames(items, keyPrefix, relPath, frameW, frameH, trimAlpha = true) {
+  const fullPath = path.join(ASSETS_ROOT, relPath);
+  const img = decodePngRgba(fullPath);
+  const cols = Math.floor(img.width / frameW);
+  const rows = Math.floor(img.height / frameH);
+  let idx = 0;
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const name = cols === 1 && rows === 1 ? keyPrefix : `${keyPrefix}_${idx}`;
+      items.push({
+        name,
+        ...cropRegion(img, c * frameW, r * frameH, frameW, frameH, trimAlpha),
+      });
+      idx += 1;
+    }
+  }
+}
+
+function addTilemapFrames(items, relPath, tileSize = 64) {
+  const fullPath = path.join(ASSETS_ROOT, relPath);
+  const img = decodePngRgba(fullPath);
+  const cols = Math.floor(img.width / tileSize);
+  const rows = Math.floor(img.height / tileSize);
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      // Skip completely empty transparent tiles
+      let hasOpaque = false;
+      for (let y = 0; y < tileSize && !hasOpaque; y += 1) {
+        for (let x = 0; x < tileSize; x += 1) {
+          const idx = ((r * tileSize + y) * img.width + (c * tileSize + x)) * 4;
+          if (img.data[idx + 3] > 0) {
+            hasOpaque = true;
+            break;
+          }
+        }
+      }
+      if (!hasOpaque) continue;
+      items.push({
+        name: `tile_c${c}_r${r}`,
+        ...cropRegion(img, c * tileSize, r * tileSize, tileSize, tileSize, false),
+      });
+    }
+  }
+}
+
+function nextPow2(v) {
+  let p = 64;
+  while (p < v) p *= 2;
+  return p;
+}
+
+function packAtlas(atlasName, items, maxWidth = 2048) {
+  const pad = 2;
+  const sorted = [...items].sort((a, b) => b.h - a.h || b.w - a.w);
+
+  // Pick narrowest power-of-2 width <= maxWidth that keeps height <= 2048
+  let chosenW = maxWidth;
+  for (const candidateW of [512, 1024, 2048]) {
+    if (candidateW > maxWidth) continue;
+    let cx = pad;
+    let cy = pad;
+    let rowH = 0;
+    let ok = true;
+    for (const item of sorted) {
+      if (item.w + pad * 2 > candidateW) {
+        ok = false;
+        break;
+      }
+      if (cx + item.w + pad > candidateW) {
+        cx = pad;
+        cy += rowH + pad;
+        rowH = 0;
+      }
+      cx += item.w + pad;
+      if (item.h > rowH) rowH = item.h;
+    }
+    const totalH = cy + rowH + pad;
+    if (ok && totalH <= 2048) {
+      chosenW = candidateW;
+      break;
+    }
+  }
+
+  let curX = pad;
+  let curY = pad;
+  let rowHeight = 0;
+  const placements = [];
+
+  for (const item of sorted) {
+    if (curX + item.w + pad > chosenW) {
+      curX = pad;
+      curY += rowHeight + pad;
+      rowHeight = 0;
+    }
+    placements.push({ item, x: curX, y: curY });
+    curX += item.w + pad;
+    if (item.h > rowHeight) rowHeight = item.h;
+  }
+
+  const finalH = nextPow2(curY + rowHeight + pad);
+  if (finalH > 2048 || chosenW > 2048) {
+    throw new Error(`Atlas ${atlasName} exceeded 2048x2048 (${chosenW}x${finalH})`);
+  }
+
+  const atlasPixels = Buffer.alloc(chosenW * finalH * 4);
+  const framesJson = {};
+
+  for (const { item, x, y } of placements) {
+    for (let row = 0; row < item.h; row += 1) {
+      const dstOffset = ((y + row) * chosenW + x) * 4;
+      const srcOffset = row * item.w * 4;
+      item.pixels.copy(atlasPixels, dstOffset, srcOffset, srcOffset + item.w * 4);
+    }
+
+    // Extrude 1px edge for untrimmed tiles to avoid seam bleeding under linear/zoom
+    if (!item.trimmed && item.w >= 2 && item.h >= 2) {
+      // Top & bottom 1px edge copy
+      for (let col = 0; col < item.w; col += 1) {
+        const topSrc = (y * chosenW + (x + col)) * 4;
+        const topDst = ((y - 1) * chosenW + (x + col)) * 4;
+        atlasPixels.copy(atlasPixels, topDst, topSrc, topSrc + 4);
+
+        const botSrc = ((y + item.h - 1) * chosenW + (x + col)) * 4;
+        const botDst = ((y + item.h) * chosenW + (x + col)) * 4;
+        atlasPixels.copy(atlasPixels, botDst, botSrc, botSrc + 4);
+      }
+      // Left & right 1px edge copy
+      for (let row = -1; row <= item.h; row += 1) {
+        const rY = y + row;
+        const leftSrc = (rY * chosenW + x) * 4;
+        const leftDst = (rY * chosenW + (x - 1)) * 4;
+        atlasPixels.copy(atlasPixels, leftDst, leftSrc, leftSrc + 4);
+
+        const rightSrc = (rY * chosenW + (x + item.w - 1)) * 4;
+        const rightDst = (rY * chosenW + (x + item.w)) * 4;
+        atlasPixels.copy(atlasPixels, rightDst, rightSrc, rightSrc + 4);
+      }
+    }
+
+    framesJson[item.name] = {
+      frame: { x, y, w: item.w, h: item.h },
+      rotated: false,
+      trimmed: item.trimmed,
+      spriteSourceSize: { x: item.trimX, y: item.trimY, w: item.w, h: item.h },
+      sourceSize: { w: item.sourceW, h: item.sourceH },
+    };
+  }
+
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const pngPath = path.join(OUT_DIR, `${atlasName}.png`);
+  const jsonPath = path.join(OUT_DIR, `${atlasName}.json`);
+  const pngBuf = encodePngRgba(chosenW, finalH, atlasPixels);
+  fs.writeFileSync(pngPath, pngBuf);
+
+  const manifest = {
+    frames: framesJson,
+    meta: {
+      app: 'parti-kingdom-war-packer',
+      version: '1.0',
+      image: `${atlasName}.png`,
+      format: 'RGBA8888',
+      size: { w: chosenW, h: finalH },
+      scale: '1',
+    },
+  };
+  fs.writeFileSync(jsonPath, JSON.stringify(manifest));
+  console.log(
+    `[atlas] ${atlasName}: ${placements.length} frames -> ${chosenW}x${finalH} (${(pngBuf.length / 1024).toFixed(1)} KB)`,
+  );
+}
+
+// 1. World Atlas (terrain, water, trees, gold stones, sheep, shadows, clouds, FX, icons)
+const worldItems = [];
+addTilemapFrames(worldItems, 'Terrain/Tileset/Tilemap_color1.png', 64);
+addStripFrames(worldItems, 'water_bg', 'Terrain/Tileset/Water Background color.png', 64, 64, false);
+addStripFrames(worldItems, 'shadow', 'Terrain/Tileset/Shadow.png', 192, 192, true);
+addStripFrames(worldItems, 'water_foam', 'Terrain/Tileset/Water Foam.png', 192, 192, true);
+addStripFrames(
+  worldItems,
+  'water_rock',
+  'Terrain/Decorations/Rocks in the Water/Water Rocks_01.png',
+  64,
+  64,
+  true,
+);
+addStripFrames(worldItems, 'tree1', 'Terrain/Resources/Wood/Trees/Tree1.png', 192, 256, true);
+addStripFrames(worldItems, 'tree3', 'Terrain/Resources/Wood/Trees/Tree3.png', 192, 192, true);
+addStripFrames(worldItems, 'stump_1', 'Terrain/Resources/Wood/Trees/Stump 1.png', 192, 256, true);
+addStripFrames(worldItems, 'bush1', 'Terrain/Decorations/Bushes/Bushe1.png', 128, 128, true);
+addStripFrames(worldItems, 'rock_1', 'Terrain/Decorations/Rocks/Rock1.png', 64, 64, true);
+addStripFrames(worldItems, 'rock_2', 'Terrain/Decorations/Rocks/Rock2.png', 64, 64, true);
+addStripFrames(worldItems, 'rock_3', 'Terrain/Decorations/Rocks/Rock3.png', 64, 64, true);
+addStripFrames(worldItems, 'cloud_1', 'Terrain/Decorations/Clouds/Clouds_01.png', 576, 256, true);
+addStripFrames(worldItems, 'cloud_2', 'Terrain/Decorations/Clouds/Clouds_02.png', 576, 256, true);
+addStripFrames(
+  worldItems,
+  'gold_stone_1',
+  'Terrain/Resources/Gold/Gold Stones/Gold Stone 1.png',
+  128,
+  128,
+  true,
+);
+addStripFrames(
+  worldItems,
+  'gold_stone_2',
+  'Terrain/Resources/Gold/Gold Stones/Gold Stone 2.png',
+  128,
+  128,
+  true,
+);
+addStripFrames(
+  worldItems,
+  'gold_stone_3',
+  'Terrain/Resources/Gold/Gold Stones/Gold Stone 3.png',
+  128,
+  128,
+  true,
+);
+addStripFrames(
+  worldItems,
+  'gold_hl',
+  'Terrain/Resources/Gold/Gold Stones/Gold Stone 1_Highlight.png',
+  128,
+  128,
+  true,
+);
+addStripFrames(
+  worldItems,
+  'sheep_idle',
+  'Terrain/Resources/Meat/Sheep/Sheep_Idle.png',
+  128,
+  128,
+  true,
+);
+addStripFrames(
+  worldItems,
+  'sheep_grass',
+  'Terrain/Resources/Meat/Sheep/Sheep_Grass.png',
+  128,
+  128,
+  true,
+);
+addStripFrames(
+  worldItems,
+  'sheep_move',
+  'Terrain/Resources/Meat/Sheep/Sheep_Move.png',
+  128,
+  128,
+  true,
+);
+addStripFrames(worldItems, 'dust', 'Particle FX/Dust_01.png', 64, 64, true);
+addStripFrames(
+  worldItems,
+  'icon_wood',
+  'Terrain/Resources/Wood/Wood Resource/Wood Resource.png',
+  64,
+  64,
+  true,
+);
+addStripFrames(
+  worldItems,
+  'icon_gold',
+  'Terrain/Resources/Gold/Gold Resource/Gold_Resource.png',
+  128,
+  128,
+  true,
+);
+addStripFrames(
+  worldItems,
+  'icon_meat',
+  'Terrain/Resources/Meat/Meat Resource/Meat Resource.png',
+  64,
+  64,
+  true,
+);
+packAtlas('world-atlas', worldItems);
+
+// 2. Per-faction atlases (Blue, Red, Yellow, Purple)
+const FACTIONS = [
+  { id: 'blue', folder: 'Blue' },
+  { id: 'red', folder: 'Red' },
+  { id: 'yellow', folder: 'Yellow' },
+  { id: 'purple', folder: 'Purple' },
+];
+
+for (const faction of FACTIONS) {
+  const fItems = [];
+  addStripFrames(
+    fItems,
+    'castle',
+    `Buildings/${faction.folder} Buildings/Castle.png`,
+    320,
+    256,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'barracks',
+    `Buildings/${faction.folder} Buildings/Barracks.png`,
+    192,
+    256,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_idle',
+    `Units/${faction.folder} Units/Pawn/Pawn_Idle.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_run',
+    `Units/${faction.folder} Units/Pawn/Pawn_Run.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_run_axe',
+    `Units/${faction.folder} Units/Pawn/Pawn_Run Axe.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_run_pickaxe',
+    `Units/${faction.folder} Units/Pawn/Pawn_Run Pickaxe.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_run_knife',
+    `Units/${faction.folder} Units/Pawn/Pawn_Run Knife.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_run_hammer',
+    `Units/${faction.folder} Units/Pawn/Pawn_Run Hammer.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_run_wood',
+    `Units/${faction.folder} Units/Pawn/Pawn_Run Wood.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_run_gold',
+    `Units/${faction.folder} Units/Pawn/Pawn_Run Gold.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_run_meat',
+    `Units/${faction.folder} Units/Pawn/Pawn_Run Meat.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_chop',
+    `Units/${faction.folder} Units/Pawn/Pawn_Interact Axe.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_mine',
+    `Units/${faction.folder} Units/Pawn/Pawn_Interact Pickaxe.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_harvest',
+    `Units/${faction.folder} Units/Pawn/Pawn_Interact Knife.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'pawn_build',
+    `Units/${faction.folder} Units/Pawn/Pawn_Interact Hammer.png`,
+    192,
+    192,
+    true,
+  );
+  packAtlas(`faction-${faction.id}`, fItems);
+}

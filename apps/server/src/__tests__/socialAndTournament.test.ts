@@ -310,10 +310,10 @@ describe('Sosyal Özellikler & Turnuva — Birim Testleri', () => {
     ]);
   });
 
-  it('Kayıtlı 38 oyunun tamamı 2, 3, 4 (ve mafya için 5) oyuncuyla geçerli getFinalStandings döndürür', () => {
+  it('Kayıtlı 39 oyunun tamamı 2, 3, 4 (ve mafya için 5) oyuncuyla geçerli getFinalStandings döndürür', () => {
     const registry = createDefaultGameRegistry();
     const summaries = registry.listSummaries();
-    expect(summaries.length).toBe(38);
+    expect(summaries.length).toBe(39);
 
     for (const summary of summaries) {
       const mod = registry.get(summary.id);

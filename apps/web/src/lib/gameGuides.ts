@@ -12,6 +12,7 @@ import {
   FLAG_CAPITAL_GAME_ID,
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
+  KINGDOM_WAR_GAME_ID,
   MAFIA_GAME_ID,
   MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
@@ -506,6 +507,19 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     winTip:
       'Yıldız toplayarak atılma (Shift) bekleme süreni anında sıfırlayabilir, rakiplerini kenardan itebilirsin.',
     animationKind: 'hex-drop',
+  },
+  [KINGDOM_WAR_GAME_ID]: {
+    id: KINGDOM_WAR_GAME_ID,
+    summary:
+      '5 dakikalık hazırlıkta krallığının ekonomisini büyüt: köylülerini odun, altın ve yiyeceğe ata, yeni köylüler eğit!',
+    steps: [
+      'Oyuna 1 Yönetim Binası, 1 Kışla, 5 köylü, 300 odun, 200 altın ve 300 yiyecekle başlarsın.',
+      'Alt çubuktaki + / - tuşlarıyla ya da haritadan bir köylüye ve kaynağa dokunarak işçi ata; köylüler kişi başı dakikada 30 odun, 24 altın veya 36 yiyecek toplar.',
+      '50 yiyecek harcayarak 10 saniyede yeni köylü eğit; hazırlık süresi dolunca toplam ekonomi puanı en yüksek krallık kazanır.',
+    ],
+    winTip:
+      'Başta yiyeceğe 2-3 köylü verip hızlıca nüfusunu büyüt, ardından odun ve altın üretimini dengele!',
+    animationKind: 'water-grid',
   },
 };
 
