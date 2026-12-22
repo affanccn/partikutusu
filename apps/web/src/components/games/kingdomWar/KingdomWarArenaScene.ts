@@ -15,20 +15,25 @@ import {
 import type PhaserType from 'phaser';
 import { getFactionAtlasUrls, getWorldAtlasUrls } from './atlasSpec';
 import { attachCanvasCameraGestures } from './cameraGestures';
+import { buildDebugSceneSnapshot } from './debugInspector';
+import type { DebugSceneSnapshot } from './debugTypes';
 
 export interface KingdomWarArenaSceneCallbacks {
   factionColor: KingdomWarFactionColor;
   currentPlayerId: string;
+  debugMode?: boolean;
   getInitialPublicState: () => KingdomWarPublicState | null;
   getInitialPrivateState: () => KingdomWarPrivateState | null;
   onPlaceGroup: (unitType: KingdomWarUnitType, x: number, y: number) => void;
   onOutOfZoneTap: () => void;
+  onDebugInspect?: (snapshot: DebugSceneSnapshot) => void;
   onReady: () => void;
 }
 
 export interface KingdomWarArenaSceneHandle {
   syncState: (pub: KingdomWarPublicState, priv: KingdomWarPrivateState | null) => void;
   setSelectedUnitType: (unitType: KingdomWarUnitType | null) => void;
+  setDebugInspectOnly: (enabled: boolean) => void;
   centerOnMyZone: () => void;
   adjustZoom: (delta: number) => void;
 }
@@ -214,18 +219,31 @@ export function createKingdomWarArenaSceneClass(
     private latestPrivate: KingdomWarPrivateState | null = null;
     private selectedUnitType: KingdomWarUnitType | null = null;
     private cleanupGestures: (() => void) | null = null;
+    private hasUserMovedCamera = false;
+    private debugInspectOnly = false;
+    private loadedWorldUrl = '';
+    private loadedFactionUrl = '';
 
     constructor() {
       super({ key: 'KingdomWarArenaScene' });
     }
 
     preload(): void {
+      const worldUrls = getWorldAtlasUrls();
+      const factionUrls = getFactionAtlasUrls(callbacks.factionColor);
+      this.loadedWorldUrl = worldUrls.json;
+      this.loadedFactionUrl = factionUrls.json;
+
+      if (callbacks.debugMode) {
+        this.load.on('loaderror', (file: { key?: string; src?: string }) => {
+          console.error('[KingdomWarArena loaderror]', file?.key, file?.src);
+        });
+      }
+
       if (!this.textures.exists('world')) {
-        const worldUrls = getWorldAtlasUrls();
         this.load.atlas('world', worldUrls.png, worldUrls.json);
       }
       if (!this.textures.exists(factionKey)) {
-        const factionUrls = getFactionAtlasUrls(callbacks.factionColor);
         this.load.atlas(factionKey, factionUrls.png, factionUrls.json);
       }
     }
@@ -246,6 +264,18 @@ export function createKingdomWarArenaSceneClass(
 
       this.centerCameraImmediate();
 
+      if (callbacks.debugMode && callbacks.onDebugInspect) {
+        callbacks.onDebugInspect(
+          buildDebugSceneSnapshot({
+            scene: this,
+            factionKey,
+            atlasUrl: this.loadedFactionUrl,
+            worldUrl: this.loadedWorldUrl,
+            tapWorld: null,
+          }),
+        );
+      }
+
       onHandleReady({
         syncState: (nextPub, nextPriv) => {
           this.latestPublic = nextPub;
@@ -259,12 +289,17 @@ export function createKingdomWarArenaSceneClass(
           this.hideGhosts();
           this.refreshSelectedTint();
         },
+        setDebugInspectOnly: (enabled) => {
+          this.debugInspectOnly = enabled;
+        },
         centerOnMyZone: () => {
+          this.hasUserMovedCamera = false;
           this.centerCameraSmooth();
         },
         adjustZoom: (delta) => {
           const cam = this.cameras?.main;
           if (!cam) return;
+          this.hasUserMovedCamera = true;
           const next = Phaser.Math.Clamp(cam.zoom + delta, MIN_ZOOM, MAX_ZOOM);
           cam.zoomTo(next, 140, 'Sine.easeOut');
         },
@@ -773,7 +808,8 @@ export function createKingdomWarArenaSceneClass(
             .sprite(u.x, u.y, factionKey, getUnitInitialFrame(u.unitType))
             .setOrigin(0.5, getUnitOriginY(u.unitType))
             .setFlipX(u.facingLeft)
-            .setDepth(Math.round(u.y));
+            .setDepth(Math.round(u.y))
+            .setData('debugTag', `arenaUnit:${u.id}:${u.unitType}`);
           this.safePlay(sprite, idleKey, false);
 
           visual = {
@@ -823,6 +859,7 @@ export function createKingdomWarArenaSceneClass(
           minZoom: MIN_ZOOM,
           maxZoom: MAX_ZOOM,
           onDragOrZoomStart: () => {
+            this.hasUserMovedCamera = true;
             this.hideGhosts();
           },
           onMouseHover: (canvasX, canvasY) => {
@@ -848,6 +885,22 @@ export function createKingdomWarArenaSceneClass(
             }
           },
           onTap: (canvasX, canvasY) => {
+            const worldPt = cam.getWorldPoint(canvasX, canvasY);
+            if (callbacks.debugMode && callbacks.onDebugInspect) {
+              callbacks.onDebugInspect(
+                buildDebugSceneSnapshot({
+                  scene: this,
+                  factionKey,
+                  atlasUrl: this.loadedFactionUrl,
+                  worldUrl: this.loadedWorldUrl,
+                  tapWorld: { x: worldPt.x, y: worldPt.y },
+                }),
+              );
+              if (this.debugInspectOnly) {
+                return;
+              }
+            }
+
             const priv = this.latestPrivate;
             if (!priv || priv.isSpectator || !priv.myZone || !this.selectedUnitType) {
               return;
@@ -856,7 +909,6 @@ export function createKingdomWarArenaSceneClass(
               return;
             }
 
-            const worldPt = cam.getWorldPoint(canvasX, canvasY);
             if (!isPointInArenaZone(priv.myZone, worldPt.x, worldPt.y)) {
               this.hideGhosts();
               this.pulseOwnZoneWarning();

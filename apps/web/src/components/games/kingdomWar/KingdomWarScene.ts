@@ -18,20 +18,25 @@ import {
   getWorldAtlasUrls,
 } from './atlasSpec';
 import { attachCanvasCameraGestures } from './cameraGestures';
+import { buildDebugSceneSnapshot } from './debugInspector';
+import type { DebugSceneSnapshot } from './debugTypes';
 
 export interface KingdomWarSceneCallbacks {
   factionColor: KingdomWarFactionColor;
+  debugMode?: boolean;
   getInitialState: () => KingdomWarPrivateState | null;
   onSelectVillager: (villagerId: string | null) => void;
   onAssignVillager: (villagerId: string, task: KingdomWarVillagerTask, nodeId?: string) => void;
   onOpenBarracks: () => void;
   onOpenTownHall: () => void;
+  onDebugInspect?: (snapshot: DebugSceneSnapshot) => void;
   onReady: () => void;
 }
 
 export interface KingdomWarSceneHandle {
   syncState: (state: KingdomWarPrivateState) => void;
   setSelectedVillager: (villagerId: string | null) => void;
+  setDebugInspectOnly: (enabled: boolean) => void;
   centerOnCastle: () => void;
   adjustZoom: (delta: number) => void;
 }
@@ -234,18 +239,31 @@ export function createKingdomWarSceneClass(
     private floatIconPool: PhaserType.GameObjects.Image[] = [];
     private resourceTargets: ResourceHitTarget[] = [];
     private cleanupGestures: (() => void) | null = null;
+    private hasUserMovedCamera = false;
+    private debugInspectOnly = false;
+    private loadedWorldUrl = '';
+    private loadedFactionUrl = '';
 
     constructor() {
       super({ key: 'KingdomWarScene' });
     }
 
     preload(): void {
+      const worldUrls = getWorldAtlasUrls();
+      const factionUrls = getFactionAtlasUrls(callbacks.factionColor);
+      this.loadedWorldUrl = worldUrls.json;
+      this.loadedFactionUrl = factionUrls.json;
+
+      if (callbacks.debugMode) {
+        this.load.on('loaderror', (file: { key?: string; src?: string }) => {
+          console.error('[KingdomWar loaderror]', file?.key, file?.src);
+        });
+      }
+
       if (!this.textures.exists('world')) {
-        const worldUrls = getWorldAtlasUrls();
         this.load.atlas('world', worldUrls.png, worldUrls.json);
       }
       if (!this.textures.exists(factionKey)) {
-        const factionUrls = getFactionAtlasUrls(callbacks.factionColor);
         this.load.atlas(factionKey, factionUrls.png, factionUrls.json);
       }
     }
@@ -265,6 +283,18 @@ export function createKingdomWarSceneClass(
 
       this.centerCameraImmediate();
 
+      if (callbacks.debugMode && callbacks.onDebugInspect) {
+        callbacks.onDebugInspect(
+          buildDebugSceneSnapshot({
+            scene: this,
+            factionKey,
+            atlasUrl: this.loadedFactionUrl,
+            worldUrl: this.loadedWorldUrl,
+            tapWorld: null,
+          }),
+        );
+      }
+
       onHandleReady({
         syncState: (state) => {
           this.pendingState = state;
@@ -275,12 +305,17 @@ export function createKingdomWarSceneClass(
         setSelectedVillager: (villagerId) => {
           this.selectedVillagerId = villagerId;
         },
+        setDebugInspectOnly: (enabled) => {
+          this.debugInspectOnly = enabled;
+        },
         centerOnCastle: () => {
+          this.hasUserMovedCamera = false;
           this.centerCameraSmooth();
         },
         adjustZoom: (delta) => {
           const cam = this.cameras?.main;
           if (!cam) return;
+          this.hasUserMovedCamera = true;
           const next = Phaser.Math.Clamp(cam.zoom + delta, MIN_ZOOM, MAX_ZOOM);
           cam.zoomTo(next, 140, 'Sine.easeOut');
         },
@@ -357,7 +392,8 @@ export function createKingdomWarSceneClass(
       this.waterBg = this.add
         .tileSprite(0, 0, KINGDOM_WAR_MAP_WIDTH, KINGDOM_WAR_MAP_HEIGHT, 'world', 'water_bg')
         .setOrigin(0, 0)
-        .setDepth(0);
+        .setDepth(0)
+        .setData('debugTag', 'water_bg');
 
       let foamIdx = 0;
       const addFoam = (col: number, row: number) => {
@@ -396,7 +432,8 @@ export function createKingdomWarSceneClass(
           const img = this.add
             .image(x, y, 'world', `tile_c${tileCol}_r${tileRow}`)
             .setOrigin(0, 0)
-            .setDepth(5);
+            .setDepth(5)
+            .setData('debugTag', `tile:${c},${r}`);
           this.cullables.push({
             x: x + KINGDOM_WAR_TILE_SIZE / 2,
             y: y + KINGDOM_WAR_TILE_SIZE / 2,
@@ -414,7 +451,8 @@ export function createKingdomWarSceneClass(
           const img = this.add
             .image(x, y, 'world', `tile_c${tileCol}_r${tileRow}`)
             .setOrigin(0, 0)
-            .setDepth(8);
+            .setDepth(8)
+            .setData('debugTag', `tile:plateau:${c},${r}`);
           this.cullables.push({
             x: x + KINGDOM_WAR_TILE_SIZE / 2,
             y: y + KINGDOM_WAR_TILE_SIZE / 2,
@@ -431,7 +469,8 @@ export function createKingdomWarSceneClass(
         const cliff = this.add
           .image(x, y, 'world', `tile_c${tileCol}_r3`)
           .setOrigin(0, 0)
-          .setDepth(8);
+          .setDepth(8)
+          .setData('debugTag', `tile:cliff:${c}`);
         this.cullables.push({
           x: x + KINGDOM_WAR_TILE_SIZE / 2,
           y: y + KINGDOM_WAR_TILE_SIZE / 2,
@@ -515,7 +554,8 @@ export function createKingdomWarSceneClass(
         const flag = this.add
           .image(-bgW / 2 + 14, 1, factionKey, 'faction_flag')
           .setDisplaySize(22, 26)
-          .setOrigin(0.5, 0.5);
+          .setOrigin(0.5, 0.5)
+          .setData('debugTag', 'barracks:flag');
         container.add(flag);
         this.barracksFlag = flag;
       }
@@ -528,8 +568,13 @@ export function createKingdomWarSceneClass(
       x: number,
       y: number,
       fillColor: number,
+      debugPrefix: string,
     ): BuildingProgressOverlay {
-      const container = this.add.container(x, y).setDepth(4250).setVisible(false);
+      const container = this.add
+        .container(x, y)
+        .setDepth(4250)
+        .setVisible(false)
+        .setData('debugTag', `${debugPrefix}:progress`);
 
       const bg = this.add.graphics();
       bg.fillStyle(0x090d1a, 0.9);
@@ -541,7 +586,8 @@ export function createKingdomWarSceneClass(
       const icon = this.add
         .image(-48, 0, factionKey, 'warrior_idle_0')
         .setDisplaySize(28, 28)
-        .setOrigin(0.5, 0.5);
+        .setOrigin(0.5, 0.5)
+        .setData('debugTag', 'icon');
       container.add(icon);
 
       const track = this.add.rectangle(-28, 4, BAR_FILL_MAX_W, 7, 0x1e293b, 1).setOrigin(0, 0.5);
@@ -565,12 +611,12 @@ export function createKingdomWarSceneClass(
     }
 
     private buildBarracksTrainingYard(bx: number, by: number): void {
-      // Talim meydanı sınır çerçevesi (asker saflarına taşmayan yumuşak zemin çizgisi)
+      // Talim meydanı sınır çerçevesi (Kışla konumuna göre göreceli — harita hizalaması kaymaz)
       const yardGfx = this.add.graphics().setDepth(9);
       yardGfx.fillStyle(0x785a32, 0.14);
       yardGfx.lineStyle(2, 0xfef08a, 0.28);
-      yardGfx.fillRoundedRect(1306, 804, 500, 272, 18);
-      yardGfx.strokeRoundedRect(1306, 804, 500, 272, 18);
+      yardGfx.fillRoundedRect(bx - 214, by + 144, 500, 272, 18);
+      yardGfx.strokeRoundedRect(bx - 214, by + 144, 500, 272, 18);
 
       // Talim alanı kenar ekipmanları (asker sıralarının dışında, sol/sağ köşelerde)
       const props: ReadonlyArray<{
@@ -606,7 +652,8 @@ export function createKingdomWarSceneClass(
           .image(prop.x, prop.y, prop.atlas, prop.frame)
           .setScale(prop.scale)
           .setAngle(prop.angle)
-          .setDepth(Math.round(prop.y));
+          .setDepth(Math.round(prop.y))
+          .setData('debugTag', `barracks:prop:${prop.frame}`);
         this.cullables.push({ x: prop.x, y: prop.y, objects: [shadow, sprite] });
       }
     }
@@ -635,7 +682,8 @@ export function createKingdomWarSceneClass(
         const building = this.add
           .image(b.x, footY, factionKey, frame)
           .setOrigin(0.5, 0.9)
-          .setDepth(Math.round(footY));
+          .setDepth(Math.round(footY))
+          .setData('debugTag', `building:${b.kind}`);
 
         if (isCastle) {
           this.townHallSprite = building;
@@ -647,9 +695,15 @@ export function createKingdomWarSceneClass(
             0xfbbf24,
             false,
           );
+          container.setData('debugTag', 'label:town_hall');
           this.townHallLabelContainer = container;
           this.townHallLabelText = textObj;
-          this.townHallProgress = this.createBuildingProgressOverlay(b.x, footY - 160, 0x34d399);
+          this.townHallProgress = this.createBuildingProgressOverlay(
+            b.x,
+            footY - 160,
+            0x34d399,
+            'town_hall',
+          );
         } else {
           this.barracksSprite = building;
 
@@ -659,7 +713,8 @@ export function createKingdomWarSceneClass(
             .setScale(1.8)
             .setAlpha(0.85)
             .setDepth(Math.round(footY) + 1)
-            .setVisible(false);
+            .setVisible(false)
+            .setData('debugTag', 'barracks:glow');
           glow.play('kw_gold_hl');
           this.barracksActiveGlow = glow;
 
@@ -670,8 +725,14 @@ export function createKingdomWarSceneClass(
             0x38bdf8,
             true,
           );
+          container.setData('debugTag', 'label:barracks');
           this.barracksLabelContainer = container;
-          this.barracksProgress = this.createBuildingProgressOverlay(b.x, footY - 136, 0xf59e0b);
+          this.barracksProgress = this.createBuildingProgressOverlay(
+            b.x,
+            footY - 136,
+            0xf59e0b,
+            'barracks',
+          );
 
           this.buildBarracksTrainingYard(b.x, b.y);
         }
@@ -773,6 +834,10 @@ export function createKingdomWarSceneClass(
           this.cullables.push({ x: node.x, y: node.y, objects: [shadow, sheep] });
         }
       });
+      // İlk harita varlıkları sunucu koordinatlarıyla kurulunca kamera kullanıcı kaydırmadıysa tekrar ortalanır
+      if (!this.hasUserMovedCamera) {
+        this.centerCameraImmediate();
+      }
     }
 
     private buildClouds(): void {
@@ -936,7 +1001,8 @@ export function createKingdomWarSceneClass(
           const sprite = this.add
             .sprite(v.x, v.y, factionKey, 'pawn_idle_0')
             .setOrigin(0.5, 0.7)
-            .setDepth(Math.round(v.y));
+            .setDepth(Math.round(v.y))
+            .setData('debugTag', `villager:${v.id}`);
 
           const animKey = pickVillagerAnimKey(v, factionKey);
           this.safePlay(sprite, animKey, false);
@@ -1005,7 +1071,8 @@ export function createKingdomWarSceneClass(
           const sprite = this.add
             .sprite(s.x, s.y, factionKey, getSoldierInitialFrame(s.unitType))
             .setOrigin(0.5, getSoldierOriginY(s.unitType))
-            .setDepth(Math.round(s.y));
+            .setDepth(Math.round(s.y))
+            .setData('debugTag', `soldier:${s.id}:${s.unitType}`);
           this.safePlay(sprite, animKey, false);
 
           visual = {
@@ -1085,6 +1152,21 @@ export function createKingdomWarSceneClass(
     }
 
     private handleWorldTap(worldX: number, worldY: number): void {
+      if (callbacks.debugMode && callbacks.onDebugInspect) {
+        callbacks.onDebugInspect(
+          buildDebugSceneSnapshot({
+            scene: this,
+            factionKey,
+            atlasUrl: this.loadedFactionUrl,
+            worldUrl: this.loadedWorldUrl,
+            tapWorld: { x: worldX, y: worldY },
+          }),
+        );
+        if (this.debugInspectOnly) {
+          return;
+        }
+      }
+
       // 1) Seçili köylü varsa önce dokunulan kaynağa ata
       if (this.selectedVillagerId) {
         let bestRes: ResourceHitTarget | null = null;
@@ -1154,6 +1236,9 @@ export function createKingdomWarSceneClass(
           camera: cam,
           minZoom: MIN_ZOOM,
           maxZoom: MAX_ZOOM,
+          onDragOrZoomStart: () => {
+            this.hasUserMovedCamera = true;
+          },
           onTap: (canvasX, canvasY) => {
             const worldPt = cam.getWorldPoint(canvasX, canvasY);
             this.handleWorldTap(worldPt.x, worldPt.y);
@@ -1188,13 +1273,17 @@ export function createKingdomWarSceneClass(
 
     private centerCameraImmediate(): void {
       const cam = this.cameras.main;
+      const cx = (this.townHallPos.x + this.barracksPos.x) / 2;
+      const cy = Math.round((this.townHallPos.y + this.barracksPos.y) / 2 + 70);
       cam.setZoom(this.computeFitZoom());
-      cam.centerOn(1220, 740);
+      cam.centerOn(cx, cy);
     }
 
     private centerCameraSmooth(): void {
       const cam = this.cameras.main;
-      cam.pan(1220, 740, 280, 'Sine.easeOut');
+      const cx = (this.townHallPos.x + this.barracksPos.x) / 2;
+      const cy = Math.round((this.townHallPos.y + this.barracksPos.y) / 2 + 70);
+      cam.pan(cx, cy, 280, 'Sine.easeOut');
       cam.zoomTo(this.computeFitZoom(), 280, 'Sine.easeOut');
     }
 

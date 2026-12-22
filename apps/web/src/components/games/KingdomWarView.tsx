@@ -50,7 +50,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PlayerBadge } from '../PlayerBadge';
 import { formatClock, useServerCountdown } from './partyGameUi';
 import type { KingdomWarArenaSceneHandle } from './kingdomWar/KingdomWarArenaScene';
+import { KingdomWarDebugPanel } from './kingdomWar/KingdomWarDebugPanel';
 import type { KingdomWarSceneHandle } from './kingdomWar/KingdomWarScene';
+import {
+  isKingdomWarDebugEnabled,
+  type DebugConsoleEntry,
+  type DebugSceneSnapshot,
+} from './kingdomWar/debugTypes';
 
 interface KingdomWarViewProps {
   publicState: KingdomWarPublicState;
@@ -252,6 +258,11 @@ export function KingdomWarView({
   const [showIosA2hsHint, setShowIosA2hsHint] = useState(false);
   const [showQuickHelp, setShowQuickHelp] = useState(false);
   const [isBottomBarCollapsed, setIsBottomBarCollapsed] = useState(false);
+  const [debugMode, setDebugMode] = useState(false);
+  const [debugInspectOnly, setDebugInspectOnly] = useState(false);
+  const [debugSnapshot, setDebugSnapshot] = useState<DebugSceneSnapshot | null>(null);
+  const [debugConsoleEntries, setDebugConsoleEntries] = useState<DebugConsoleEntry[]>([]);
+  const debugLogSeqRef = useRef(0);
 
   latestPublicRef.current = publicState;
   latestPrivateRef.current = privateState;
@@ -264,9 +275,12 @@ export function KingdomWarView({
   const factionColor = privateState?.factionColor ?? 'blue';
   const isAnyFullscreen = isNativeFullscreen || isPseudoFullscreen;
 
-  // İlk açılışta mobilde sahte tam ekranı aktif et ve iPhone'da tek seferlik A2HS ipucu göster
+  // İlk açılışta ?debug=1 kontrolü, mobilde sahte tam ekran ve iPhone tek seferlik A2HS ipucu
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (isKingdomWarDebugEnabled()) {
+      setDebugMode(true);
+    }
     if (window.innerWidth < 1024) {
       setIsPseudoFullscreen(true);
     }
@@ -280,6 +294,60 @@ export function KingdomWarView({
       }
     }
   }, []);
+
+  // ?debug=1 aktifken konsol hata/uyarılarını ve yakalanmamış hataları ekranda topla
+  useEffect(() => {
+    if (!debugMode || typeof window === 'undefined') return;
+
+    const pushLog = (level: 'error' | 'warn', args: unknown[]) => {
+      const msg = args
+        .map((a) => {
+          if (a instanceof Error) return `${a.name}: ${a.message}`;
+          if (typeof a === 'string') return a;
+          try {
+            return JSON.stringify(a);
+          } catch {
+            return String(a);
+          }
+        })
+        .join(' ')
+        .slice(0, 260);
+      const now = new Date();
+      const time = `${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+      debugLogSeqRef.current += 1;
+      const entry: DebugConsoleEntry = { id: debugLogSeqRef.current, level, time, message: msg };
+      setDebugConsoleEntries((prev) => [entry, ...prev].slice(0, 30));
+    };
+
+    const origError = console.error;
+    const origWarn = console.warn;
+
+    console.error = (...args: unknown[]) => {
+      origError.apply(console, args);
+      pushLog('error', args);
+    };
+    console.warn = (...args: unknown[]) => {
+      origWarn.apply(console, args);
+      pushLog('warn', args);
+    };
+
+    const onWindowError = (event: ErrorEvent) => {
+      pushLog('error', [`window.error: ${event.message}`]);
+    };
+    const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+      pushLog('error', ['unhandledrejection:', event.reason]);
+    };
+
+    window.addEventListener('error', onWindowError);
+    window.addEventListener('unhandledrejection', onUnhandledRejection);
+
+    return () => {
+      console.error = origError;
+      console.warn = origWarn;
+      window.removeEventListener('error', onWindowError);
+      window.removeEventListener('unhandledrejection', onUnhandledRejection);
+    };
+  }, [debugMode]);
 
   // Faz geçişinde açık tüm panelleri kapat, tam ekran modunu KORU; FORMATION'da ilk asker grubunu seç
   useEffect(() => {
@@ -415,6 +483,7 @@ export function KingdomWarView({
           Phaser,
           {
             factionColor,
+            debugMode,
             getInitialState: () => latestPrivateRef.current,
             onSelectVillager: (id) => {
               setSelectedVillagerId(id);
@@ -445,6 +514,9 @@ export function KingdomWarView({
               setIsTownHallOpen(true);
               setHasOpenedBuildingOnce(true);
             },
+            onDebugInspect: (snapshot) => {
+              if (!cancelled) setDebugSnapshot(snapshot);
+            },
             onReady: () => {
               if (!cancelled) setSceneReady(true);
             },
@@ -464,6 +536,7 @@ export function KingdomWarView({
           {
             factionColor,
             currentPlayerId,
+            debugMode,
             getInitialPublicState: () => latestPublicRef.current,
             getInitialPrivateState: () => latestPrivateRef.current,
             onPlaceGroup: (unitType, x, y) => {
@@ -477,6 +550,9 @@ export function KingdomWarView({
             },
             onOutOfZoneTap: () => {
               triggerZoneWarning();
+            },
+            onDebugInspect: (snapshot) => {
+              if (!cancelled) setDebugSnapshot(snapshot);
             },
             onReady: () => {
               if (!cancelled) setSceneReady(true);
@@ -515,7 +591,12 @@ export function KingdomWarView({
         phaserGame = null;
       }
     };
-  }, [isPreparation, isFormation, factionColor, currentPlayerId, triggerZoneWarning]);
+  }, [isPreparation, isFormation, factionColor, currentPlayerId, debugMode, triggerZoneWarning]);
+
+  useEffect(() => {
+    prepSceneHandleRef.current?.setDebugInspectOnly(debugInspectOnly);
+    arenaSceneHandleRef.current?.setDebugInspectOnly(debugInspectOnly);
+  }, [debugInspectOnly, sceneReady]);
 
   // Tam ekran veya alt çubuk gizleme geçişinde Phaser tuvalini yeni boyutlara anında uyarla
   useEffect(() => {
@@ -1107,6 +1188,19 @@ export function KingdomWarView({
                   {isPreparation ? 'Krallık haritası yükleniyor…' : 'Ortak arena hazırlanıyor…'}
                 </p>
               </div>
+            ) : null}
+
+            {/* Geçici ?debug=1 dokunma nesne denetleyicisi & konsol hata paneli */}
+            {debugMode ? (
+              <KingdomWarDebugPanel
+                snapshot={debugSnapshot}
+                consoleEntries={debugConsoleEntries}
+                inspectOnly={debugInspectOnly}
+                isPseudoFullscreen={isPseudoFullscreen}
+                isNativeFullscreen={isNativeFullscreen}
+                onToggleInspectOnly={() => setDebugInspectOnly((prev) => !prev)}
+                onClearConsole={() => setDebugConsoleEntries([])}
+              />
             ) : null}
 
             {/* Hazırlığın son 30 saniyesinde "Orduyu topla!" geri sayım şeridi */}
