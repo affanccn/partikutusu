@@ -48,8 +48,9 @@ export function KingdomWarDebugPanel({
     return (
       <button
         type="button"
+        style={{ left: 'max(0.5rem, env(safe-area-inset-left))' }}
         onClick={() => setCollapsed(false)}
-        className="pointer-events-auto absolute top-2 left-2 z-40 inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-400/70 bg-slate-950/92 px-2.5 py-1 font-mono text-[11px] font-bold text-fuchsia-200 shadow-lg"
+        className="pointer-events-auto absolute top-2 z-40 inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-400/70 bg-slate-950/92 px-2.5 py-1 font-mono text-[11px] font-bold text-fuchsia-200 shadow-lg"
       >
         <Bug className="h-3.5 w-3.5" aria-hidden="true" />
         <span>DEBUG</span>
@@ -65,7 +66,8 @@ export function KingdomWarDebugPanel({
   return (
     <aside
       aria-label="Hata ayıklama paneli"
-      className="pointer-events-auto absolute top-2 left-2 z-40 flex max-h-[calc(100%-1rem)] w-[min(92vw,360px)] flex-col gap-1.5 overflow-y-auto rounded-xl border border-fuchsia-400/65 bg-slate-950/94 p-2 font-mono text-[10px] leading-snug text-slate-100 shadow-2xl backdrop-blur"
+      style={{ left: 'max(0.5rem, env(safe-area-inset-left))' }}
+      className="pointer-events-auto absolute top-2 z-40 flex max-h-[calc(100%-1rem)] w-[min(92vw,360px)] flex-col gap-1.5 overflow-y-auto rounded-xl border border-fuchsia-400/65 bg-slate-950/94 p-2 font-mono text-[10px] leading-snug text-slate-100 shadow-2xl backdrop-blur"
     >
       <div className="flex items-center justify-between gap-1 border-b border-white/15 pb-1">
         <span className="inline-flex items-center gap-1 font-bold text-fuchsia-300">

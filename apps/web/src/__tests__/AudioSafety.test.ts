@@ -20,7 +20,7 @@ describe('iOS / Web Audio Güvenliği ve Phaser Ses Yapılandırması', () => {
   it('Krallıkların Savaşı Phaser yapılandırması sesi tamamen kapalı (noAudio: true) başlatır', () => {
     const fakePhaser = {
       AUTO: 0,
-      Scale: { RESIZE: 3, CENTER_BOTH: 1 },
+      Scale: { RESIZE: 3, NO_CENTER: 0, CENTER_BOTH: 1 },
     } as unknown as typeof PhaserType;
     const parent = document.createElement('div');
     const config = buildKingdomWarPhaserConfig({

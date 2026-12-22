@@ -3,6 +3,10 @@ import {
   CameraGestureController,
   attachCanvasCameraGestures,
 } from '../components/games/kingdomWar/cameraGestures';
+import {
+  clampZoomForViewport,
+  computeCoverMinZoom,
+} from '../components/games/kingdomWar/cameraViewport';
 
 describe('Krallıkların Savaşı — Mobil Tek/İki Parmak Kamera Jestleri', () => {
   it('tek parmakla sürükleme yalnızca pan üretir, asla zoom üretmez', () => {
@@ -171,5 +175,27 @@ describe('Krallıkların Savaşı — Mobil Tek/İki Parmak Kamera Jestleri', ()
 
     cleanup();
     canvas.remove();
+  });
+
+  it('computeCoverMinZoom her ekran oranında haritanın viewport alanını boşluksuz kaplamasını garanti eder', () => {
+    const viewports = [
+      { name: 'iPhone yatay', w: 844, h: 390 },
+      { name: 'iPhone Pro Max yatay', w: 932, h: 430 },
+      { name: 'iPad 4:3', w: 1024, h: 768 },
+      { name: 'Full HD 16:9', w: 1920, h: 1080 },
+      { name: 'Ultrawide 21:9', w: 2560, h: 1080 },
+      { name: '4K', w: 3840, h: 2160 },
+    ];
+    const mapW = 2304;
+    const mapH = 1536;
+
+    for (const vp of viewports) {
+      const minZoom = computeCoverMinZoom(vp.w, vp.h, mapW, mapH, 0.38);
+      // Görünen dünya alanı harita boyutunu asla aşamaz -> boşluk kalmaz
+      expect(vp.w / minZoom, `${vp.name} genişlik`).toBeLessThanOrEqual(mapW + 0.001);
+      expect(vp.h / minZoom, `${vp.name} yükseklik`).toBeLessThanOrEqual(mapH + 0.001);
+      // minZoom altına inmeye çalışıldığında clamp engeller
+      expect(clampZoomForViewport(0.1, vp.w, vp.h, mapW, mapH, 0.38, 1.65)).toBeCloseTo(minZoom, 6);
+    }
   });
 });

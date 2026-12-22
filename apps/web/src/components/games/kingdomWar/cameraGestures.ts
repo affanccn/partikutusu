@@ -206,7 +206,8 @@ export interface AttachCanvasGesturesOptions {
   canvas: HTMLCanvasElement;
   getScaleSize: () => { width: number; height: number };
   camera: CanvasCameraLike;
-  minZoom: number;
+  minZoom?: number;
+  getMinZoom?: () => number;
   maxZoom: number;
   onTap: (canvasX: number, canvasY: number) => void;
   onDragOrZoomStart?: () => void;
@@ -225,8 +226,18 @@ function clampValue(v: number, min: number, max: number): number {
  * - iOS Safari sayfa zoom'unu (gesturestart/change/end + 2 parmak touchmove) yalnızca tuvalde engeller
  */
 export function attachCanvasCameraGestures(options: AttachCanvasGesturesOptions): () => void {
-  const { canvas, getScaleSize, camera, minZoom, maxZoom, onTap, onDragOrZoomStart, onMouseHover } =
-    options;
+  const {
+    canvas,
+    getScaleSize,
+    camera,
+    minZoom = 0.35,
+    getMinZoom,
+    maxZoom,
+    onTap,
+    onDragOrZoomStart,
+    onMouseHover,
+  } = options;
+  const resolveMinZoom = () => (getMinZoom ? getMinZoom() : minZoom);
   const controller = new CameraGestureController();
 
   canvas.style.touchAction = 'none';
@@ -269,7 +280,8 @@ export function attachCanvasCameraGestures(options: AttachCanvasGesturesOptions)
       camera.scrollY -= ev.dy / camera.zoom;
     } else if (ev.type === 'zoom') {
       onDragOrZoomStart?.();
-      camera.setZoom(clampValue(camera.zoom * ev.ratio, minZoom, maxZoom));
+      const dynamicMin = resolveMinZoom();
+      camera.setZoom(clampValue(camera.zoom * ev.ratio, dynamicMin, Math.max(dynamicMin, maxZoom)));
     }
   };
 
@@ -318,7 +330,8 @@ export function attachCanvasCameraGestures(options: AttachCanvasGesturesOptions)
   const handleWheel = (e: WheelEvent) => {
     e.preventDefault();
     const step = e.deltaY > 0 ? -0.1 : 0.1;
-    camera.setZoom(clampValue(camera.zoom + step, minZoom, maxZoom));
+    const dynamicMin = resolveMinZoom();
+    camera.setZoom(clampValue(camera.zoom + step, dynamicMin, Math.max(dynamicMin, maxZoom)));
   };
 
   const handleWindowReset = () => {

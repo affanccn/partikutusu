@@ -214,7 +214,9 @@ export function buildKingdomWarPhaserConfig(options: {
     },
     scale: {
       mode: Phaser.Scale.RESIZE,
-      autoCenter: Phaser.Scale.CENTER_BOTH,
+      autoCenter: Phaser.Scale.NO_CENTER,
+      width,
+      height,
     },
     fps: {
       target: 60,
@@ -238,6 +240,7 @@ export function KingdomWarView({
   const remainingMs = useServerCountdown(publicState.serverNow, publicState.phaseEndsAt);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
+  const phaserGameRef = useRef<PhaserType.Game | null>(null);
   const prepSceneHandleRef = useRef<KingdomWarSceneHandle | null>(null);
   const arenaSceneHandleRef = useRef<KingdomWarArenaSceneHandle | null>(null);
   const latestPublicRef = useRef<KingdomWarPublicState>(publicState);
@@ -568,15 +571,25 @@ export function KingdomWarView({
         );
       }
 
+      const rect = container.getBoundingClientRect();
+      const initW = Math.max(
+        1,
+        Math.round(rect.width || container.clientWidth || window.innerWidth),
+      );
+      const initH = Math.max(
+        1,
+        Math.round(rect.height || container.clientHeight || window.innerHeight),
+      );
       phaserGame = new Phaser.Game(
         buildKingdomWarPhaserConfig({
           Phaser,
           parent: container,
-          width: container.clientWidth || window.innerWidth,
-          height: container.clientHeight || window.innerHeight,
+          width: initW,
+          height: initH,
           scene: sceneClass,
         }),
       );
+      phaserGameRef.current = phaserGame;
     }
 
     void mountPhaser();
@@ -585,6 +598,7 @@ export function KingdomWarView({
       cancelled = true;
       prepSceneHandleRef.current = null;
       arenaSceneHandleRef.current = null;
+      phaserGameRef.current = null;
       setSceneReady(false);
       if (phaserGame) {
         phaserGame.destroy(true);
@@ -598,14 +612,85 @@ export function KingdomWarView({
     arenaSceneHandleRef.current?.setDebugInspectOnly(debugInspectOnly);
   }, [debugInspectOnly, sceneReady]);
 
-  // Tam ekran veya alt çubuk gizleme geçişinde Phaser tuvalini yeni boyutlara anında uyarla
+  const syncPhaserViewportSize = useCallback(() => {
+    const host = canvasHostRef.current;
+    if (!host) return;
+    const rect = host.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width || host.clientWidth));
+    const h = Math.max(1, Math.round(rect.height || host.clientHeight));
+    if (w < 10 || h < 10) return;
+
+    const game = phaserGameRef.current;
+    if (game && game.scale) {
+      if (Math.round(game.scale.width) !== w || Math.round(game.scale.height) !== h) {
+        game.scale.resize(w, h);
+      }
+      if (game.canvas) {
+        game.canvas.style.width = '100%';
+        game.canvas.style.height = '100%';
+        game.canvas.style.display = 'block';
+        game.canvas.style.margin = '0';
+      }
+    }
+    prepSceneHandleRef.current?.resizeViewport(w, h);
+    arenaSceneHandleRef.current?.resizeViewport(w, h);
+  }, []);
+
+  // ResizeObserver + döndürme + tam ekran + visualViewport olaylarında Phaser scale & kamera viewport'unu yenile
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const raf = window.requestAnimationFrame(() => {
-      window.dispatchEvent(new Event('resize'));
-    });
-    return () => window.cancelAnimationFrame(raf);
-  }, [isAnyFullscreen, isBottomBarCollapsed, phase]);
+    if (typeof window === 'undefined' || (!isPreparation && !isFormation)) return;
+    const host = canvasHostRef.current;
+    if (!host) return;
+
+    let rafId = 0;
+    const scheduleSync = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        syncPhaserViewportSize();
+      });
+    };
+
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => scheduleSync()) : null;
+    observer?.observe(host);
+
+    const onOrientationOrFs = () => {
+      scheduleSync();
+      window.setTimeout(syncPhaserViewportSize, 140);
+      window.setTimeout(syncPhaserViewportSize, 320);
+    };
+
+    window.addEventListener('resize', scheduleSync);
+    window.addEventListener('orientationchange', onOrientationOrFs);
+    document.addEventListener('fullscreenchange', onOrientationOrFs);
+    document.addEventListener('webkitfullscreenchange', onOrientationOrFs);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', scheduleSync);
+
+    scheduleSync();
+    const t1 = window.setTimeout(syncPhaserViewportSize, 120);
+    const t2 = window.setTimeout(syncPhaserViewportSize, 300);
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      observer?.disconnect();
+      window.removeEventListener('resize', scheduleSync);
+      window.removeEventListener('orientationchange', onOrientationOrFs);
+      document.removeEventListener('fullscreenchange', onOrientationOrFs);
+      document.removeEventListener('webkitfullscreenchange', onOrientationOrFs);
+      vv?.removeEventListener('resize', scheduleSync);
+    };
+  }, [
+    isPreparation,
+    isFormation,
+    isAnyFullscreen,
+    isBottomBarCollapsed,
+    sceneReady,
+    syncPhaserViewportSize,
+  ]);
 
   // Sunucudan gelen yeni durumları aktif Phaser sahnesine aktar
   useEffect(() => {
@@ -885,26 +970,27 @@ export function KingdomWarView({
   return (
     <div
       ref={shellRef}
-      style={
-        isAnyFullscreen
-          ? {
-              paddingTop: 'env(safe-area-inset-top)',
-              paddingBottom: 'env(safe-area-inset-bottom)',
-              paddingLeft: 'env(safe-area-inset-left)',
-              paddingRight: 'env(safe-area-inset-right)',
-            }
-          : undefined
-      }
       className={
         isAnyFullscreen
-          ? 'fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col overflow-hidden overscroll-none bg-[#0b2333] text-white select-none'
-          : 'relative flex h-[min(78dvh,720px)] min-h-[340px] w-full flex-col overflow-hidden rounded-2xl border border-amber-300/30 bg-[#0b2333] text-white shadow-2xl select-none'
+          ? 'fixed inset-0 z-[100] flex h-[100dvh] w-[100dvw] flex-col overflow-hidden overscroll-none bg-[#1b6d85] text-white select-none'
+          : 'relative flex h-[min(78dvh,720px)] min-h-[340px] w-full flex-col overflow-hidden rounded-2xl border border-amber-300/30 bg-[#1b6d85] text-white shadow-2xl select-none'
       }
     >
       {/* ==================== GAME_OVER SKOR EKRANI (Tam ekran & sahte tam ekran destekli) ==================== */}
       {isGameOver ? (
         <>
-          <header className="z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-slate-950/90 px-3 backdrop-blur-md">
+          <header
+            style={
+              isAnyFullscreen
+                ? {
+                    paddingTop: 'env(safe-area-inset-top)',
+                    paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+                    paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+                  }
+                : undefined
+            }
+            className="z-20 flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-slate-950/90 px-3 backdrop-blur-md"
+          >
             <div className="flex items-center gap-2">
               <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
               <span className="font-display text-sm font-black text-white">
@@ -1018,8 +1104,19 @@ export function KingdomWarView({
         </>
       ) : (
         <>
-          {/* ==================== ÜST İNCE ÇUBUK (PREPARATION & FORMATION) ==================== */}
-          <header className="z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-slate-950/88 px-2.5 backdrop-blur-md [@media(max-height:480px)]:h-9">
+          {/* ==================== ÜST İNCE ÇUBUK (PREPARATION & FORMATION, safe-area yalnızca çubukta) ==================== */}
+          <header
+            style={
+              isAnyFullscreen
+                ? {
+                    paddingTop: 'env(safe-area-inset-top)',
+                    paddingLeft: 'max(0.625rem, env(safe-area-inset-left))',
+                    paddingRight: 'max(0.625rem, env(safe-area-inset-right))',
+                  }
+                : undefined
+            }
+            className="z-20 flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-slate-950/88 px-2.5 backdrop-blur-md [@media(max-height:480px)]:min-h-9"
+          >
             {isPreparation ? (
               <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
                 <span
@@ -1237,8 +1334,13 @@ export function KingdomWarView({
               </div>
             ) : null}
 
-            {/* Sağ üst kompakt yakınlaştırma tuşları */}
-            <div className="pointer-events-auto absolute top-2.5 right-2.5 z-10 flex flex-col gap-1.5">
+            {/* Sağ üst kompakt yakınlaştırma tuşları (safe-area yalnızca buton konumunda) */}
+            <div
+              style={
+                isAnyFullscreen ? { right: 'max(0.625rem, env(safe-area-inset-right))' } : undefined
+              }
+              className="pointer-events-auto absolute top-2.5 right-2.5 z-10 flex flex-col gap-1.5"
+            >
               <button
                 type="button"
                 onClick={() => handleZoom(0.2)}
@@ -1261,6 +1363,9 @@ export function KingdomWarView({
             {isPreparation && townHallUpgrade && !isTownHallOpen ? (
               <button
                 type="button"
+                style={
+                  isAnyFullscreen ? { left: 'max(0.625rem, env(safe-area-inset-left))' } : undefined
+                }
                 onClick={() => {
                   setSelectedVillagerId(null);
                   setIsBarracksOpen(false);
@@ -1287,6 +1392,11 @@ export function KingdomWarView({
             {isPreparation && headBarracks && !isBarracksOpen ? (
               <button
                 type="button"
+                style={
+                  isAnyFullscreen
+                    ? { right: 'max(0.625rem, env(safe-area-inset-right))' }
+                    : undefined
+                }
                 onClick={() => {
                   setSelectedVillagerId(null);
                   setIsTownHallOpen(false);
@@ -1810,6 +1920,11 @@ export function KingdomWarView({
             {isBottomBarCollapsed ? (
               <button
                 type="button"
+                style={
+                  isAnyFullscreen
+                    ? { bottom: 'max(0.5rem, env(safe-area-inset-bottom))' }
+                    : undefined
+                }
                 onClick={() => setIsBottomBarCollapsed(false)}
                 aria-label="Alt komut çubuğunu göster"
                 className="absolute bottom-2 left-1/2 z-20 inline-flex min-h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-amber-300/55 bg-slate-950/90 px-3.5 py-1 text-xs font-black text-amber-100 shadow-lg backdrop-blur transition active:scale-95"
@@ -1825,9 +1940,20 @@ export function KingdomWarView({
             ) : null}
           </main>
 
-          {/* ==================== ALT KOMUT ÇUBUĞU (Yatay telefonda ince + gizlenebilir) ==================== */}
+          {/* ==================== ALT KOMUT ÇUBUĞU (Yatay telefonda ince + gizlenebilir + safe-area yalnızca butonlarda) ==================== */}
           {!isBottomBarCollapsed ? (
-            <footer className="z-20 shrink-0 border-t border-amber-300/20 bg-slate-950/92 px-2 py-1.5 backdrop-blur-md [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1">
+            <footer
+              style={
+                isAnyFullscreen
+                  ? {
+                      paddingBottom: 'max(0.25rem, env(safe-area-inset-bottom))',
+                      paddingLeft: 'max(0.5rem, env(safe-area-inset-left))',
+                      paddingRight: 'max(0.5rem, env(safe-area-inset-right))',
+                    }
+                  : undefined
+              }
+              className="z-20 shrink-0 border-t border-amber-300/20 bg-slate-950/92 px-2 py-1.5 backdrop-blur-md [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:py-1"
+            >
               {isPreparation ? (
                 <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto [@media(max-height:480px)]:gap-1">
                   <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5 [@media(max-height:480px)]:gap-1">

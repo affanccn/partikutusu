@@ -18,6 +18,7 @@ import {
   getWorldAtlasUrls,
 } from './atlasSpec';
 import { attachCanvasCameraGestures } from './cameraGestures';
+import { computeCoverMinZoom } from './cameraViewport';
 import { buildDebugSceneSnapshot } from './debugInspector';
 import type { DebugSceneSnapshot } from './debugTypes';
 
@@ -37,6 +38,7 @@ export interface KingdomWarSceneHandle {
   syncState: (state: KingdomWarPrivateState) => void;
   setSelectedVillager: (villagerId: string | null) => void;
   setDebugInspectOnly: (enabled: boolean) => void;
+  resizeViewport: (width: number, height: number) => void;
   centerOnCastle: () => void;
   adjustZoom: (delta: number) => void;
 }
@@ -308,6 +310,11 @@ export function createKingdomWarSceneClass(
         setDebugInspectOnly: (enabled) => {
           this.debugInspectOnly = enabled;
         },
+        resizeViewport: (width, height) => {
+          if (this.scene && this.scene.isActive()) {
+            this.handleViewportResize(width, height);
+          }
+        },
         centerOnCastle: () => {
           this.hasUserMovedCamera = false;
           this.centerCameraSmooth();
@@ -316,7 +323,8 @@ export function createKingdomWarSceneClass(
           const cam = this.cameras?.main;
           if (!cam) return;
           this.hasUserMovedCamera = true;
-          const next = Phaser.Math.Clamp(cam.zoom + delta, MIN_ZOOM, MAX_ZOOM);
+          const minZoom = this.getMinZoom();
+          const next = Phaser.Math.Clamp(cam.zoom + delta, minZoom, Math.max(minZoom, MAX_ZOOM));
           cam.zoomTo(next, 140, 'Sine.easeOut');
         },
       });
@@ -1224,8 +1232,72 @@ export function createKingdomWarSceneClass(
       }
     }
 
+    private getMinZoom(viewW = this.scale.width, viewH = this.scale.height): number {
+      return computeCoverMinZoom(
+        viewW || 800,
+        viewH || 450,
+        KINGDOM_WAR_MAP_WIDTH,
+        KINGDOM_WAR_MAP_HEIGHT,
+        MIN_ZOOM,
+      );
+    }
+
+    private ensureCanvasFillsHost(): void {
+      const canvas = this.game.canvas;
+      if (!canvas) return;
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
+      canvas.style.display = 'block';
+      canvas.style.margin = '0';
+    }
+
+    private syncCameraAfterResize(width: number, height: number): void {
+      const cam = this.cameras?.main;
+      if (!cam) return;
+      const w = Math.max(1, Math.round(width));
+      const h = Math.max(1, Math.round(height));
+      const prevCenterX = cam.worldView.width > 0 ? cam.worldView.centerX : 1220;
+      const prevCenterY = cam.worldView.height > 0 ? cam.worldView.centerY : 740;
+
+      this.ensureCanvasFillsHost();
+      cam.setViewport(0, 0, w, h);
+      cam.setBounds(0, 0, KINGDOM_WAR_MAP_WIDTH, KINGDOM_WAR_MAP_HEIGHT);
+
+      const minZoom = this.getMinZoom(w, h);
+      if (!this.hasUserMovedCamera) {
+        this.centerCameraImmediate();
+      } else {
+        const nextZoom = Phaser.Math.Clamp(cam.zoom, minZoom, Math.max(minZoom, MAX_ZOOM));
+        cam.setZoom(nextZoom);
+        cam.centerOn(prevCenterX, prevCenterY);
+      }
+
+      if (callbacks.debugMode && callbacks.onDebugInspect) {
+        callbacks.onDebugInspect(
+          buildDebugSceneSnapshot({
+            scene: this,
+            factionKey,
+            atlasUrl: this.loadedFactionUrl,
+            worldUrl: this.loadedWorldUrl,
+            tapWorld: null,
+          }),
+        );
+      }
+    }
+
+    private handleViewportResize(width: number, height: number): void {
+      const w = Math.max(1, Math.round(width));
+      const h = Math.max(1, Math.round(height));
+      if (Math.round(this.scale.width) !== w || Math.round(this.scale.height) !== h) {
+        this.scale.resize(w, h);
+      }
+      this.syncCameraAfterResize(w, h);
+    }
+
     private setupCameraAndInput(): void {
       const cam = this.cameras.main;
+      this.ensureCanvasFillsHost();
+      cam.setViewport(0, 0, this.scale.width || 800, this.scale.height || 450);
       cam.setBounds(0, 0, KINGDOM_WAR_MAP_WIDTH, KINGDOM_WAR_MAP_HEIGHT);
 
       const canvas = this.game.canvas;
@@ -1234,7 +1306,7 @@ export function createKingdomWarSceneClass(
           canvas,
           getScaleSize: () => ({ width: this.scale.width, height: this.scale.height }),
           camera: cam,
-          minZoom: MIN_ZOOM,
+          getMinZoom: () => this.getMinZoom(),
           maxZoom: MAX_ZOOM,
           onDragOrZoomStart: () => {
             this.hasUserMovedCamera = true;
@@ -1255,20 +1327,22 @@ export function createKingdomWarSceneClass(
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, teardown);
       this.events.once(Phaser.Scenes.Events.DESTROY, teardown);
 
-      this.scale.on('resize', () => {
-        cam.setBounds(0, 0, KINGDOM_WAR_MAP_WIDTH, KINGDOM_WAR_MAP_HEIGHT);
+      this.scale.on('resize', (gameSize: PhaserType.Structs.Size) => {
+        this.syncCameraAfterResize(gameSize.width, gameSize.height);
       });
     }
 
     private computeFitZoom(): number {
       const w = this.scale.width || 800;
       const h = this.scale.height || 450;
+      const minZoom = this.getMinZoom(w, h);
       const isCompactPhone = w < 1024 || h < 520;
-      // Telefonda daha uzak açılış: Yönetim Binası, Kışla, talim alanı ve kaynaklar rahatça görünür
+      // Telefonda daha uzak açılış; ancak asla haritadan küçük görünmeye izin vermeyen minZoom'un altına inmez
       const targetViewW = isCompactPhone ? 1860 : 1680;
       const targetViewH = isCompactPhone ? 1080 : 1020;
       const fit = Math.min(w / targetViewW, h / targetViewH);
-      return Phaser.Math.Clamp(fit, isCompactPhone ? 0.42 : 0.56, isCompactPhone ? 0.7 : 0.96);
+      const upper = Math.max(minZoom, isCompactPhone ? 0.72 : 0.96);
+      return Phaser.Math.Clamp(fit, minZoom, upper);
     }
 
     private centerCameraImmediate(): void {
