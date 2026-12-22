@@ -120,7 +120,7 @@ describe('Üretim hazırlığı, güvenlik ve dayanıklılık testleri', () => {
     expect(isOriginAllowed('http://partikutusu-preview.vercel.app', prodConfig)).toBe(false);
     expect(isOriginAllowed('https://kotu-site.com', prodConfig)).toBe(false);
 
-    // Geliştirmede joker izni çalışabilir
+    // Geliştirmede joker izni ve yerel Wi-Fi LAN adresleri çalışabilir, üretimde LAN reddedilir
     expect(
       isOriginAllowed('https://herhangi.example.com', {
         allowedOrigins: ['*'],
@@ -129,6 +129,18 @@ describe('Üretim hazırlığı, güvenlik ve dayanıklılık testleri', () => {
         isProduction: false,
       }),
     ).toBe(true);
+
+    const devLanConfig = {
+      allowedOrigins: ['http://localhost:3000'],
+      allowVercelPreviews: false,
+      vercelProjectPrefix: '',
+      isProduction: false,
+    };
+    expect(isOriginAllowed('http://10.5.4.93:3000', devLanConfig)).toBe(true);
+    expect(isOriginAllowed('http://192.168.1.42:3000', devLanConfig)).toBe(true);
+    expect(isOriginAllowed('http://172.20.10.2:3000', devLanConfig)).toBe(true);
+    expect(isOriginAllowed('http://10.5.4.93:3000', prodConfig)).toBe(false);
+    expect(isOriginAllowed('http://192.168.1.42:3000', prodConfig)).toBe(false);
   });
 
   it('extractClientIp trustProxyHops ayarına göre sahte X-Forwarded-For başlığını yok sayar', () => {

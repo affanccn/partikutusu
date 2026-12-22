@@ -30,6 +30,8 @@ export function buildContentSecurityPolicy(
     connectSources.add('ws://localhost:*');
     connectSources.add('http://127.0.0.1:*');
     connectSources.add('ws://127.0.0.1:*');
+    connectSources.add('http:');
+    connectSources.add('ws:');
   }
 
   return [
