@@ -17,6 +17,7 @@ import {
   getFactionAtlasUrls,
   getWorldAtlasUrls,
 } from './atlasSpec';
+import { attachCanvasCameraGestures } from './cameraGestures';
 
 export interface KingdomWarSceneCallbacks {
   factionColor: KingdomWarFactionColor;
@@ -73,6 +74,16 @@ interface CullableEntry {
   x: number;
   y: number;
   objects: Array<PhaserType.GameObjects.Image | PhaserType.GameObjects.Sprite>;
+}
+
+interface ResourceHitTarget {
+  id: string;
+  task: Exclude<KingdomWarVillagerTask, 'idle'>;
+  x: number;
+  y: number;
+  radius: number;
+  target: PhaserType.GameObjects.Image | PhaserType.GameObjects.Sprite;
+  tint: number;
 }
 
 interface CloudEntry {
@@ -218,23 +229,8 @@ export function createKingdomWarSceneClass(
     private barracksPos = { x: 1008, y: 544 };
     private dropOffPos = { x: 768, y: 520 };
     private floatIconPool: PhaserType.GameObjects.Image[] = [];
-
-    // Kamera dokunma / kaydırma / yakınlaştırma durumu
-    private isDragging = false;
-    private dragPointerId: number | null = null;
-    private dragLastScreen = { x: 0, y: 0 };
-    private dragDistancePx = 0;
-    private isPinching = false;
-    private lastPinchDistance = 0;
-    private interactiveHandledDown = false;
-    private pendingBuildingTap: 'town_hall' | 'barracks' | null = null;
-    private pendingVillagerTap: string | null = null;
-    private pendingResourceTap: {
-      task: Exclude<KingdomWarVillagerTask, 'idle'>;
-      nodeId: string;
-      target: PhaserType.GameObjects.Image | PhaserType.GameObjects.Sprite;
-      tint: number;
-    } | null = null;
+    private resourceTargets: ResourceHitTarget[] = [];
+    private cleanupGestures: (() => void) | null = null;
 
     constructor() {
       super({ key: 'KingdomWarScene' });
@@ -522,14 +518,6 @@ export function createKingdomWarSceneClass(
       }
 
       container.add(textObj);
-      container.setSize(bgW + 16, bgH + 16);
-      container.setInteractive(
-        new Phaser.Geom.Rectangle(-(bgW + 16) / 2, -(bgH + 16) / 2, bgW + 16, bgH + 16),
-        Phaser.Geom.Rectangle.Contains,
-      );
-      if (container.input) {
-        container.input.cursor = 'pointer';
-      }
       return { container, textObj };
     }
 
@@ -640,18 +628,6 @@ export function createKingdomWarSceneClass(
           .setDepth(Math.round(footY));
 
         if (isCastle) {
-          // Yönetim Binası için geniş parmak dokunma alanı
-          building.setInteractive(
-            new Phaser.Geom.Rectangle(-24, -24, 368, 304),
-            Phaser.Geom.Rectangle.Contains,
-          );
-          if (building.input) {
-            building.input.cursor = 'pointer';
-          }
-          building.on('pointerdown', () => {
-            this.interactiveHandledDown = true;
-            this.pendingBuildingTap = 'town_hall';
-          });
           this.townHallSprite = building;
 
           const { container, textObj } = this.createBuildingLabel(
@@ -661,26 +637,10 @@ export function createKingdomWarSceneClass(
             0xfbbf24,
             false,
           );
-          container.on('pointerdown', () => {
-            this.interactiveHandledDown = true;
-            this.pendingBuildingTap = 'town_hall';
-          });
           this.townHallLabelContainer = container;
           this.townHallLabelText = textObj;
           this.townHallProgress = this.createBuildingProgressOverlay(b.x, footY - 160, 0x34d399);
         } else {
-          // Kışla için geniş parmak dokunma alanı
-          building.setInteractive(
-            new Phaser.Geom.Rectangle(-28, -24, 248, 304),
-            Phaser.Geom.Rectangle.Contains,
-          );
-          if (building.input) {
-            building.input.cursor = 'pointer';
-          }
-          building.on('pointerdown', () => {
-            this.interactiveHandledDown = true;
-            this.pendingBuildingTap = 'barracks';
-          });
           this.barracksSprite = building;
 
           const glow = this.add
@@ -700,10 +660,6 @@ export function createKingdomWarSceneClass(
             0x38bdf8,
             true,
           );
-          container.on('pointerdown', () => {
-            this.interactiveHandledDown = true;
-            this.pendingBuildingTap = 'barracks';
-          });
           this.barracksLabelContainer = container;
           this.barracksProgress = this.createBuildingProgressOverlay(b.x, footY - 136, 0xf59e0b);
 
@@ -726,22 +682,20 @@ export function createKingdomWarSceneClass(
           const tree = this.add
             .sprite(node.x, node.y, 'world', isTall ? 'tree1_0' : 'tree3_0')
             .setOrigin(0.5, 0.87)
-            .setDepth(depth)
-            .setInteractive({ useHandCursor: true });
+            .setDepth(depth);
           tree.play({
             key: isTall ? 'kw_tree1' : 'kw_tree3',
             startFrame: (idx * 3) % 8,
           });
 
-          tree.on('pointerdown', () => {
-            if (!this.selectedVillagerId) return;
-            this.interactiveHandledDown = true;
-            this.pendingResourceTap = {
-              task: 'wood',
-              nodeId: node.id,
-              target: tree,
-              tint: 0x86efac,
-            };
+          this.resourceTargets.push({
+            id: node.id,
+            task: 'wood',
+            x: node.x,
+            y: node.y - 44,
+            radius: 74,
+            target: tree,
+            tint: 0x86efac,
           });
 
           this.cullables.push({ x: node.x, y: node.y, objects: [shadow, tree] });
@@ -757,8 +711,7 @@ export function createKingdomWarSceneClass(
             .image(node.x, node.y, 'world', stoneFrame)
             .setOrigin(0.5, 0.65)
             .setScale(1.35)
-            .setDepth(depth)
-            .setInteractive({ useHandCursor: true });
+            .setDepth(depth);
 
           const sparkle = this.add
             .sprite(node.x, node.y - 2, 'world', 'gold_hl_0')
@@ -768,15 +721,14 @@ export function createKingdomWarSceneClass(
             .setDepth(depth + 1);
           sparkle.play({ key: 'kw_gold_hl', startFrame: (idx * 2) % 6 });
 
-          stone.on('pointerdown', () => {
-            if (!this.selectedVillagerId) return;
-            this.interactiveHandledDown = true;
-            this.pendingResourceTap = {
-              task: 'gold',
-              nodeId: node.id,
-              target: stone,
-              tint: 0xfef08a,
-            };
+          this.resourceTargets.push({
+            id: node.id,
+            task: 'gold',
+            x: node.x,
+            y: node.y - 10,
+            radius: 64,
+            target: stone,
+            tint: 0xfef08a,
           });
 
           this.cullables.push({ x: node.x, y: node.y, objects: [shadow, stone, sparkle] });
@@ -792,22 +744,20 @@ export function createKingdomWarSceneClass(
             .setOrigin(0.5, 0.66)
             .setScale(1.15)
             .setFlipX(idx % 2 === 1)
-            .setDepth(depth)
-            .setInteractive({ useHandCursor: true });
+            .setDepth(depth);
           sheep.play({
             key: idx % 2 === 0 ? 'kw_sheep_grass' : 'kw_sheep_idle',
             startFrame: (idx * 3) % 6,
           });
 
-          sheep.on('pointerdown', () => {
-            if (!this.selectedVillagerId) return;
-            this.interactiveHandledDown = true;
-            this.pendingResourceTap = {
-              task: 'food',
-              nodeId: node.id,
-              target: sheep,
-              tint: 0xfda4af,
-            };
+          this.resourceTargets.push({
+            id: node.id,
+            task: 'food',
+            x: node.x,
+            y: node.y - 6,
+            radius: 58,
+            target: sheep,
+            tint: 0xfda4af,
           });
 
           this.cullables.push({ x: node.x, y: node.y, objects: [shadow, sheep] });
@@ -976,17 +926,7 @@ export function createKingdomWarSceneClass(
           const sprite = this.add
             .sprite(v.x, v.y, factionKey, 'pawn_idle_0')
             .setOrigin(0.5, 0.7)
-            .setDepth(Math.round(v.y))
-            .setInteractive(
-              new Phaser.Geom.Rectangle(56, 48, 80, 96),
-              Phaser.Geom.Rectangle.Contains,
-            );
-
-          const villagerId = v.id;
-          sprite.on('pointerdown', () => {
-            this.interactiveHandledDown = true;
-            this.pendingVillagerTap = villagerId;
-          });
+            .setDepth(Math.round(v.y));
 
           const animKey = pickVillagerAnimKey(v, factionKey);
           this.safePlay(sprite, animKey, false);
@@ -1117,16 +1057,16 @@ export function createKingdomWarSceneClass(
       worldX: number,
       worldY: number,
     ): 'town_hall' | 'barracks' | null {
-      // Köylüler binanın önünde birikse bile bina gövdesine yapılan temiz dokunuş yakalanır
+      // Bina gövdesi + üst etiketi geniş parmak dokunma alanı (köylüler altında kalsa da açılır)
       const th = this.townHallPos;
       const inTownHall =
-        worldX >= th.x - 165 && worldX <= th.x + 165 && worldY >= th.y - 175 && worldY <= th.y + 68;
+        worldX >= th.x - 175 && worldX <= th.x + 175 && worldY >= th.y - 210 && worldY <= th.y + 72;
       const bk = this.barracksPos;
       const inBarracks =
-        worldX >= bk.x - 108 && worldX <= bk.x + 108 && worldY >= bk.y - 165 && worldY <= bk.y + 58;
+        worldX >= bk.x - 120 && worldX <= bk.x + 120 && worldY >= bk.y - 195 && worldY <= bk.y + 62;
       if (inTownHall && inBarracks) {
-        const dTh = Math.hypot(worldX - th.x, worldY - (th.y - 40));
-        const dBk = Math.hypot(worldX - bk.x, worldY - (bk.y - 40));
+        const dTh = Math.hypot(worldX - th.x, worldY - (th.y - 45));
+        const dBk = Math.hypot(worldX - bk.x, worldY - (bk.y - 45));
         return dTh <= dBk ? 'town_hall' : 'barracks';
       }
       if (inTownHall) return 'town_hall';
@@ -1134,148 +1074,91 @@ export function createKingdomWarSceneClass(
       return null;
     }
 
-    private resetTouchState(): void {
-      this.isDragging = false;
-      this.dragPointerId = null;
-      this.dragDistancePx = 0;
-      this.isPinching = false;
-      this.lastPinchDistance = 0;
-      this.interactiveHandledDown = false;
-      this.pendingBuildingTap = null;
-      this.pendingVillagerTap = null;
-      this.pendingResourceTap = null;
+    private handleWorldTap(worldX: number, worldY: number): void {
+      // 1) Seçili köylü varsa önce dokunulan kaynağa ata
+      if (this.selectedVillagerId) {
+        let bestRes: ResourceHitTarget | null = null;
+        let bestDist = Infinity;
+        for (const res of this.resourceTargets) {
+          const d = Math.hypot(worldX - res.x, worldY - res.y);
+          if (d <= res.radius && d < bestDist) {
+            bestDist = d;
+            bestRes = res;
+          }
+        }
+        if (bestRes) {
+          callbacks.onAssignVillager(this.selectedVillagerId, bestRes.task, bestRes.id);
+          this.pulseTint(bestRes.target, bestRes.tint);
+          return;
+        }
+      }
+
+      // 2) Yönetim Binası veya Kışla (köylüler önünde birikse bile öncelikli açılır)
+      const buildingHit = this.hitTestBuildingAtWorld(worldX, worldY);
+      if (buildingHit) {
+        this.selectedVillagerId = null;
+        callbacks.onSelectVillager(null);
+        if (buildingHit === 'barracks') {
+          if (this.barracksSprite) this.pulseTint(this.barracksSprite, 0xfde68a);
+          callbacks.onOpenBarracks();
+        } else {
+          if (this.townHallSprite) this.pulseTint(this.townHallSprite, 0xfde68a);
+          callbacks.onOpenTownHall();
+        }
+        return;
+      }
+
+      // 3) Köylü seçimi
+      let bestVillagerId: string | null = null;
+      let bestVillagerDist = 48;
+      for (const visual of this.villagers.values()) {
+        const d = Math.hypot(worldX - visual.sprite.x, worldY - (visual.sprite.y - 16));
+        if (d < bestVillagerDist) {
+          bestVillagerDist = d;
+          bestVillagerId = visual.id;
+        }
+      }
+      if (bestVillagerId) {
+        this.selectedVillagerId =
+          this.selectedVillagerId === bestVillagerId ? null : bestVillagerId;
+        callbacks.onSelectVillager(this.selectedVillagerId);
+        return;
+      }
+
+      // 4) Boş zemin -> seçimi kaldır
+      if (this.selectedVillagerId) {
+        this.selectedVillagerId = null;
+        callbacks.onSelectVillager(null);
+      }
     }
 
     private setupCameraAndInput(): void {
       const cam = this.cameras.main;
       cam.setBounds(0, 0, KINGDOM_WAR_MAP_WIDTH, KINGDOM_WAR_MAP_HEIGHT);
-      this.input.addPointer(2);
 
-      this.input.on('pointerdown', (pointer: PhaserType.Input.Pointer) => {
-        const p1 = this.input.pointer1;
-        const p2 = this.input.pointer2;
+      const canvas = this.game.canvas;
+      if (canvas) {
+        this.cleanupGestures = attachCanvasCameraGestures({
+          canvas,
+          getScaleSize: () => ({ width: this.scale.width, height: this.scale.height }),
+          camera: cam,
+          minZoom: MIN_ZOOM,
+          maxZoom: MAX_ZOOM,
+          onTap: (canvasX, canvasY) => {
+            const worldPt = cam.getWorldPoint(canvasX, canvasY);
+            this.handleWorldTap(worldPt.x, worldPt.y);
+          },
+        });
+      }
 
-        if (p1.isDown && p2.isDown) {
-          this.isPinching = true;
-          this.isDragging = false;
-          this.dragPointerId = null;
-          this.pendingBuildingTap = null;
-          this.pendingVillagerTap = null;
-          this.pendingResourceTap = null;
-          this.lastPinchDistance = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
-          return;
+      const teardown = () => {
+        if (this.cleanupGestures) {
+          this.cleanupGestures();
+          this.cleanupGestures = null;
         }
-
-        this.isDragging = true;
-        this.dragPointerId = pointer.id;
-        this.dragLastScreen = { x: pointer.x, y: pointer.y };
-        this.dragDistancePx = 0;
-      });
-
-      this.input.on('pointermove', (pointer: PhaserType.Input.Pointer) => {
-        const p1 = this.input.pointer1;
-        const p2 = this.input.pointer2;
-
-        if (this.isPinching && p1.isDown && p2.isDown) {
-          const dist = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
-          if (this.lastPinchDistance > 0 && dist > 0) {
-            const ratio = dist / this.lastPinchDistance;
-            const nextZoom = Phaser.Math.Clamp(cam.zoom * ratio, MIN_ZOOM, MAX_ZOOM);
-            cam.setZoom(nextZoom);
-          }
-          this.lastPinchDistance = dist;
-          return;
-        }
-
-        if (this.isDragging && this.dragPointerId === pointer.id && pointer.isDown) {
-          const dx = pointer.x - this.dragLastScreen.x;
-          const dy = pointer.y - this.dragLastScreen.y;
-          this.dragDistancePx += Math.hypot(dx, dy);
-          this.dragLastScreen = { x: pointer.x, y: pointer.y };
-
-          if (this.dragDistancePx > 8) {
-            this.pendingBuildingTap = null;
-            this.pendingVillagerTap = null;
-            this.pendingResourceTap = null;
-            cam.scrollX -= dx / cam.zoom;
-            cam.scrollY -= dy / cam.zoom;
-          }
-        }
-      });
-
-      this.input.on('pointerup', (pointer: PhaserType.Input.Pointer) => {
-        const p1 = this.input.pointer1;
-        const p2 = this.input.pointer2;
-
-        if (this.isPinching && (!p1.isDown || !p2.isDown)) {
-          this.isPinching = false;
-          this.lastPinchDistance = 0;
-        }
-
-        if (this.dragPointerId === pointer.id) {
-          const isCleanTap = this.dragDistancePx < 10;
-          if (isCleanTap) {
-            const worldPt = cam.getWorldPoint(pointer.x, pointer.y);
-            // Bina gövdesi veya etiketi köylü sprite'ının altında kalsa bile öncelikli açılır
-            const buildingHit =
-              this.pendingBuildingTap ?? this.hitTestBuildingAtWorld(worldPt.x, worldPt.y);
-
-            if (this.pendingResourceTap && this.selectedVillagerId) {
-              callbacks.onAssignVillager(
-                this.selectedVillagerId,
-                this.pendingResourceTap.task,
-                this.pendingResourceTap.nodeId,
-              );
-              this.pulseTint(this.pendingResourceTap.target, this.pendingResourceTap.tint);
-            } else if (buildingHit) {
-              this.selectedVillagerId = null;
-              callbacks.onSelectVillager(null);
-              if (buildingHit === 'barracks') {
-                if (this.barracksSprite) this.pulseTint(this.barracksSprite, 0xfde68a);
-                callbacks.onOpenBarracks();
-              } else {
-                if (this.townHallSprite) this.pulseTint(this.townHallSprite, 0xfde68a);
-                callbacks.onOpenTownHall();
-              }
-            } else if (this.pendingVillagerTap) {
-              const vid = this.pendingVillagerTap;
-              this.selectedVillagerId = this.selectedVillagerId === vid ? null : vid;
-              callbacks.onSelectVillager(this.selectedVillagerId);
-            } else if (!this.interactiveHandledDown && this.selectedVillagerId) {
-              this.selectedVillagerId = null;
-              callbacks.onSelectVillager(null);
-            }
-          }
-          this.isDragging = false;
-          this.dragPointerId = null;
-        }
-
-        this.pendingBuildingTap = null;
-        this.pendingVillagerTap = null;
-        this.pendingResourceTap = null;
-        this.interactiveHandledDown = false;
-      });
-
-      this.input.on('pointercancel', () => {
-        this.resetTouchState();
-      });
-
-      this.input.on('gameout', () => {
-        this.resetTouchState();
-      });
-
-      this.input.on(
-        'wheel',
-        (
-          _pointer: PhaserType.Input.Pointer,
-          _currentlyOver: PhaserType.GameObjects.GameObject[],
-          _deltaX: number,
-          deltaY: number,
-        ) => {
-          const step = deltaY > 0 ? -0.1 : 0.1;
-          cam.setZoom(Phaser.Math.Clamp(cam.zoom + step, MIN_ZOOM, MAX_ZOOM));
-        },
-      );
+      };
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, teardown);
+      this.events.once(Phaser.Scenes.Events.DESTROY, teardown);
 
       this.scale.on('resize', () => {
         cam.setBounds(0, 0, KINGDOM_WAR_MAP_WIDTH, KINGDOM_WAR_MAP_HEIGHT);

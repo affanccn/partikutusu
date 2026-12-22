@@ -198,8 +198,11 @@ export function buildKingdomWarPhaserConfig(options: {
     audio: {
       noAudio: true,
     },
+    // Tüm tek/iki parmak jestleri doğrudan DOM Pointer Events ile cameraGestures.ts tarafından yönetilir;
+    // Phaser'ın iOS'ta çakışabilen dahili touch/mouse yakalayıcısı kapatılır.
     input: {
-      activePointers: 3,
+      mouse: false,
+      touch: false,
     },
     scale: {
       mode: Phaser.Scale.RESIZE,
@@ -343,6 +346,23 @@ export function KingdomWarView({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [isAnyFullscreen, isPseudoFullscreen]);
+
+  // Oyun alanında iOS Safari sayfa zoom'unu (gesturestart/change/end) engelle
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    const preventSafariZoom = (event: Event) => {
+      event.preventDefault();
+    };
+    shell.addEventListener('gesturestart', preventSafariZoom, { passive: false });
+    shell.addEventListener('gesturechange', preventSafariZoom, { passive: false });
+    shell.addEventListener('gestureend', preventSafariZoom, { passive: false });
+    return () => {
+      shell.removeEventListener('gesturestart', preventSafariZoom);
+      shell.removeEventListener('gesturechange', preventSafariZoom);
+      shell.removeEventListener('gestureend', preventSafariZoom);
+    };
+  }, []);
 
   // Zone uyarı zamanlayıcısını temizle
   useEffect(() => {

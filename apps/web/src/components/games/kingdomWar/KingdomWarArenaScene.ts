@@ -13,6 +13,7 @@ import {
 } from '@parti/shared';
 import type PhaserType from 'phaser';
 import { getFactionAtlasUrls, getWorldAtlasUrls } from './atlasSpec';
+import { attachCanvasCameraGestures } from './cameraGestures';
 
 export interface KingdomWarArenaSceneCallbacks {
   factionColor: KingdomWarFactionColor;
@@ -126,15 +127,7 @@ export function createKingdomWarArenaSceneClass(
     private latestPublic: KingdomWarPublicState | null = null;
     private latestPrivate: KingdomWarPrivateState | null = null;
     private selectedUnitType: KingdomWarUnitType | null = null;
-
-    // Dokunma / kaydırma / yakınlaştırma ayrımı (parmak hareket ettiyse veya 2 parmaksa yerleşim yapma!)
-    private isDragging = false;
-    private dragPointerId: number | null = null;
-    private dragLastScreen = { x: 0, y: 0 };
-    private dragDistancePx = 0;
-    private isPinching = false;
-    private wasPinchingThisGesture = false;
-    private lastPinchDistance = 0;
+    private cleanupGestures: (() => void) | null = null;
 
     constructor() {
       super({ key: 'KingdomWarArenaScene' });
@@ -572,138 +565,76 @@ export function createKingdomWarArenaSceneClass(
     private setupCameraAndInput(): void {
       const cam = this.cameras.main;
       cam.setBounds(0, 0, KINGDOM_WAR_ARENA_WIDTH, KINGDOM_WAR_ARENA_HEIGHT);
-      this.input.addPointer(2);
 
-      this.input.on('pointerdown', (pointer: PhaserType.Input.Pointer) => {
-        const p1 = this.input.pointer1;
-        const p2 = this.input.pointer2;
-
-        if (p1.isDown && p2.isDown) {
-          this.isPinching = true;
-          this.wasPinchingThisGesture = true;
-          this.isDragging = false;
-          this.dragPointerId = null;
-          this.hideGhosts();
-          this.lastPinchDistance = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
-          return;
-        }
-
-        this.isDragging = true;
-        this.dragPointerId = pointer.id;
-        this.dragLastScreen = { x: pointer.x, y: pointer.y };
-        this.dragDistancePx = 0;
-      });
-
-      this.input.on('pointermove', (pointer: PhaserType.Input.Pointer) => {
-        const p1 = this.input.pointer1;
-        const p2 = this.input.pointer2;
-
-        if (this.isPinching && p1.isDown && p2.isDown) {
-          const dist = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
-          if (this.lastPinchDistance > 0 && dist > 0) {
-            const ratio = dist / this.lastPinchDistance;
-            cam.setZoom(Phaser.Math.Clamp(cam.zoom * ratio, MIN_ZOOM, MAX_ZOOM));
-          }
-          this.lastPinchDistance = dist;
-          return;
-        }
-
-        if (this.isDragging && this.dragPointerId === pointer.id && pointer.isDown) {
-          const dx = pointer.x - this.dragLastScreen.x;
-          const dy = pointer.y - this.dragLastScreen.y;
-          this.dragDistancePx += Math.hypot(dx, dy);
-          this.dragLastScreen = { x: pointer.x, y: pointer.y };
-
-          if (this.dragDistancePx > 8) {
+      const canvas = this.game.canvas;
+      if (canvas) {
+        this.cleanupGestures = attachCanvasCameraGestures({
+          canvas,
+          getScaleSize: () => ({ width: this.scale.width, height: this.scale.height }),
+          camera: cam,
+          minZoom: MIN_ZOOM,
+          maxZoom: MAX_ZOOM,
+          onDragOrZoomStart: () => {
             this.hideGhosts();
-            cam.scrollX -= dx / cam.zoom;
-            cam.scrollY -= dy / cam.zoom;
-          }
-          return;
-        }
+          },
+          onMouseHover: (canvasX, canvasY) => {
+            if (
+              !this.selectedUnitType ||
+              !this.latestPrivate ||
+              this.latestPrivate.isSpectator ||
+              !this.latestPrivate.myZone
+            ) {
+              return;
+            }
+            const worldPt = cam.getWorldPoint(canvasX, canvasY);
+            if (isPointInArenaZone(this.latestPrivate.myZone, worldPt.x, worldPt.y)) {
+              this.showGhostPreview(
+                this.selectedUnitType,
+                this.latestPrivate.myZone,
+                worldPt.x,
+                worldPt.y,
+                false,
+              );
+            } else {
+              this.hideGhosts();
+            }
+          },
+          onTap: (canvasX, canvasY) => {
+            const priv = this.latestPrivate;
+            if (!priv || priv.isSpectator || !priv.myZone || !this.selectedUnitType) {
+              return;
+            }
+            if ((priv.unitCounts[this.selectedUnitType] ?? 0) <= 0) {
+              return;
+            }
 
-        // Masaüstünde imleç kendi bölgesinin üstündeyken canlı hayalet önizleme göster
-        if (
-          !pointer.isDown &&
-          !pointer.wasTouch &&
-          this.selectedUnitType &&
-          this.latestPrivate &&
-          !this.latestPrivate.isSpectator &&
-          this.latestPrivate.myZone
-        ) {
-          const worldPt = cam.getWorldPoint(pointer.x, pointer.y);
-          if (isPointInArenaZone(this.latestPrivate.myZone, worldPt.x, worldPt.y)) {
-            this.showGhostPreview(
+            const worldPt = cam.getWorldPoint(canvasX, canvasY);
+            if (!isPointInArenaZone(priv.myZone, worldPt.x, worldPt.y)) {
+              this.hideGhosts();
+              this.pulseOwnZoneWarning();
+              callbacks.onOutOfZoneTap();
+              return;
+            }
+
+            // Kısa hayalet önizleme göster ve sunucuya grup yerleşim komutu gönder
+            this.showGhostPreview(this.selectedUnitType, priv.myZone, worldPt.x, worldPt.y, true);
+            callbacks.onPlaceGroup(
               this.selectedUnitType,
-              this.latestPrivate.myZone,
-              worldPt.x,
-              worldPt.y,
-              false,
+              Math.round(worldPt.x),
+              Math.round(worldPt.y),
             );
-          } else {
-            this.hideGhosts();
-          }
+          },
+        });
+      }
+
+      const teardown = () => {
+        if (this.cleanupGestures) {
+          this.cleanupGestures();
+          this.cleanupGestures = null;
         }
-      });
-
-      this.input.on('pointerup', (pointer: PhaserType.Input.Pointer) => {
-        const p1 = this.input.pointer1;
-        const p2 = this.input.pointer2;
-
-        if (this.isPinching && (!p1.isDown || !p2.isDown)) {
-          this.isPinching = false;
-          this.lastPinchDistance = 0;
-        }
-
-        const wasCleanSingleTap =
-          this.dragPointerId === pointer.id &&
-          !this.wasPinchingThisGesture &&
-          this.dragDistancePx < 10;
-
-        if (this.dragPointerId === pointer.id) {
-          this.isDragging = false;
-          this.dragPointerId = null;
-        }
-
-        if (!p1.isDown && !p2.isDown) {
-          this.wasPinchingThisGesture = false;
-        }
-
-        if (!wasCleanSingleTap) return;
-
-        const priv = this.latestPrivate;
-        if (!priv || priv.isSpectator || !priv.myZone || !this.selectedUnitType) {
-          return;
-        }
-        if ((priv.unitCounts[this.selectedUnitType] ?? 0) <= 0) {
-          return;
-        }
-
-        const worldPt = cam.getWorldPoint(pointer.x, pointer.y);
-        if (!isPointInArenaZone(priv.myZone, worldPt.x, worldPt.y)) {
-          this.hideGhosts();
-          this.pulseOwnZoneWarning();
-          callbacks.onOutOfZoneTap();
-          return;
-        }
-
-        // Kısa hayalet önizleme göster ve sunucuya grup yerleşim komutu gönder
-        this.showGhostPreview(this.selectedUnitType, priv.myZone, worldPt.x, worldPt.y, true);
-        callbacks.onPlaceGroup(this.selectedUnitType, Math.round(worldPt.x), Math.round(worldPt.y));
-      });
-
-      this.input.on(
-        'wheel',
-        (
-          _pointer: PhaserType.Input.Pointer,
-          _currentlyOver: PhaserType.GameObjects.GameObject[],
-          _deltaX: number,
-          deltaY: number,
-        ) => {
-          const step = deltaY > 0 ? -0.1 : 0.1;
-          cam.setZoom(Phaser.Math.Clamp(cam.zoom + step, MIN_ZOOM, MAX_ZOOM));
-        },
-      );
+      };
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, teardown);
+      this.events.once(Phaser.Scenes.Events.DESTROY, teardown);
 
       this.scale.on('resize', () => {
         cam.setBounds(0, 0, KINGDOM_WAR_ARENA_WIDTH, KINGDOM_WAR_ARENA_HEIGHT);
