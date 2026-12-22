@@ -905,12 +905,12 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
     schema: kingdomWarSettingsSchema,
     fields: [
       {
-        key: 'prepDurationSeconds',
-        label: 'Hazırlık Süresi',
+        key: 'matchMode',
+        label: 'Maç Modu',
         options: [
-          { value: 180, label: '3 dk' },
-          { value: 300, label: '5 dk' },
-          { value: 420, label: '7 dk' },
+          { value: 'fast', label: 'Hızlı (5 dk · 50 nüfus)' },
+          { value: 'normal', label: 'Normal (10 dk · 65 nüfus)' },
+          { value: 'long', label: 'Uzun (20 dk · 80 nüfus)' },
         ],
       },
     ],

@@ -10,6 +10,8 @@ import {
   KINGDOM_WAR_INITIAL_GOLD,
   KINGDOM_WAR_INITIAL_VILLAGERS,
   KINGDOM_WAR_INITIAL_WOOD,
+  KINGDOM_WAR_KINGDOM_SPECS,
+  KINGDOM_WAR_MATCH_MODE_SPECS,
   KINGDOM_WAR_MAX_BARRACKS_QUEUE,
   KINGDOM_WAR_MAX_POPULATION,
   KINGDOM_WAR_MAX_TRAIN_QUEUE,
@@ -34,9 +36,9 @@ import { createDefaultGameRegistry } from '../games/registry';
 import { RoomService } from '../rooms/roomService';
 
 const PLAYERS: GamePlayerInfo[] = [
-  { id: 'p1', nickname: 'Fatih' },
-  { id: 'p2', nickname: 'Süleyman' },
-  { id: 'p3', nickname: 'Kürşad' },
+  { id: 'p1', nickname: 'Fatih', kingdomId: 'iron' },
+  { id: 'p2', nickname: 'Süleyman', kingdomId: 'guardian' },
+  { id: 'p3', nickname: 'Kürşad', kingdomId: 'forest' },
 ];
 
 describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üretimi', () => {
@@ -221,7 +223,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(afterQueue.barracksQueue).toHaveLength(3);
     expect(afterQueue.population).toEqual({
       used: 8,
-      max: 30,
+      max: KINGDOM_WAR_MAX_POPULATION,
       villagers: 5,
       soldiers: 0,
       queued: 3,
@@ -333,19 +335,22 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     }
   });
 
-  it('ortak 30 nüfus sınırını (köylü + asker + kuyruklar) hem köylü hem asker üretiminde uygular', () => {
+  it('ortak 50 baz nüfus sınırını (köylü + asker + kuyruklar) hem köylü hem asker üretiminde uygular', () => {
     let clock = 10_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS.slice(0, 2));
+    let state = game.createInitialState(PLAYERS.slice(0, 2), {
+      matchMode: 'fast',
+      prepDurationSeconds: 600,
+    });
 
-    // Bol kaynak ver ve 25 birim daha üreterek 5 + 25 = 30 nüfusa ulaş
+    // Bol kaynak ver ve 45 birim daha üreterek 5 + 45 = 50 nüfusa ulaş
     const k = state.kingdomsByPlayerId['p1']!;
-    k.foodUnits = 5_000 * 6_000_000;
-    k.woodUnits = 5_000 * 6_000_000;
-    k.goldUnits = 5_000 * 6_000_000;
+    k.foodUnits = 10_000 * 6_000_000;
+    k.woodUnits = 10_000 * 6_000_000;
+    k.goldUnits = 10_000 * 6_000_000;
 
-    // 10 köylü (5+10=15) + 12 asker (15+12=27) üret, paralel kuyruklarla 30'a tamamla
-    for (let batch = 0; batch < 2; batch += 1) {
+    // 4 tur x (5 köylü + 5 piyade) = 40 birim -> 5 + 40 = 45 nüfus
+    for (let batch = 0; batch < 4; batch += 1) {
       for (let i = 0; i < 5; i += 1) {
         const rv = game.handleAction(state, 'p1', { type: 'TRAIN_VILLAGER' });
         expect(rv.ok).toBe(true);
@@ -354,16 +359,15 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         expect(ru.ok).toBe(true);
         if (ru.ok) state = ru.state;
       }
-      // Köylü (5*10s=50s) ve Piyade (5*15s=75s) paralel tamamlanır
       clock += 75_000;
       state = game.onTick!(state, 75_000);
     }
 
-    // Şu an 15 köylü + 10 asker = 25 nüfus
+    // Şu an 25 köylü + 20 asker = 45 nüfus
     let p1 = game.getPrivateState(state, 'p1')!;
-    expect(p1.population).toEqual({ used: 25, max: 30, villagers: 15, soldiers: 10, queued: 0 });
+    expect(p1.population).toEqual({ used: 45, max: 50, villagers: 25, soldiers: 20, queued: 0 });
 
-    // 3 köylü + 2 okçu kuyruğa al -> 25 + 5 = 30 nüfus
+    // 3 köylü + 2 okçu kuyruğa al -> 45 + 5 = 50 nüfus
     for (let i = 0; i < 3; i += 1) {
       const rv = game.handleAction(state, 'p1', { type: 'TRAIN_VILLAGER' });
       expect(rv.ok).toBe(true);
@@ -376,18 +380,18 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     }
 
     p1 = game.getPrivateState(state, 'p1')!;
-    expect(p1.population.used).toBe(30);
+    expect(p1.population.used).toBe(50);
 
-    // 31. köylü ve 31. asker reddedilmeli
+    // 51. köylü ve 51. asker reddedilmeli
     const overVillager = game.handleAction(state, 'p1', { type: 'TRAIN_VILLAGER' });
     expect(overVillager.ok).toBe(false);
-    if (!overVillager.ok) expect(overVillager.message).toContain('30');
+    if (!overVillager.ok) expect(overVillager.message).toContain('50');
 
     const overSoldier = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'lancer' });
     expect(overSoldier.ok).toBe(false);
-    if (!overSoldier.ok) expect(overSoldier.message).toContain('30');
+    if (!overSoldier.ok) expect(overSoldier.message).toContain('50');
 
-    // Kışladan 1 okçu iptal edilince nüfus 29'a düşer ve yeni bir mızraklı alınabilir
+    // Kışladan 1 okçu iptal edilince nüfus 49'a düşer ve yeni bir mızraklı alınabilir
     const canceled = game.handleAction(state, 'p1', { type: 'CANCEL_UNIT_TRAIN' });
     expect(canceled.ok).toBe(true);
     if (canceled.ok) state = canceled.state;
@@ -395,7 +399,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     const addLancer = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'lancer' });
     expect(addLancer.ok).toBe(true);
     if (addLancer.ok) state = addLancer.state;
-    expect(game.getPrivateState(state, 'p1')!.population.used).toBe(30);
+    expect(game.getPrivateState(state, 'p1')!.population.used).toBe(50);
   });
 
   it('gizlilik sızıntısı yok: her oyuncu yalnızca kendi krallığını görür, public state rakip asker/kuyruk/ekonomisini sızdırmaz', () => {
@@ -483,7 +487,10 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('hazırlık süresi dolunca asker varsa FORMATION fazına geçer, herkes hazır olunca GAME_OVER olur ve finalSummary doğru döner', () => {
     let clock = 100_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 180 });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), {
+      matchMode: 'fast',
+      prepDurationSeconds: 180,
+    });
 
     for (let i = 0; i < 2; i += 1) {
       const r = game.handleAction(state, 'p1', { type: 'ADJUST_TASK', task: 'gold', delta: 1 });
@@ -539,7 +546,10 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('hiçbir oyuncu asker üretmediyse hazırlık sonunda FORMATION atlanır ve doğrudan GAME_OVER olur', () => {
     let clock = 50_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 180 });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), {
+      matchMode: 'fast',
+      prepDurationSeconds: 180,
+    });
 
     clock += 180_000;
     state = game.onTick!(state, 180_000);
@@ -581,7 +591,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('FORMATION fazı: grup yerleşimi, bölge dışı reddi, hazır dizilimler (balanced/defense/offense) ve 4. aşama asker verisi doğru çalışır', () => {
     let clock = 200_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS, { prepDurationSeconds: 180 });
+    let state = game.createInitialState(PLAYERS, { matchMode: 'fast', prepDurationSeconds: 180 });
 
     // p1: piyade + okçu + mızraklı; p2: piyade; p3: 0 asker (izleyici olacak)
     for (const unitType of ['infantry', 'archer', 'lancer'] as const) {
@@ -608,8 +618,12 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     // 4. aşama savaş hazırlığı alanları mevcut ve tüm birimler kendi bölgesi içinde
     for (const u of p1Priv.arenaUnits) {
       expect(u.ownerId).toBe('p1');
-      expect(u.hp).toBe(KINGDOM_WAR_UNIT_SPECS[u.unitType].maxHp);
-      expect(u.maxHp).toBe(KINGDOM_WAR_UNIT_SPECS[u.unitType].maxHp);
+      const expectedHp =
+        u.unitType === 'infantry'
+          ? Math.round(KINGDOM_WAR_UNIT_SPECS.infantry.maxHp * 1.2) // Demir krallığı +%20 piyade canı
+          : KINGDOM_WAR_UNIT_SPECS[u.unitType].maxHp;
+      expect(u.hp).toBe(expectedHp);
+      expect(u.maxHp).toBe(expectedHp);
       expect(isPointInArenaZone(p1Priv.myZone!, u.x, u.y)).toBe(true);
     }
 
@@ -709,7 +723,10 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('FORMATION fazı 120 sn zaman aşımı ile biter ve bağlantı kopma/dönüşte dizilim korunur', () => {
     let clock = 500_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 180 });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), {
+      matchMode: 'fast',
+      prepDurationSeconds: 180,
+    });
 
     for (const pid of ['p1', 'p2']) {
       const r = game.handleAction(state, pid, { type: 'TRAIN_UNIT', unitType: 'infantry' });
@@ -754,7 +771,10 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('botlar FORMATION fazında önce hazır dizilim seçer sonra SET_FORMATION_READY(true) gönderir; izleyici bot beklemez', () => {
     let clock = 10_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 180 });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), {
+      matchMode: 'fast',
+      prepDurationSeconds: 180,
+    });
 
     const u1 = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
     if (u1.ok) state = u1.state;
@@ -812,7 +832,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(pub.winnerIds).toEqual(['p1']);
   });
 
-  it('özellik bayrağı (ENABLE_KINGDOM_WAR): varsayılan olarak üretimde de açıktır ve false ile kapatılabilir', () => {
+  it('özellik bayrağı (ENABLE_KINGDOM_WAR): yerelde açık, üretimde varsayılan gizli ve env ile açılabilir', () => {
     const devCfg = parseServerEnv({ NODE_ENV: 'development' });
     expect(devCfg.enableKingdomWar).toBe(true);
 
@@ -820,14 +840,14 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       NODE_ENV: 'production',
       ALLOWED_ORIGINS: 'https://partikutusu.vercel.app',
     });
-    expect(prodDefaultCfg.enableKingdomWar).toBe(true);
+    expect(prodDefaultCfg.enableKingdomWar).toBe(false);
 
-    const prodDisabledCfg = parseServerEnv({
+    const prodEnabledCfg = parseServerEnv({
       NODE_ENV: 'production',
       ALLOWED_ORIGINS: 'https://partikutusu.vercel.app',
-      ENABLE_KINGDOM_WAR: 'false',
+      ENABLE_KINGDOM_WAR: 'true',
     });
-    expect(prodDisabledCfg.enableKingdomWar).toBe(false);
+    expect(prodEnabledCfg.enableKingdomWar).toBe(true);
 
     const hiddenRegistry = createDefaultGameRegistry({ enableKingdomWar: false });
     expect(hiddenRegistry.get(KINGDOM_WAR_GAME_ID)).toBeUndefined();
@@ -841,7 +861,10 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('Yönetim Binası Sv.2 (200o+150a, 20sn -> 40 nüfus, +%10) ve Sv.3 (350o+300a, 30sn -> 50 nüfus, +%20) yükseltmesi ve iptal iadesi çalışır', () => {
     let clock = 10_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 420 });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), {
+      matchMode: 'fast',
+      prepDurationSeconds: 420,
+    });
 
     // Başlangıç: 300 odun, 200 altın -> Sv.2 başlatılabilir (200 odun + 150 altın, 20 sn)
     const up2 = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
@@ -881,7 +904,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     p1 = game.getPrivateState(state, 'p1')!;
     expect(p1.townHallLevel).toBe(2);
     expect(p1.townHallUpgrade).toBeNull();
-    expect(p1.population.max).toBe(40);
+    expect(p1.population.max).toBe(60);
     expect(p1.gatherBonusPct).toBe(10);
 
     // Sv.2 (+%10) toplama hızı: 1 odun işçisi 1 dk'da tam 33 odun üretmeli
@@ -914,7 +937,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     state = game.onTick!(state, 30_000);
     p1 = game.getPrivateState(state, 'p1')!;
     expect(p1.townHallLevel).toBe(3);
-    expect(p1.population.max).toBe(50);
+    expect(p1.population.max).toBe(70);
     expect(p1.gatherBonusPct).toBe(20);
 
     // Sv.3 (+%20) toplama hızı: 1 odun işçisi 1 dk'da tam 36 odun üretmeli
@@ -962,7 +985,10 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('5 dakikalık (300 sn / 600 tick) tam maç simülasyonu: kesintisiz köylü+asker üretimi, Sv.2/Sv.3 yükseltme ve FORMATION->GAME_OVER kilitlenmeden biter', () => {
     let clock = 1_000_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 300 });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), {
+      matchMode: 'fast',
+      prepDurationSeconds: 300,
+    });
     const botMemory = new Map<string, unknown>();
 
     // Başlangıçta p1'in 5 köylüsünü dengeli dağıt (2 yiyecek, 2 odun, 1 altın)
@@ -1099,7 +1125,10 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('büyütülmüş hazırlık haritasında Yönetim Binası, Kışla, kaynaklar, köylüler ve asker safları üst üste binmez', () => {
     let clock = 10_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 420 });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), {
+      matchMode: 'fast',
+      prepDurationSeconds: 420,
+    });
     const k = state.kingdomsByPlayerId['p1']!;
     k.foodUnits = 10_000 * 6_000_000;
     k.woodUnits = 10_000 * 6_000_000;
@@ -1168,8 +1197,8 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     let clock = startClock;
     const game = createKingdomWarGame({ now: () => clock });
     let state = game.createInitialState(
-      armies.map((a) => ({ id: a.playerId, nickname: a.nickname })),
-      { prepDurationSeconds: 180 },
+      armies.map((a) => ({ id: a.playerId, nickname: a.nickname, kingdomId: 'merchant' as const })),
+      { matchMode: 'fast', prepDurationSeconds: 180 },
     );
     for (const a of armies) {
       const k = state.kingdomsByPlayerId[a.playerId]!;
@@ -1534,7 +1563,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('3 oyunculu FORMATION & BATTLE ittifakı: müttefikler birbirine vurmaz ve düşman elenince ortak kazanırlar', () => {
     let clock = 200_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS, { prepDurationSeconds: 180 });
+    let state = game.createInitialState(PLAYERS, { matchMode: 'fast', prepDurationSeconds: 180 });
     for (const [pid, count] of [
       ['p1', 4],
       ['p2', 4],
@@ -1693,5 +1722,89 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     const totalLosses = endPub.finalSummary!.reduce((s, r) => s + r.losses, 0);
     expect(totalKills).toBe(totalLosses);
     expect(totalKills).toBeGreaterThan(100);
+  });
+
+  // ==================== DERİNLİK 1 & 2: KRALLIK SEÇİMİ + MAÇ MODLARI ====================
+
+  it('lobide aynı krallığı birden çok oyuncu seçebilir, takım renkleri ayrı kalır ve 5 krallık bonusu eksiksiz işler', () => {
+    const registry = createDefaultGameRegistry({ enableKingdomWar: true });
+    const service = new RoomService(registry, loadConfig({ maxRooms: 20 }));
+    servicesToDestroy.push(service);
+
+    const p1 = service.createRoom('Fatih', 'sock-k1');
+    const p2 = service.joinRoom(p1.roomCode, 'Süleyman', 'sock-k2');
+    service.selectGame('sock-k1', KINGDOM_WAR_GAME_ID);
+
+    // İki oyuncu da aynı krallığı ("swarm") seçebilmeli
+    service.setPlayerKingdom('sock-k1', 'swarm');
+    service.setPlayerKingdom('sock-k2', 'swarm');
+    service.setReady('sock-k2', true);
+    service.startGame('sock-k1');
+
+    const room = service.getRoom(p1.roomCode)!;
+    const mod = registry.get(KINGDOM_WAR_GAME_ID)!;
+    const pub = mod.getPublicState(room.gameState) as {
+      players: Array<{ id: string; factionColor: string; kingdomId: string }>;
+    };
+    expect(pub.players.map((p) => p.kingdomId)).toEqual(['swarm', 'swarm']);
+    // Takım renkleri ayrı kalmalı
+    expect(new Set(pub.players.map((p) => p.factionColor)).size).toBe(2);
+
+    // Kalabalık (+10 nüfus, %10 hızlı asker eğitimi) doğrulama
+    const p1Priv = mod.getPrivateState(room.gameState, p1.playerId) as KingdomWarPrivateState;
+    expect(p1Priv.population.max).toBe(
+      KINGDOM_WAR_MATCH_MODE_SPECS.fast.basePopulation +
+        KINGDOM_WAR_KINGDOM_SPECS.swarm.populationBonus,
+    );
+    service.handleGameAction('sock-k1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
+    const afterTrain = mod.getPrivateState(room.gameState, p1.playerId) as KingdomWarPrivateState;
+    expect(afterTrain.barracksQueue[0]!.totalMs).toBe(
+      Math.round(KINGDOM_WAR_UNIT_SPECS.infantry.trainMs * 0.9),
+    );
+    expect(p2.playerId).toBeTruthy();
+
+    // Tüccar (+%15 tüm kaynaklar) ve Orman (+%10 odun) toplama bonusları
+    let clock = 10_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let st = game.createInitialState([
+      { id: 'm', nickname: 'Tüccar', kingdomId: 'merchant' },
+      { id: 'f', nickname: 'Orman', kingdomId: 'forest' },
+    ]);
+    for (const pid of ['m', 'f']) {
+      for (const task of ['wood', 'gold', 'food'] as const) {
+        const res = game.handleAction(st, pid, { type: 'ADJUST_TASK', task, delta: 1 });
+        if (res.ok) st = res.state;
+      }
+    }
+    clock += 60_000;
+    st = game.onTick!(st, 60_000);
+    const mAfter = game.getPrivateState(st, 'm')!;
+    const fAfter = game.getPrivateState(st, 'f')!;
+    expect(mAfter.resources.wood).toBe(KINGDOM_WAR_INITIAL_WOOD + 34); // 30 * 1.15 = 34.5 -> 34
+    expect(mAfter.resources.food).toBe(KINGDOM_WAR_INITIAL_FOOD + 41); // 36 * 1.15 = 41.4 -> 41
+    expect(fAfter.resources.wood).toBe(KINGDOM_WAR_INITIAL_WOOD + 33); // 30 * 1.10 = 33
+    expect(fAfter.resources.food).toBe(KINGDOM_WAR_INITIAL_FOOD + 36);
+  });
+
+  it('maç modları (Hızlı 5 dk/50, Normal 10 dk/65, Uzun 20 dk/80 + 3 dk dizilim) ve seviye+krallık nüfus eklemesi çalışır', () => {
+    const clock = 50_000;
+    const game = createKingdomWarGame({ now: () => clock });
+
+    for (const mode of ['fast', 'normal', 'long'] as const) {
+      const spec = KINGDOM_WAR_MATCH_MODE_SPECS[mode];
+      const st = game.createInitialState(
+        [
+          { id: 'p1', nickname: 'Kalabalık', kingdomId: 'swarm' },
+          { id: 'p2', nickname: 'Demir', kingdomId: 'iron' },
+        ],
+        { matchMode: mode },
+      );
+      const pub = game.getPublicState(st);
+      expect(pub.matchMode).toBe(mode);
+      expect(pub.prepDurationSeconds).toBe(spec.prepDurationSeconds);
+      expect(pub.formationDurationSeconds).toBe(spec.formationDurationSeconds);
+      expect(game.getPrivateState(st, 'p1')!.population.max).toBe(spec.basePopulation + 10);
+      expect(game.getPrivateState(st, 'p2')!.population.max).toBe(spec.basePopulation);
+    }
   });
 });

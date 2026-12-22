@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PLAYER_AVATARS, PLAYER_COLOR_IDS } from './appearance';
 import { GAME_DURATION_FILTERS, GAME_TAGS } from './gameMetadata';
+import { KINGDOM_WAR_KINGDOM_IDS } from './kingdomWarGame';
 import { ROOM_REACTION_EMOJIS } from './reactions';
 import { MAX_NICKNAME_LENGTH, MIN_NICKNAME_LENGTH } from './room';
 import { FORBIDDEN_TEXT_CHARS_RE } from './textUtils';
@@ -62,6 +63,10 @@ export const setAppearanceSchema = z
   .refine((value) => value.avatar !== undefined || value.color !== undefined, {
     message: 'En az bir avatar veya renk seçilmelidir.',
   });
+
+export const selectKingdomSchema = z.object({
+  kingdomId: z.enum(KINGDOM_WAR_KINGDOM_IDS, { message: 'Geçersiz krallık seçimi.' }),
+});
 
 export const sendReactionSchema = z.object({
   emoji: z.enum(ROOM_REACTION_EMOJIS, { message: 'Geçersiz tepki emojisi.' }),
@@ -141,6 +146,7 @@ export type ReconnectRoomInput = z.infer<typeof reconnectRoomSchema>;
 export type SetReadyInput = z.infer<typeof setReadySchema>;
 export type SetColorInput = z.infer<typeof setColorSchema>;
 export type SetAppearanceInput = z.infer<typeof setAppearanceSchema>;
+export type SelectKingdomInput = z.infer<typeof selectKingdomSchema>;
 export type SendReactionInput = z.infer<typeof sendReactionSchema>;
 export type RandomPickInput = z.infer<typeof randomPickSchema>;
 export type TournamentStartInput = z.infer<typeof tournamentStartSchema>;

@@ -7,6 +7,7 @@ export const CLIENT_EVENTS = {
   LOBBY_SET_READY: 'lobby:setReady',
   LOBBY_SET_COLOR: 'lobby:setColor',
   LOBBY_SET_APPEARANCE: 'lobby:setAppearance',
+  LOBBY_SELECT_KINGDOM: 'lobby:selectKingdom',
   LOBBY_SELECT_GAME: 'lobby:selectGame',
   LOBBY_RANDOM_PICK: 'lobby:randomPick',
   LOBBY_UPDATE_SETTINGS: 'lobby:updateSettings',

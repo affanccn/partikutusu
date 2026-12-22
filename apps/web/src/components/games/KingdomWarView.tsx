@@ -4,6 +4,7 @@ import {
   KINGDOM_WAR_BATTLE_ORDERS,
   KINGDOM_WAR_COMMAND_SCOPES,
   KINGDOM_WAR_FORMATION_PRESETS,
+  KINGDOM_WAR_KINGDOM_SPECS,
   KINGDOM_WAR_MAX_POPULATION,
   KINGDOM_WAR_TOWN_HALL_LEVELS,
   KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
@@ -1112,6 +1113,7 @@ export function KingdomWarView({
   const isLowTime = safeRemainingMs <= 30_000;
   const showPrepFinalCountdown = isPreparation && safeRemainingMs > 0 && safeRemainingMs <= 30_000;
   const factionInfo = FACTION_META[factionColor];
+  const myKingdomSpec = KINGDOM_WAR_KINGDOM_SPECS[privateState?.kingdomId ?? 'merchant'];
   const selectedVillager = selectedVillagerId
     ? (privateState?.villagers.find((v) => v.id === selectedVillagerId) ?? null)
     : null;
@@ -1300,7 +1302,7 @@ export function KingdomWarView({
                               nickname={row.nickname}
                               isSelf={isSelf}
                               size="sm"
-                              subtitle={`${faction.label} · Yönetim Sv.${row.townHallLevel}${
+                              subtitle={`${faction.label} · ${KINGDOM_WAR_KINGDOM_SPECS[row.kingdomId].emoji} ${KINGDOM_WAR_KINGDOM_SPECS[row.kingdomId].name} · Sv.${row.townHallLevel}${
                                 row.isEliminated ? ' · Elendi' : ''
                               }`}
                             />
@@ -1420,9 +1422,10 @@ export function KingdomWarView({
               <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
                 <span
                   className={`hidden items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold md:inline-flex ${factionInfo.badgeClass}`}
+                  title={myKingdomSpec.bonusSummary}
                 >
                   <span className={`h-2 w-2 rounded-full ${factionInfo.dotClass}`} />
-                  {factionInfo.label}
+                  {myKingdomSpec.emoji} {myKingdomSpec.name}
                 </span>
 
                 <div
@@ -2184,8 +2187,8 @@ export function KingdomWarView({
                         </span>
                       </div>
                       <p className="text-[11px] font-semibold text-emerald-200/90">
-                        Nüfus sınırı {population.max} → {nextTownHallSpec.maxPopulation} · Toplama
-                        +%{nextTownHallSpec.gatherBonusPct}
+                        Nüfus sınırı {population.max} → {population.max + 10} · Toplama +%
+                        {nextTownHallSpec.gatherBonusPct}
                       </p>
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-wrap gap-2 text-[11px] font-bold">

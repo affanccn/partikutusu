@@ -12,6 +12,7 @@ import {
   type GameStreamPayload,
   type GameStreamSnapshotPayload,
   type GameTag,
+  type KingdomWarKingdomId,
   type LobbyRandomPickPayload,
   type PlayerAvatarId,
   type PlayerColorId,
@@ -201,6 +202,7 @@ export interface UseRoomResult {
   setReady: (isReady: boolean) => Promise<void>;
   setColor: (color: PlayerColorId) => Promise<void>;
   setAppearance: (input: { avatar?: PlayerAvatarId; color?: PlayerColorId }) => Promise<void>;
+  selectKingdom: (kingdomId: KingdomWarKingdomId) => Promise<void>;
   selectGame: (gameId: string) => Promise<void>;
   pickRandomGame: (filter?: {
     duration?: GameDurationFilter;
@@ -512,6 +514,13 @@ export function useRoom(roomCode: string): UseRoomResult {
     [runAck],
   );
 
+  const selectKingdom = useCallback(
+    async (kingdomId: KingdomWarKingdomId) => {
+      await runAck<undefined>(CLIENT_EVENTS.LOBBY_SELECT_KINGDOM, { kingdomId });
+    },
+    [runAck],
+  );
+
   const selectGame = useCallback(
     async (gameId: string) => {
       await runAck<undefined>(CLIENT_EVENTS.LOBBY_SELECT_GAME, { gameId });
@@ -643,6 +652,7 @@ export function useRoom(roomCode: string): UseRoomResult {
     setReady,
     setColor,
     setAppearance,
+    selectKingdom,
     selectGame,
     pickRandomGame,
     updateGameSettings,

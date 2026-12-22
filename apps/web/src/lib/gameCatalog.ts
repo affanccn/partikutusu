@@ -144,13 +144,14 @@ function formatPlayersLabel(minPlayers: number, maxPlayers: number): string {
 }
 
 /**
- * Krallıkların Savaşı oyununu web kataloğunda kontrol eder.
- * Varsayılan olarak tüm ortamlarda (canlı dahil) açıktır; NEXT_PUBLIC_ENABLE_KINGDOM_WAR=false ile gizlenebilir.
+ * Geliştirme aşamasındaki Krallıkların Savaşı oyununu bayrakla kontrol eder.
+ * Yerelde (NODE_ENV !== 'production') varsayılan olarak açık, üretimde gizlidir.
  */
 export function isKingdomWarCatalogEnabled(): boolean {
   const flag = process.env.NEXT_PUBLIC_ENABLE_KINGDOM_WAR;
+  if (flag === 'true' || flag === '1') return true;
   if (flag === 'false' || flag === '0') return false;
-  return true;
+  return process.env.NODE_ENV !== 'production';
 }
 
 export const GAME_CATALOG: Record<string, GameVisualMeta> = {

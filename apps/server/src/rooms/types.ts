@@ -3,6 +3,7 @@ import type {
   GamePublicStatePayload,
   GameStreamPayload,
   GameStreamSnapshotPayload,
+  KingdomWarKingdomId,
   LobbyRandomPickPayload,
   PlayerAvatarId,
   PlayerColorId,
@@ -22,6 +23,7 @@ export interface ServerPlayer {
   normalizedNickname: string;
   avatar: PlayerAvatarId;
   color: PlayerColorId;
+  kingdomId: KingdomWarKingdomId;
   isReady: boolean;
   isConnected: boolean;
   isBot?: boolean;

@@ -5,12 +5,13 @@ import {
   KINGDOM_WAR_BATTLE_DURATION_MS,
   KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER,
   KINGDOM_WAR_FACTION_COLORS,
-  KINGDOM_WAR_FORMATION_DURATION_MS,
   KINGDOM_WAR_GAME_ID,
   KINGDOM_WAR_INITIAL_FOOD,
   KINGDOM_WAR_INITIAL_GOLD,
   KINGDOM_WAR_INITIAL_VILLAGERS,
   KINGDOM_WAR_INITIAL_WOOD,
+  KINGDOM_WAR_KINGDOM_IDS,
+  KINGDOM_WAR_KINGDOM_SPECS,
   KINGDOM_WAR_MAX_BARRACKS_QUEUE,
   KINGDOM_WAR_MAX_PLAYERS,
   KINGDOM_WAR_MAX_TRAIN_QUEUE,
@@ -33,6 +34,7 @@ import {
   isPointInArenaZone,
   kingdomWarActionSchema,
   kingdomWarSettingsSchema,
+  resolveKingdomWarMatchConfig,
   type GameActionResult,
   type GameModule,
   type GamePlayerInfo,
@@ -52,6 +54,8 @@ import {
   type KingdomWarFactionColor,
   type KingdomWarFinalSummary,
   type KingdomWarFormationPreset,
+  type KingdomWarKingdomId,
+  type KingdomWarMatchMode,
   type KingdomWarPhase,
   type KingdomWarPopulation,
   type KingdomWarPrivateState,
@@ -94,6 +98,8 @@ export interface ServerKingdomState {
   playerId: string;
   nickname: string;
   factionColor: KingdomWarFactionColor;
+  kingdomId: KingdomWarKingdomId;
+  basePopulation: number;
   isConnected: boolean;
   isRemoved: boolean;
   /** Kayan nokta sapmasını önlemek için 6_000_000 (60_000 * 100) ölçekli tam sayı kaynak birikimleri */
@@ -129,6 +135,10 @@ export interface ServerKingdomState {
 
 export interface KingdomWarGameState {
   settings: KingdomWarSettings;
+  matchMode: KingdomWarMatchMode;
+  prepDurationSeconds: number;
+  formationDurationSeconds: number;
+  basePopulation: number;
   phase: KingdomWarPhase;
   clockMs: number;
   phaseEndsAt: number | null;
@@ -282,6 +292,8 @@ function pickBarracksRallySpot(
 function createInitialKingdom(
   player: GamePlayerInfo,
   factionColor: KingdomWarFactionColor,
+  kingdomId: KingdomWarKingdomId,
+  basePopulation: number,
 ): ServerKingdomState {
   const villagers: ServerVillager[] = [];
   for (let i = 0; i < KINGDOM_WAR_INITIAL_VILLAGERS; i += 1) {
@@ -305,6 +317,8 @@ function createInitialKingdom(
     playerId: player.id,
     nickname: player.nickname,
     factionColor,
+    kingdomId,
+    basePopulation,
     isConnected: true,
     isRemoved: false,
     woodUnits: KINGDOM_WAR_INITIAL_WOOD * RESOURCE_SCALE,
@@ -366,11 +380,61 @@ function computeUnitCounts(
   return counts;
 }
 
+function getEffectiveUnitMaxHp(
+  unitType: KingdomWarUnitType,
+  kingdomId: KingdomWarKingdomId,
+): number {
+  const base = KINGDOM_WAR_UNIT_SPECS[unitType].maxHp;
+  const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
+  if (unitType === 'infantry' && kSpec.infantryHpBonusPct > 0) {
+    return Math.round((base * (100 + kSpec.infantryHpBonusPct)) / 100);
+  }
+  return base;
+}
+
+function getEffectiveUnitAttackRange(
+  unitType: KingdomWarUnitType,
+  kingdomId: KingdomWarKingdomId,
+): number {
+  const base = KINGDOM_WAR_UNIT_SPECS[unitType].attackRangePx;
+  const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
+  if (unitType === 'archer' && kSpec.archerRangeBonusPct > 0) {
+    return Math.round((base * (100 + kSpec.archerRangeBonusPct)) / 100);
+  }
+  return base;
+}
+
+function getEffectiveUnitAttackDamage(
+  unitType: KingdomWarUnitType,
+  kingdomId: KingdomWarKingdomId,
+): number {
+  const base = KINGDOM_WAR_UNIT_SPECS[unitType].attackDamage;
+  const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
+  if (unitType === 'lancer' && kSpec.lancerDamageBonusPct > 0) {
+    return (base * (100 + kSpec.lancerDamageBonusPct)) / 100;
+  }
+  return base;
+}
+
+function getEffectiveUnitTrainMs(
+  unitType: KingdomWarUnitType,
+  kingdomId: KingdomWarKingdomId,
+): number {
+  const base = KINGDOM_WAR_UNIT_SPECS[unitType].trainMs;
+  const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
+  if (kSpec.unitTrainSpeedBonusPct > 0) {
+    return Math.round((base * (100 - kSpec.unitTrainSpeedBonusPct)) / 100);
+  }
+  return base;
+}
+
 function computePopulation(kingdom: ServerKingdomState): KingdomWarPopulation {
   const villagers = kingdom.villagers.length;
   const soldiers = kingdom.soldiers.length;
   const queued = kingdom.trainingQueue.length + kingdom.barracksQueue.length;
-  const maxPop = KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel].maxPopulation;
+  const levelBonus = KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel].populationBonus;
+  const kingdomBonus = KINGDOM_WAR_KINGDOM_SPECS[kingdom.kingdomId].populationBonus;
+  const maxPop = kingdom.basePopulation + levelBonus + kingdomBonus;
   return {
     used: villagers + soldiers + queued,
     max: maxPop,
@@ -580,10 +644,15 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
   if (kingdom.isRemoved || dtMs <= 0) return kingdom;
 
   const counts = computeTaskCounts(kingdom.villagers);
-  const gatherFactor = 100 + KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel].gatherBonusPct;
-  const woodDeltaUnits = counts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * gatherFactor * dtMs;
-  const goldDeltaUnits = counts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * gatherFactor * dtMs;
-  const foodDeltaUnits = counts.food * KINGDOM_WAR_RATES_PER_MIN.food * gatherFactor * dtMs;
+  const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdom.kingdomId];
+  const baseGatherBonus =
+    KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel].gatherBonusPct + kSpec.gatherBonusPct;
+  const woodGatherFactor = 100 + baseGatherBonus + kSpec.woodBonusPct;
+  const goldGatherFactor = 100 + baseGatherBonus;
+  const foodGatherFactor = 100 + baseGatherBonus;
+  const woodDeltaUnits = counts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * woodGatherFactor * dtMs;
+  const goldDeltaUnits = counts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * goldGatherFactor * dtMs;
+  const foodDeltaUnits = counts.food * KINGDOM_WAR_RATES_PER_MIN.food * foodGatherFactor * dtMs;
 
   let nextVillagers = kingdom.villagers.map((v, idx) => advanceVillager(v, idx, kingdom, dtMs));
   let nextSoldiers = kingdom.soldiers.map((s) => advanceSoldier(s, dtMs));
@@ -718,6 +787,7 @@ function buildFinalSummary(state: KingdomWarGameState): KingdomWarFinalSummary[]
       playerId: k.playerId,
       nickname: k.nickname,
       factionColor: k.factionColor,
+      kingdomId: k.kingdomId,
       wood: unitsToWhole(k.woodUnits),
       gold: unitsToWhole(k.goldUnits),
       food: unitsToWhole(k.foodUnits),
@@ -752,6 +822,7 @@ function buildFinalSummary(state: KingdomWarGameState): KingdomWarFinalSummary[]
 
 function buildPresetArenaUnits(
   ownerId: string,
+  kingdomId: KingdomWarKingdomId,
   soldiers: ReadonlyArray<{ id: string; unitType: KingdomWarUnitType }>,
   zone: KingdomWarArenaZone,
   preset: KingdomWarFormationPreset,
@@ -764,7 +835,7 @@ function buildPresetArenaUnits(
     if (group.length === 0) continue;
     const anchor = anchors[unitType];
     const slots = computeFormationGroupPositions(zone, group.length, anchor.x, anchor.y);
-    const maxHp = KINGDOM_WAR_UNIT_SPECS[unitType].maxHp;
+    const maxHp = getEffectiveUnitMaxHp(unitType, kingdomId);
     group.forEach((unit, idx) => {
       const pos = slots[idx] ?? anchor;
       result.push({
@@ -1042,7 +1113,7 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
     if (hasActiveUnits) {
       activeArmies.push(pid);
       for (const u of k.arenaUnits) {
-        const spec = KINGDOM_WAR_UNIT_SPECS[u.unitType];
+        const effectiveMaxHp = getEffectiveUnitMaxHp(u.unitType, k.kingdomId);
         battleUnits.push({
           id: `${pid}:${u.id}`,
           ownerId: pid,
@@ -1053,8 +1124,8 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
           homeX: u.x,
           homeY: u.y,
           facingLeft: u.facingLeft,
-          hp: spec.maxHp,
-          maxHp: spec.maxHp,
+          hp: effectiveMaxHp,
+          maxHp: effectiveMaxHp,
           attackCooldownMs: 0,
           state: 'idle',
           lastAttackSeq: 0,
@@ -1165,9 +1236,11 @@ function advanceBattle(
     if (u.hp <= 0) continue;
 
     const owner = state.kingdomsByPlayerId[u.ownerId];
+    const ownerKingdomId = owner?.kingdomId ?? 'merchant';
     const orderState = owner?.battleOrders[u.unitType] ?? { order: 'attack', targetPlayerId: null };
     const spec = KINGDOM_WAR_UNIT_SPECS[u.unitType];
-    const rangeSq = spec.attackRangePx * spec.attackRangePx;
+    const effectiveRangePx = getEffectiveUnitAttackRange(u.unitType, ownerKingdomId);
+    const rangeSq = effectiveRangePx * effectiveRangePx;
 
     // Hedef düşman birimini seç:
     // 1) Öncelikli hedef oyuncu varsa onun birimleri tercih edilir.
@@ -1238,7 +1311,8 @@ function advanceBattle(
         const targetOwner = state.kingdomsByPlayerId[target.ownerId];
         const targetOrder = targetOwner?.battleOrders[target.unitType]?.order;
         const defendMul = targetOrder === 'defend' ? KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER : 1;
-        const damage = Math.max(1, Math.round(spec.attackDamage * mult * defendMul));
+        const baseDmg = getEffectiveUnitAttackDamage(u.unitType, ownerKingdomId);
+        const damage = Math.max(1, Math.round(baseDmg * mult * defendMul));
         u.attackCooldownMs = Math.max(0, u.attackCooldownMs + spec.attackCooldownMs);
         u.lastAttackSeq += 1;
         pendingDamage[tIdx] = (pendingDamage[tIdx] ?? 0) + damage;
@@ -1273,15 +1347,15 @@ function advanceBattle(
       const distToRetreat = Math.hypot(retreatPt.x - u.x, retreatPt.y - u.y);
       if (distToRetreat > 36) {
         moveToward(retreatPt.x, retreatPt.y, 1.12);
-      } else if (targetIdx >= 0 && targetDist <= spec.attackRangePx) {
+      } else if (targetIdx >= 0 && targetDist <= effectiveRangePx) {
         attackUnit(targetIdx);
       } else {
         u.state = 'idle';
       }
     } else if (orderState.order === 'defend') {
-      const aggroRange = spec.isRanged ? spec.attackRangePx + 90 : 280;
+      const aggroRange = spec.isRanged ? effectiveRangePx + 90 : 280;
       const distFromHome = Math.hypot(u.x - u.homeX, u.y - u.homeY);
-      if (targetIdx >= 0 && targetDist <= spec.attackRangePx) {
+      if (targetIdx >= 0 && targetDist <= effectiveRangePx) {
         attackUnit(targetIdx);
       } else if (targetIdx >= 0 && targetDist <= aggroRange && distFromHome < 140) {
         const target = units[targetIdx]!;
@@ -1295,7 +1369,7 @@ function advanceBattle(
       // 'attack'
       if (targetIdx >= 0) {
         const target = units[targetIdx]!;
-        if (targetDist <= spec.attackRangePx) {
+        if (targetDist <= effectiveRangePx) {
           attackUnit(targetIdx);
         } else {
           moveToward(target.x, target.y, 1);
@@ -1546,7 +1620,7 @@ function enterFormationPhase(
         isSpectator: false,
         formationReady: false,
         activePreset: 'balanced',
-        arenaUnits: buildPresetArenaUnits(pid, k.soldiers, zone, 'balanced'),
+        arenaUnits: buildPresetArenaUnits(pid, k.kingdomId, k.soldiers, zone, 'balanced'),
       };
     }
   }
@@ -1561,7 +1635,7 @@ function enterFormationPhase(
     ...state,
     clockMs: currentClock,
     phase: 'FORMATION',
-    phaseEndsAt: currentClock + KINGDOM_WAR_FORMATION_DURATION_MS,
+    phaseEndsAt: currentClock + state.formationDurationSeconds * 1000,
     kingdomsByPlayerId: nextKingdoms,
     arena,
     statusMessage: 'Ordu dizilimi başladı! Birimlerini bölgende yerleştir ve Hazırım de.',
@@ -1607,21 +1681,33 @@ export function createKingdomWarGame(
       const settings: KingdomWarSettings = parsed.success
         ? parsed.data
         : kingdomWarSettingsSchema.parse({});
+      const matchCfg = resolveKingdomWarMatchConfig(settings);
       const baseClock = now();
       const kingdomsByPlayerId: Record<string, ServerKingdomState> = {};
       const playerOrder: string[] = [];
 
       players.forEach((p, idx) => {
         const factionColor = KINGDOM_WAR_FACTION_COLORS[idx % KINGDOM_WAR_FACTION_COLORS.length]!;
-        kingdomsByPlayerId[p.id] = createInitialKingdom(p, factionColor);
+        const kingdomId: KingdomWarKingdomId =
+          p.kingdomId ?? KINGDOM_WAR_KINGDOM_IDS[idx % KINGDOM_WAR_KINGDOM_IDS.length]!;
+        kingdomsByPlayerId[p.id] = createInitialKingdom(
+          p,
+          factionColor,
+          kingdomId,
+          matchCfg.basePopulation,
+        );
         playerOrder.push(p.id);
       });
 
       return {
         settings,
+        matchMode: matchCfg.matchMode,
+        prepDurationSeconds: matchCfg.prepDurationSeconds,
+        formationDurationSeconds: matchCfg.formationDurationSeconds,
+        basePopulation: matchCfg.basePopulation,
         phase: 'PREPARATION',
         clockMs: baseClock,
-        phaseEndsAt: baseClock + settings.prepDurationSeconds * 1000,
+        phaseEndsAt: baseClock + matchCfg.prepDurationSeconds * 1000,
         playerOrder,
         kingdomsByPlayerId,
         arena: null,
@@ -1969,7 +2055,13 @@ export function createKingdomWarGame(
         }
 
         if (action.type === 'APPLY_FORMATION_PRESET') {
-          const nextUnits = buildPresetArenaUnits(playerId, kingdom.soldiers, zone, action.preset);
+          const nextUnits = buildPresetArenaUnits(
+            playerId,
+            kingdom.kingdomId,
+            kingdom.soldiers,
+            zone,
+            action.preset,
+          );
           return {
             ok: true,
             state: {
@@ -2296,6 +2388,7 @@ export function createKingdomWarGame(
         }
 
         const nextSeq = kingdom.barracksTrainSeq + 1;
+        const effectiveTrainMs = getEffectiveUnitTrainMs(spec.id, kingdom.kingdomId);
         const nextKingdom: ServerKingdomState = {
           ...kingdom,
           foodUnits: kingdom.foodUnits - spec.food * RESOURCE_SCALE,
@@ -2307,8 +2400,8 @@ export function createKingdomWarGame(
             {
               id: `btrain-${nextSeq}`,
               unitType: spec.id,
-              remainingMs: spec.trainMs,
-              totalMs: spec.trainMs,
+              remainingMs: effectiveTrainMs,
+              totalMs: effectiveTrainMs,
             },
           ],
         };
@@ -2522,7 +2615,9 @@ export function createKingdomWarGame(
       const revealCombatStats = state.phase === 'BATTLE' || state.phase === 'GAME_OVER';
       return {
         phase: state.phase,
-        prepDurationSeconds: state.settings.prepDurationSeconds,
+        matchMode: state.matchMode,
+        prepDurationSeconds: state.prepDurationSeconds,
+        formationDurationSeconds: state.formationDurationSeconds,
         phaseEndsAt: state.phaseEndsAt,
         serverNow: Math.max(state.clockMs, now()),
         players: state.playerOrder.map((pid) => {
@@ -2534,6 +2629,7 @@ export function createKingdomWarGame(
             id: k.playerId,
             nickname: k.nickname,
             factionColor: k.factionColor,
+            kingdomId: k.kingdomId,
             isConnected: k.isConnected,
             isRemoved: k.isRemoved,
             isSpectator: k.isSpectator,
@@ -2585,25 +2681,29 @@ export function createKingdomWarGame(
       const unitCounts = computeUnitCounts(kingdom.soldiers);
       const population = computePopulation(kingdom);
       const levelSpec = KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel];
-      const gatherMul = (100 + levelSpec.gatherBonusPct) / 100;
+      const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdom.kingdomId];
+      const totalGatherBonusPct = levelSpec.gatherBonusPct + kSpec.gatherBonusPct;
+      const woodMul = (100 + totalGatherBonusPct + kSpec.woodBonusPct) / 100;
+      const baseMul = (100 + totalGatherBonusPct) / 100;
 
       return {
         playerId: kingdom.playerId,
         factionColor: kingdom.factionColor,
+        kingdomId: kingdom.kingdomId,
         resources: {
           wood: unitsToWhole(kingdom.woodUnits),
           gold: unitsToWhole(kingdom.goldUnits),
           food: unitsToWhole(kingdom.foodUnits),
         },
         ratesPerMin: {
-          wood: Math.round(taskCounts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * gatherMul * 10) / 10,
-          gold: Math.round(taskCounts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * gatherMul * 10) / 10,
-          food: Math.round(taskCounts.food * KINGDOM_WAR_RATES_PER_MIN.food * gatherMul * 10) / 10,
+          wood: Math.round(taskCounts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * woodMul * 10) / 10,
+          gold: Math.round(taskCounts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * baseMul * 10) / 10,
+          food: Math.round(taskCounts.food * KINGDOM_WAR_RATES_PER_MIN.food * baseMul * 10) / 10,
         },
         taskCounts,
         unitCounts,
         townHallLevel: kingdom.townHallLevel,
-        gatherBonusPct: levelSpec.gatherBonusPct,
+        gatherBonusPct: totalGatherBonusPct,
         townHallUpgrade: kingdom.townHallUpgrade
           ? {
               ...kingdom.townHallUpgrade,

@@ -7,10 +7,139 @@ export const KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE = 2;
 
 export const KINGDOM_WAR_PREP_DURATION_MS = 300_000;
 export const KINGDOM_WAR_FORMATION_DURATION_MS = 120_000;
+export const KINGDOM_WAR_LONG_FORMATION_DURATION_MS = 180_000;
 export const KINGDOM_WAR_BATTLE_DURATION_MS = 180_000;
 export const KINGDOM_WAR_COUNTER_MULTIPLIER = 1.5;
 export const KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER = 0.8;
 export const KINGDOM_WAR_MIN_PLAYERS_FOR_ALLIANCE = 3;
+
+export const KINGDOM_WAR_KINGDOM_IDS = ['merchant', 'iron', 'forest', 'guardian', 'swarm'] as const;
+export type KingdomWarKingdomId = (typeof KINGDOM_WAR_KINGDOM_IDS)[number];
+
+export interface KingdomWarKingdomSpec {
+  readonly id: KingdomWarKingdomId;
+  readonly name: string;
+  readonly emoji: string;
+  readonly bonusSummary: string;
+  readonly gatherBonusPct: number;
+  readonly woodBonusPct: number;
+  readonly infantryHpBonusPct: number;
+  readonly archerRangeBonusPct: number;
+  readonly lancerDamageBonusPct: number;
+  readonly populationBonus: number;
+  readonly unitTrainSpeedBonusPct: number;
+}
+
+export const KINGDOM_WAR_KINGDOM_SPECS: Record<KingdomWarKingdomId, KingdomWarKingdomSpec> = {
+  merchant: {
+    id: 'merchant',
+    name: 'Tüccar',
+    emoji: '🪙',
+    bonusSummary: 'Kaynak toplama +%15',
+    gatherBonusPct: 15,
+    woodBonusPct: 0,
+    infantryHpBonusPct: 0,
+    archerRangeBonusPct: 0,
+    lancerDamageBonusPct: 0,
+    populationBonus: 0,
+    unitTrainSpeedBonusPct: 0,
+  },
+  iron: {
+    id: 'iron',
+    name: 'Demir',
+    emoji: '🛡️',
+    bonusSummary: 'Piyade canı +%20',
+    gatherBonusPct: 0,
+    woodBonusPct: 0,
+    infantryHpBonusPct: 20,
+    archerRangeBonusPct: 0,
+    lancerDamageBonusPct: 0,
+    populationBonus: 0,
+    unitTrainSpeedBonusPct: 0,
+  },
+  forest: {
+    id: 'forest',
+    name: 'Orman',
+    emoji: '🏹',
+    bonusSummary: 'Okçu menzili +%15, odun +%10',
+    gatherBonusPct: 0,
+    woodBonusPct: 10,
+    infantryHpBonusPct: 0,
+    archerRangeBonusPct: 15,
+    lancerDamageBonusPct: 0,
+    populationBonus: 0,
+    unitTrainSpeedBonusPct: 0,
+  },
+  guardian: {
+    id: 'guardian',
+    name: 'Muhafız',
+    emoji: '⚔️',
+    bonusSummary: 'Mızraklı hasarı +%15',
+    gatherBonusPct: 0,
+    woodBonusPct: 0,
+    infantryHpBonusPct: 0,
+    archerRangeBonusPct: 0,
+    lancerDamageBonusPct: 15,
+    populationBonus: 0,
+    unitTrainSpeedBonusPct: 0,
+  },
+  swarm: {
+    id: 'swarm',
+    name: 'Kalabalık',
+    emoji: '👥',
+    bonusSummary: 'Nüfus +10, asker eğitimi %10 hızlı',
+    gatherBonusPct: 0,
+    woodBonusPct: 0,
+    infantryHpBonusPct: 0,
+    archerRangeBonusPct: 0,
+    lancerDamageBonusPct: 0,
+    populationBonus: 10,
+    unitTrainSpeedBonusPct: 10,
+  },
+};
+
+export const KINGDOM_WAR_MATCH_MODES = ['fast', 'normal', 'long'] as const;
+export type KingdomWarMatchMode = (typeof KINGDOM_WAR_MATCH_MODES)[number];
+
+export interface KingdomWarMatchModeSpec {
+  readonly id: KingdomWarMatchMode;
+  readonly label: string;
+  readonly prepDurationSeconds: number;
+  readonly formationDurationSeconds: number;
+  readonly basePopulation: number;
+  readonly resourceNodeMultiplier: number;
+  readonly maxTechPicks: number;
+}
+
+export const KINGDOM_WAR_MATCH_MODE_SPECS: Record<KingdomWarMatchMode, KingdomWarMatchModeSpec> = {
+  fast: {
+    id: 'fast',
+    label: 'Hızlı (5 dk · 50 nüfus)',
+    prepDurationSeconds: 300,
+    formationDurationSeconds: 120,
+    basePopulation: 50,
+    resourceNodeMultiplier: 1,
+    maxTechPicks: 3,
+  },
+  normal: {
+    id: 'normal',
+    label: 'Normal (10 dk · 65 nüfus)',
+    prepDurationSeconds: 600,
+    formationDurationSeconds: 120,
+    basePopulation: 65,
+    resourceNodeMultiplier: 1.7,
+    maxTechPicks: 4,
+  },
+  long: {
+    id: 'long',
+    label: 'Uzun (20 dk · 80 nüfus)',
+    prepDurationSeconds: 1200,
+    formationDurationSeconds: 180,
+    basePopulation: 80,
+    resourceNodeMultiplier: 2.8,
+    maxTechPicks: 5,
+  },
+};
 
 /**
  * Bir ittifakta yer alabilecek en fazla oyuncu sayısı:
@@ -40,14 +169,17 @@ export const KINGDOM_WAR_VILLAGER_TRAIN_MS = 10_000;
 export const KINGDOM_WAR_MAX_TRAIN_QUEUE = 5;
 export const KINGDOM_WAR_MAX_BARRACKS_QUEUE = 5;
 
-/** Başlangıç ortak nüfus sınırı (Sv.1 Yönetim Binası): her köylü ve her asker 1 nüfus sayılır */
-export const KINGDOM_WAR_MAX_POPULATION = 30;
+/** Başlangıç baz nüfus sınırı (Hızlı mod Sv.1): seviye ve krallık bonusları buna eklenir */
+export const KINGDOM_WAR_MAX_POPULATION = 50;
 
 export const KINGDOM_WAR_TOWN_HALL_MAX_LEVEL = 3;
 export type KingdomWarTownHallLevel = 1 | 2 | 3;
 
 export interface KingdomWarTownHallLevelSpec {
   readonly level: KingdomWarTownHallLevel;
+  /** Maç modunun baz nüfus sınırına eklenen seviye nüfus bonusu */
+  readonly populationBonus: number;
+  /** Hızlı mod (baz 50) için referans nüfus sınırı */
   readonly maxPopulation: number;
   readonly gatherBonusPct: number;
   readonly upgradeWoodCost: number;
@@ -61,7 +193,8 @@ export const KINGDOM_WAR_TOWN_HALL_LEVELS: Record<
 > = {
   1: {
     level: 1,
-    maxPopulation: 30,
+    populationBonus: 0,
+    maxPopulation: 50,
     gatherBonusPct: 0,
     upgradeWoodCost: 0,
     upgradeGoldCost: 0,
@@ -69,7 +202,8 @@ export const KINGDOM_WAR_TOWN_HALL_LEVELS: Record<
   },
   2: {
     level: 2,
-    maxPopulation: 40,
+    populationBonus: 10,
+    maxPopulation: 60,
     gatherBonusPct: 10,
     upgradeWoodCost: 200,
     upgradeGoldCost: 150,
@@ -77,7 +211,8 @@ export const KINGDOM_WAR_TOWN_HALL_LEVELS: Record<
   },
   3: {
     level: 3,
-    maxPopulation: 50,
+    populationBonus: 20,
+    maxPopulation: 70,
     gatherBonusPct: 20,
     upgradeWoodCost: 350,
     upgradeGoldCost: 300,
@@ -212,14 +347,35 @@ export type KingdomWarPhase = 'PREPARATION' | 'FORMATION' | 'BATTLE' | 'GAME_OVE
 export type KingdomWarArenaZoneSlot = 'west' | 'east' | 'nw' | 'ne' | 'sw' | 'se' | 'south';
 
 export const kingdomWarSettingsSchema = z.object({
-  prepDurationSeconds: z.union([z.literal(180), z.literal(300), z.literal(420)]).default(300),
+  matchMode: z.enum(KINGDOM_WAR_MATCH_MODES).default('fast'),
+  prepDurationSeconds: z.number().int().min(60).max(1800).optional(),
 });
 
 export type KingdomWarSettings = z.infer<typeof kingdomWarSettingsSchema>;
 
 export const DEFAULT_KINGDOM_WAR_SETTINGS: KingdomWarSettings = {
-  prepDurationSeconds: 300,
+  matchMode: 'fast',
 };
+
+export function resolveKingdomWarMatchConfig(settings: KingdomWarSettings): {
+  matchMode: KingdomWarMatchMode;
+  prepDurationSeconds: number;
+  formationDurationSeconds: number;
+  basePopulation: number;
+  resourceNodeMultiplier: number;
+  maxTechPicks: number;
+} {
+  const modeSpec =
+    KINGDOM_WAR_MATCH_MODE_SPECS[settings.matchMode] ?? KINGDOM_WAR_MATCH_MODE_SPECS.fast;
+  return {
+    matchMode: modeSpec.id,
+    prepDurationSeconds: settings.prepDurationSeconds ?? modeSpec.prepDurationSeconds,
+    formationDurationSeconds: modeSpec.formationDurationSeconds,
+    basePopulation: modeSpec.basePopulation,
+    resourceNodeMultiplier: modeSpec.resourceNodeMultiplier,
+    maxTechPicks: modeSpec.maxTechPicks,
+  };
+}
 
 export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   z.object({
@@ -457,6 +613,7 @@ export interface KingdomWarPublicPlayer {
   id: string;
   nickname: string;
   factionColor: KingdomWarFactionColor;
+  kingdomId: KingdomWarKingdomId;
   isConnected: boolean;
   isRemoved: boolean;
   isSpectator: boolean;
@@ -473,6 +630,7 @@ export interface KingdomWarFinalSummary {
   playerId: string;
   nickname: string;
   factionColor: KingdomWarFactionColor;
+  kingdomId: KingdomWarKingdomId;
   wood: number;
   gold: number;
   food: number;
@@ -497,7 +655,9 @@ export interface KingdomWarFinalSummary {
  */
 export interface KingdomWarPublicState {
   phase: KingdomWarPhase;
+  matchMode: KingdomWarMatchMode;
   prepDurationSeconds: number;
+  formationDurationSeconds: number;
   phaseEndsAt: number | null;
   serverNow: number;
   players: KingdomWarPublicPlayer[];
@@ -521,6 +681,7 @@ export interface KingdomWarPublicState {
 export interface KingdomWarPrivateState {
   playerId: string;
   factionColor: KingdomWarFactionColor;
+  kingdomId: KingdomWarKingdomId;
   resources: {
     wood: number;
     gold: number;

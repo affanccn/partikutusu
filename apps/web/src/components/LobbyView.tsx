@@ -13,6 +13,9 @@ import {
   GAME_DURATION_LABELS,
   GAME_TAGS,
   GAME_TAG_LABELS,
+  KINGDOM_WAR_GAME_ID,
+  KINGDOM_WAR_KINGDOM_IDS,
+  KINGDOM_WAR_KINGDOM_SPECS,
   MAFIA_GAME_ID,
   SPY_GAME_ID,
   TELEPHONE_DRAW_DURATION_OPTIONS,
@@ -27,6 +30,7 @@ import {
   type DrawGameSettings,
   type GameDurationFilter,
   type GameTag,
+  type KingdomWarKingdomId,
   type MafiaGameSettings,
   type PlayerAvatarId,
   type PlayerColorId,
@@ -88,6 +92,7 @@ interface LobbyViewProps {
   onToggleReady: (nextReady: boolean) => Promise<void>;
   onSelectColor: (color: PlayerColorId) => Promise<void>;
   onSelectAppearance?: (input: { avatar?: PlayerAvatarId; color?: PlayerColorId }) => Promise<void>;
+  onSelectKingdom?: (kingdomId: KingdomWarKingdomId) => Promise<void>;
   onSelectGame: (gameId: string) => Promise<void>;
   onPickRandomGame?: (filter?: {
     duration?: GameDurationFilter;
@@ -279,6 +284,7 @@ export function LobbyView({
   onToggleReady,
   onSelectColor,
   onSelectAppearance,
+  onSelectKingdom,
   onSelectGame,
   onPickRandomGame,
   onStartTournament,
@@ -1821,6 +1827,71 @@ export function LobbyView({
             isActionPending={isActionPending}
             onUpdateGameSettings={onUpdateGameSettings}
           />
+
+          {/* Krallıkların Savaşı — Her Oyuncunun Bağımsız Krallık Seçimi (Takım Renkleri Ayrı Kalır) */}
+          {room.selectedGameId === KINGDOM_WAR_GAME_ID && onSelectKingdom ? (
+            <section className="party-card flex flex-col gap-3.5 border-emerald-400/35 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  <h2 className="font-display text-base font-bold text-white">Krallık Seçimi</h2>
+                </div>
+                <span className="rounded-md bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200">
+                  Aynı krallığı birden çok oyuncu seçebilir · Takım renkleri ayrıdır
+                </span>
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                {KINGDOM_WAR_KINGDOM_IDS.map((kId) => {
+                  const spec = KINGDOM_WAR_KINGDOM_SPECS[kId];
+                  const myPlayer = room.players.find((p) => p.id === currentPlayerId);
+                  const isMine = (myPlayer?.kingdomId ?? 'merchant') === kId;
+                  const pickers = room.players.filter((p) => (p.kingdomId ?? 'merchant') === kId);
+
+                  return (
+                    <button
+                      key={kId}
+                      type="button"
+                      disabled={isActionPending}
+                      aria-pressed={isMine}
+                      onClick={() => void onSelectKingdom(kId)}
+                      className={`flex min-h-[92px] flex-col justify-between gap-2 rounded-2xl border p-3 text-left transition active:scale-[0.98] disabled:opacity-50 ${
+                        isMine
+                          ? 'border-amber-300 bg-gradient-to-br from-amber-400/25 via-emerald-500/15 to-[#120e2e] ring-2 ring-amber-300/60'
+                          : 'border-white/15 bg-white/5 hover:border-white/35 hover:bg-white/10'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-display text-sm font-black text-white">
+                          {spec.emoji} {spec.name}
+                        </span>
+                        {isMine ? (
+                          <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
+                            Seçili
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="text-[11px] font-semibold leading-snug text-emerald-100/90">
+                        {spec.bonusSummary}
+                      </p>
+                      {pickers.length > 0 ? (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {pickers.map((p) => (
+                            <span
+                              key={p.id}
+                              className="rounded-md bg-slate-950/70 px-1.5 py-0.5 text-[10px] font-bold text-slate-200"
+                            >
+                              {p.nickname}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
 
           {/* Oyun Seçimi — Tam Genişlik 4'lü Sıra */}
           <section className="party-card flex flex-col gap-4 p-5 sm:p-6">

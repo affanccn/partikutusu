@@ -14,6 +14,7 @@ import {
   reconnectRoomSchema,
   returnToLobbySchema,
   selectGameSchema,
+  selectKingdomSchema,
   sendReactionSchema,
   setAppearanceSchema,
   setColorSchema,
@@ -216,6 +217,18 @@ export function registerSocketHandlers(deps: RegisterHandlersDeps): void {
     setAppearanceSchema,
     (input) => {
       roomService.setPlayerAppearance(socket.id, input);
+      return undefined;
+    },
+    handlerHooks,
+  );
+
+  registerValidatedHandler(
+    socket,
+    rateLimiter,
+    CLIENT_EVENTS.LOBBY_SELECT_KINGDOM,
+    selectKingdomSchema,
+    (input) => {
+      roomService.setPlayerKingdom(socket.id, input.kingdomId);
       return undefined;
     },
     handlerHooks,

@@ -53,6 +53,7 @@ export default function RoomPage() {
     setReady,
     setColor,
     setAppearance,
+    selectKingdom,
     selectGame,
     pickRandomGame,
     updateGameSettings,
@@ -254,6 +255,7 @@ export default function RoomPage() {
             onToggleReady={setReady}
             onSelectColor={setColor}
             onSelectAppearance={setAppearance}
+            onSelectKingdom={selectKingdom}
             onSelectGame={selectGame}
             onPickRandomGame={pickRandomGame}
             onStartTournament={startTournament}

@@ -5,6 +5,7 @@ import {
   DEFAULT_MAX_PLAYERS,
   DEFAULT_PLAYER_AVATAR,
   ERROR_CODES,
+  KINGDOM_WAR_KINGDOM_IDS,
   PLAYER_AVATARS,
   PLAYER_COLOR_IDS,
   ROOM_REACTION_EMOJIS,
@@ -30,6 +31,7 @@ import {
   type GamePublicStatePayload,
   type GameStreamSnapshotPayload,
   type GameTag,
+  type KingdomWarKingdomId,
   type LobbyRandomPickPayload,
   type PlayerAvatarId,
   type PlayerColorId,
@@ -620,6 +622,18 @@ export class RoomService {
     this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
   }
 
+  setPlayerKingdom(socketId: string, kingdomId: KingdomWarKingdomId): void {
+    const { room, player } = this.requireContext(socketId);
+    if (room.phase !== 'lobby') {
+      throw new AppError(
+        ERROR_CODES.GAME_ALREADY_STARTED,
+        'Krallık seçimi yalnızca lobide değiştirilebilir.',
+      );
+    }
+    player.kingdomId = kingdomId;
+    this.hooks.onRoomUpdated?.(room.code, this.toPublicRoomState(room));
+  }
+
   sendReaction(socketId: string, emoji: RoomReactionEmoji, now: number = Date.now()): boolean {
     const context = this.getSocketContext(socketId);
     if (!context) {
@@ -1145,6 +1159,7 @@ export class RoomService {
       nickname: p.nickname,
       avatar: p.avatar,
       color: p.color,
+      kingdomId: p.kingdomId,
     }));
     let parsedSettings: unknown = undefined;
     if (module.settingsSchema) {
@@ -1393,6 +1408,7 @@ export class RoomService {
       normalizedNickname: normalizeNickname(nickname),
       avatar,
       color,
+      kingdomId: KINGDOM_WAR_KINGDOM_IDS[(this.joinSequence - 1) % KINGDOM_WAR_KINGDOM_IDS.length]!,
       isReady: isBot,
       isConnected: true,
       isBot,
@@ -1708,6 +1724,7 @@ export class RoomService {
         nickname: p.nickname,
         avatar: p.avatar,
         color: p.color,
+        kingdomId: p.kingdomId,
       }));
       const parsedSettings = this.getDefaultGameSettings(mod.id);
 
@@ -2357,6 +2374,7 @@ export class RoomService {
         nickname: player.nickname,
         avatar: player.avatar,
         color: player.color,
+        kingdomId: player.kingdomId,
         isHost: player.id === room.hostPlayerId,
         isReady: player.isReady,
         isConnected: player.isConnected,

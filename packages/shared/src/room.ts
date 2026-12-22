@@ -1,6 +1,7 @@
 import type { PlayerAvatarId, PlayerColorId } from './appearance';
 import type { ErrorPayload } from './errors';
 import type { GameTag } from './gameMetadata';
+import type { KingdomWarKingdomId } from './kingdomWarGame';
 import type { GameMatchFormat, PublicTournamentState } from './tournament';
 
 export { PLAYER_COLOR_IDS, type PlayerColorId } from './appearance';
@@ -16,6 +17,7 @@ export interface PublicPlayer {
   nickname: string;
   avatar: PlayerAvatarId;
   color: PlayerColorId;
+  kingdomId?: KingdomWarKingdomId;
   isHost: boolean;
   isReady: boolean;
   isConnected: boolean;

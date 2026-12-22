@@ -1,6 +1,7 @@
 import { z, type ZodType, type ZodTypeDef } from 'zod';
 import type { PlayerAvatarId, PlayerColorId } from './appearance';
 import type { ErrorCode } from './errors';
+import type { KingdomWarKingdomId } from './kingdomWarGame';
 import type { GameFinalStanding, GameMatchFormat } from './tournament';
 
 export interface GamePlayerInfo {
@@ -8,6 +9,7 @@ export interface GamePlayerInfo {
   nickname: string;
   avatar?: PlayerAvatarId;
   color?: PlayerColorId;
+  kingdomId?: KingdomWarKingdomId;
 }
 
 export interface GameActionContext {
