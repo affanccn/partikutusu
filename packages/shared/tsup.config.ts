@@ -1,6 +1,6 @@
 import { defineConfig } from 'tsup';
 
-export default defineConfig({
+export default defineConfig((options) => ({
   entry: [
     'src/index.ts',
     'src/higherLower/loader.ts',
@@ -10,7 +10,7 @@ export default defineConfig({
   ],
   format: ['esm', 'cjs'],
   dts: true,
-  clean: true,
+  clean: !options.watch,
   sourcemap: true,
   splitting: true,
-});
+}));
