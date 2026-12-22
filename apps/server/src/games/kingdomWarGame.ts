@@ -1,6 +1,9 @@
 import {
   ERROR_CODES,
+  KINGDOM_WAR_ARENA_HEIGHT,
+  KINGDOM_WAR_ARENA_WIDTH,
   KINGDOM_WAR_FACTION_COLORS,
+  KINGDOM_WAR_FORMATION_DURATION_MS,
   KINGDOM_WAR_GAME_ID,
   KINGDOM_WAR_INITIAL_FOOD,
   KINGDOM_WAR_INITIAL_GOLD,
@@ -15,19 +18,28 @@ import {
   KINGDOM_WAR_TOWN_HALL_LEVELS,
   KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
   KINGDOM_WAR_UNIT_SPECS,
+  KINGDOM_WAR_UNIT_TYPES,
   KINGDOM_WAR_VILLAGER_COST_FOOD,
   KINGDOM_WAR_VILLAGER_TRAIN_MS,
+  buildArenaZonesForPlayers,
   buildStandingsFromScores,
+  computeFormationGroupPositions,
+  computePresetGroupAnchors,
+  isPointInArenaZone,
   kingdomWarActionSchema,
   kingdomWarSettingsSchema,
   type GameActionResult,
   type GameModule,
   type GamePlayerInfo,
   type KingdomWarAction,
+  type KingdomWarArenaPublic,
+  type KingdomWarArenaUnit,
+  type KingdomWarArenaZone,
   type KingdomWarBarracksQueueItem,
   type KingdomWarBuilding,
   type KingdomWarFactionColor,
   type KingdomWarFinalSummary,
+  type KingdomWarFormationPreset,
   type KingdomWarPhase,
   type KingdomWarPopulation,
   type KingdomWarPrivateState,
@@ -74,6 +86,11 @@ export interface ServerKingdomState {
   soldierSeq: number;
   trainSeq: number;
   barracksTrainSeq: number;
+  /** 3. aşama ortak arena & dizilim (4. aşama savaş verisine hazır) */
+  isSpectator: boolean;
+  formationReady: boolean;
+  activePreset: KingdomWarFormationPreset | null;
+  arenaUnits: KingdomWarArenaUnit[];
 }
 
 export interface KingdomWarGameState {
@@ -83,6 +100,7 @@ export interface KingdomWarGameState {
   phaseEndsAt: number | null;
   playerOrder: string[];
   kingdomsByPlayerId: Record<string, ServerKingdomState>;
+  arena: KingdomWarArenaPublic | null;
   winnerIds: string[];
   statusMessage: string | null;
 }
@@ -228,6 +246,10 @@ function createInitialKingdom(
     soldierSeq: 0,
     trainSeq: 0,
     barracksTrainSeq: 0,
+    isSpectator: false,
+    formationReady: false,
+    activePreset: null,
+    arenaUnits: [],
   };
 }
 
@@ -606,7 +628,61 @@ function buildFinalSummary(state: KingdomWarGameState): KingdomWarFinalSummary[]
     .sort((a, b) => b.score - a.score);
 }
 
-function finishPreparation(state: KingdomWarGameState, currentClock: number): KingdomWarGameState {
+function buildPresetArenaUnits(
+  ownerId: string,
+  soldiers: ReadonlyArray<{ id: string; unitType: KingdomWarUnitType }>,
+  zone: KingdomWarArenaZone,
+  preset: KingdomWarFormationPreset,
+): KingdomWarArenaUnit[] {
+  const anchors = computePresetGroupAnchors(zone, preset);
+  const result: KingdomWarArenaUnit[] = [];
+
+  for (const unitType of KINGDOM_WAR_UNIT_TYPES) {
+    const group = soldiers.filter((s) => s.unitType === unitType);
+    if (group.length === 0) continue;
+    const anchor = anchors[unitType];
+    const slots = computeFormationGroupPositions(zone, group.length, anchor.x, anchor.y);
+    const maxHp = KINGDOM_WAR_UNIT_SPECS[unitType].maxHp;
+    group.forEach((unit, idx) => {
+      const pos = slots[idx] ?? anchor;
+      result.push({
+        id: unit.id,
+        ownerId,
+        unitType,
+        x: pos.x,
+        y: pos.y,
+        facingLeft: zone.facingLeft,
+        hp: maxHp,
+        maxHp,
+      });
+    });
+  }
+
+  return result;
+}
+
+function getFormationCounts(state: KingdomWarGameState): {
+  readyCount: number;
+  activeCount: number;
+} {
+  let readyCount = 0;
+  let activeCount = 0;
+  for (const pid of state.playerOrder) {
+    const k = state.kingdomsByPlayerId[pid]!;
+    if (k.isRemoved || k.isSpectator) continue;
+    activeCount += 1;
+    if (k.formationReady) {
+      readyCount += 1;
+    }
+  }
+  return { readyCount, activeCount };
+}
+
+function finishGame(
+  state: KingdomWarGameState,
+  currentClock: number,
+  customMessage?: string,
+): KingdomWarGameState {
   const summary = buildFinalSummary(state);
   const activeSummary = summary.filter((s) => !state.kingdomsByPlayerId[s.playerId]?.isRemoved);
   const pool = activeSummary.length > 0 ? activeSummary : summary;
@@ -623,10 +699,90 @@ function finishPreparation(state: KingdomWarGameState, currentClock: number): Ki
     phase: 'GAME_OVER',
     phaseEndsAt: null,
     winnerIds,
-    statusMessage: winnerNames
-      ? `Hazırlık tamamlandı! En güçlü krallık: ${winnerNames}`
-      : 'Hazırlık süresi tamamlandı!',
+    statusMessage:
+      customMessage ??
+      (winnerNames
+        ? `Ordu dizilimi tamamlandı! En güçlü krallık: ${winnerNames}`
+        : 'Oyun tamamlandı!'),
   };
+}
+
+function enterFormationPhase(
+  state: KingdomWarGameState,
+  currentClock: number,
+): KingdomWarGameState {
+  const zones = buildArenaZonesForPlayers(
+    state.playerOrder.map((pid) => {
+      const k = state.kingdomsByPlayerId[pid]!;
+      return {
+        playerId: k.playerId,
+        nickname: k.nickname,
+        factionColor: k.factionColor,
+      };
+    }),
+  );
+  const zoneByPlayerId = new Map(zones.map((z) => [z.playerId, z]));
+
+  const nextKingdoms: Record<string, ServerKingdomState> = {};
+  let activeArmies = 0;
+
+  for (const pid of state.playerOrder) {
+    const k = state.kingdomsByPlayerId[pid]!;
+    const zone = zoneByPlayerId.get(pid);
+    const hasArmy = !k.isRemoved && k.soldiers.length > 0 && zone !== undefined;
+
+    if (!hasArmy) {
+      nextKingdoms[pid] = {
+        ...k,
+        trainingQueue: [],
+        barracksQueue: [],
+        townHallUpgrade: null,
+        isSpectator: true,
+        formationReady: true,
+        activePreset: null,
+        arenaUnits: [],
+      };
+    } else {
+      activeArmies += 1;
+      nextKingdoms[pid] = {
+        ...k,
+        trainingQueue: [],
+        barracksQueue: [],
+        townHallUpgrade: null,
+        isSpectator: false,
+        formationReady: false,
+        activePreset: 'balanced',
+        arenaUnits: buildPresetArenaUnits(pid, k.soldiers, zone, 'balanced'),
+      };
+    }
+  }
+
+  const arena: KingdomWarArenaPublic = {
+    width: KINGDOM_WAR_ARENA_WIDTH,
+    height: KINGDOM_WAR_ARENA_HEIGHT,
+    zones,
+  };
+
+  const withArena: KingdomWarGameState = {
+    ...state,
+    clockMs: currentClock,
+    phase: 'FORMATION',
+    phaseEndsAt: currentClock + KINGDOM_WAR_FORMATION_DURATION_MS,
+    kingdomsByPlayerId: nextKingdoms,
+    arena,
+    statusMessage: 'Ordu dizilimi başladı! Birimlerini bölgende yerleştir ve Hazırım de.',
+  };
+
+  // Hiçbir oyuncunun askeri yoksa dizilim fazını atla
+  if (activeArmies === 0) {
+    return finishGame(
+      withArena,
+      currentClock,
+      'Hiçbir krallık asker üretmediği için hazırlık puanlarıyla oyun tamamlandı.',
+    );
+  }
+
+  return withArena;
 }
 
 export function createKingdomWarGame(
@@ -674,6 +830,7 @@ export function createKingdomWarGame(
         phaseEndsAt: baseClock + settings.prepDurationSeconds * 1000,
         playerOrder,
         kingdomsByPlayerId,
+        arena: null,
         winnerIds: [],
         statusMessage: 'Hazırlık başladı! Köylülerini kaynaklara ata ve kışladan ordunu kur.',
       };
@@ -693,11 +850,133 @@ export function createKingdomWarGame(
         };
       }
 
+      if (state.phase === 'GAME_OVER') {
+        return {
+          ok: false,
+          code: ERROR_CODES.INVALID_ACTION,
+          message: 'Oyun sona erdiği için yeni komut verilemez.',
+        };
+      }
+
+      // 3. AŞAMA — ORTAK ARENA DİZİLİM KOMUTLARI
+      if (
+        action.type === 'PLACE_FORMATION_GROUP' ||
+        action.type === 'APPLY_FORMATION_PRESET' ||
+        action.type === 'SET_FORMATION_READY'
+      ) {
+        if (state.phase !== 'FORMATION') {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Bu komut yalnızca ordu dizilimi aşamasında kullanılabilir.',
+          };
+        }
+        if (kingdom.isSpectator) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Askerin olmadığı için izleyici modundasın; dizilim yapamazsın.',
+          };
+        }
+        const zone = state.arena?.zones.find((z) => z.playerId === playerId);
+        if (!zone) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Arena bölgen bulunamadı.',
+          };
+        }
+
+        if (action.type === 'PLACE_FORMATION_GROUP') {
+          if (!isPointInArenaZone(zone, action.x, action.y)) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Kendi bölgene yerleştir.',
+            };
+          }
+          const groupUnits = kingdom.arenaUnits.filter((u) => u.unitType === action.unitType);
+          if (groupUnits.length === 0) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Bu birim tipinden yerleştirilecek askerin yok.',
+            };
+          }
+          const slots = computeFormationGroupPositions(zone, groupUnits.length, action.x, action.y);
+          let groupCursor = 0;
+          const nextUnits = kingdom.arenaUnits.map((u) => {
+            if (u.unitType !== action.unitType) return u;
+            const pos = slots[groupCursor] ?? { x: u.x, y: u.y };
+            groupCursor += 1;
+            return { ...u, x: pos.x, y: pos.y, facingLeft: zone.facingLeft };
+          });
+          return {
+            ok: true,
+            state: {
+              ...state,
+              kingdomsByPlayerId: {
+                ...state.kingdomsByPlayerId,
+                [playerId]: {
+                  ...kingdom,
+                  arenaUnits: nextUnits,
+                  activePreset: null,
+                  formationReady: false,
+                },
+              },
+            },
+          };
+        }
+
+        if (action.type === 'APPLY_FORMATION_PRESET') {
+          const nextUnits = buildPresetArenaUnits(playerId, kingdom.soldiers, zone, action.preset);
+          return {
+            ok: true,
+            state: {
+              ...state,
+              kingdomsByPlayerId: {
+                ...state.kingdomsByPlayerId,
+                [playerId]: {
+                  ...kingdom,
+                  arenaUnits: nextUnits,
+                  activePreset: action.preset,
+                  formationReady: false,
+                },
+              },
+            },
+          };
+        }
+
+        // SET_FORMATION_READY
+        const nextState: KingdomWarGameState = {
+          ...state,
+          kingdomsByPlayerId: {
+            ...state.kingdomsByPlayerId,
+            [playerId]: {
+              ...kingdom,
+              formationReady: action.ready,
+            },
+          },
+        };
+        const { readyCount, activeCount } = getFormationCounts(nextState);
+        if (activeCount > 0 && readyCount >= activeCount) {
+          return {
+            ok: true,
+            state: finishGame(
+              nextState,
+              Math.max(nextState.clockMs, now()),
+              'Tüm ordular hazır! Dizilim aşaması tamamlandı.',
+            ),
+          };
+        }
+        return { ok: true, state: nextState };
+      }
+
       if (state.phase !== 'PREPARATION') {
         return {
           ok: false,
           code: ERROR_CODES.INVALID_ACTION,
-          message: 'Hazırlık süresi sona erdiği için yeni komut verilemez.',
+          message: 'Hazırlık süresi sona erdiği için ekonomi komutu verilemez.',
         };
       }
 
@@ -1062,6 +1341,17 @@ export function createKingdomWarGame(
     onTick(state: KingdomWarGameState, dtMs: number): KingdomWarGameState {
       if (state.phase === 'GAME_OVER' || dtMs <= 0) return state;
 
+      if (state.phase === 'FORMATION') {
+        if (state.phaseEndsAt === null) {
+          return state;
+        }
+        const effectiveNow = Math.max(now(), state.clockMs + dtMs);
+        if (effectiveNow < state.phaseEndsAt) {
+          return state;
+        }
+        return finishGame(state, effectiveNow);
+      }
+
       const remainingPrepMs =
         state.phaseEndsAt !== null ? Math.max(0, state.phaseEndsAt - state.clockMs) : dtMs;
       const effectiveMs = Math.min(Math.max(0, dtMs), remainingPrepMs);
@@ -1080,7 +1370,7 @@ export function createKingdomWarGame(
       };
 
       if (state.phaseEndsAt !== null && nextClock >= state.phaseEndsAt) {
-        return finishPreparation(updated, nextClock);
+        return enterFormationPhase(updated, nextClock);
       }
 
       return updated;
@@ -1115,12 +1405,18 @@ export function createKingdomWarGame(
         statusMessage: `${kingdom.nickname} oyundan ayrıldı.`,
       };
 
-      if (state.phase === 'PREPARATION') {
+      if (state.phase === 'PREPARATION' || state.phase === 'FORMATION') {
         const activeCount = state.playerOrder.filter(
           (pid) => !nextState.kingdomsByPlayerId[pid]!.isRemoved,
         ).length;
         if (activeCount < KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE) {
-          return finishPreparation(nextState, Math.max(state.clockMs, now()));
+          return finishGame(nextState, Math.max(state.clockMs, now()));
+        }
+        if (state.phase === 'FORMATION') {
+          const { readyCount, activeCount: formActive } = getFormationCounts(nextState);
+          if (formActive === 0 || readyCount >= formActive) {
+            return finishGame(nextState, Math.max(state.clockMs, now()));
+          }
         }
       }
 
@@ -1140,6 +1436,7 @@ export function createKingdomWarGame(
     },
 
     getPublicState(state: KingdomWarGameState): KingdomWarPublicState {
+      const { readyCount, activeCount } = getFormationCounts(state);
       return {
         phase: state.phase,
         prepDurationSeconds: state.settings.prepDurationSeconds,
@@ -1153,8 +1450,13 @@ export function createKingdomWarGame(
             factionColor: k.factionColor,
             isConnected: k.isConnected,
             isRemoved: k.isRemoved,
+            isSpectator: k.isSpectator,
+            formationReady: k.formationReady,
           };
         }),
+        arena: state.arena,
+        formationReadyCount: readyCount,
+        formationActiveCount: activeCount,
         finalSummary: state.phase === 'GAME_OVER' ? buildFinalSummary(state) : null,
         winnerIds: state.winnerIds,
         statusMessage: state.statusMessage,
@@ -1240,6 +1542,11 @@ export function createKingdomWarGame(
           gold: unitsToWhole(kingdom.totalGoldUnits),
           food: unitsToWhole(kingdom.totalFoodUnits),
         },
+        isSpectator: kingdom.isSpectator,
+        formationReady: kingdom.formationReady,
+        activePreset: kingdom.activePreset,
+        myZone: state.arena?.zones.find((z) => z.playerId === playerId) ?? null,
+        arenaUnits: kingdom.arenaUnits.map((u) => ({ ...u })),
       };
     },
 

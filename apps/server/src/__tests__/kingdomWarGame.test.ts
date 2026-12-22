@@ -1,5 +1,8 @@
 import {
   ERROR_CODES,
+  KINGDOM_WAR_ARENA_HEIGHT,
+  KINGDOM_WAR_ARENA_WIDTH,
+  KINGDOM_WAR_FORMATION_DURATION_MS,
   KINGDOM_WAR_GAME_ID,
   KINGDOM_WAR_INITIAL_FOOD,
   KINGDOM_WAR_INITIAL_GOLD,
@@ -13,6 +16,8 @@ import {
   KINGDOM_WAR_UNIT_SPECS,
   KINGDOM_WAR_VILLAGER_COST_FOOD,
   KINGDOM_WAR_VILLAGER_TRAIN_MS,
+  buildArenaZonesForPlayers,
+  isPointInArenaZone,
   kingdomWarActionSchema,
   type GamePlayerInfo,
   type KingdomWarPrivateState,
@@ -471,7 +476,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(restoredPriv.taskCounts.food).toBe(1);
   });
 
-  it('hazırlık süresi dolunca GAME_OVER olur, finalSummary askerleri ve sıralamayı doğru içerir', () => {
+  it('hazırlık süresi dolunca asker varsa FORMATION fazına geçer, herkes hazır olunca GAME_OVER olur ve finalSummary doğru döner', () => {
     let clock = 100_000;
     const game = createKingdomWarGame({ now: () => clock });
     let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 180 });
@@ -485,6 +490,24 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
 
     clock += 180_000;
     state = game.onTick!(state, 180_000);
+
+    // 3. aşama: p1 askeri olduğu için FORMATION fazına geçer, p2 askersiz olduğu için izleyici olur
+    expect(game.isFinished(state)).toBe(false);
+    const formPub = game.getPublicState(state);
+    expect(formPub.phase).toBe('FORMATION');
+    expect(formPub.phaseEndsAt).toBe(clock + KINGDOM_WAR_FORMATION_DURATION_MS);
+    expect(formPub.formationActiveCount).toBe(1);
+    expect(formPub.formationReadyCount).toBe(0);
+    expect(formPub.finalSummary).toBeNull();
+
+    // Süre dolmadan gelen tick aynı state referansını dönmeli (gereksiz yayın yok)
+    clock += 500;
+    expect(game.onTick!(state, 500)).toBe(state);
+
+    // Tek aktif oyuncu (p1) Hazırım deyince izleyici p2'yi beklemeden GAME_OVER olur
+    const readyRes = game.handleAction(state, 'p1', { type: 'SET_FORMATION_READY', ready: true });
+    expect(readyRes.ok).toBe(true);
+    if (readyRes.ok) state = readyRes.state;
 
     expect(game.isFinished(state)).toBe(true);
     const pub = game.getPublicState(state);
@@ -507,6 +530,267 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     });
     expect(afterEndAction.ok).toBe(false);
     expect(game.onTick!(state, 500)).toBe(state);
+  });
+
+  it('hiçbir oyuncu asker üretmediyse hazırlık sonunda FORMATION atlanır ve doğrudan GAME_OVER olur', () => {
+    let clock = 50_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 180 });
+
+    clock += 180_000;
+    state = game.onTick!(state, 180_000);
+
+    expect(game.isFinished(state)).toBe(true);
+    expect(game.getPublicState(state).phase).toBe('GAME_OVER');
+  });
+
+  it('2, 3 ve 4 oyuncu için arena bölgeleri (buildArenaZonesForPlayers) harita içinde kalır ve birbirleriyle çakışmaz', () => {
+    const fourPlayers = [
+      { playerId: 'p1', nickname: 'A', factionColor: 'blue' as const },
+      { playerId: 'p2', nickname: 'B', factionColor: 'red' as const },
+      { playerId: 'p3', nickname: 'C', factionColor: 'yellow' as const },
+      { playerId: 'p4', nickname: 'D', factionColor: 'purple' as const },
+    ];
+
+    for (const count of [2, 3, 4]) {
+      const zones = buildArenaZonesForPlayers(fourPlayers.slice(0, count));
+      expect(zones).toHaveLength(count);
+      for (const z of zones) {
+        expect(z.minX).toBeGreaterThanOrEqual(0);
+        expect(z.minY).toBeGreaterThanOrEqual(0);
+        expect(z.maxX).toBeLessThanOrEqual(KINGDOM_WAR_ARENA_WIDTH);
+        expect(z.maxY).toBeLessThanOrEqual(KINGDOM_WAR_ARENA_HEIGHT);
+        expect(z.maxX - z.minX).toBeGreaterThan(200);
+        expect(z.maxY - z.minY).toBeGreaterThan(200);
+      }
+      for (let i = 0; i < zones.length; i += 1) {
+        for (let j = i + 1; j < zones.length; j += 1) {
+          const a = zones[i]!;
+          const b = zones[j]!;
+          const overlaps = a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+          expect(overlaps).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('FORMATION fazı: grup yerleşimi, bölge dışı reddi, hazır dizilimler (balanced/defense/offense) ve 4. aşama asker verisi doğru çalışır', () => {
+    let clock = 200_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(PLAYERS, { prepDurationSeconds: 180 });
+
+    // p1: piyade + okçu + mızraklı; p2: piyade; p3: 0 asker (izleyici olacak)
+    for (const unitType of ['infantry', 'archer', 'lancer'] as const) {
+      const r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType });
+      expect(r.ok).toBe(true);
+      if (r.ok) state = r.state;
+    }
+    const p2Unit = game.handleAction(state, 'p2', { type: 'TRAIN_UNIT', unitType: 'infantry' });
+    expect(p2Unit.ok).toBe(true);
+    if (p2Unit.ok) state = p2Unit.state;
+
+    // Hazırlığı tamamla -> FORMATION
+    clock += 180_000;
+    state = game.onTick!(state, 180_000);
+
+    const p1Priv = game.getPrivateState(state, 'p1')!;
+    const p2Priv = game.getPrivateState(state, 'p2')!;
+    const p3Priv = game.getPrivateState(state, 'p3')!;
+
+    expect(p1Priv.isSpectator).toBe(false);
+    expect(p1Priv.activePreset).toBe('balanced');
+    expect(p1Priv.myZone).not.toBeNull();
+    expect(p1Priv.arenaUnits).toHaveLength(3);
+    // 4. aşama savaş hazırlığı alanları mevcut ve tüm birimler kendi bölgesi içinde
+    for (const u of p1Priv.arenaUnits) {
+      expect(u.ownerId).toBe('p1');
+      expect(u.hp).toBe(KINGDOM_WAR_UNIT_SPECS[u.unitType].maxHp);
+      expect(u.maxHp).toBe(KINGDOM_WAR_UNIT_SPECS[u.unitType].maxHp);
+      expect(isPointInArenaZone(p1Priv.myZone!, u.x, u.y)).toBe(true);
+    }
+
+    expect(p2Priv.isSpectator).toBe(false);
+    expect(p2Priv.arenaUnits).toHaveLength(1);
+    expect(p3Priv.isSpectator).toBe(true);
+    expect(p3Priv.formationReady).toBe(true);
+    expect(p3Priv.arenaUnits).toHaveLength(0);
+
+    // İzleyici dizilim veya hazır komutu gönderemez
+    const specPlace = game.handleAction(state, 'p3', {
+      type: 'APPLY_FORMATION_PRESET',
+      preset: 'offense',
+    });
+    expect(specPlace.ok).toBe(false);
+
+    // FORMATION sırasında ekonomi komutu reddedilir
+    const econInForm = game.handleAction(state, 'p1', { type: 'TRAIN_VILLAGER' });
+    expect(econInForm.ok).toBe(false);
+
+    // p1 kendi bölgesi dışına (p2'nin bölgesine) yerleştirmeye çalışırsa reddedilir
+    const p2Zone = p2Priv.myZone!;
+    const outOfZone = game.handleAction(state, 'p1', {
+      type: 'PLACE_FORMATION_GROUP',
+      unitType: 'infantry',
+      x: Math.round((p2Zone.minX + p2Zone.maxX) / 2),
+      y: Math.round((p2Zone.minY + p2Zone.maxY) / 2),
+    });
+    expect(outOfZone.ok).toBe(false);
+    if (!outOfZone.ok) {
+      expect(outOfZone.message).toContain('Kendi bölgene yerleştir');
+    }
+
+    // p1 önce Hazırım der, sonra kendi bölgesi içine piyadeyi yerleştirince Hazırım sıfırlanır
+    const readyP1 = game.handleAction(state, 'p1', { type: 'SET_FORMATION_READY', ready: true });
+    expect(readyP1.ok).toBe(true);
+    if (readyP1.ok) state = readyP1.state;
+    expect(game.getPrivateState(state, 'p1')!.formationReady).toBe(true);
+
+    const p1Zone = p1Priv.myZone!;
+    const targetX = Math.round(p1Zone.minX + 120);
+    const targetY = Math.round(p1Zone.minY + 120);
+    const placed = game.handleAction(state, 'p1', {
+      type: 'PLACE_FORMATION_GROUP',
+      unitType: 'infantry',
+      x: targetX,
+      y: targetY,
+    });
+    expect(placed.ok).toBe(true);
+    if (placed.ok) state = placed.state;
+
+    const afterPlace = game.getPrivateState(state, 'p1')!;
+    expect(afterPlace.activePreset).toBeNull();
+    expect(afterPlace.formationReady).toBe(false);
+    const movedInfantry = afterPlace.arenaUnits.find((u) => u.unitType === 'infantry')!;
+    expect(isPointInArenaZone(p1Zone, movedInfantry.x, movedInfantry.y)).toBe(true);
+
+    // Hazır dizilimler (defense / offense) birimleri bölge içinde farklı düzenlere taşır
+    const defRes = game.handleAction(state, 'p1', {
+      type: 'APPLY_FORMATION_PRESET',
+      preset: 'defense',
+    });
+    expect(defRes.ok).toBe(true);
+    if (defRes.ok) state = defRes.state;
+    const defCoords = game
+      .getPrivateState(state, 'p1')!
+      .arenaUnits.map((u) => `${u.unitType}:${u.x},${u.y}`);
+
+    const offRes = game.handleAction(state, 'p1', {
+      type: 'APPLY_FORMATION_PRESET',
+      preset: 'offense',
+    });
+    expect(offRes.ok).toBe(true);
+    if (offRes.ok) state = offRes.state;
+    const afterOff = game.getPrivateState(state, 'p1')!;
+    expect(afterOff.activePreset).toBe('offense');
+    const offCoords = afterOff.arenaUnits.map((u) => `${u.unitType}:${u.x},${u.y}`);
+    expect(offCoords).not.toEqual(defCoords);
+    for (const u of afterOff.arenaUnits) {
+      expect(isPointInArenaZone(p1Zone, u.x, u.y)).toBe(true);
+    }
+
+    // Gizlilik: FORMATION sırasında rakip dizilimi/birimleri publicState veya başka oyuncunun privateState'ine sızmaz
+    const pub = game.getPublicState(state);
+    const pubJson = JSON.stringify(pub);
+    expect(pubJson).not.toContain('arenaUnits');
+    expect(pubJson).not.toContain('activePreset');
+    expect(pubJson).not.toContain('infantry');
+    expect(pubJson).not.toContain('archer');
+    expect(pubJson).not.toContain('lancer');
+
+    const p2Inspect = game.getPrivateState(state, 'p2')!;
+    expect(p2Inspect.arenaUnits.every((u) => u.ownerId === 'p2')).toBe(true);
+    expect(JSON.stringify(p2Inspect.arenaUnits)).not.toContain('"ownerId":"p1"');
+  });
+
+  it('FORMATION fazı 120 sn zaman aşımı ile biter ve bağlantı kopma/dönüşte dizilim korunur', () => {
+    let clock = 500_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 180 });
+
+    for (const pid of ['p1', 'p2']) {
+      const r = game.handleAction(state, pid, { type: 'TRAIN_UNIT', unitType: 'infantry' });
+      if (r.ok) state = r.state;
+    }
+
+    clock += 180_000;
+    state = game.onTick!(state, 180_000);
+    expect(game.getPublicState(state).phase).toBe('FORMATION');
+
+    const offRes = game.handleAction(state, 'p2', {
+      type: 'APPLY_FORMATION_PRESET',
+      preset: 'offense',
+    });
+    if (offRes.ok) state = offRes.state;
+    const readyP2 = game.handleAction(state, 'p2', { type: 'SET_FORMATION_READY', ready: true });
+    if (readyP2.ok) state = readyP2.state;
+
+    // p2 geçici olarak kopup geri dönse bile dizilimi ve hazır durumu korunur
+    state = game.onPlayerLeave!(state, 'p2', false);
+    state = game.onPlayerReturn!(state, 'p2');
+    const p2After = game.getPrivateState(state, 'p2')!;
+    expect(p2After.activePreset).toBe('offense');
+    expect(p2After.formationReady).toBe(true);
+    expect(p2After.arenaUnits).toHaveLength(1);
+
+    // 119 sn geçince hâlâ FORMATION
+    clock += 119_000;
+    state = game.onTick!(state, 119_000);
+    expect(game.getPublicState(state).phase).toBe('FORMATION');
+
+    // +1 sn (toplam 120 sn) -> otomatik GAME_OVER
+    clock += 1_000;
+    state = game.onTick!(state, 1_000);
+    expect(game.isFinished(state)).toBe(true);
+    expect(game.getPublicState(state).phase).toBe('GAME_OVER');
+  });
+
+  it('botlar FORMATION fazında önce hazır dizilim seçer sonra SET_FORMATION_READY(true) gönderir; izleyici bot beklemez', () => {
+    let clock = 10_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 180 });
+
+    const u1 = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
+    if (u1.ok) state = u1.state;
+    const u2 = game.handleAction(state, 'p2', { type: 'TRAIN_UNIT', unitType: 'archer' });
+    if (u2.ok) state = u2.state;
+
+    clock += 180_000;
+    state = game.onTick!(state, 180_000);
+    expect(game.getPublicState(state).phase).toBe('FORMATION');
+
+    const botMemory = new Map<string, unknown>();
+    const first = decideBotDecision({
+      gameId: KINGDOM_WAR_GAME_ID,
+      botId: 'p2',
+      publicState: game.getPublicState(state),
+      privateState: game.getPrivateState(state, 'p2'),
+      now: clock + 5_000,
+      rng: () => 0.4,
+      memory: botMemory,
+      fastMode: true,
+    });
+    expect(first?.kind).toBe('action');
+    if (first?.kind === 'action') {
+      expect((first.action as { type: string }).type).toBe('APPLY_FORMATION_PRESET');
+      const applied = game.handleAction(state, 'p2', first.action as never);
+      expect(applied.ok).toBe(true);
+      if (applied.ok) state = applied.state;
+    }
+
+    const second = decideBotDecision({
+      gameId: KINGDOM_WAR_GAME_ID,
+      botId: 'p2',
+      publicState: game.getPublicState(state),
+      privateState: game.getPrivateState(state, 'p2'),
+      now: clock + 10_000,
+      rng: () => 0.4,
+      memory: botMemory,
+      fastMode: true,
+    });
+    expect(second).toEqual({
+      kind: 'action',
+      action: { type: 'SET_FORMATION_READY', ready: true },
+    });
   });
 
   it('kalıcı ayrılma ile 2 oyuncunun altına düşülürse oyun kalan oyuncu lehine biter', () => {

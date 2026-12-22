@@ -516,7 +516,7 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     steps: [
       'Oyuna 👑 Yönetim Binası (Sv.1), ⚔️ Kışla, 5 köylü, 300 odun, 200 altın ve 300 yiyecekle başlarsın. Alt çubuktan ya da haritada köylü + kaynağa dokunarak odun (30/dk), altın (24/dk) ve yiyecek (36/dk) topla.',
       '👑 Yönetim Binasına dokunarak köylü eğit veya binayı Sv.2 (40 nüfus, +%10 toplama) ve Sv.3 (50 nüfus, +%20 toplama) seviyesine yükselt.',
-      '⚔️ Kışlaya dokunarak Piyade, Okçu ve Mızraklı üret; askerlerin takım rengiyle kışla önündeki talim alanında saf tutar.',
+      '⚔️ Kışlaya dokunarak Piyade, Okçu ve Mızraklı üret; hazırlık bitince ordun ortak arenaya taşınır ve 2 dakikalık dizilim fazında birim gruplarını kendi bölgende yerleştirirsin.',
     ],
     winTip:
       'İlk dakikalarda odun ve altın biriktirip Yönetim Binasını Sv.2’ye çıkarırsan hem toplama hızın artar hem nüfus sınırın 40’a yükselir!',

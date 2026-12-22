@@ -382,6 +382,7 @@ export function GameHost({
     MORNING: 'Sabah oldu',
     DISCUSSION: 'Tartışma aşaması başladı',
     PREPARATION: 'Hazırlık aşaması başladı',
+    FORMATION: 'Ordu dizilimi aşaması başladı',
     REVEAL: 'Sonuçlar açıldı',
     ROUND_RESULT: 'Tur sonucu açıklandı',
     TURN_RESULT: 'Sıra sonucu açıklandı',

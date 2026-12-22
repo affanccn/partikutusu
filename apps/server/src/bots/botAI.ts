@@ -16,6 +16,7 @@ import {
   FLAG_CAPITAL_GAME_ID,
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
+  KINGDOM_WAR_FORMATION_PRESETS,
   KINGDOM_WAR_GAME_ID,
   KINGDOM_WAR_TOWN_HALL_LEVELS,
   KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
@@ -1365,7 +1366,23 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
     case KINGDOM_WAR_GAME_ID: {
       const pub = ctx.publicState as KingdomWarPublicState;
       const priv = ctx.privateState as KingdomWarPrivateState | null;
-      if (!priv || pub.phase !== 'PREPARATION') return null;
+      if (!priv) return null;
+
+      // 3. aşama FORMATION fazında bot hazır dizilim seçip Hazırım der
+      if (pub.phase === 'FORMATION') {
+        if (priv.isSpectator || priv.formationReady) return null;
+        const presetDoneKey = `kw:form-preset:${ctx.botId}`;
+        if (!ctx.memory.get(presetDoneKey)) {
+          if (!isReadyForKey(ctx, `kw:form-p:${ctx.botId}`, 700, 1_800)) return null;
+          ctx.memory.set(presetDoneKey, true);
+          const preset = pick(KINGDOM_WAR_FORMATION_PRESETS, ctx.rng) ?? 'balanced';
+          return { kind: 'action', action: { type: 'APPLY_FORMATION_PRESET', preset } };
+        }
+        if (!isReadyForKey(ctx, `kw:form-ready:${ctx.botId}`, 1_100, 2_400)) return null;
+        return { kind: 'action', action: { type: 'SET_FORMATION_READY', ready: true } };
+      }
+
+      if (pub.phase !== 'PREPARATION') return null;
 
       // Boşta köylü varsa dengeli şekilde kaynaklara ata (yiyecek → odun → altın)
       if (priv.taskCounts.idle > 0) {

@@ -1,12 +1,14 @@
 'use client';
 
 import {
+  KINGDOM_WAR_FORMATION_PRESETS,
   KINGDOM_WAR_MAX_POPULATION,
   KINGDOM_WAR_TOWN_HALL_LEVELS,
   KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
   KINGDOM_WAR_UNIT_SPECS,
   KINGDOM_WAR_UNIT_TYPES,
   type KingdomWarFactionColor,
+  type KingdomWarFormationPreset,
   type KingdomWarPrivateState,
   type KingdomWarPublicState,
   type KingdomWarUnitType,
@@ -14,9 +16,11 @@ import {
 } from '@parti/shared';
 import {
   ArrowUpCircle,
+  Check,
   Clock,
   Coins,
   Crown,
+  Eye,
   HelpCircle,
   LocateFixed,
   LogOut,
@@ -43,6 +47,7 @@ import type PhaserType from 'phaser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PlayerBadge } from '../PlayerBadge';
 import { formatClock, useServerCountdown } from './partyGameUi';
+import type { KingdomWarArenaSceneHandle } from './kingdomWar/KingdomWarArenaScene';
 import type { KingdomWarSceneHandle } from './kingdomWar/KingdomWarScene';
 
 interface KingdomWarViewProps {
@@ -81,6 +86,12 @@ const FACTION_META: Record<
     dotClass: 'bg-violet-400',
     badgeClass: 'border-violet-400/40 bg-violet-500/20 text-violet-200',
   },
+};
+
+const PRESET_LABELS: Record<KingdomWarFormationPreset, string> = {
+  balanced: 'Dengeli',
+  defense: 'Savunma',
+  offense: 'Hücum',
 };
 
 const TASK_BUTTONS: ReadonlyArray<{
@@ -179,31 +190,40 @@ export function KingdomWarView({
   const remainingMs = useServerCountdown(publicState.serverNow, publicState.phaseEndsAt);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
-  const sceneHandleRef = useRef<KingdomWarSceneHandle | null>(null);
+  const prepSceneHandleRef = useRef<KingdomWarSceneHandle | null>(null);
+  const arenaSceneHandleRef = useRef<KingdomWarArenaSceneHandle | null>(null);
+  const latestPublicRef = useRef<KingdomWarPublicState>(publicState);
   const latestPrivateRef = useRef<KingdomWarPrivateState | null>(privateState);
   const onActionRef = useRef(onAction);
+  const zoneWarnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [sceneReady, setSceneReady] = useState(false);
   const [selectedVillagerId, setSelectedVillagerId] = useState<string | null>(null);
+  const [selectedUnitType, setSelectedUnitType] = useState<KingdomWarUnitType | null>(null);
   const [isBarracksOpen, setIsBarracksOpen] = useState(false);
   const [isTownHallOpen, setIsTownHallOpen] = useState(false);
   const [hasOpenedBuildingOnce, setHasOpenedBuildingOnce] = useState(false);
+  const [localZoneWarning, setLocalZoneWarning] = useState<string | null>(null);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
   const [showIosA2hsHint, setShowIosA2hsHint] = useState(false);
   const [showQuickHelp, setShowQuickHelp] = useState(false);
 
+  latestPublicRef.current = publicState;
   latestPrivateRef.current = privateState;
   onActionRef.current = onAction;
 
-  const isPreparation = publicState.phase === 'PREPARATION';
+  const phase = publicState.phase;
+  const isPreparation = phase === 'PREPARATION';
+  const isFormation = phase === 'FORMATION';
+  const isGameOver = phase === 'GAME_OVER';
   const factionColor = privateState?.factionColor ?? 'blue';
   const isAnyFullscreen = isNativeFullscreen || isPseudoFullscreen;
 
-  // Mobilde oyun açılınca doğrudan tam ekran (sahte tam ekran) moduna geç; iPhone'da 1 kez A2HS ipucu göster
+  // İlk açılışta mobilde sahte tam ekranı aktif et ve iPhone'da tek seferlik A2HS ipucu göster
   useEffect(() => {
-    if (!isPreparation || typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return;
     if (window.innerWidth < 1024) {
       setIsPseudoFullscreen(true);
     }
@@ -216,7 +236,24 @@ export function KingdomWarView({
         setShowIosA2hsHint(true);
       }
     }
-  }, [isPreparation]);
+  }, []);
+
+  // Faz geçişinde açık tüm panelleri kapat, tam ekran modunu KORU; FORMATION'da ilk asker grubunu seç
+  useEffect(() => {
+    setIsBarracksOpen(false);
+    setIsTownHallOpen(false);
+    setSelectedVillagerId(null);
+    setShowQuickHelp(false);
+    setLocalZoneWarning(null);
+
+    if (phase === 'FORMATION') {
+      const counts = latestPrivateRef.current?.unitCounts;
+      const firstOwned = KINGDOM_WAR_UNIT_TYPES.find((u) => (counts?.[u] ?? 0) > 0) ?? null;
+      setSelectedUnitType(firstOwned);
+    } else {
+      setSelectedUnitType(null);
+    }
+  }, [phase]);
 
   // Mobil dikey ekran algılama
   useEffect(() => {
@@ -254,9 +291,9 @@ export function KingdomWarView({
     };
   }, []);
 
-  // Sahte tam ekran (veya yerel tam ekran) aktifken site başlığı/kartları gizle, ESC ile çıkılabilsin
+  // Sahte tam ekran (veya yerel tam ekran) aktifken TÜM fazlarda (PREPARATION, FORMATION, GAME_OVER) site başlığı/kartlarını gizle
   useEffect(() => {
-    if (!isPreparation || !isAnyFullscreen || typeof document === 'undefined') return;
+    if (!isAnyFullscreen || typeof document === 'undefined') return;
     document.documentElement.classList.add('kw-pseudo-fullscreen');
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && isPseudoFullscreen) {
@@ -268,12 +305,32 @@ export function KingdomWarView({
       document.documentElement.classList.remove('kw-pseudo-fullscreen');
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isPreparation, isAnyFullscreen, isPseudoFullscreen]);
+  }, [isAnyFullscreen, isPseudoFullscreen]);
 
-  // Phaser 3'ü yalnızca bu oyun açıldığında dinamik olarak yükle
+  // Zone uyarı zamanlayıcısını temizle
   useEffect(() => {
-    if (!isPreparation) {
-      sceneHandleRef.current = null;
+    return () => {
+      if (zoneWarnTimerRef.current) {
+        clearTimeout(zoneWarnTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerZoneWarning = useCallback(() => {
+    setLocalZoneWarning('Kendi bölgene yerleştir');
+    if (zoneWarnTimerRef.current) {
+      clearTimeout(zoneWarnTimerRef.current);
+    }
+    zoneWarnTimerRef.current = setTimeout(() => {
+      setLocalZoneWarning(null);
+    }, 2_200);
+  }, []);
+
+  // Phaser 3'ü yalnızca harita fazlarında (PREPARATION / FORMATION) dinamik olarak yükle
+  useEffect(() => {
+    if (!isPreparation && !isFormation) {
+      prepSceneHandleRef.current = null;
+      arenaSceneHandleRef.current = null;
       setSceneReady(false);
       return;
     }
@@ -282,62 +339,98 @@ export function KingdomWarView({
 
     let cancelled = false;
     let phaserGame: PhaserType.Game | null = null;
+    setSceneReady(false);
 
     async function mountPhaser() {
-      const [phaserMod, sceneMod] = await Promise.all([
-        import('phaser'),
-        import('./kingdomWar/KingdomWarScene'),
-      ]);
+      const phaserMod = await import('phaser');
       if (cancelled || !container) return;
-
       const Phaser = phaserMod.default ?? phaserMod;
-      const SceneClass = sceneMod.createKingdomWarSceneClass(
-        Phaser,
-        {
-          factionColor,
-          getInitialState: () => latestPrivateRef.current,
-          onSelectVillager: (id) => {
-            setSelectedVillagerId(id);
-            if (id) {
-              setIsBarracksOpen(false);
+
+      let sceneClass: PhaserType.Types.Scenes.SceneType;
+
+      if (isPreparation) {
+        const sceneMod = await import('./kingdomWar/KingdomWarScene');
+        if (cancelled || !container) return;
+        sceneClass = sceneMod.createKingdomWarSceneClass(
+          Phaser,
+          {
+            factionColor,
+            getInitialState: () => latestPrivateRef.current,
+            onSelectVillager: (id) => {
+              setSelectedVillagerId(id);
+              if (id) {
+                setIsBarracksOpen(false);
+                setIsTownHallOpen(false);
+              }
+            },
+            onAssignVillager: (villagerId, task, nodeId) => {
+              void onActionRef.current({
+                type: 'ASSIGN_VILLAGER',
+                villagerId,
+                task,
+                nodeId,
+              });
+            },
+            onOpenBarracks: () => {
+              setSelectedVillagerId(null);
+              setShowQuickHelp(false);
               setIsTownHallOpen(false);
+              setIsBarracksOpen(true);
+              setHasOpenedBuildingOnce(true);
+            },
+            onOpenTownHall: () => {
+              setSelectedVillagerId(null);
+              setShowQuickHelp(false);
+              setIsBarracksOpen(false);
+              setIsTownHallOpen(true);
+              setHasOpenedBuildingOnce(true);
+            },
+            onReady: () => {
+              if (!cancelled) setSceneReady(true);
+            },
+          },
+          (handle) => {
+            prepSceneHandleRef.current = handle;
+            if (latestPrivateRef.current) {
+              handle.syncState(latestPrivateRef.current);
             }
           },
-          onAssignVillager: (villagerId, task, nodeId) => {
-            void onActionRef.current({
-              type: 'ASSIGN_VILLAGER',
-              villagerId,
-              task,
-              nodeId,
-            });
+        );
+      } else {
+        const arenaMod = await import('./kingdomWar/KingdomWarArenaScene');
+        if (cancelled || !container) return;
+        sceneClass = arenaMod.createKingdomWarArenaSceneClass(
+          Phaser,
+          {
+            factionColor,
+            currentPlayerId,
+            getInitialPublicState: () => latestPublicRef.current,
+            getInitialPrivateState: () => latestPrivateRef.current,
+            onPlaceGroup: (unitType, x, y) => {
+              setLocalZoneWarning(null);
+              void onActionRef.current({
+                type: 'PLACE_FORMATION_GROUP',
+                unitType,
+                x,
+                y,
+              });
+            },
+            onOutOfZoneTap: () => {
+              triggerZoneWarning();
+            },
+            onReady: () => {
+              if (!cancelled) setSceneReady(true);
+            },
           },
-          onOpenBarracks: () => {
-            setSelectedVillagerId(null);
-            setShowQuickHelp(false);
-            setIsTownHallOpen(false);
-            setIsBarracksOpen(true);
-            setHasOpenedBuildingOnce(true);
+          (handle) => {
+            arenaSceneHandleRef.current = handle;
+            handle.syncState(latestPublicRef.current, latestPrivateRef.current);
+            const counts = latestPrivateRef.current?.unitCounts;
+            const firstOwned = KINGDOM_WAR_UNIT_TYPES.find((u) => (counts?.[u] ?? 0) > 0) ?? null;
+            handle.setSelectedUnitType(firstOwned);
           },
-          onOpenTownHall: () => {
-            setSelectedVillagerId(null);
-            setShowQuickHelp(false);
-            setIsBarracksOpen(false);
-            setIsTownHallOpen(true);
-            setHasOpenedBuildingOnce(true);
-          },
-          onReady: () => {
-            if (!cancelled) {
-              setSceneReady(true);
-            }
-          },
-        },
-        (handle) => {
-          sceneHandleRef.current = handle;
-          if (latestPrivateRef.current) {
-            handle.syncState(latestPrivateRef.current);
-          }
-        },
-      );
+        );
+      }
 
       phaserGame = new Phaser.Game({
         type: Phaser.AUTO,
@@ -359,7 +452,7 @@ export function KingdomWarView({
           target: 60,
           smoothStep: true,
         },
-        scene: [SceneClass],
+        scene: [sceneClass],
       });
     }
 
@@ -367,14 +460,15 @@ export function KingdomWarView({
 
     return () => {
       cancelled = true;
-      sceneHandleRef.current = null;
+      prepSceneHandleRef.current = null;
+      arenaSceneHandleRef.current = null;
       setSceneReady(false);
       if (phaserGame) {
         phaserGame.destroy(true);
         phaserGame = null;
       }
     };
-  }, [isPreparation, factionColor]);
+  }, [isPreparation, isFormation, factionColor, currentPlayerId, triggerZoneWarning]);
 
   // Tam ekran geçişinde Phaser tuvalini yeni boyutlara anında uyarla
   useEffect(() => {
@@ -383,18 +477,28 @@ export function KingdomWarView({
       window.dispatchEvent(new Event('resize'));
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [isAnyFullscreen]);
+  }, [isAnyFullscreen, phase]);
 
-  // Sunucudan gelen yeni privateState'i Phaser sahnesine aktar
+  // Sunucudan gelen yeni durumları aktif Phaser sahnesine aktar
   useEffect(() => {
-    if (privateState && sceneHandleRef.current) {
-      sceneHandleRef.current.syncState(privateState);
+    if (isPreparation && privateState && prepSceneHandleRef.current) {
+      prepSceneHandleRef.current.syncState(privateState);
     }
-  }, [privateState]);
+    if (isFormation && arenaSceneHandleRef.current) {
+      arenaSceneHandleRef.current.syncState(publicState, privateState);
+    }
+  }, [isPreparation, isFormation, publicState, privateState]);
+
+  // Seçili asker grubunu arena sahnesine aktar
+  useEffect(() => {
+    if (isFormation && arenaSceneHandleRef.current) {
+      arenaSceneHandleRef.current.setSelectedUnitType(selectedUnitType);
+    }
+  }, [isFormation, selectedUnitType]);
 
   const handleClearSelection = useCallback(() => {
     setSelectedVillagerId(null);
-    sceneHandleRef.current?.setSelectedVillager(null);
+    prepSceneHandleRef.current?.setSelectedVillager(null);
   }, []);
 
   const handleDismissIosA2hsHint = useCallback(() => {
@@ -411,7 +515,6 @@ export function KingdomWarView({
     const doc = document as DocumentWithWebkitFullscreen;
     const el = shellRef.current as FullscreenElementWithWebkit | null;
 
-    // 1. Yerel tam ekrandan çık
     if (doc.fullscreenElement || doc.webkitFullscreenElement) {
       try {
         if (doc.exitFullscreen) {
@@ -428,13 +531,11 @@ export function KingdomWarView({
       return;
     }
 
-    // 2. Sahte tam ekrandan çık
     if (isPseudoFullscreen) {
       setIsPseudoFullscreen(false);
       return;
     }
 
-    // 3. Destekleniyorsa yerel requestFullscreen kullan (Android, iPad, PC)
     if (supportsNativeFullscreen(el)) {
       try {
         if (el?.requestFullscreen) {
@@ -448,12 +549,30 @@ export function KingdomWarView({
       }
     }
 
-    // 4. Desteklenmiyorsa (iPhone) veya hata olursa sahte tam ekrana geç
     setIsPseudoFullscreen(true);
     if (typeof window !== 'undefined') {
       window.scrollTo(0, 1);
     }
   }, [isPseudoFullscreen]);
+
+  const handleCenterCamera = useCallback(() => {
+    if (isPreparation) {
+      prepSceneHandleRef.current?.centerOnCastle();
+    } else if (isFormation) {
+      arenaSceneHandleRef.current?.centerOnMyZone();
+    }
+  }, [isPreparation, isFormation]);
+
+  const handleZoom = useCallback(
+    (delta: number) => {
+      if (isPreparation) {
+        prepSceneHandleRef.current?.adjustZoom(delta);
+      } else if (isFormation) {
+        arenaSceneHandleRef.current?.adjustZoom(delta);
+      }
+    },
+    [isPreparation, isFormation],
+  );
 
   const handleAdjustTask = useCallback(
     (task: Exclude<KingdomWarVillagerTask, 'idle'>, delta: 1 | -1) => {
@@ -507,123 +626,23 @@ export function KingdomWarView({
     [onAction],
   );
 
-  // HAZIRLIK SONU — ÖZET VE SKOR TABLOSU
-  if (publicState.phase === 'GAME_OVER') {
-    const summary = publicState.finalSummary ?? [];
-    const winnerSet = new Set(publicState.winnerIds);
+  const handleApplyPreset = useCallback(
+    (preset: KingdomWarFormationPreset) => {
+      setLocalZoneWarning(null);
+      void onAction({ type: 'APPLY_FORMATION_PRESET', preset });
+    },
+    [onAction],
+  );
 
-    return (
-      <div className="flex flex-col gap-4 pb-8">
-        <section className="party-card flex flex-col items-center gap-2 border-amber-400/35 bg-gradient-to-b from-amber-500/15 to-[#120e2e]/95 p-5 text-center">
-          <Crown className="h-9 w-9 text-amber-300" aria-hidden="true" />
-          <h2 className="font-display text-2xl font-black text-white">
-            Krallıkların Savaşı — Hazırlık Tamamlandı!
-          </h2>
-          {publicState.statusMessage ? (
-            <p className="max-w-lg text-sm font-medium text-amber-100/90">
-              {publicState.statusMessage}
-            </p>
-          ) : null}
-        </section>
+  const handleToggleFormationReady = useCallback(() => {
+    const nextReady = !(privateState?.formationReady ?? false);
+    void onAction({ type: 'SET_FORMATION_READY', ready: nextReady });
+  }, [onAction, privateState?.formationReady]);
 
-        <section className="party-card flex flex-col gap-2.5 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-300">
-            <span>Krallık Sıralaması</span>
-            <span>Puan = Kaynaklar + Köylü + Ordu Gücü</span>
-          </div>
-          <div className="flex flex-col gap-2">
-            {summary.map((row, index) => {
-              const faction = FACTION_META[row.factionColor];
-              const isWinner = winnerSet.has(row.playerId);
-              const isSelf = row.playerId === currentPlayerId;
-
-              return (
-                <div
-                  key={row.playerId}
-                  className={`flex flex-col gap-2 rounded-2xl border p-3 sm:flex-row sm:items-center sm:justify-between ${
-                    isWinner ? 'border-amber-400/60 bg-amber-500/15' : 'border-white/15 bg-white/5'
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 font-display text-sm font-black text-amber-200">
-                      {index + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <PlayerBadge
-                        playerId={row.playerId}
-                        nickname={row.nickname}
-                        isSelf={isSelf}
-                        size="sm"
-                        subtitle={`${faction.label} · Yönetim Sv.${row.townHallLevel}`}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold sm:justify-end">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-1 text-emerald-200">
-                      <Trees className="h-3.5 w-3.5" aria-hidden="true" />
-                      {row.wood}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-amber-200">
-                      <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-                      {row.gold}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2 py-1 text-rose-200">
-                      <Wheat className="h-3.5 w-3.5" aria-hidden="true" />
-                      {row.food}
-                    </span>
-                    <span
-                      className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2 py-1 text-sky-200"
-                      title="Köylü sayısı"
-                    >
-                      <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                      {row.villagerCount}
-                    </span>
-                    <span
-                      className="inline-flex items-center gap-1 rounded-lg bg-violet-500/20 px-2 py-1 text-violet-200"
-                      title={`Piyade: ${row.unitCounts.infantry}, Okçu: ${row.unitCounts.archer}, Mızraklı: ${row.unitCounts.lancer}`}
-                    >
-                      <Swords className="h-3.5 w-3.5" aria-hidden="true" />
-                      {row.soldierCount}
-                    </span>
-                    <span className="rounded-lg bg-white/15 px-2.5 py-1 font-black text-white">
-                      {row.score} puan
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {isHost ? (
-          <button
-            type="button"
-            disabled={isActionPending}
-            onClick={() => void onReturnToLobby()}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 font-display text-base font-black text-slate-950 shadow-lg transition hover:brightness-105 disabled:opacity-50"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Lobiye Dön
-          </button>
-        ) : (
-          <p className="text-center text-xs font-semibold text-slate-300">
-            Host lobiye döndüğünde yeni oyuna geçebilirsin.
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  // HAZIRLIK FAZI — TAM EKRAN (100dvh, safe-area) PHASER 3 HARİTASI
+  // Ortak türetilmiş veriler
   const resources = privateState?.resources ?? { wood: 0, gold: 0, food: 0 };
   const rates = privateState?.ratesPerMin ?? { wood: 0, gold: 0, food: 0 };
-  const taskCounts = privateState?.taskCounts ?? {
-    idle: 0,
-    wood: 0,
-    gold: 0,
-    food: 0,
-  };
+  const taskCounts = privateState?.taskCounts ?? { idle: 0, wood: 0, gold: 0, food: 0 };
   const unitCounts = privateState?.unitCounts ?? { infantry: 0, archer: 0, lancer: 0 };
   const townHallLevel = privateState?.townHallLevel ?? 1;
   const gatherBonusPct = privateState?.gatherBonusPct ?? 0;
@@ -695,11 +714,45 @@ export function KingdomWarView({
     queue.length < privateState.maxTrainQueue;
 
   const safeRemainingMs = remainingMs ?? 0;
+  const remainingSec = Math.ceil(safeRemainingMs / 1000);
   const isLowTime = safeRemainingMs <= 30_000;
+  const showPrepFinalCountdown = isPreparation && safeRemainingMs > 0 && safeRemainingMs <= 30_000;
   const factionInfo = FACTION_META[factionColor];
   const selectedVillager = selectedVillagerId
     ? (privateState?.villagers.find((v) => v.id === selectedVillagerId) ?? null)
     : null;
+  const isSpectator = privateState?.isSpectator ?? false;
+  const isFormationReady = privateState?.formationReady ?? false;
+  const activePreset = privateState?.activePreset ?? null;
+
+  const summary = publicState.finalSummary ?? [];
+  const winnerSet = new Set(publicState.winnerIds);
+
+  const fullscreenToggleButton = (
+    <button
+      type="button"
+      onClick={() => void handleToggleFullscreen()}
+      aria-label={isAnyFullscreen ? 'Tam ekrandan çık' : 'Tam ekran yap'}
+      title={isAnyFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran'}
+      className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-extrabold transition ${
+        isAnyFullscreen
+          ? 'border-amber-300/60 bg-amber-400/20 text-amber-100 hover:bg-amber-400/30'
+          : 'border-white/15 bg-white/10 text-slate-100 hover:bg-white/20'
+      }`}
+    >
+      {isAnyFullscreen ? (
+        <>
+          <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Çıkış</span>
+        </>
+      ) : (
+        <>
+          <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Tam Ekran</span>
+        </>
+      )}
+    </button>
+  );
 
   return (
     <div
@@ -720,812 +773,1059 @@ export function KingdomWarView({
           : 'relative flex h-[min(78dvh,720px)] min-h-[340px] w-full flex-col overflow-hidden rounded-2xl border border-amber-300/30 bg-[#0b2333] text-white shadow-2xl select-none'
       }
     >
-      {/* ÜST İNCE KAYNAK ÇUBUĞU */}
-      <header className="z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-slate-950/88 px-2.5 backdrop-blur-md">
-        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
-          <span
-            className={`hidden items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold md:inline-flex ${factionInfo.badgeClass}`}
-          >
-            <span className={`h-2 w-2 rounded-full ${factionInfo.dotClass}`} />
-            {factionInfo.label}
-          </span>
-
-          <div
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-emerald-400/25 bg-emerald-500/12 px-2 py-0.5 text-xs font-black text-emerald-200"
-            title="Odun ve dakikalık üretim"
-          >
-            <Trees className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-            <span>{resources.wood}</span>
-            <span className="text-[10px] font-semibold text-emerald-300/80">+{rates.wood}/dk</span>
-          </div>
-
-          <div
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-400/25 bg-amber-500/12 px-2 py-0.5 text-xs font-black text-amber-200"
-            title="Altın ve dakikalık üretim"
-          >
-            <Coins className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-            <span>{resources.gold}</span>
-            <span className="text-[10px] font-semibold text-amber-300/80">+{rates.gold}/dk</span>
-          </div>
-
-          <div
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/25 bg-rose-500/12 px-2 py-0.5 text-xs font-black text-rose-200"
-            title="Yiyecek ve dakikalık üretim"
-          >
-            <Wheat className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
-            <span>{resources.food}</span>
-            <span className="text-[10px] font-semibold text-rose-300/80">+{rates.food}/dk</span>
-          </div>
-
-          <div
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-sky-400/25 bg-sky-500/12 px-2 py-0.5 text-xs font-black text-sky-200"
-            title={`Nüfus: ${population.villagers} köylü, ${population.soldiers} asker, ${population.queued} eğitimde`}
-          >
-            <Users className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-            <span>
-              {population.used}/{population.max}
-            </span>
-            {gatherBonusPct > 0 ? (
-              <span
-                className="rounded bg-emerald-400/25 px-1 text-[10px] font-black text-emerald-200"
-                title={`Yönetim Binası Sv.${townHallLevel} toplama bonusu`}
-              >
-                +{gatherBonusPct}%
+      {/* ==================== GAME_OVER SKOR EKRANI (Tam ekran & sahte tam ekran destekli) ==================== */}
+      {isGameOver ? (
+        <>
+          <header className="z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-slate-950/90 px-3 backdrop-blur-md">
+            <div className="flex items-center gap-2">
+              <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              <span className="font-display text-sm font-black text-white">
+                Krallıkların Savaşı · Sonuç Özeti
               </span>
-            ) : null}
-            {population.soldiers > 0 ? (
-              <span className="inline-flex items-center gap-0.5 rounded bg-violet-500/35 px-1 text-[10px] font-black text-violet-100">
-                <Swords className="h-2.5 w-2.5" aria-hidden="true" />
-                {population.soldiers}
-              </span>
-            ) : null}
-            {taskCounts.idle > 0 ? (
-              <span className="rounded bg-amber-400 px-1 text-[10px] font-black text-slate-950">
-                {taskCounts.idle} boşta
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <div
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-xs font-black ${
-              isLowTime
-                ? 'animate-pulse border-rose-400/60 bg-rose-500/25 text-rose-100'
-                : 'border-white/20 bg-white/10 text-white'
-            }`}
-            aria-label="Hazırlık kalan süresi"
-          >
-            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{formatClock(safeRemainingMs)}</span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => sceneHandleRef.current?.centerOnCastle()}
-            aria-label="Kamerayı kaleye ortala"
-            title="Kaleye Ortala"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-100 hover:bg-white/20"
-          >
-            <LocateFixed className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowQuickHelp((prev) => !prev)}
-            aria-label="Kısa yardım"
-            title="Kısa Yardım"
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border ${
-              showQuickHelp
-                ? 'border-amber-300/60 bg-amber-400/25 text-amber-100'
-                : 'border-white/15 bg-white/10 text-slate-100 hover:bg-white/20'
-            }`}
-          >
-            <HelpCircle className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleToggleFullscreen()}
-            aria-label={isAnyFullscreen ? 'Tam ekrandan çık' : 'Tam ekran yap'}
-            title={isAnyFullscreen ? 'Tam Ekrandan Çık' : 'Tam Ekran'}
-            className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-extrabold transition ${
-              isAnyFullscreen
-                ? 'border-amber-300/60 bg-amber-400/20 text-amber-100 hover:bg-amber-400/30'
-                : 'border-white/15 bg-white/10 text-slate-100 hover:bg-white/20'
-            }`}
-          >
-            {isAnyFullscreen ? (
-              <>
-                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Çıkış</span>
-              </>
-            ) : (
-              <>
-                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Tam Ekran</span>
-              </>
-            )}
-          </button>
-
-          {isHost ? (
-            <button
-              type="button"
-              disabled={isActionPending}
-              onClick={() => void onReturnToLobby()}
-              aria-label="Oyunu bitirip lobiye dön"
-              title="Lobiye Dön"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/30 disabled:opacity-45"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          ) : null}
-        </div>
-      </header>
-
-      {/* HARİTA ALANI (EKRANIN ÇOĞUNU KAPLAR) */}
-      <main className="relative min-h-0 flex-1 overflow-hidden">
-        <div
-          ref={canvasHostRef}
-          className="h-full w-full touch-none"
-          aria-label="Krallık haritası"
-        />
-
-        {/* Harita yüklenirken sade gösterge */}
-        {!sceneReady ? (
-          <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0d3b52]/90">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-300 border-t-transparent" />
-            <p className="text-sm font-bold text-amber-100">Krallık haritası yükleniyor…</p>
-          </div>
-        ) : null}
-
-        {/* İlk kez bina ipucu (Yönetim Binası veya Kışlaya dokununca otomatik kaybolur) */}
-        {sceneReady &&
-        !hasOpenedBuildingOnce &&
-        !isBarracksOpen &&
-        !isTownHallOpen &&
-        !showQuickHelp ? (
-          <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 rounded-xl border border-amber-300/35 bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-amber-100 shadow backdrop-blur">
-            Binalara dokun: 👑 Yönetim Binası (yükselt) · ⚔️ Kışla (asker eğit)
-          </div>
-        ) : null}
-
-        {/* Sağ üst kompakt yakınlaştırma tuşları */}
-        <div className="pointer-events-auto absolute top-2.5 right-2.5 z-10 flex flex-col gap-1.5">
-          <button
-            type="button"
-            onClick={() => sceneHandleRef.current?.adjustZoom(0.2)}
-            aria-label="Haritayı yakınlaştır"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-slate-950/75 text-white shadow backdrop-blur hover:bg-slate-900"
-          >
-            <ZoomIn className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => sceneHandleRef.current?.adjustZoom(-0.2)}
-            aria-label="Haritayı uzaklaştır"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-slate-950/75 text-white shadow backdrop-blur hover:bg-slate-900"
-          >
-            <ZoomOut className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Yönetim Binası yükseltmesi devam ederken panel kapalıysa ufak durum rozeti */}
-        {townHallUpgrade && !isTownHallOpen ? (
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedVillagerId(null);
-              setIsBarracksOpen(false);
-              setIsTownHallOpen(true);
-              setHasOpenedBuildingOnce(true);
-            }}
-            className="absolute bottom-2.5 left-2.5 z-10 flex items-center gap-2 overflow-hidden rounded-xl border border-emerald-400/50 bg-slate-950/88 px-3 py-1.5 text-xs font-bold text-emerald-100 shadow-lg backdrop-blur"
-          >
-            <span
-              style={{ width: `${upgradePct}%` }}
-              className="pointer-events-none absolute inset-y-0 left-0 bg-emerald-400/25"
-            />
-            <ArrowUpCircle className="relative h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-            <span className="relative">
-              Yönetim Sv.{townHallUpgrade.targetLevel} · {upgradeSecLeft}s
-            </span>
-          </button>
-        ) : null}
-
-        {/* Kışlada aktif üretim varken panel kapalıysa ufak durum rozeti (dokununca panel açılır) */}
-        {headBarracks && !isBarracksOpen ? (
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedVillagerId(null);
-              setIsTownHallOpen(false);
-              setIsBarracksOpen(true);
-              setHasOpenedBuildingOnce(true);
-            }}
-            className="absolute right-2.5 bottom-2.5 z-10 flex items-center gap-2 overflow-hidden rounded-xl border border-amber-300/45 bg-slate-950/88 px-3 py-1.5 text-xs font-bold text-amber-100 shadow-lg backdrop-blur"
-          >
-            <span
-              style={{ width: `${barracksPct}%` }}
-              className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/20"
-            />
-            <UnitIcon
-              unitType={headBarracks.unitType}
-              className="relative h-3.5 w-3.5 text-amber-300"
-            />
-            <span className="relative">
-              {KINGDOM_WAR_UNIT_SPECS[headBarracks.unitType].name} · {barracksSecLeft}s
-            </span>
-            {barracksQueue.length > 1 ? (
-              <span className="relative rounded bg-amber-400/25 px-1.5 text-[10px] font-black text-amber-200">
-                ×{barracksQueue.length}
-              </span>
-            ) : null}
-          </button>
-        ) : null}
-
-        {/* iPhone tek seferlik "Ana Ekrana Ekle" gerçek tam ekran ipucu */}
-        {showIosA2hsHint ? (
-          <div
-            role="status"
-            className="absolute top-2.5 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-sky-300/50 bg-slate-950/92 px-3 py-1.5 text-[11px] font-bold text-sky-100 shadow-lg backdrop-blur"
-          >
-            <Share className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
-            <span>Gerçek tam ekran için Paylaş &gt; Ana Ekrana Ekle</span>
-            <button
-              type="button"
-              onClick={handleDismissIosA2hsHint}
-              aria-label="İpucunu kapat"
-              className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-black text-white hover:bg-white/20"
-            >
-              Tamam
-            </button>
-          </div>
-        ) : null}
-
-        {/* Hata bildirimi */}
-        {actionError ? (
-          <div
-            role="alert"
-            className="absolute top-2.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-rose-400/50 bg-rose-950/92 px-3 py-1.5 text-xs font-bold text-rose-100 shadow-lg backdrop-blur"
-          >
-            <span>{actionError}</span>
-            {onClearError ? (
-              <button
-                type="button"
-                onClick={onClearError}
-                aria-label="Hatayı kapat"
-                className="rounded p-0.5 hover:bg-white/10"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        {/* Kısa yardım kartı */}
-        {showQuickHelp ? (
-          <div className="absolute top-2.5 left-2.5 z-20 max-w-xs rounded-2xl border border-amber-300/35 bg-slate-950/92 p-3 text-xs text-slate-200 shadow-xl backdrop-blur">
-            <div className="mb-1 flex items-center justify-between font-bold text-amber-200">
-              <span>Nasıl Oynanır?</span>
-              <button
-                type="button"
-                onClick={() => setShowQuickHelp(false)}
-                aria-label="Yardımı kapat"
-                className="rounded p-1 hover:bg-white/10"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
             </div>
-            <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed">
-              <li>Tek parmakla haritayı kaydır, iki parmakla yakınlaştır.</li>
-              <li>Alttan veya köylü + kaynağa dokunarak odun, altın ve yiyecek topla.</li>
-              <li>
-                👑 Yönetim Binasına dokun: köylü eğit veya Sv.2 (40 nüfus, +%10) / Sv.3 (50 nüfus,
-                +%20) yükselt.
-              </li>
-              <li>⚔️ Kışlaya dokun: Piyade, Okçu ve Mızraklı üret.</li>
-            </ul>
-          </div>
-        ) : null}
+            <div className="flex items-center gap-1.5">{fullscreenToggleButton}</div>
+          </header>
 
-        {/* YÖNETİM BİNASI PANELİ (Yönetim Binasına dokununca açılır) */}
-        {isTownHallOpen ? (
-          <div className="absolute inset-0 z-20 flex items-center justify-start bg-slate-950/35 p-2 sm:p-3">
-            <button
-              type="button"
-              aria-label="Yönetim Binası panelini kapat"
-              onClick={() => setIsTownHallOpen(false)}
-              className="absolute inset-0 cursor-default"
-            />
-            <section
-              role="dialog"
-              aria-label="Yönetim Binası yönetimi"
-              className="relative z-10 flex max-h-full w-full max-w-sm flex-col gap-2.5 overflow-y-auto rounded-2xl border border-amber-300/45 bg-slate-950/94 p-3 shadow-2xl backdrop-blur-md"
-            >
-              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-                <div className="flex items-center gap-2">
-                  <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                  <h2 className="font-display text-sm font-black text-white">
-                    Yönetim Binası · Sv.{townHallLevel}
-                  </h2>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-sky-200">
-                    Nüfus {population.used}/{population.max}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setIsTownHallOpen(false)}
-                    aria-label="Yönetim Binası panelini kapat"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Köylü Eğitimi */}
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/5 px-2.5 py-2">
-                <div className="flex flex-col gap-0.5">
-                  <div className="flex items-center gap-1.5">
-                    <UserPlus className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                    <span className="text-xs font-black text-white">Köylü Eğit</span>
-                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
-                      {population.villagers} köylü
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-semibold text-rose-200">
-                    {privateState?.villagerCostFood ?? 50} yiyecek · 10 sn
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  disabled={!canTrainVillager || isActionPending}
-                  onClick={handleTrainVillager}
-                  className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
-                >
-                  Eğit
-                </button>
-              </div>
-
-              {/* Köylü Kuyruğu & İptal */}
-              {queue.length > 0 ? (
-                <div className="flex flex-col gap-1 rounded-xl border border-amber-300/25 bg-amber-500/10 p-2">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-100">
-                    <span>
-                      Köylü Kuyruğu ({queue.length}/{privateState?.maxTrainQueue ?? 5})
-                    </span>
-                    <span className="text-[10px] text-amber-200/80">İptalde +50 yiyecek</span>
-                  </div>
-                  {queue.map((item, idx) => {
-                    const isHead = idx === 0;
-                    const secLeft = Math.ceil(item.remainingMs / 1000);
-                    return (
-                      <div
-                        key={item.id}
-                        className="relative flex items-center justify-between gap-2 overflow-hidden rounded-lg border border-white/12 bg-slate-950/75 px-2.5 py-1.5 text-xs"
-                      >
-                        {isHead ? (
-                          <span
-                            style={{ width: `${trainPct}%` }}
-                            className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/25 transition-[width] duration-300"
-                          />
-                        ) : null}
-                        <span className="relative font-bold text-white">
-                          Köylü ·{' '}
-                          <span className="text-amber-200">
-                            {isHead ? `${secLeft} sn` : 'Sırada'}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          disabled={isActionPending}
-                          onClick={() => handleCancelTrain(item.id)}
-                          aria-label="Köylü eğitimini iptal et"
-                          className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/40 bg-rose-500/20 text-rose-200 hover:bg-rose-500/35"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto bg-[#0b0917] p-3 sm:p-5">
+            <section className="party-card flex flex-col items-center gap-2 border-amber-400/35 bg-gradient-to-b from-amber-500/15 to-[#120e2e]/95 p-4 text-center">
+              <Crown className="h-8 w-8 text-amber-300" aria-hidden="true" />
+              <h2 className="font-display text-xl font-black text-white sm:text-2xl">
+                Krallıkların Savaşı — Tamamlandı!
+              </h2>
+              {publicState.statusMessage ? (
+                <p className="max-w-lg text-sm font-medium text-amber-100/90">
+                  {publicState.statusMessage}
+                </p>
               ) : null}
-
-              {/* Bina Seviye Yükseltme */}
-              {townHallUpgrade ? (
-                <div className="flex flex-col gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/12 p-2.5">
-                  <div className="flex items-center justify-between text-xs font-black text-emerald-100">
-                    <span className="inline-flex items-center gap-1.5">
-                      <ArrowUpCircle className="h-4 w-4 text-emerald-300" aria-hidden="true" />
-                      Sv.{townHallUpgrade.targetLevel} Yükseltiliyor…
-                    </span>
-                    <span className="font-mono">{upgradeSecLeft} sn</span>
-                  </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-900">
-                    <div
-                      style={{ width: `${upgradePct}%` }}
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-[width] duration-300"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isActionPending}
-                    onClick={handleCancelTownHallUpgrade}
-                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-400/45 bg-rose-500/20 px-3 text-xs font-extrabold text-rose-100 hover:bg-rose-500/35"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    İptal Et (+{townHallUpgrade.woodCost} odun, +{townHallUpgrade.goldCost} altın)
-                  </button>
-                </div>
-              ) : nextTownHallSpec ? (
-                <div className="flex flex-col gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-100">
-                      <ArrowUpCircle className="h-4 w-4 text-emerald-300" aria-hidden="true" />
-                      Seviye {nextTownHallSpec.level} Yükseltmesi
-                    </span>
-                    <span className="text-[11px] font-bold text-slate-300">
-                      {Math.round(nextTownHallSpec.upgradeMs / 1000)} sn
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-semibold text-emerald-200/90">
-                    Nüfus sınırı {population.max} → {nextTownHallSpec.maxPopulation} · Toplama +%
-                    {nextTownHallSpec.gatherBonusPct}
-                  </p>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap gap-2 text-[11px] font-bold">
-                      <span
-                        className={
-                          resources.wood >= nextTownHallSpec.upgradeWoodCost
-                            ? 'text-emerald-200'
-                            : 'text-rose-400'
-                        }
-                      >
-                        {nextTownHallSpec.upgradeWoodCost} odun
-                      </span>
-                      <span
-                        className={
-                          resources.gold >= nextTownHallSpec.upgradeGoldCost
-                            ? 'text-amber-200'
-                            : 'text-rose-400'
-                        }
-                      >
-                        {nextTownHallSpec.upgradeGoldCost} altın
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!canUpgradeTownHall}
-                      onClick={handleUpgradeTownHall}
-                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
-                    >
-                      Sv.{nextTownHallSpec.level}&apos;e Yükselt
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-amber-300/35 bg-amber-500/15 px-3 py-2 text-center text-xs font-extrabold text-amber-100">
-                  👑 Maksimum Seviye (Sv.3) · Nüfus 50 · Toplama +%20
-                </div>
-              )}
             </section>
-          </div>
-        ) : null}
 
-        {/* KIŞLA ÜRETİM PANELİ (Yalnızca Kışlaya dokununca açılır) */}
-        {isBarracksOpen ? (
-          <div className="absolute inset-0 z-20 flex items-center justify-end bg-slate-950/35 p-2 sm:p-3">
-            <button
-              type="button"
-              aria-label="Kışla panelini kapat"
-              onClick={() => setIsBarracksOpen(false)}
-              className="absolute inset-0 cursor-default"
-            />
-            <section
-              role="dialog"
-              aria-label="Kışla asker üretimi"
-              className="relative z-10 flex max-h-full w-full max-w-sm flex-col gap-2 overflow-y-auto rounded-2xl border border-amber-300/45 bg-slate-950/94 p-3 shadow-2xl backdrop-blur-md"
-            >
-              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-                <div className="flex items-center gap-2">
-                  <Swords className="h-4 w-4 text-amber-300" aria-hidden="true" />
-                  <h2 className="font-display text-sm font-black text-white">
-                    Kışla · Asker Üretimi
-                  </h2>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-sky-200">
-                    Nüfus {population.used}/{population.max}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setIsBarracksOpen(false)}
-                    aria-label="Kışla panelini kapat"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
+            <section className="party-card flex flex-col gap-2.5 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-300">
+                <span>Krallık Sıralaması</span>
+                <span>Puan = Kaynaklar + Köylü + Ordu Gücü + Yönetim Seviyesi</span>
               </div>
-
-              <div className="flex flex-col gap-1.5">
-                {KINGDOM_WAR_UNIT_TYPES.map((unitType) => {
-                  const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
-                  const affordable =
-                    resources.food >= spec.food &&
-                    resources.wood >= spec.wood &&
-                    resources.gold >= spec.gold;
-                  const queueHasSpace =
-                    barracksQueue.length < (privateState?.maxBarracksQueue ?? 5);
-                  const canTrain =
-                    privateState !== null &&
-                    hasPopRoom &&
-                    affordable &&
-                    queueHasSpace &&
-                    !isActionPending;
+              <div className="flex flex-col gap-2">
+                {summary.map((row, index) => {
+                  const faction = FACTION_META[row.factionColor];
+                  const isWinner = winnerSet.has(row.playerId);
+                  const isSelf = row.playerId === currentPlayerId;
 
                   return (
                     <div
-                      key={unitType}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/5 px-2.5 py-2"
+                      key={row.playerId}
+                      className={`flex flex-col gap-2 rounded-2xl border p-3 sm:flex-row sm:items-center sm:justify-between ${
+                        isWinner
+                          ? 'border-amber-400/60 bg-amber-500/15'
+                          : 'border-white/15 bg-white/5'
+                      }`}
                     >
-                      <div className="flex min-w-0 flex-col gap-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <UnitIcon unitType={unitType} className="h-4 w-4 text-amber-300" />
-                          <span className="text-xs font-black text-white">{spec.name}</span>
-                          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
-                            {unitCounts[unitType]} adet
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-300">
-                          {spec.food > 0 ? (
-                            <span
-                              className={
-                                resources.food >= spec.food ? 'text-rose-200' : 'text-rose-400'
-                              }
-                            >
-                              {spec.food} yiyecek
-                            </span>
-                          ) : null}
-                          {spec.wood > 0 ? (
-                            <span
-                              className={
-                                resources.wood >= spec.wood ? 'text-emerald-200' : 'text-rose-400'
-                              }
-                            >
-                              {spec.wood} odun
-                            </span>
-                          ) : null}
-                          {spec.gold > 0 ? (
-                            <span
-                              className={
-                                resources.gold >= spec.gold ? 'text-amber-200' : 'text-rose-400'
-                              }
-                            >
-                              {spec.gold} altın
-                            </span>
-                          ) : null}
-                          <span className="text-slate-400">
-                            · {Math.round(spec.trainMs / 1000)} sn
-                          </span>
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 font-display text-sm font-black text-amber-200">
+                          {index + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <PlayerBadge
+                            playerId={row.playerId}
+                            nickname={row.nickname}
+                            isSelf={isSelf}
+                            size="sm"
+                            subtitle={`${faction.label} · Yönetim Sv.${row.townHallLevel}`}
+                          />
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={!canTrain}
-                        onClick={() => handleTrainUnit(unitType)}
-                        className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
-                      >
-                        Eğit
-                      </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold sm:justify-end">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-1 text-emerald-200">
+                          <Trees className="h-3.5 w-3.5" aria-hidden="true" />
+                          {row.wood}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-amber-200">
+                          <Coins className="h-3.5 w-3.5" aria-hidden="true" />
+                          {row.gold}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2 py-1 text-rose-200">
+                          <Wheat className="h-3.5 w-3.5" aria-hidden="true" />
+                          {row.food}
+                        </span>
+                        <span
+                          className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2 py-1 text-sky-200"
+                          title="Köylü sayısı"
+                        >
+                          <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                          {row.villagerCount}
+                        </span>
+                        <span
+                          className="inline-flex items-center gap-1 rounded-lg bg-violet-500/20 px-2 py-1 text-violet-200"
+                          title={`Piyade: ${row.unitCounts.infantry}, Okçu: ${row.unitCounts.archer}, Mızraklı: ${row.unitCounts.lancer}`}
+                        >
+                          <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+                          {row.soldierCount}
+                        </span>
+                        <span className="rounded-lg bg-white/15 px-2.5 py-1 font-black text-white">
+                          {row.score} puan
+                        </span>
+                      </div>
                     </div>
                   );
                 })}
               </div>
+            </section>
 
-              {/* Kışla Üretim Kuyruğu & İptal İadesi */}
-              {barracksQueue.length > 0 ? (
-                <div className="flex flex-col gap-1.5 rounded-xl border border-amber-300/25 bg-amber-500/10 p-2">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-100">
-                    <span>
-                      Kışla Kuyruğu ({barracksQueue.length}/{privateState?.maxBarracksQueue ?? 5})
+            {isHost ? (
+              <button
+                type="button"
+                disabled={isActionPending}
+                onClick={() => void onReturnToLobby()}
+                className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 font-display text-base font-black text-slate-950 shadow-lg transition hover:brightness-105 disabled:opacity-50"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Lobiye Dön
+              </button>
+            ) : (
+              <p className="text-center text-xs font-semibold text-slate-300">
+                Host lobiye döndüğünde yeni oyuna geçebilirsin.
+              </p>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          {/* ==================== ÜST İNCE ÇUBUK (PREPARATION & FORMATION) ==================== */}
+          <header className="z-20 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-slate-950/88 px-2.5 backdrop-blur-md">
+            {isPreparation ? (
+              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
+                <span
+                  className={`hidden items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold md:inline-flex ${factionInfo.badgeClass}`}
+                >
+                  <span className={`h-2 w-2 rounded-full ${factionInfo.dotClass}`} />
+                  {factionInfo.label}
+                </span>
+
+                <div
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-emerald-400/25 bg-emerald-500/12 px-2 py-0.5 text-xs font-black text-emerald-200"
+                  title="Odun ve dakikalık üretim"
+                >
+                  <Trees className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                  <span>{resources.wood}</span>
+                  <span className="text-[10px] font-semibold text-emerald-300/80">
+                    +{rates.wood}/dk
+                  </span>
+                </div>
+
+                <div
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-400/25 bg-amber-500/12 px-2 py-0.5 text-xs font-black text-amber-200"
+                  title="Altın ve dakikalık üretim"
+                >
+                  <Coins className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                  <span>{resources.gold}</span>
+                  <span className="text-[10px] font-semibold text-amber-300/80">
+                    +{rates.gold}/dk
+                  </span>
+                </div>
+
+                <div
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/25 bg-rose-500/12 px-2 py-0.5 text-xs font-black text-rose-200"
+                  title="Yiyecek ve dakikalık üretim"
+                >
+                  <Wheat className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                  <span>{resources.food}</span>
+                  <span className="text-[10px] font-semibold text-rose-300/80">
+                    +{rates.food}/dk
+                  </span>
+                </div>
+
+                <div
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-sky-400/25 bg-sky-500/12 px-2 py-0.5 text-xs font-black text-sky-200"
+                  title={`Nüfus: ${population.villagers} köylü, ${population.soldiers} asker, ${population.queued} eğitimde`}
+                >
+                  <Users className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                  <span>
+                    {population.used}/{population.max}
+                  </span>
+                  {gatherBonusPct > 0 ? (
+                    <span
+                      className="rounded bg-emerald-400/25 px-1 text-[10px] font-black text-emerald-200"
+                      title={`Yönetim Binası Sv.${townHallLevel} toplama bonusu`}
+                    >
+                      +{gatherBonusPct}%
                     </span>
-                    <span className="text-[10px] text-amber-200/80">İptalde tam iade</span>
+                  ) : null}
+                  {population.soldiers > 0 ? (
+                    <span className="inline-flex items-center gap-0.5 rounded bg-violet-500/35 px-1 text-[10px] font-black text-violet-100">
+                      <Swords className="h-2.5 w-2.5" aria-hidden="true" />
+                      {population.soldiers}
+                    </span>
+                  ) : null}
+                  {taskCounts.idle > 0 ? (
+                    <span className="rounded bg-amber-400 px-1 text-[10px] font-black text-slate-950">
+                      {taskCounts.idle} boşta
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              /* FORMATION ÜST ÇUBUK */
+              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-300/45 bg-amber-400/20 px-2.5 py-0.5 text-xs font-black text-amber-100">
+                  <Swords className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                  Ordu Dizilimi
+                </span>
+                <span
+                  className={`hidden items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold sm:inline-flex ${factionInfo.badgeClass}`}
+                >
+                  <span className={`h-2 w-2 rounded-full ${factionInfo.dotClass}`} />
+                  {factionInfo.label}
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-xs font-black text-emerald-200">
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  Hazır {publicState.formationReadyCount}/{publicState.formationActiveCount}
+                </span>
+                {isSpectator ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-400/40 bg-slate-500/20 px-2 py-0.5 text-xs font-bold text-slate-200">
+                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    İzleyici
+                  </span>
+                ) : null}
+              </div>
+            )}
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <div
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-xs font-black ${
+                  isLowTime
+                    ? 'animate-pulse border-rose-400/60 bg-rose-500/25 text-rose-100'
+                    : 'border-white/20 bg-white/10 text-white'
+                }`}
+                aria-label="Kalan süre"
+              >
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{formatClock(safeRemainingMs)}</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCenterCamera}
+                aria-label={isPreparation ? 'Kamerayı kaleye ortala' : 'Kamerayı bölgeme ortala'}
+                title={isPreparation ? 'Kaleye Ortala' : 'Bölgeme Ortala'}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-100 hover:bg-white/20"
+              >
+                <LocateFixed className="h-4 w-4" />
+              </button>
+
+              {isPreparation ? (
+                <button
+                  type="button"
+                  onClick={() => setShowQuickHelp((prev) => !prev)}
+                  aria-label="Kısa yardım"
+                  title="Kısa Yardım"
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border ${
+                    showQuickHelp
+                      ? 'border-amber-300/60 bg-amber-400/25 text-amber-100'
+                      : 'border-white/15 bg-white/10 text-slate-100 hover:bg-white/20'
+                  }`}
+                >
+                  <HelpCircle className="h-4 w-4" />
+                </button>
+              ) : null}
+
+              {fullscreenToggleButton}
+
+              {isHost ? (
+                <button
+                  type="button"
+                  disabled={isActionPending}
+                  onClick={() => void onReturnToLobby()}
+                  aria-label="Oyunu bitirip lobiye dön"
+                  title="Lobiye Dön"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/30 disabled:opacity-45"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              ) : null}
+            </div>
+          </header>
+
+          {/* ==================== HARİTA ALANI ==================== */}
+          <main className="relative min-h-0 flex-1 overflow-hidden">
+            <div
+              ref={canvasHostRef}
+              className="h-full w-full touch-none"
+              aria-label={isPreparation ? 'Krallık haritası' : 'Ortak savaş arenası'}
+            />
+
+            {!sceneReady ? (
+              <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0d3b52]/90">
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-300 border-t-transparent" />
+                <p className="text-sm font-bold text-amber-100">
+                  {isPreparation ? 'Krallık haritası yükleniyor…' : 'Ortak arena hazırlanıyor…'}
+                </p>
+              </div>
+            ) : null}
+
+            {/* Hazırlığın son 30 saniyesinde "Orduyu topla!" geri sayım şeridi */}
+            {showPrepFinalCountdown ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="pointer-events-none absolute top-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-rose-300/70 bg-rose-950/92 px-4 py-1 text-xs font-black text-amber-100 shadow-lg backdrop-blur animate-pulse"
+              >
+                <Swords className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                <span>Orduyu topla! · {remainingSec} sn</span>
+              </div>
+            ) : null}
+
+            {/* İlk kez bina ipucu (PREPARATION) */}
+            {isPreparation &&
+            sceneReady &&
+            !hasOpenedBuildingOnce &&
+            !isBarracksOpen &&
+            !isTownHallOpen &&
+            !showQuickHelp &&
+            !showPrepFinalCountdown ? (
+              <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 rounded-xl border border-amber-300/35 bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-amber-100 shadow backdrop-blur">
+                Binalara dokun: 👑 Yönetim Binası (yükselt) · ⚔️ Kışla (asker eğit)
+              </div>
+            ) : null}
+
+            {/* FORMATION seçili grup yönlendirme ipucu */}
+            {isFormation && sceneReady && !isSpectator && !localZoneWarning ? (
+              <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 rounded-xl border border-amber-300/40 bg-slate-950/78 px-2.5 py-1 text-[11px] font-bold text-amber-100 shadow backdrop-blur">
+                {selectedUnitType
+                  ? `${KINGDOM_WAR_UNIT_SPECS[selectedUnitType].name} grubu seçili · Kendi bölgene dokunarak yerleştir`
+                  : 'Yerleştirmek için alttan bir asker grubu seç'}
+              </div>
+            ) : null}
+
+            {/* Sağ üst kompakt yakınlaştırma tuşları */}
+            <div className="pointer-events-auto absolute top-2.5 right-2.5 z-10 flex flex-col gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleZoom(0.2)}
+                aria-label="Haritayı yakınlaştır"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-slate-950/75 text-white shadow backdrop-blur hover:bg-slate-900"
+              >
+                <ZoomIn className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleZoom(-0.2)}
+                aria-label="Haritayı uzaklaştır"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-slate-950/75 text-white shadow backdrop-blur hover:bg-slate-900"
+              >
+                <ZoomOut className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* PREPARATION — Yönetim Binası yükseltme rozeti */}
+            {isPreparation && townHallUpgrade && !isTownHallOpen ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedVillagerId(null);
+                  setIsBarracksOpen(false);
+                  setIsTownHallOpen(true);
+                  setHasOpenedBuildingOnce(true);
+                }}
+                className="absolute bottom-2.5 left-2.5 z-10 flex items-center gap-2 overflow-hidden rounded-xl border border-emerald-400/50 bg-slate-950/88 px-3 py-1.5 text-xs font-bold text-emerald-100 shadow-lg backdrop-blur"
+              >
+                <span
+                  style={{ width: `${upgradePct}%` }}
+                  className="pointer-events-none absolute inset-y-0 left-0 bg-emerald-400/25"
+                />
+                <ArrowUpCircle
+                  className="relative h-3.5 w-3.5 text-emerald-300"
+                  aria-hidden="true"
+                />
+                <span className="relative">
+                  Yönetim Sv.{townHallUpgrade.targetLevel} · {upgradeSecLeft}s
+                </span>
+              </button>
+            ) : null}
+
+            {/* PREPARATION — Kışla üretim rozeti */}
+            {isPreparation && headBarracks && !isBarracksOpen ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedVillagerId(null);
+                  setIsTownHallOpen(false);
+                  setIsBarracksOpen(true);
+                  setHasOpenedBuildingOnce(true);
+                }}
+                className="absolute right-2.5 bottom-2.5 z-10 flex items-center gap-2 overflow-hidden rounded-xl border border-amber-300/45 bg-slate-950/88 px-3 py-1.5 text-xs font-bold text-amber-100 shadow-lg backdrop-blur"
+              >
+                <span
+                  style={{ width: `${barracksPct}%` }}
+                  className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/20"
+                />
+                <UnitIcon
+                  unitType={headBarracks.unitType}
+                  className="relative h-3.5 w-3.5 text-amber-300"
+                />
+                <span className="relative">
+                  {KINGDOM_WAR_UNIT_SPECS[headBarracks.unitType].name} · {barracksSecLeft}s
+                </span>
+                {barracksQueue.length > 1 ? (
+                  <span className="relative rounded bg-amber-400/25 px-1.5 text-[10px] font-black text-amber-200">
+                    ×{barracksQueue.length}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
+
+            {/* iPhone tek seferlik "Ana Ekrana Ekle" gerçek tam ekran ipucu */}
+            {showIosA2hsHint ? (
+              <div
+                role="status"
+                className="absolute bottom-2.5 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-sky-300/50 bg-slate-950/92 px-3 py-1.5 text-[11px] font-bold text-sky-100 shadow-lg backdrop-blur"
+              >
+                <Share className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
+                <span>Gerçek tam ekran için Paylaş &gt; Ana Ekrana Ekle</span>
+                <button
+                  type="button"
+                  onClick={handleDismissIosA2hsHint}
+                  aria-label="İpucunu kapat"
+                  className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-black text-white hover:bg-white/20"
+                >
+                  Tamam
+                </button>
+              </div>
+            ) : null}
+
+            {/* Bölge dışı dokunma uyarısı ("Kendi bölgene yerleştir") veya sunucu hatası */}
+            {localZoneWarning || actionError ? (
+              <div
+                role="alert"
+                className="absolute top-2.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-rose-400/60 bg-rose-950/94 px-3.5 py-1.5 text-xs font-extrabold text-rose-100 shadow-lg backdrop-blur"
+              >
+                <span>{localZoneWarning ?? actionError}</span>
+                {!localZoneWarning && onClearError ? (
+                  <button
+                    type="button"
+                    onClick={onClearError}
+                    aria-label="Hatayı kapat"
+                    className="rounded p-0.5 hover:bg-white/10"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Kısa yardım kartı (PREPARATION) */}
+            {isPreparation && showQuickHelp ? (
+              <div className="absolute top-2.5 left-2.5 z-20 max-w-xs rounded-2xl border border-amber-300/35 bg-slate-950/92 p-3 text-xs text-slate-200 shadow-xl backdrop-blur">
+                <div className="mb-1 flex items-center justify-between font-bold text-amber-200">
+                  <span>Nasıl Oynanır?</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickHelp(false)}
+                    aria-label="Yardımı kapat"
+                    className="rounded p-1 hover:bg-white/10"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed">
+                  <li>Tek parmakla haritayı kaydır, iki parmakla yakınlaştır.</li>
+                  <li>Alttan veya köylü + kaynağa dokunarak odun, altın ve yiyecek topla.</li>
+                  <li>
+                    👑 Yönetim Binasına dokun: köylü eğit veya Sv.2 (40 nüfus, +%10) / Sv.3 (50
+                    nüfus, +%20) yükselt.
+                  </li>
+                  <li>⚔️ Kışlaya dokun: Piyade, Okçu ve Mızraklı üret.</li>
+                  <li>Hazırlık bitince ordun ortak arenaya taşınır ve dizilimini ayarlarsın.</li>
+                </ul>
+              </div>
+            ) : null}
+
+            {/* YÖNETİM BİNASI PANELİ (PREPARATION) */}
+            {isPreparation && isTownHallOpen ? (
+              <div className="absolute inset-0 z-20 flex items-center justify-start bg-slate-950/35 p-2 sm:p-3">
+                <button
+                  type="button"
+                  aria-label="Yönetim Binası panelini kapat"
+                  onClick={() => setIsTownHallOpen(false)}
+                  className="absolute inset-0 cursor-default"
+                />
+                <section
+                  role="dialog"
+                  aria-label="Yönetim Binası yönetimi"
+                  className="relative z-10 flex max-h-full w-full max-w-sm flex-col gap-2.5 overflow-y-auto rounded-2xl border border-amber-300/45 bg-slate-950/94 p-3 shadow-2xl backdrop-blur-md"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-2">
+                      <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                      <h2 className="font-display text-sm font-black text-white">
+                        Yönetim Binası · Sv.{townHallLevel}
+                      </h2>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-sky-200">
+                        Nüfus {population.used}/{population.max}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsTownHallOpen(false)}
+                        aria-label="Yönetim Binası panelini kapat"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex flex-col gap-1">
-                    {barracksQueue.map((item, idx) => {
-                      const spec = KINGDOM_WAR_UNIT_SPECS[item.unitType];
-                      const isHead = idx === 0;
-                      const secLeft = Math.ceil(item.remainingMs / 1000);
+
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/5 px-2.5 py-2">
+                    <div className="flex flex-col gap-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <UserPlus className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                        <span className="text-xs font-black text-white">Köylü Eğit</span>
+                        <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                          {population.villagers} köylü
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-semibold text-rose-200">
+                        {privateState?.villagerCostFood ?? 50} yiyecek · 10 sn
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!canTrainVillager || isActionPending}
+                      onClick={handleTrainVillager}
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                    >
+                      Eğit
+                    </button>
+                  </div>
+
+                  {queue.length > 0 ? (
+                    <div className="flex flex-col gap-1 rounded-xl border border-amber-300/25 bg-amber-500/10 p-2">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-amber-100">
+                        <span>
+                          Köylü Kuyruğu ({queue.length}/{privateState?.maxTrainQueue ?? 5})
+                        </span>
+                        <span className="text-[10px] text-amber-200/80">İptalde +50 yiyecek</span>
+                      </div>
+                      {queue.map((item, idx) => {
+                        const isHead = idx === 0;
+                        const secLeft = Math.ceil(item.remainingMs / 1000);
+                        return (
+                          <div
+                            key={item.id}
+                            className="relative flex items-center justify-between gap-2 overflow-hidden rounded-lg border border-white/12 bg-slate-950/75 px-2.5 py-1.5 text-xs"
+                          >
+                            {isHead ? (
+                              <span
+                                style={{ width: `${trainPct}%` }}
+                                className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/25 transition-[width] duration-300"
+                              />
+                            ) : null}
+                            <span className="relative font-bold text-white">
+                              Köylü ·{' '}
+                              <span className="text-amber-200">
+                                {isHead ? `${secLeft} sn` : 'Sırada'}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isActionPending}
+                              onClick={() => handleCancelTrain(item.id)}
+                              aria-label="Köylü eğitimini iptal et"
+                              className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/40 bg-rose-500/20 text-rose-200 hover:bg-rose-500/35"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+
+                  {townHallUpgrade ? (
+                    <div className="flex flex-col gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/12 p-2.5">
+                      <div className="flex items-center justify-between text-xs font-black text-emerald-100">
+                        <span className="inline-flex items-center gap-1.5">
+                          <ArrowUpCircle className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                          Sv.{townHallUpgrade.targetLevel} Yükseltiliyor…
+                        </span>
+                        <span className="font-mono">{upgradeSecLeft} sn</span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-900">
+                        <div
+                          style={{ width: `${upgradePct}%` }}
+                          className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-[width] duration-300"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isActionPending}
+                        onClick={handleCancelTownHallUpgrade}
+                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-400/45 bg-rose-500/20 px-3 text-xs font-extrabold text-rose-100 hover:bg-rose-500/35"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        İptal Et (+{townHallUpgrade.woodCost} odun, +{townHallUpgrade.goldCost}{' '}
+                        altın)
+                      </button>
+                    </div>
+                  ) : nextTownHallSpec ? (
+                    <div className="flex flex-col gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-100">
+                          <ArrowUpCircle className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                          Seviye {nextTownHallSpec.level} Yükseltmesi
+                        </span>
+                        <span className="text-[11px] font-bold text-slate-300">
+                          {Math.round(nextTownHallSpec.upgradeMs / 1000)} sn
+                        </span>
+                      </div>
+                      <p className="text-[11px] font-semibold text-emerald-200/90">
+                        Nüfus sınırı {population.max} → {nextTownHallSpec.maxPopulation} · Toplama
+                        +%{nextTownHallSpec.gatherBonusPct}
+                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+                          <span
+                            className={
+                              resources.wood >= nextTownHallSpec.upgradeWoodCost
+                                ? 'text-emerald-200'
+                                : 'text-rose-400'
+                            }
+                          >
+                            {nextTownHallSpec.upgradeWoodCost} odun
+                          </span>
+                          <span
+                            className={
+                              resources.gold >= nextTownHallSpec.upgradeGoldCost
+                                ? 'text-amber-200'
+                                : 'text-rose-400'
+                            }
+                          >
+                            {nextTownHallSpec.upgradeGoldCost} altın
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={!canUpgradeTownHall}
+                          onClick={handleUpgradeTownHall}
+                          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                        >
+                          Sv.{nextTownHallSpec.level}&apos;e Yükselt
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-amber-300/35 bg-amber-500/15 px-3 py-2 text-center text-xs font-extrabold text-amber-100">
+                      👑 Maksimum Seviye (Sv.3) · Nüfus 50 · Toplama +%20
+                    </div>
+                  )}
+                </section>
+              </div>
+            ) : null}
+
+            {/* KIŞLA ÜRETİM PANELİ (PREPARATION) */}
+            {isPreparation && isBarracksOpen ? (
+              <div className="absolute inset-0 z-20 flex items-center justify-end bg-slate-950/35 p-2 sm:p-3">
+                <button
+                  type="button"
+                  aria-label="Kışla panelini kapat"
+                  onClick={() => setIsBarracksOpen(false)}
+                  className="absolute inset-0 cursor-default"
+                />
+                <section
+                  role="dialog"
+                  aria-label="Kışla asker üretimi"
+                  className="relative z-10 flex max-h-full w-full max-w-sm flex-col gap-2 overflow-y-auto rounded-2xl border border-amber-300/45 bg-slate-950/94 p-3 shadow-2xl backdrop-blur-md"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-2">
+                      <Swords className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                      <h2 className="font-display text-sm font-black text-white">
+                        Kışla · Asker Üretimi
+                      </h2>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-sky-200">
+                        Nüfus {population.used}/{population.max}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsBarracksOpen(false)}
+                        aria-label="Kışla panelini kapat"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    {KINGDOM_WAR_UNIT_TYPES.map((unitType) => {
+                      const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
+                      const affordable =
+                        resources.food >= spec.food &&
+                        resources.wood >= spec.wood &&
+                        resources.gold >= spec.gold;
+                      const queueHasSpace =
+                        barracksQueue.length < (privateState?.maxBarracksQueue ?? 5);
+                      const canTrain =
+                        privateState !== null &&
+                        hasPopRoom &&
+                        affordable &&
+                        queueHasSpace &&
+                        !isActionPending;
+
                       return (
                         <div
-                          key={item.id}
-                          className="relative flex items-center justify-between gap-2 overflow-hidden rounded-lg border border-white/12 bg-slate-950/75 px-2.5 py-1.5 text-xs"
+                          key={unitType}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/5 px-2.5 py-2"
                         >
-                          {isHead ? (
-                            <span
-                              style={{ width: `${barracksPct}%` }}
-                              className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/25 transition-[width] duration-300"
-                            />
-                          ) : null}
-                          <div className="relative flex items-center gap-1.5 font-bold text-white">
-                            <UnitIcon
-                              unitType={item.unitType}
-                              className="h-3.5 w-3.5 text-amber-300"
-                            />
-                            <span>{spec.name}</span>
-                            <span className="text-[11px] font-semibold text-amber-200">
-                              {isHead ? `${secLeft} sn` : 'Sırada'}
-                            </span>
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <UnitIcon unitType={unitType} className="h-4 w-4 text-amber-300" />
+                              <span className="text-xs font-black text-white">{spec.name}</span>
+                              <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                                {unitCounts[unitType]} adet
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-300">
+                              {spec.food > 0 ? (
+                                <span
+                                  className={
+                                    resources.food >= spec.food ? 'text-rose-200' : 'text-rose-400'
+                                  }
+                                >
+                                  {spec.food} yiyecek
+                                </span>
+                              ) : null}
+                              {spec.wood > 0 ? (
+                                <span
+                                  className={
+                                    resources.wood >= spec.wood
+                                      ? 'text-emerald-200'
+                                      : 'text-rose-400'
+                                  }
+                                >
+                                  {spec.wood} odun
+                                </span>
+                              ) : null}
+                              {spec.gold > 0 ? (
+                                <span
+                                  className={
+                                    resources.gold >= spec.gold ? 'text-amber-200' : 'text-rose-400'
+                                  }
+                                >
+                                  {spec.gold} altın
+                                </span>
+                              ) : null}
+                              <span className="text-slate-400">
+                                · {Math.round(spec.trainMs / 1000)} sn
+                              </span>
+                            </div>
                           </div>
+
                           <button
                             type="button"
-                            disabled={isActionPending}
-                            onClick={() => handleCancelUnitTrain(item.id)}
-                            aria-label={`${spec.name} eğitimini iptal et ve kaynakları iade al`}
-                            className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/40 bg-rose-500/20 text-rose-200 hover:bg-rose-500/35"
+                            disabled={!canTrain}
+                            onClick={() => handleTrainUnit(unitType)}
+                            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
                           >
-                            <X className="h-3.5 w-3.5" />
+                            Eğit
                           </button>
                         </div>
                       );
                     })}
                   </div>
-                </div>
-              ) : null}
-            </section>
-          </div>
-        ) : null}
 
-        {/* Haritada köylü seçildiğinde hızlı atama şeridi */}
-        {selectedVillager ? (
-          <div className="absolute right-2.5 bottom-2 left-2.5 z-20 mx-auto flex max-w-xl flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-amber-300/50 bg-slate-950/90 px-3 py-1.5 text-xs shadow-xl backdrop-blur">
-            <span className="font-bold text-amber-200">
-              Seçili Köylü · Haritada kaynağa dokun ya da ata:
-            </span>
-            <div className="flex flex-wrap items-center gap-1">
-              {TASK_BUTTONS.map((btn) => (
+                  {barracksQueue.length > 0 ? (
+                    <div className="flex flex-col gap-1.5 rounded-xl border border-amber-300/25 bg-amber-500/10 p-2">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-amber-100">
+                        <span>
+                          Kışla Kuyruğu ({barracksQueue.length}/
+                          {privateState?.maxBarracksQueue ?? 5})
+                        </span>
+                        <span className="text-[10px] text-amber-200/80">İptalde tam iade</span>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        {barracksQueue.map((item, idx) => {
+                          const spec = KINGDOM_WAR_UNIT_SPECS[item.unitType];
+                          const isHead = idx === 0;
+                          const secLeft = Math.ceil(item.remainingMs / 1000);
+                          return (
+                            <div
+                              key={item.id}
+                              className="relative flex items-center justify-between gap-2 overflow-hidden rounded-lg border border-white/12 bg-slate-950/75 px-2.5 py-1.5 text-xs"
+                            >
+                              {isHead ? (
+                                <span
+                                  style={{ width: `${barracksPct}%` }}
+                                  className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/25 transition-[width] duration-300"
+                                />
+                              ) : null}
+                              <div className="relative flex items-center gap-1.5 font-bold text-white">
+                                <UnitIcon
+                                  unitType={item.unitType}
+                                  className="h-3.5 w-3.5 text-amber-300"
+                                />
+                                <span>{spec.name}</span>
+                                <span className="text-[11px] font-semibold text-amber-200">
+                                  {isHead ? `${secLeft} sn` : 'Sırada'}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={isActionPending}
+                                onClick={() => handleCancelUnitTrain(item.id)}
+                                aria-label={`${spec.name} eğitimini iptal et ve kaynakları iade al`}
+                                className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/40 bg-rose-500/20 text-rose-200 hover:bg-rose-500/35"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+                </section>
+              </div>
+            ) : null}
+
+            {/* Haritada köylü seçildiğinde hızlı atama şeridi (PREPARATION) */}
+            {isPreparation && selectedVillager ? (
+              <div className="absolute right-2.5 bottom-2 left-2.5 z-20 mx-auto flex max-w-xl flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-amber-300/50 bg-slate-950/90 px-3 py-1.5 text-xs shadow-xl backdrop-blur">
+                <span className="font-bold text-amber-200">
+                  Seçili Köylü · Haritada kaynağa dokun ya da ata:
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {TASK_BUTTONS.map((btn) => (
+                    <button
+                      key={btn.task}
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() => handleQuickAssignSelected(btn.task)}
+                      className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-extrabold transition ${
+                        selectedVillager.task === btn.task
+                          ? 'border-amber-300 bg-amber-400 text-slate-950'
+                          : btn.accentClass
+                      }`}
+                    >
+                      <TaskIcon kind={btn.icon} className="h-3.5 w-3.5" />
+                      {btn.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={isActionPending}
+                    onClick={() => handleQuickAssignSelected('idle')}
+                    className="inline-flex min-h-9 items-center rounded-lg border border-white/20 bg-white/10 px-2.5 text-[11px] font-bold text-slate-200"
+                  >
+                    Boşta
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearSelection}
+                    aria-label="Köylü seçimini kapat"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-slate-200"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </main>
+
+          {/* ==================== ALT KOMUT ÇUBUĞU (PREPARATION vs FORMATION) ==================== */}
+          <footer className="z-20 shrink-0 border-t border-amber-300/20 bg-slate-950/92 px-2 py-1.5 backdrop-blur-md">
+            {isPreparation ? (
+              <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto">
+                <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
+                  {TASK_BUTTONS.map((item) => {
+                    const count = taskCounts[item.task];
+                    const canAdd = taskCounts.idle > 0 && !isActionPending;
+                    const canRemove = count > 0 && !isActionPending;
+                    return (
+                      <div
+                        key={item.task}
+                        className={`flex min-h-12 items-center justify-between gap-1 rounded-xl border px-1.5 py-1 ${item.accentClass}`}
+                      >
+                        <button
+                          type="button"
+                          disabled={!canRemove}
+                          onClick={() => handleAdjustTask(item.task, -1)}
+                          aria-label={`${item.label} görevinden 1 köylü çıkar`}
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-950/55 text-white transition active:scale-95 disabled:opacity-35"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+
+                        <div className="flex min-w-0 flex-col items-center leading-tight">
+                          <div className="flex items-center gap-1 text-[11px] font-black">
+                            <TaskIcon kind={item.icon} className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{item.label}</span>
+                          </div>
+                          <div className="text-xs font-black text-white">
+                            {count}
+                            <span className="ml-1 hidden text-[10px] font-semibold opacity-75 sm:inline">
+                              ({item.rateLabel})
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!canAdd}
+                          onClick={() => handleAdjustTask(item.task, 1)}
+                          aria-label={`${item.label} görevine 1 köylü ata`}
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white transition active:scale-95 disabled:opacity-35"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={!canTrainVillager || isActionPending}
+                    onClick={handleTrainVillager}
+                    aria-label="Yeni köylü eğit (50 yiyecek, 10 saniye)"
+                    className="relative flex min-h-12 min-w-[144px] flex-col items-center justify-center overflow-hidden rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-1 text-slate-950 shadow-md transition active:scale-95 disabled:border-white/15 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-300 sm:min-w-[168px]"
+                  >
+                    {headTrain ? (
+                      <span
+                        style={{ width: `${trainPct}%` }}
+                        className="pointer-events-none absolute inset-y-0 left-0 bg-white/25 transition-[width] duration-300"
+                      />
+                    ) : null}
+                    <span className="relative flex items-center gap-1.5 text-xs font-black">
+                      <UserPlus className="h-4 w-4" aria-hidden="true" />
+                      <span>+ Köylü</span>
+                      {queue.length > 0 ? (
+                        <span className="rounded-md bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                          {queue.length} · {trainSecLeft}s
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="relative text-[10px] font-extrabold opacity-85">
+                      {privateState?.villagerCostFood ?? 50} yiyecek · 10 sn
+                    </span>
+                  </button>
+
+                  {queue.length > 0 ? (
+                    <button
+                      type="button"
+                      disabled={isActionPending}
+                      onClick={() => handleCancelTrain()}
+                      aria-label="Son köylü eğitimini iptal et ve yiyeceği iade al"
+                      title="Eğitimi İptal Et (+50 yiyecek)"
+                      className="inline-flex h-12 w-10 items-center justify-center rounded-xl border border-rose-400/45 bg-rose-500/20 text-rose-200 transition active:scale-95"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : isSpectator ? (
+              /* FORMATION İZLEYİCİ ÇUBUĞU */
+              <div className="mx-auto flex min-h-12 max-w-4xl items-center justify-center gap-2 px-2 text-center text-xs font-bold text-slate-200">
+                <Eye className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
+                <span>
+                  Askerin olmadığı için izleyici modundasın · Diğer oyuncular dizilimlerini
+                  ayarlıyor ({publicState.formationReadyCount}/{publicState.formationActiveCount}{' '}
+                  hazır)
+                </span>
+              </div>
+            ) : (
+              /* FORMATION ORDU DİZİLİM ÇUBUĞU */
+              <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto">
+                {/* 3 Birim Grubu Seçicisi */}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {KINGDOM_WAR_UNIT_TYPES.map((unitType) => {
+                    const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
+                    const count = unitCounts[unitType];
+                    const isSelected = selectedUnitType === unitType && count > 0;
+                    return (
+                      <button
+                        key={unitType}
+                        type="button"
+                        disabled={count <= 0}
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          setSelectedUnitType((prev) => (prev === unitType ? null : unitType))
+                        }
+                        className={`inline-flex min-h-12 items-center gap-1.5 rounded-xl border px-3 text-xs font-black transition active:scale-95 disabled:opacity-35 ${
+                          isSelected
+                            ? 'scale-[1.02] border-amber-200 bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/35 ring-2 ring-amber-200'
+                            : 'border-white/20 bg-white/10 text-white hover:bg-white/15'
+                        }`}
+                      >
+                        <UnitIcon unitType={unitType} className="h-4 w-4" />
+                        <span>{spec.name}</span>
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                            isSelected
+                              ? 'bg-slate-950/20 text-slate-950'
+                              : 'bg-slate-950/60 text-amber-200'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Hazır Dizilimler */}
+                <div className="flex flex-1 items-center justify-center gap-1 border-x border-white/10 px-1.5">
+                  {KINGDOM_WAR_FORMATION_PRESETS.map((preset) => {
+                    const isActive = activePreset === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        disabled={isActionPending}
+                        onClick={() => handleApplyPreset(preset)}
+                        className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-2.5 text-[11px] font-extrabold transition active:scale-95 ${
+                          isActive
+                            ? 'border-sky-300 bg-sky-400/25 text-sky-100'
+                            : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/15'
+                        }`}
+                      >
+                        {PRESET_LABELS[preset]}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Hazırım Butonu */}
                 <button
-                  key={btn.task}
                   type="button"
                   disabled={isActionPending}
-                  onClick={() => handleQuickAssignSelected(btn.task)}
-                  className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-extrabold transition ${
-                    selectedVillager.task === btn.task
-                      ? 'border-amber-300 bg-amber-400 text-slate-950'
-                      : btn.accentClass
+                  onClick={handleToggleFormationReady}
+                  className={`inline-flex min-h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-4 text-xs font-black shadow-md transition active:scale-95 disabled:opacity-50 ${
+                    isFormationReady
+                      ? 'border-emerald-200 bg-emerald-400 text-slate-950 ring-2 ring-emerald-200/70'
+                      : 'border-emerald-400/60 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:brightness-105'
                   }`}
                 >
-                  <TaskIcon kind={btn.icon} className="h-3.5 w-3.5" />
-                  {btn.label}
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  <span>{isFormationReady ? 'Hazırsın ✓' : 'Hazırım'}</span>
                 </button>
-              ))}
-              <button
-                type="button"
-                disabled={isActionPending}
-                onClick={() => handleQuickAssignSelected('idle')}
-                className="inline-flex min-h-9 items-center rounded-lg border border-white/20 bg-white/10 px-2.5 text-[11px] font-bold text-slate-200"
-              >
-                Boşta
-              </button>
-              <button
-                type="button"
-                onClick={handleClearSelection}
-                aria-label="Köylü seçimini kapat"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-slate-200"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        ) : null}
-      </main>
+              </div>
+            )}
+          </footer>
+        </>
+      )}
 
-      {/* ALT BÜYÜK DOKUNMATİK KOMUT ÇUBUĞU (Yalnızca 3 kaynak görevi + Köylü eğitimi) */}
-      <footer className="z-20 shrink-0 border-t border-amber-300/20 bg-slate-950/92 px-2 py-1.5 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto">
-          <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
-            {TASK_BUTTONS.map((item) => {
-              const count = taskCounts[item.task];
-              const canAdd = taskCounts.idle > 0 && !isActionPending;
-              const canRemove = count > 0 && !isActionPending;
-              return (
-                <div
-                  key={item.task}
-                  className={`flex min-h-12 items-center justify-between gap-1 rounded-xl border px-1.5 py-1 ${item.accentClass}`}
-                >
-                  <button
-                    type="button"
-                    disabled={!canRemove}
-                    onClick={() => handleAdjustTask(item.task, -1)}
-                    aria-label={`${item.label} görevinden 1 köylü çıkar`}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-950/55 text-white transition active:scale-95 disabled:opacity-35"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-
-                  <div className="flex min-w-0 flex-col items-center leading-tight">
-                    <div className="flex items-center gap-1 text-[11px] font-black">
-                      <TaskIcon kind={item.icon} className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </div>
-                    <div className="text-xs font-black text-white">
-                      {count}
-                      <span className="ml-1 hidden text-[10px] font-semibold opacity-75 sm:inline">
-                        ({item.rateLabel})
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={!canAdd}
-                    onClick={() => handleAdjustTask(item.task, 1)}
-                    aria-label={`${item.label} görevine 1 köylü ata`}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/20 text-white transition active:scale-95 disabled:opacity-35"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* YENİ KÖYLÜ EĞİTİM BUTONU */}
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              disabled={!canTrainVillager || isActionPending}
-              onClick={handleTrainVillager}
-              aria-label="Yeni köylü eğit (50 yiyecek, 10 saniye)"
-              className="relative flex min-h-12 min-w-[144px] flex-col items-center justify-center overflow-hidden rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-1 text-slate-950 shadow-md transition active:scale-95 disabled:border-white/15 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-300 sm:min-w-[168px]"
-            >
-              {headTrain ? (
-                <span
-                  style={{ width: `${trainPct}%` }}
-                  className="pointer-events-none absolute inset-y-0 left-0 bg-white/25 transition-[width] duration-300"
-                />
-              ) : null}
-              <span className="relative flex items-center gap-1.5 text-xs font-black">
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-                <span>+ Köylü</span>
-                {queue.length > 0 ? (
-                  <span className="rounded-md bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
-                    {queue.length} · {trainSecLeft}s
-                  </span>
-                ) : null}
-              </span>
-              <span className="relative text-[10px] font-extrabold opacity-85">
-                {privateState?.villagerCostFood ?? 50} yiyecek · 10 sn
-              </span>
-            </button>
-
-            {queue.length > 0 ? (
-              <button
-                type="button"
-                disabled={isActionPending}
-                onClick={() => handleCancelTrain()}
-                aria-label="Son köylü eğitimini iptal et ve yiyeceği iade al"
-                title="Eğitimi İptal Et (+50 yiyecek)"
-                className="inline-flex h-12 w-10 items-center justify-center rounded-xl border border-rose-400/45 bg-rose-500/20 text-rose-200 transition active:scale-95"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </footer>
-
-      {/* MOBİL DİKEY EKRAN UYARISI */}
-      {isPortraitMobile ? (
+      {/* MOBİL DİKEY EKRAN UYARISI (Harita fazlarında) */}
+      {(isPreparation || isFormation) && isPortraitMobile ? (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Telefonu yatay çevir uyarısı"
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#071925]/96 px-6 text-center backdrop-blur-md"
+          className="fixed inset-0 z-[110] flex flex-col items-center justify-center gap-4 bg-[#071925]/96 px-6 text-center backdrop-blur-md"
         >
           <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl border border-amber-300/40 bg-amber-400/15 text-amber-300 shadow-lg">
             <Smartphone className="h-12 w-12 -rotate-45 transition-transform" aria-hidden="true" />

@@ -6,6 +6,7 @@ export const KINGDOM_WAR_MAX_PLAYERS = 4;
 export const KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE = 2;
 
 export const KINGDOM_WAR_PREP_DURATION_MS = 300_000;
+export const KINGDOM_WAR_FORMATION_DURATION_MS = 120_000;
 export const KINGDOM_WAR_INITIAL_WOOD = 300;
 export const KINGDOM_WAR_INITIAL_GOLD = 200;
 export const KINGDOM_WAR_INITIAL_FOOD = 300;
@@ -79,6 +80,8 @@ export interface KingdomWarUnitSpec {
   readonly gold: number;
   readonly trainMs: number;
   readonly scoreValue: number;
+  /** 4. aşama savaş fazı için taban can değeri */
+  readonly maxHp: number;
 }
 
 export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSpec> = {
@@ -90,6 +93,7 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     gold: 20,
     trainMs: 15_000,
     scoreValue: 90,
+    maxHp: 100,
   },
   archer: {
     id: 'archer',
@@ -99,6 +103,7 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     gold: 0,
     trainMs: 20_000,
     scoreValue: 85,
+    maxHp: 65,
   },
   lancer: {
     id: 'lancer',
@@ -108,15 +113,22 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     gold: 0,
     trainMs: 18_000,
     scoreValue: 80,
+    maxHp: 85,
   },
 };
 
-/** Harita dünya boyutları (25x17 karo, 64px karo) */
+/** Hazırlık haritası dünya boyutları (25x17 karo, 64px karo) */
 export const KINGDOM_WAR_TILE_SIZE = 64;
 export const KINGDOM_WAR_MAP_COLS = 25;
 export const KINGDOM_WAR_MAP_ROWS = 17;
 export const KINGDOM_WAR_MAP_WIDTH = KINGDOM_WAR_MAP_COLS * KINGDOM_WAR_TILE_SIZE;
 export const KINGDOM_WAR_MAP_HEIGHT = KINGDOM_WAR_MAP_ROWS * KINGDOM_WAR_TILE_SIZE;
+
+/** Ortak arena dünya boyutları (25x19 karo, 64px karo) */
+export const KINGDOM_WAR_ARENA_COLS = 25;
+export const KINGDOM_WAR_ARENA_ROWS = 19;
+export const KINGDOM_WAR_ARENA_WIDTH = KINGDOM_WAR_ARENA_COLS * KINGDOM_WAR_TILE_SIZE;
+export const KINGDOM_WAR_ARENA_HEIGHT = KINGDOM_WAR_ARENA_ROWS * KINGDOM_WAR_TILE_SIZE;
 
 export const KINGDOM_WAR_FACTION_COLORS = ['blue', 'red', 'yellow', 'purple'] as const;
 export type KingdomWarFactionColor = (typeof KINGDOM_WAR_FACTION_COLORS)[number];
@@ -124,13 +136,18 @@ export type KingdomWarFactionColor = (typeof KINGDOM_WAR_FACTION_COLORS)[number]
 export const KINGDOM_WAR_VILLAGER_TASKS = ['idle', 'wood', 'gold', 'food'] as const;
 export type KingdomWarVillagerTask = (typeof KINGDOM_WAR_VILLAGER_TASKS)[number];
 
+export const KINGDOM_WAR_FORMATION_PRESETS = ['balanced', 'defense', 'offense'] as const;
+export type KingdomWarFormationPreset = (typeof KINGDOM_WAR_FORMATION_PRESETS)[number];
+
 export type KingdomWarResourceKind = 'wood' | 'gold' | 'food';
 
 export type KingdomWarVillagerActivity = 'idle' | 'moving_to_node' | 'working' | 'returning';
 
 export type KingdomWarSoldierActivity = 'moving' | 'idle';
 
-export type KingdomWarPhase = 'PREPARATION' | 'GAME_OVER';
+export type KingdomWarPhase = 'PREPARATION' | 'FORMATION' | 'GAME_OVER';
+
+export type KingdomWarArenaZoneSlot = 'west' | 'east' | 'nw' | 'ne' | 'sw' | 'se' | 'south';
 
 export const kingdomWarSettingsSchema = z.object({
   prepDurationSeconds: z.union([z.literal(180), z.literal(300), z.literal(420)]).default(300),
@@ -174,6 +191,20 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('CANCEL_TOWN_HALL_UPGRADE'),
+  }),
+  z.object({
+    type: z.literal('PLACE_FORMATION_GROUP'),
+    unitType: z.enum(['infantry', 'archer', 'lancer']),
+    x: z.number().finite(),
+    y: z.number().finite(),
+  }),
+  z.object({
+    type: z.literal('APPLY_FORMATION_PRESET'),
+    preset: z.enum(['balanced', 'defense', 'offense']),
+  }),
+  z.object({
+    type: z.literal('SET_FORMATION_READY'),
+    ready: z.boolean(),
   }),
 ]);
 
@@ -219,6 +250,36 @@ export interface KingdomWarSoldierPublic {
   facingLeft: boolean;
 }
 
+/** 3. aşama dizilim ve 4. aşama savaş için ortak arena birim modeli */
+export interface KingdomWarArenaUnit {
+  id: string;
+  ownerId: string;
+  unitType: KingdomWarUnitType;
+  x: number;
+  y: number;
+  facingLeft: boolean;
+  hp: number;
+  maxHp: number;
+}
+
+export interface KingdomWarArenaZone {
+  playerId: string;
+  nickname: string;
+  factionColor: KingdomWarFactionColor;
+  slot: KingdomWarArenaZoneSlot;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  facingLeft: boolean;
+}
+
+export interface KingdomWarArenaPublic {
+  width: number;
+  height: number;
+  zones: KingdomWarArenaZone[];
+}
+
 export interface KingdomWarTrainQueueItem {
   id: string;
   remainingMs: number;
@@ -254,6 +315,8 @@ export interface KingdomWarPublicPlayer {
   factionColor: KingdomWarFactionColor;
   isConnected: boolean;
   isRemoved: boolean;
+  isSpectator: boolean;
+  formationReady: boolean;
 }
 
 export interface KingdomWarFinalSummary {
@@ -271,8 +334,8 @@ export interface KingdomWarFinalSummary {
 }
 
 /**
- * Herkese açık durum: hazırlık fazında hiçbir oyuncunun kaynak, köylü, asker veya
- * eğitim kuyruğu bilgisi burada yer ALMAZ.
+ * Herkese açık durum: hazırlık ve dizilim fazlarında hiçbir oyuncunun kaynakları,
+ * köylüleri, asker sayıları veya rakip dizilim konumları burada yer ALMAZ.
  */
 export interface KingdomWarPublicState {
   phase: KingdomWarPhase;
@@ -280,13 +343,16 @@ export interface KingdomWarPublicState {
   phaseEndsAt: number | null;
   serverNow: number;
   players: KingdomWarPublicPlayer[];
+  arena: KingdomWarArenaPublic | null;
+  formationReadyCount: number;
+  formationActiveCount: number;
   finalSummary: KingdomWarFinalSummary[] | null;
   winnerIds: string[];
   statusMessage: string | null;
 }
 
 /**
- * Oyuncuya özel durum: yalnızca ilgili oyuncunun kendi krallığını içerir.
+ * Oyuncuya özel durum: yalnızca ilgili oyuncunun kendi krallığını ve kendi dizilimini içerir.
  */
 export interface KingdomWarPrivateState {
   playerId: string;
@@ -322,5 +388,188 @@ export interface KingdomWarPrivateState {
     wood: number;
     gold: number;
     food: number;
+  };
+  /** 3. aşama ortak arena & dizilim (yalnızca kendi bölgesi ve kendi askerleri) */
+  isSpectator: boolean;
+  formationReady: boolean;
+  activePreset: KingdomWarFormationPreset | null;
+  myZone: KingdomWarArenaZone | null;
+  arenaUnits: KingdomWarArenaUnit[];
+}
+
+// ---------------------------------------------------------------------------
+// Ortak Arena Bölge ve Dizilim Yardımcıları (Sunucu & İstemci hayalet önizleme ortak kullanır)
+// ---------------------------------------------------------------------------
+
+interface ArenaZoneTemplate {
+  slot: KingdomWarArenaZoneSlot;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  facingLeft: boolean;
+}
+
+const ARENA_ZONE_TEMPLATES: Record<2 | 3 | 4, readonly ArenaZoneTemplate[]> = {
+  2: [
+    { slot: 'west', minX: 168, maxX: 552, minY: 208, maxY: 1008, facingLeft: false },
+    { slot: 'east', minX: 1048, maxX: 1432, minY: 208, maxY: 1008, facingLeft: true },
+  ],
+  3: [
+    { slot: 'nw', minX: 168, maxX: 608, minY: 184, maxY: 544, facingLeft: false },
+    { slot: 'ne', minX: 992, maxX: 1432, minY: 184, maxY: 544, facingLeft: true },
+    { slot: 'south', minX: 540, maxX: 1060, minY: 720, maxY: 1040, facingLeft: false },
+  ],
+  4: [
+    { slot: 'nw', minX: 168, maxX: 608, minY: 184, maxY: 544, facingLeft: false },
+    { slot: 'ne', minX: 992, maxX: 1432, minY: 184, maxY: 544, facingLeft: true },
+    { slot: 'sw', minX: 168, maxX: 608, minY: 672, maxY: 1032, facingLeft: false },
+    { slot: 'se', minX: 992, maxX: 1432, minY: 672, maxY: 1032, facingLeft: true },
+  ],
+};
+
+export function buildArenaZonesForPlayers(
+  players: ReadonlyArray<{
+    playerId: string;
+    nickname: string;
+    factionColor: KingdomWarFactionColor;
+  }>,
+): KingdomWarArenaZone[] {
+  const count = players.length <= 2 ? 2 : players.length === 3 ? 3 : 4;
+  const templates = ARENA_ZONE_TEMPLATES[count];
+  return players.slice(0, 4).map((p, idx) => {
+    const tpl = templates[idx % templates.length]!;
+    return {
+      playerId: p.playerId,
+      nickname: p.nickname,
+      factionColor: p.factionColor,
+      slot: tpl.slot,
+      minX: tpl.minX,
+      maxX: tpl.maxX,
+      minY: tpl.minY,
+      maxY: tpl.maxY,
+      facingLeft: tpl.facingLeft,
+    };
+  });
+}
+
+export function isPointInArenaZone(zone: KingdomWarArenaZone, x: number, y: number): boolean {
+  return (
+    Number.isFinite(x) &&
+    Number.isFinite(y) &&
+    x >= zone.minX &&
+    x <= zone.maxX &&
+    y >= zone.minY &&
+    y <= zone.maxY
+  );
+}
+
+/**
+ * Bir birim grubunu (x, y) merkezi etrafında düzenli, çakışmasız saf olarak yerleştirir
+ * ve tüm koordinatları oyuncunun kendi bölgesi içinde tutar.
+ */
+export function computeFormationGroupPositions(
+  zone: KingdomWarArenaZone,
+  count: number,
+  anchorX: number,
+  anchorY: number,
+): Array<{ x: number; y: number }> {
+  if (count <= 0) return [];
+  const pad = 22;
+  const minX = zone.minX + pad;
+  const maxX = zone.maxX - pad;
+  const minY = zone.minY + pad;
+  const maxY = zone.maxY - pad;
+
+  const isHorizontalZone = zone.maxX - zone.minX >= zone.maxY - zone.minY;
+  const spacingX = 34;
+  const spacingY = 34;
+
+  // Bölgenin şekline göre cephe sütun sayısını seç
+  const cols = isHorizontalZone
+    ? Math.min(count, Math.max(1, Math.min(8, Math.ceil(Math.sqrt(count * 1.6)))))
+    : Math.min(count, Math.max(1, Math.min(4, Math.ceil(Math.sqrt(count * 0.7)))));
+  const rows = Math.ceil(count / cols);
+
+  const halfGridW = ((cols - 1) * spacingX) / 2;
+  const halfGridH = ((rows - 1) * spacingY) / 2;
+
+  const clampedCx = Math.max(
+    minX + Math.min(halfGridW, (maxX - minX) / 2),
+    Math.min(maxX - Math.min(halfGridW, (maxX - minX) / 2), anchorX),
+  );
+  const clampedCy = Math.max(
+    minY + Math.min(halfGridH, (maxY - minY) / 2),
+    Math.min(maxY - Math.min(halfGridH, (maxY - minY) / 2), anchorY),
+  );
+
+  const positions: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < count; i += 1) {
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    const colsInThisRow = r === rows - 1 ? count - r * cols : cols;
+    const rowOffsetX = ((colsInThisRow - 1) * spacingX) / 2;
+    const rawX = clampedCx + c * spacingX - rowOffsetX;
+    const rawY = clampedCy + r * spacingY - halfGridH;
+    positions.push({
+      x: Math.round(Math.max(minX, Math.min(maxX, rawX))),
+      y: Math.round(Math.max(minY, Math.min(maxY, rawY))),
+    });
+  }
+  return positions;
+}
+
+/**
+ * Bölgenin arena merkezine bakan yönüne göre Dengeli / Savunma / Hücum hazır dizilim merkezlerini hesaplar.
+ */
+export function computePresetGroupAnchors(
+  zone: KingdomWarArenaZone,
+  preset: KingdomWarFormationPreset,
+): Record<KingdomWarUnitType, { x: number; y: number }> {
+  const cx = (zone.minX + zone.maxX) / 2;
+  const cy = (zone.minY + zone.maxY) / 2;
+  const halfW = (zone.maxX - zone.minX) / 2 - 36;
+  const halfH = (zone.maxY - zone.minY) / 2 - 36;
+
+  const arenaCx = KINGDOM_WAR_ARENA_WIDTH / 2;
+  const arenaCy = KINGDOM_WAR_ARENA_HEIGHT / 2;
+  const dx = arenaCx - cx;
+  const dy = arenaCy - cy;
+  const len = Math.hypot(dx, dy) || 1;
+  const fwdX = dx / len;
+  const fwdY = dy / len;
+  const sideX = -fwdY;
+  const sideY = fwdX;
+
+  const point = (fwdNorm: number, sideNorm: number): { x: number; y: number } => {
+    const rawX = cx + (fwdX * fwdNorm + sideX * sideNorm) * halfW;
+    const rawY = cy + (fwdY * fwdNorm + sideY * sideNorm) * halfH;
+    return {
+      x: Math.round(Math.max(zone.minX + 32, Math.min(zone.maxX - 32, rawX))),
+      y: Math.round(Math.max(zone.minY + 32, Math.min(zone.maxY - 32, rawY))),
+    };
+  };
+
+  if (preset === 'defense') {
+    return {
+      infantry: point(-0.15, 0.32),
+      lancer: point(-0.15, -0.32),
+      archer: point(-0.72, 0),
+    };
+  }
+
+  if (preset === 'offense') {
+    return {
+      infantry: point(0.72, -0.3),
+      lancer: point(0.72, 0.3),
+      archer: point(0.18, 0),
+    };
+  }
+
+  // balanced: önde piyade, ortada mızraklı, arkada okçu
+  return {
+    infantry: point(0.56, 0),
+    lancer: point(0, 0),
+    archer: point(-0.56, 0),
   };
 }
