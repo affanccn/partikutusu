@@ -308,6 +308,7 @@ interface GameHostProps {
   onSendStream: (payload: unknown) => void;
   onSubscribeStream: (listener: (payload: GameStreamPayload) => void) => () => void;
   onReturnToLobby: () => Promise<void>;
+  onPlayAgain?: () => Promise<void>;
 }
 
 export function GameHost({
@@ -323,6 +324,7 @@ export function GameHost({
   onSendStream,
   onSubscribeStream,
   onReturnToLobby,
+  onPlayAgain,
 }: GameHostProps) {
   const [showGuide, setShowGuide] = useState(false);
   const [feedbackOn, setFeedbackOn] = useState(false);
@@ -924,6 +926,7 @@ export function GameHost({
             onClearError={onClearError}
             onAction={onAction}
             onReturnToLobby={onReturnToLobby}
+            onPlayAgain={onPlayAgain}
           />
         );
 

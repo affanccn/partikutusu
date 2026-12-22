@@ -512,14 +512,14 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
   [KINGDOM_WAR_GAME_ID]: {
     id: KINGDOM_WAR_GAME_ID,
     summary:
-      '5 dakikalık hazırlıkta krallığının ekonomisini büyüt, Yönetim Binasını yükselt ve Kışladan ordunu kur!',
+      '5 dakikada krallığını büyüt, ordunu ortak arenada diz, gerçek zamanlı savaşta emirler ver ve 3+ oyuncuda ittifaklarla zafere ulaş!',
     steps: [
-      'Oyuna 👑 Yönetim Binası (Sv.1), ⚔️ Kışla, 5 köylü, 300 odun, 200 altın ve 300 yiyecekle başlarsın. Alt çubuktan ya da haritada köylü + kaynağa dokunarak odun (30/dk), altın (24/dk) ve yiyecek (36/dk) topla.',
-      '👑 Yönetim Binasına dokunarak köylü eğit veya binayı Sv.2 (40 nüfus, +%10 toplama) ve Sv.3 (50 nüfus, +%20 toplama) seviyesine yükselt.',
-      '⚔️ Kışlaya dokunarak Piyade, Okçu ve Mızraklı üret; hazırlık bitince ordun ortak arenaya taşınır ve 2 dakikalık dizilim fazında birim gruplarını kendi bölgende yerleştirirsin.',
+      'Hazırlık (5 dk): Köylülerini odun (30/dk), altın (24/dk) ve yiyeceğe (36/dk) ata; 👑 Yönetim Binasını Sv.2 (40 nüfus, +%10) ve Sv.3 (50 nüfus, +%20) yap; ⚔️ Kışladan Piyade, Okçu ve Mızraklı yetiştir.',
+      'Ordu Dizilimi (2 dk): Birim gruplarını kendi bölgende yerleştir ya da Dengeli / Savunma / Hücum dizilimlerini seç; 3+ oyuncuda 🤝 İttifak teklif edebilirsin.',
+      'Savaş (3 dk): Mızraklı > Piyade > Okçu > Mızraklı (×1.5 hasar). Tüm orduya veya tek birim tipine Saldır, Savun, Geri Çekil ve Hedef Seç emri ver; ayakta kalan son krallık veya ittifak kazanır!',
     ],
     winTip:
-      'İlk dakikalarda odun ve altın biriktirip Yönetim Binasını Sv.2’ye çıkarırsan hem toplama hızın artar hem nüfus sınırın 40’a yükselir!',
+      'Karşıt üçgenini kullan: rakibin okçularına piyade, piyadesine mızraklı, mızraklısına okçu sür; 3-4 kişilik maçlarda ittifakla 2v1 ya da 2v2 kurabilirsin!',
     animationKind: 'kingdom-scene',
   },
 };

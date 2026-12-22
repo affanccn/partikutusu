@@ -415,6 +415,15 @@ export interface KingdomWarAllianceProposalPublic {
   createdAt: number;
 }
 
+export type KingdomWarAlertKind = 'under_attack' | 'eliminated' | 'alliance' | 'battle_start';
+
+export interface KingdomWarAlertEvent {
+  id: string;
+  kind: KingdomWarAlertKind;
+  message: string;
+  at: number;
+}
+
 export interface KingdomWarTrainQueueItem {
   id: string;
   remainingMs: number;
@@ -497,6 +506,8 @@ export interface KingdomWarPublicState {
   /** Aktif ittifak çiftleri ([playerA, playerB], 3+ oyuncu) */
   alliances: Array<[string, string]>;
   maxAllianceSize: number;
+  /** Kısa canlı bildirimler (savaş başladı, krallık elendi, ittifak) */
+  recentAlerts: KingdomWarAlertEvent[];
   formationReadyCount: number;
   formationActiveCount: number;
   finalSummary: KingdomWarFinalSummary[] | null;
@@ -555,6 +566,8 @@ export interface KingdomWarPrivateState {
   alliedPlayerIds: string[];
   incomingAllianceProposals: KingdomWarAllianceProposalPublic[];
   outgoingAllianceProposals: KingdomWarAllianceProposalPublic[];
+  /** Oyuncunun askerleri en son hasar aldığında sunucu zamanı ("Saldırı altındasın") */
+  underAttackAt: number | null;
 }
 
 // ---------------------------------------------------------------------------

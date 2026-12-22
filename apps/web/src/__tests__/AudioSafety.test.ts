@@ -2,6 +2,12 @@ import type PhaserType from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildKingdomWarPhaserConfig } from '../components/games/KingdomWarView';
 import {
+  __resetKingdomWarAudioForTests,
+  isKingdomWarMuted,
+  playKingdomWarSfx,
+  setKingdomWarMuted,
+} from '../components/games/kingdomWar/kingdomWarAudio';
+import {
   __resetFeedbackAudioForTests,
   setFeedbackEnabled,
   triggerActionFeedback,
@@ -14,6 +20,7 @@ describe('iOS / Web Audio Güvenliği ve Phaser Ses Yapılandırması', () => {
     window.AudioContext = originalAudioContext;
     window.localStorage.clear();
     __resetFeedbackAudioForTests();
+    __resetKingdomWarAudioForTests();
     vi.restoreAllMocks();
   });
 
@@ -66,6 +73,45 @@ describe('iOS / Web Audio Güvenliği ve Phaser Ses Yapılandırması', () => {
 
     // Ses cihazı hata verdikten sonra tekrar AudioContext denemez ve oyun akışı bozulmaz
     expect(() => triggerActionFeedback('success')).not.toThrow();
+    expect(ctorSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('kingdomWarAudio ses aç/kapa tercihini saklar, ilk dokunuş öncesi açılmaz ve iOS InvalidStateError hatasında oyunu durdurmaz', async () => {
+    const resumeMock = vi.fn(() =>
+      Promise.reject(new DOMException('Failed to start the audio device', 'InvalidStateError')),
+    );
+    const ctorSpy = vi.fn(() => ({
+      state: 'suspended',
+      currentTime: 0,
+      destination: {},
+      resume: resumeMock,
+      createOscillator: vi.fn(),
+      createGain: vi.fn(),
+    }));
+    window.AudioContext = ctorSpy as unknown as typeof AudioContext;
+
+    // Sessize alma tercihi
+    expect(isKingdomWarMuted()).toBe(false);
+    setKingdomWarMuted(true);
+    expect(isKingdomWarMuted()).toBe(true);
+
+    window.dispatchEvent(new Event('touchstart'));
+    playKingdomWarSfx('battle_horn');
+    expect(ctorSpy).not.toHaveBeenCalled();
+
+    // Sesi açınca ilk dokunuş yoksa açılmaz
+    __resetKingdomWarAudioForTests();
+    setKingdomWarMuted(false);
+    playKingdomWarSfx('battle_horn');
+    expect(ctorSpy).not.toHaveBeenCalled();
+
+    // İlk dokunuştan sonra iOS hatası sessizce yutulur ve sonraki çağrılar oyunu durdurmaz
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(() => playKingdomWarSfx('attack')).not.toThrow();
+    expect(ctorSpy).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(() => playKingdomWarSfx('victory')).not.toThrow();
     expect(ctorSpy).toHaveBeenCalledTimes(1);
   });
 });

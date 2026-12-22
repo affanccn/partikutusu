@@ -310,6 +310,14 @@ export default function RoomPage() {
               onSendStream={sendGameStream}
               onSubscribeStream={subscribeGameStream}
               onReturnToLobby={returnToLobby}
+              onPlayAgain={
+                isHost && !tournament
+                  ? async () => {
+                      await returnToLobby();
+                      await startGame();
+                    }
+                  : undefined
+              }
             />
           </>
         )}

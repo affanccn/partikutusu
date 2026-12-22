@@ -36,6 +36,7 @@ import {
   Maximize2,
   Minimize2,
   Minus,
+  Play,
   Plus,
   RotateCcw,
   RotateCw,
@@ -48,6 +49,8 @@ import {
   Trees,
   UserPlus,
   Users,
+  Volume2,
+  VolumeX,
   Wheat,
   X,
   ZoomIn,
@@ -65,6 +68,11 @@ import {
   type DebugConsoleEntry,
   type DebugSceneSnapshot,
 } from './kingdomWar/debugTypes';
+import {
+  isKingdomWarMuted,
+  playKingdomWarSfx,
+  setKingdomWarMuted,
+} from './kingdomWar/kingdomWarAudio';
 
 interface KingdomWarViewProps {
   publicState: KingdomWarPublicState;
@@ -76,6 +84,7 @@ interface KingdomWarViewProps {
   onClearError?: () => void;
   onAction: (action: unknown) => Promise<void>;
   onReturnToLobby: () => Promise<void>;
+  onPlayAgain?: () => Promise<void>;
 }
 
 const FACTION_META: Record<
@@ -272,6 +281,7 @@ export function KingdomWarView({
   onClearError,
   onAction,
   onReturnToLobby,
+  onPlayAgain,
 }: KingdomWarViewProps) {
   const remainingMs = useServerCountdown(publicState.serverNow, publicState.phaseEndsAt);
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -300,6 +310,13 @@ export function KingdomWarView({
   const [showIosA2hsHint, setShowIosA2hsHint] = useState(false);
   const [showQuickHelp, setShowQuickHelp] = useState(false);
   const [isBottomBarCollapsed, setIsBottomBarCollapsed] = useState(false);
+  const [sfxMuted, setSfxMuted] = useState(false);
+  const [liveAlerts, setLiveAlerts] = useState<
+    Array<{ id: string; message: string; tone: string }>
+  >([]);
+  const seenAlertIdsRef = useRef<Set<string>>(new Set());
+  const lastUnderAttackRef = useRef<number | null>(null);
+  const prevPhaseRef = useRef<KingdomWarPublicState['phase']>(publicState.phase);
   const [debugMode, setDebugMode] = useState(false);
   const [debugInspectOnly, setDebugInspectOnly] = useState(false);
   const [debugSnapshot, setDebugSnapshot] = useState<DebugSceneSnapshot | null>(null);
@@ -320,9 +337,10 @@ export function KingdomWarView({
   const factionColor = privateState?.factionColor ?? 'blue';
   const isAnyFullscreen = isNativeFullscreen || isPseudoFullscreen;
 
-  // İlk açılışta ?debug=1 kontrolü, mobilde sahte tam ekran ve iPhone tek seferlik A2HS ipucu
+  // İlk açılışta ?debug=1 kontrolü, ses tercihi, mobilde sahte tam ekran ve iPhone tek seferlik A2HS ipucu
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    setSfxMuted(isKingdomWarMuted());
     if (isKingdomWarDebugEnabled()) {
       setDebugMode(true);
     }
@@ -413,7 +431,49 @@ export function KingdomWarView({
     if (phase === 'BATTLE') {
       setBattleScope('all');
     }
+
+    if (prevPhaseRef.current !== phase) {
+      if (phase === 'BATTLE') {
+        playKingdomWarSfx('battle_horn');
+      } else if (phase === 'GAME_OVER') {
+        playKingdomWarSfx('victory');
+      }
+      prevPhaseRef.current = phase;
+    }
   }, [phase]);
+
+  // Kısa canlı bildirimler ("Saldırı altındasın!", "Krallık elendi!", ittifak duyuruları)
+  const pushLiveAlert = useCallback((id: string, message: string, tone: 'danger' | 'info') => {
+    setLiveAlerts((prev) => [...prev.slice(-1), { id, message, tone }]);
+    window.setTimeout(() => {
+      setLiveAlerts((prev) => prev.filter((item) => item.id !== id));
+    }, 3_400);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    for (const alert of publicState.recentAlerts ?? []) {
+      if (seenAlertIdsRef.current.has(alert.id)) continue;
+      seenAlertIdsRef.current.add(alert.id);
+      const tone = alert.kind === 'eliminated' || alert.kind === 'under_attack' ? 'danger' : 'info';
+      pushLiveAlert(alert.id, alert.message, tone);
+      if (alert.kind === 'eliminated') {
+        playKingdomWarSfx('alert');
+      } else if (alert.kind === 'alliance') {
+        playKingdomWarSfx('alliance');
+      }
+    }
+  }, [publicState.recentAlerts, pushLiveAlert]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || phase !== 'BATTLE') return;
+    const underAttackAt = privateState?.underAttackAt ?? null;
+    if (underAttackAt !== null && underAttackAt !== lastUnderAttackRef.current) {
+      lastUnderAttackRef.current = underAttackAt;
+      pushLiveAlert(`ua-${underAttackAt}`, '⚠️ Saldırı altındasın!', 'danger');
+      playKingdomWarSfx('alert');
+    }
+  }, [phase, privateState?.underAttackAt, pushLiveAlert]);
 
   // Mobil dikey ekran algılama
   useEffect(() => {
@@ -914,6 +974,7 @@ export function KingdomWarView({
 
   const handleSetBattleOrder = useCallback(
     (order: KingdomWarBattleOrder) => {
+      playKingdomWarSfx(order === 'attack' ? 'attack' : 'click');
       const refUnit: KingdomWarUnitType = battleScope === 'all' ? 'infantry' : battleScope;
       const currentTarget = privateState?.battleOrders?.[refUnit]?.targetPlayerId ?? null;
       void onAction({
@@ -925,6 +986,17 @@ export function KingdomWarView({
     },
     [onAction, battleScope, privateState?.battleOrders],
   );
+
+  const handleToggleSfxMuted = useCallback(() => {
+    setSfxMuted((prev) => {
+      const next = !prev;
+      setKingdomWarMuted(next);
+      if (!next) {
+        playKingdomWarSfx('click');
+      }
+      return next;
+    });
+  }, []);
 
   const handleSelectBattleTarget = useCallback(
     (targetPlayerId: string | null) => {
@@ -1099,6 +1171,22 @@ export function KingdomWarView({
   const summary = publicState.finalSummary ?? [];
   const winnerSet = new Set(publicState.winnerIds);
 
+  const sfxToggleButton = (
+    <button
+      type="button"
+      onClick={handleToggleSfxMuted}
+      aria-label={sfxMuted ? 'Oyun seslerini aç' : 'Oyun seslerini kapat'}
+      title={sfxMuted ? 'Ses Kapalı' : 'Ses Açık'}
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+        sfxMuted
+          ? 'border-white/15 bg-white/5 text-slate-400 hover:bg-white/15'
+          : 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+      }`}
+    >
+      {sfxMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+    </button>
+  );
+
   const fullscreenToggleButton = (
     <button
       type="button"
@@ -1155,14 +1243,24 @@ export function KingdomWarView({
                 Krallıkların Savaşı · Sonuç Özeti
               </span>
             </div>
-            <div className="flex items-center gap-1.5">{fullscreenToggleButton}</div>
+            <div className="flex items-center gap-1.5">
+              {sfxToggleButton}
+              {fullscreenToggleButton}
+            </div>
           </header>
 
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto bg-[#0b0917] p-3 sm:p-5">
             <section className="party-card flex flex-col items-center gap-2 border-amber-400/35 bg-gradient-to-b from-amber-500/15 to-[#120e2e]/95 p-4 text-center">
               <Crown className="h-8 w-8 text-amber-300" aria-hidden="true" />
               <h2 className="font-display text-xl font-black text-white sm:text-2xl">
-                Krallıkların Savaşı — Tamamlandı!
+                {publicState.winnerIds.length > 1
+                  ? '🤝 İttifak Zaferi!'
+                  : publicState.winnerIds.length === 1
+                    ? `👑 Zafer: ${
+                        summary.find((r) => r.playerId === publicState.winnerIds[0])?.nickname ??
+                        'Kazanan'
+                      }`
+                    : 'Krallıkların Savaşı — Tamamlandı!'}
               </h2>
               {publicState.statusMessage ? (
                 <p className="max-w-lg text-sm font-medium text-amber-100/90">
@@ -1173,10 +1271,10 @@ export function KingdomWarView({
 
             <section className="party-card flex flex-col gap-2.5 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-300">
-                <span>Krallık Sıralaması</span>
-                <span>Puan = Kaynaklar + Köylü + Ordu Gücü + Yönetim Seviyesi</span>
+                <span>Krallık Sıralaması ve Savaş İstatistikleri</span>
+                <span>Öldürülen · Kayıp · Toplanan Kaynaklar</span>
               </div>
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2.5">
                 {summary.map((row, index) => {
                   const faction = FACTION_META[row.factionColor];
                   const isWinner = winnerSet.has(row.playerId);
@@ -1185,57 +1283,83 @@ export function KingdomWarView({
                   return (
                     <div
                       key={row.playerId}
-                      className={`flex flex-col gap-2 rounded-2xl border p-3 sm:flex-row sm:items-center sm:justify-between ${
+                      className={`flex flex-col gap-2 rounded-2xl border p-3 ${
                         isWinner
                           ? 'border-amber-400/60 bg-amber-500/15'
                           : 'border-white/15 bg-white/5'
                       }`}
                     >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 font-display text-sm font-black text-amber-200">
-                          {index + 1}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <PlayerBadge
-                            playerId={row.playerId}
-                            nickname={row.nickname}
-                            isSelf={isSelf}
-                            size="sm"
-                            subtitle={`${faction.label} · Yönetim Sv.${row.townHallLevel}`}
-                          />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 font-display text-sm font-black text-amber-200">
+                            {isWinner ? '👑' : index + 1}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <PlayerBadge
+                              playerId={row.playerId}
+                              nickname={row.nickname}
+                              isSelf={isSelf}
+                              size="sm"
+                              subtitle={`${faction.label} · Yönetim Sv.${row.townHallLevel}${
+                                row.isEliminated ? ' · Elendi' : ''
+                              }`}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-black">
+                          <span
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2 py-1 text-emerald-200"
+                            title="Öldürülen düşman askeri"
+                          >
+                            <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{row.kills} öldürülen</span>
+                          </span>
+                          <span
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/15 px-2 py-1 text-rose-200"
+                            title="Kaybedilen asker"
+                          >
+                            <Skull className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{row.losses} kayıp</span>
+                          </span>
+                          {row.aliveUnits > 0 ? (
+                            <span
+                              className="inline-flex items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2 py-1 text-sky-100"
+                              title="Hayatta kalan asker ve toplam can"
+                            >
+                              <span>
+                                {row.aliveUnits} kalan ({row.remainingHp} can)
+                              </span>
+                            </span>
+                          ) : null}
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold sm:justify-end">
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-1 text-emerald-200">
-                          <Trees className="h-3.5 w-3.5" aria-hidden="true" />
-                          {row.wood}
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-amber-200">
-                          <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-                          {row.gold}
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2 py-1 text-rose-200">
-                          <Wheat className="h-3.5 w-3.5" aria-hidden="true" />
-                          {row.food}
-                        </span>
-                        <span
-                          className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2 py-1 text-sky-200"
-                          title="Köylü sayısı"
-                        >
-                          <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                          {row.villagerCount}
-                        </span>
-                        <span
-                          className="inline-flex items-center gap-1 rounded-lg bg-violet-500/20 px-2 py-1 text-violet-200"
-                          title={`Piyade: ${row.unitCounts.infantry}, Okçu: ${row.unitCounts.archer}, Mızraklı: ${row.unitCounts.lancer}`}
-                        >
-                          <Swords className="h-3.5 w-3.5" aria-hidden="true" />
-                          {row.soldierCount}
-                        </span>
-                        <span className="rounded-lg bg-white/15 px-2.5 py-1 font-black text-white">
-                          {row.score} puan
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2 text-[11px] font-bold text-slate-300">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-slate-400">Toplanan:</span>
+                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-emerald-200">
+                            <Trees className="h-3 w-3" aria-hidden="true" />
+                            {row.totalWoodGathered} odun
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-amber-200">
+                            <Coins className="h-3 w-3" aria-hidden="true" />
+                            {row.totalGoldGathered} altın
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-2 py-0.5 text-rose-200">
+                            <Wheat className="h-3 w-3" aria-hidden="true" />
+                            {row.totalFoodGathered} yiyecek
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md bg-white/10 px-2 py-0.5 text-slate-200">
+                            Üretilen: {row.unitCounts.infantry}P / {row.unitCounts.archer}O /{' '}
+                            {row.unitCounts.lancer}M
+                          </span>
+                          <span className="rounded-md bg-white/15 px-2 py-0.5 font-black text-white">
+                            {row.score} puan
+                          </span>
+                        </div>
                       </div>
                     </div>
                   );
@@ -1244,18 +1368,35 @@ export function KingdomWarView({
             </section>
 
             {isHost ? (
-              <button
-                type="button"
-                disabled={isActionPending}
-                onClick={() => void onReturnToLobby()}
-                className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 font-display text-base font-black text-slate-950 shadow-lg transition hover:brightness-105 disabled:opacity-50"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Lobiye Dön
-              </button>
+              <div className="grid shrink-0 grid-cols-1 gap-2 sm:grid-cols-2">
+                {onPlayAgain ? (
+                  <button
+                    type="button"
+                    disabled={isActionPending}
+                    onClick={() => void onPlayAgain()}
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 font-display text-base font-black text-slate-950 shadow-lg transition hover:brightness-105 disabled:opacity-50"
+                  >
+                    <Play className="h-4 w-4" aria-hidden="true" />
+                    Tekrar Oyna
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={isActionPending}
+                  onClick={() => void onReturnToLobby()}
+                  className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 font-display text-base font-black shadow-lg transition hover:brightness-105 disabled:opacity-50 ${
+                    onPlayAgain
+                      ? 'border border-white/20 bg-white/10 text-white hover:bg-white/15'
+                      : 'col-span-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'
+                  }`}
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  Lobiye Dön
+                </button>
+              </div>
             ) : (
               <p className="text-center text-xs font-semibold text-slate-300">
-                Host lobiye döndüğünde yeni oyuna geçebilirsin.
+                Host yeni maç başlatabilir veya lobiye dönebilir.
               </p>
             )}
           </div>
@@ -1483,6 +1624,8 @@ export function KingdomWarView({
                 </button>
               ) : null}
 
+              {sfxToggleButton}
+
               {fullscreenToggleButton}
 
               {isHost ? (
@@ -1670,6 +1813,27 @@ export function KingdomWarView({
                 >
                   Tamam
                 </button>
+              </div>
+            ) : null}
+
+            {/* Kısa canlı savaş / ittifak bildirim şeritleri (dokunuşları engellemez) */}
+            {liveAlerts.length > 0 && !firstIncomingProposal ? (
+              <div
+                aria-live="polite"
+                className="pointer-events-none absolute top-2.5 left-1/2 z-25 flex -translate-x-1/2 flex-col items-center gap-1"
+              >
+                {liveAlerts.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`rounded-full border px-3.5 py-1 text-xs font-black shadow-lg backdrop-blur ${
+                      item.tone === 'danger'
+                        ? 'border-rose-300/70 bg-rose-950/92 text-rose-100'
+                        : 'border-emerald-300/60 bg-slate-950/90 text-emerald-100'
+                    }`}
+                  >
+                    {item.message}
+                  </div>
+                ))}
               </div>
             ) : null}
 
@@ -1872,7 +2036,10 @@ export function KingdomWarView({
                     nüfus, +%20) yükselt.
                   </li>
                   <li>⚔️ Kışlaya dokun: Piyade, Okçu ve Mızraklı üret.</li>
-                  <li>Hazırlık bitince ordun ortak arenaya taşınır ve dizilimini ayarlarsın.</li>
+                  <li>
+                    Ortak arenada dizilim yap; savaşta Mızraklı &gt; Piyade &gt; Okçu &gt; Mızraklı
+                    (×1.5 hasar) avantajını kullan. 3+ oyuncuda ittifak kurabilirsin!
+                  </li>
                 </ul>
               </div>
             ) : null}

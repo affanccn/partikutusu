@@ -1649,4 +1649,49 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       expect((botBattle.action as { targetPlayerId?: string }).targetPlayerId).toBe('p3');
     }
   });
+
+  // ==================== D AŞAMASI: BİLDİRİM & 4x50 PERFORMANS TESTİ ====================
+
+  it('canlı bildirimler ("Saldırı altındasın" + "Krallık elendi") üretilir ve 4 oyuncu x 50 asker (200 birim) savaşı düşük gecikmeyle çözülür', () => {
+    const m = createBattleMatch([
+      { playerId: 'p1', nickname: 'Mavi', infantry: 17, archer: 17, lancer: 16 },
+      { playerId: 'p2', nickname: 'Kızıl', infantry: 17, archer: 17, lancer: 16 },
+      { playerId: 'p3', nickname: 'Altın', infantry: 17, archer: 17, lancer: 16 },
+      { playerId: 'p4', nickname: 'Mor', infantry: 17, archer: 17, lancer: 16 },
+    ]);
+
+    const startPub = m.game.getPublicState(m.getState());
+    expect(startPub.battle?.units).toHaveLength(200);
+    expect(startPub.recentAlerts.some((a) => a.kind === 'battle_start')).toBe(true);
+
+    let sawUnderAttack = false;
+    let sawEliminationAlert = false;
+    const tickDurationsMs: number[] = [];
+
+    for (let t = 0; t < 720 && !m.game.isFinished(m.getState()); t += 1) {
+      const t0 = performance.now();
+      m.step(250);
+      tickDurationsMs.push(performance.now() - t0);
+
+      const pub = m.game.getPublicState(m.getState());
+      const p1Priv = m.game.getPrivateState(m.getState(), 'p1')!;
+      if (p1Priv.underAttackAt !== null) sawUnderAttack = true;
+      if (pub.recentAlerts.some((a) => a.kind === 'eliminated')) sawEliminationAlert = true;
+    }
+
+    const endPub = m.game.getPublicState(m.getState());
+    expect(endPub.phase).toBe('GAME_OVER');
+    expect(endPub.winnerIds.length).toBeGreaterThanOrEqual(1);
+    expect(sawUnderAttack).toBe(true);
+    expect(sawEliminationAlert).toBe(true);
+
+    const avgTickMs =
+      tickDurationsMs.reduce((sum, v) => sum + v, 0) / Math.max(1, tickDurationsMs.length);
+    // 200 birimlik savaş tick'i ortalama 25 ms altında çalışmalı (250ms bütçesinin %10'u)
+    expect(avgTickMs).toBeLessThan(25);
+    const totalKills = endPub.finalSummary!.reduce((s, r) => s + r.kills, 0);
+    const totalLosses = endPub.finalSummary!.reduce((s, r) => s + r.losses, 0);
+    expect(totalKills).toBe(totalLosses);
+    expect(totalKills).toBeGreaterThan(100);
+  });
 });

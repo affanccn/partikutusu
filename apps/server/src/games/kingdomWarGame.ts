@@ -37,6 +37,8 @@ import {
   type GameModule,
   type GamePlayerInfo,
   type KingdomWarAction,
+  type KingdomWarAlertEvent,
+  type KingdomWarAlertKind,
   type KingdomWarAllianceProposalPublic,
   type KingdomWarArenaPublic,
   type KingdomWarArenaUnit,
@@ -122,6 +124,7 @@ export interface ServerKingdomState {
   battleOrders: KingdomWarBattleOrdersByType;
   kills: number;
   losses: number;
+  lastDamagedAt: number | null;
 }
 
 export interface KingdomWarGameState {
@@ -137,6 +140,8 @@ export interface KingdomWarGameState {
   battleDeaths: KingdomWarBattleDeathEvent[];
   alliances: Array<[string, string]>;
   allianceProposals: KingdomWarAllianceProposalPublic[];
+  recentAlerts: KingdomWarAlertEvent[];
+  alertSeq: number;
   projectileSeq: number;
   deathSeq: number;
   battleHadCombat: boolean;
@@ -151,6 +156,21 @@ const ARENA_PLAYABLE_MIN_Y = 264;
 const ARENA_PLAYABLE_MAX_Y = 1144;
 const PROJECTILE_TTL_MS = 700;
 const DEATH_EVENT_TTL_MS = 1_200;
+const ALERT_TTL_MS = 6_000;
+const UNDER_ATTACK_COOLDOWN_MS = 8_000;
+
+function appendAlert(
+  existing: readonly KingdomWarAlertEvent[],
+  seq: number,
+  kind: KingdomWarAlertKind,
+  message: string,
+  at: number,
+): { alerts: KingdomWarAlertEvent[]; nextSeq: number } {
+  const nextSeq = seq + 1;
+  const fresh = existing.filter((a) => at - a.at < ALERT_TTL_MS);
+  fresh.push({ id: `alert-${nextSeq}`, kind, message, at });
+  return { alerts: fresh.slice(-6), nextSeq };
+}
 
 function createDefaultBattleOrders(): KingdomWarBattleOrdersByType {
   return {
@@ -313,6 +333,7 @@ function createInitialKingdom(
     battleOrders: createDefaultBattleOrders(),
     kills: 0,
     losses: 0,
+    lastDamagedAt: null,
   };
 }
 
@@ -963,9 +984,18 @@ function acceptAllianceBetween(
 
   const nameA = state.kingdomsByPlayerId[playerA]?.nickname ?? playerA;
   const nameB = state.kingdomsByPlayerId[playerB]?.nickname ?? playerB;
+  const alertOut = appendAlert(
+    state.recentAlerts,
+    state.alertSeq,
+    'alliance',
+    `🤝 ${nameA} ve ${nameB} ittifak kurdu!`,
+    currentClock,
+  );
   const updated: KingdomWarGameState = {
     ...tempState,
     allianceProposals: nextProposals,
+    recentAlerts: alertOut.alerts,
+    alertSeq: alertOut.nextSeq,
     statusMessage: `🤝 ${nameA} ve ${nameB} ittifak kurdu!`,
   };
 
@@ -1078,6 +1108,14 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
     );
   }
 
+  const startAlert = appendAlert(
+    state.recentAlerts,
+    state.alertSeq,
+    'battle_start',
+    '⚔️ Savaş başladı! Orduna emir ver.',
+    currentClock,
+  );
+
   return {
     ...state,
     clockMs: currentClock,
@@ -1087,6 +1125,8 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
     battleUnits,
     battleProjectiles: [],
     battleDeaths: [],
+    recentAlerts: startAlert.alerts,
+    alertSeq: startAlert.nextSeq,
     projectileSeq: 0,
     deathSeq: 0,
     battleHadCombat: true,
@@ -1305,6 +1345,7 @@ function advanceBattle(
 
   const killDeltaByPlayer = new Map<string, number>();
   const lossDeltaByPlayer = new Map<string, number>();
+  const damagedPlayers = new Set<string>();
 
   for (const hit of pendingHits) {
     const attacker = units[hit.attackerIdx]!;
@@ -1324,6 +1365,7 @@ function advanceBattle(
     }
     if (target.hp <= 0) continue;
     target.hp = Math.max(0, target.hp - hit.damage);
+    damagedPlayers.add(target.ownerId);
     if (target.hp <= 0) {
       deathSeq += 1;
       nextDeaths.push({
@@ -1347,6 +1389,8 @@ function advanceBattle(
   }
 
   let statusMessage = state.statusMessage;
+  let recentAlerts = state.recentAlerts.filter((a) => nextClock - a.at < ALERT_TTL_MS);
+  let alertSeq = state.alertSeq;
   const nextKingdoms: Record<string, ServerKingdomState> = {};
   const survivingPlayers: string[] = [];
 
@@ -1355,13 +1399,29 @@ function advanceBattle(
     const alive = aliveCountByPlayer.get(pid) ?? 0;
     const kills = k.kills + (killDeltaByPlayer.get(pid) ?? 0);
     const losses = k.losses + (lossDeltaByPlayer.get(pid) ?? 0);
+    const tookHit = damagedPlayers.has(pid);
+    const nextDamagedAt =
+      tookHit &&
+      (k.lastDamagedAt === null || nextClock - k.lastDamagedAt >= UNDER_ATTACK_COOLDOWN_MS)
+        ? nextClock
+        : k.lastDamagedAt;
 
     if (!k.isEliminated && alive === 0) {
-      statusMessage = `${k.nickname} ordusu yok edildi ve elendi!`;
+      statusMessage = `${k.nickname} elendi!`;
+      const elimAlert = appendAlert(
+        recentAlerts,
+        alertSeq,
+        'eliminated',
+        `💀 ${k.nickname} elendi!`,
+        nextClock,
+      );
+      recentAlerts = elimAlert.alerts;
+      alertSeq = elimAlert.nextSeq;
       nextKingdoms[pid] = {
         ...k,
         kills,
         losses,
+        lastDamagedAt: nextDamagedAt,
         isEliminated: true,
         isSpectator: true,
       };
@@ -1373,6 +1433,7 @@ function advanceBattle(
         ...k,
         kills,
         losses,
+        lastDamagedAt: nextDamagedAt,
       };
     }
   }
@@ -1384,6 +1445,8 @@ function advanceBattle(
     battleUnits: aliveUnits,
     battleProjectiles: nextProjectiles.slice(-48),
     battleDeaths: nextDeaths.slice(-48),
+    recentAlerts,
+    alertSeq,
     projectileSeq,
     deathSeq,
     statusMessage,
@@ -1531,7 +1594,7 @@ export function createKingdomWarGame(
     id: KINGDOM_WAR_GAME_ID,
     name: 'Krallıkların Savaşı',
     description:
-      '2–4 oyuncu 5 dakikalık hazırlıkta ekonomini büyüt, kışladan piyade, okçu ve mızraklı yetiştirip krallığını güçlendir!',
+      '2–4 oyuncu hazırlıkta ekonomini büyüt, ortak arenada ordunu diz, 3 dakikalık gerçek zamanlı savaşta emirler ver ve 3+ oyuncuda ittifaklarla kazan!',
     minPlayers: KINGDOM_WAR_MIN_PLAYERS,
     maxPlayers: KINGDOM_WAR_MAX_PLAYERS,
     minPlayersToContinue: KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE,
@@ -1567,6 +1630,8 @@ export function createKingdomWarGame(
         battleDeaths: [],
         alliances: [],
         allianceProposals: [],
+        recentAlerts: [],
+        alertSeq: 0,
         projectileSeq: 0,
         deathSeq: 0,
         battleHadCombat: false,
@@ -1745,11 +1810,20 @@ export function createKingdomWarGame(
             ),
         );
         const targetName = state.kingdomsByPlayerId[action.targetPlayerId]?.nickname ?? '';
+        const breakAlert = appendAlert(
+          state.recentAlerts,
+          state.alertSeq,
+          'alliance',
+          `💔 ${kingdom.nickname} – ${targetName} ittifakı bozuldu!`,
+          currentClock,
+        );
         return {
           ok: true,
           state: {
             ...state,
             alliances: nextAlliances,
+            recentAlerts: breakAlert.alerts,
+            alertSeq: breakAlert.nextSeq,
             statusMessage: `💔 ${kingdom.nickname} ile ${targetName} arasındaki ittifak bozuldu!`,
           },
         };
@@ -2494,6 +2568,7 @@ export function createKingdomWarGame(
             : null,
         alliances: state.alliances.map(([a, b]) => [a, b] as [string, string]),
         maxAllianceSize: getKingdomWarMaxAllianceSize(state.playerOrder.length),
+        recentAlerts: state.recentAlerts,
         formationReadyCount: readyCount,
         formationActiveCount: activeCount,
         finalSummary: state.phase === 'GAME_OVER' ? buildFinalSummary(state) : null,
@@ -2599,6 +2674,7 @@ export function createKingdomWarGame(
         outgoingAllianceProposals: state.allianceProposals
           .filter((p) => p.fromPlayerId === playerId)
           .map((p) => ({ ...p })),
+        underAttackAt: kingdom.lastDamagedAt,
       };
     },
 
