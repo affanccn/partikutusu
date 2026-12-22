@@ -17,6 +17,8 @@ import {
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
   KINGDOM_WAR_GAME_ID,
+  KINGDOM_WAR_TOWN_HALL_LEVELS,
+  KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
   KINGDOM_WAR_UNIT_SPECS,
   KINGDOM_WAR_UNIT_TYPES,
   MAFIA_GAME_ID,
@@ -1409,6 +1411,21 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
           return null;
         }
         return { kind: 'action', action: { type: 'TRAIN_VILLAGER' } };
+      }
+
+      // Kaynak yeterliyse Yönetim Binasını yükselt (Sv.2 -> Sv.3)
+      if (priv.townHallLevel < KINGDOM_WAR_TOWN_HALL_MAX_LEVEL && priv.townHallUpgrade === null) {
+        const nextLevel = (priv.townHallLevel + 1) as 2 | 3;
+        const nextSpec = KINGDOM_WAR_TOWN_HALL_LEVELS[nextLevel];
+        if (
+          priv.resources.wood >= nextSpec.upgradeWoodCost &&
+          priv.resources.gold >= nextSpec.upgradeGoldCost
+        ) {
+          if (!isReadyForKey(ctx, `kw:th:${nextLevel}`, 1_200, 2_800)) {
+            return null;
+          }
+          return { kind: 'action', action: { type: 'UPGRADE_TOWN_HALL' } };
+        }
       }
 
       // Kışladan kaynakların yettiği askerleri eğit

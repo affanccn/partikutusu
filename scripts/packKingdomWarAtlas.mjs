@@ -477,15 +477,22 @@ addStripFrames(
   64,
   true,
 );
+addStripFrames(worldItems, 'arrow', 'Units/Blue Units/Archer/Arrow.png', 64, 64, true);
+addStripFrames(worldItems, 'tool_axe', 'Terrain/Resources/Tools/Tool_02.png', 64, 64, true);
+addStripFrames(worldItems, 'tool_dagger', 'Terrain/Resources/Tools/Tool_03.png', 64, 64, true);
 packAtlas('world-atlas', worldItems);
 
 // 2. Per-faction atlases (Blue, Red, Yellow, Purple)
 const FACTIONS = [
-  { id: 'blue', folder: 'Blue' },
-  { id: 'red', folder: 'Red' },
-  { id: 'yellow', folder: 'Yellow' },
-  { id: 'purple', folder: 'Purple' },
+  { id: 'blue', folder: 'Blue', swordRow: 0 },
+  { id: 'red', folder: 'Red', swordRow: 1 },
+  { id: 'yellow', folder: 'Yellow', swordRow: 2 },
+  { id: 'purple', folder: 'Purple', swordRow: 3 },
 ];
+
+const swordsSheet = decodePngRgba(
+  path.join(ASSETS_ROOT, 'UI Elements/UI Elements/Swords/Swords.png'),
+);
 
 for (const faction of FACTIONS) {
   const fItems = [];
@@ -642,6 +649,46 @@ for (const faction of FACTIONS) {
     320,
     true,
   );
+  // Talim alanı saldırı/atış animasyonları
+  addStripFrames(
+    fItems,
+    'warrior_attack',
+    `Units/${faction.folder} Units/Warrior/Warrior_Attack1.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'archer_shoot',
+    `Units/${faction.folder} Units/Archer/Archer_Shoot.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'lancer_attack',
+    `Units/${faction.folder} Units/Lancer/Lancer_Right_Attack.png`,
+    320,
+    320,
+    true,
+  );
+  // Takım renginde dikey flama (Ribbon_{Color}.png sol-alt parça) ve kılıç kabzası/ucu
+  const ribbonImg = decodePngRgba(
+    path.join(
+      ASSETS_ROOT,
+      `UI Elements/UI Banners from the store page/Ribbons/Ribbon_${faction.folder}.png`,
+    ),
+  );
+  fItems.push({
+    name: 'faction_flag',
+    ...cropRegion(ribbonImg, 0, 384, 192, 192, true),
+  });
+  fItems.push({
+    name: 'faction_sword',
+    ...cropRegion(swordsSheet, 0, faction.swordRow * 128, 128, 128, true),
+  });
   packAtlas(`faction-${faction.id}`, fItems);
 }
 

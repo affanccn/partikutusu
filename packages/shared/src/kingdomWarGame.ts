@@ -23,8 +23,50 @@ export const KINGDOM_WAR_VILLAGER_TRAIN_MS = 10_000;
 export const KINGDOM_WAR_MAX_TRAIN_QUEUE = 5;
 export const KINGDOM_WAR_MAX_BARRACKS_QUEUE = 5;
 
-/** Ortak nüfus sınırı: her köylü ve her asker 1 nüfus sayılır */
+/** Başlangıç ortak nüfus sınırı (Sv.1 Yönetim Binası): her köylü ve her asker 1 nüfus sayılır */
 export const KINGDOM_WAR_MAX_POPULATION = 30;
+
+export const KINGDOM_WAR_TOWN_HALL_MAX_LEVEL = 3;
+export type KingdomWarTownHallLevel = 1 | 2 | 3;
+
+export interface KingdomWarTownHallLevelSpec {
+  readonly level: KingdomWarTownHallLevel;
+  readonly maxPopulation: number;
+  readonly gatherBonusPct: number;
+  readonly upgradeWoodCost: number;
+  readonly upgradeGoldCost: number;
+  readonly upgradeMs: number;
+}
+
+export const KINGDOM_WAR_TOWN_HALL_LEVELS: Record<
+  KingdomWarTownHallLevel,
+  KingdomWarTownHallLevelSpec
+> = {
+  1: {
+    level: 1,
+    maxPopulation: 30,
+    gatherBonusPct: 0,
+    upgradeWoodCost: 0,
+    upgradeGoldCost: 0,
+    upgradeMs: 0,
+  },
+  2: {
+    level: 2,
+    maxPopulation: 40,
+    gatherBonusPct: 10,
+    upgradeWoodCost: 200,
+    upgradeGoldCost: 150,
+    upgradeMs: 20_000,
+  },
+  3: {
+    level: 3,
+    maxPopulation: 50,
+    gatherBonusPct: 20,
+    upgradeWoodCost: 350,
+    upgradeGoldCost: 300,
+    upgradeMs: 30_000,
+  },
+};
 
 export const KINGDOM_WAR_UNIT_TYPES = ['infantry', 'archer', 'lancer'] as const;
 export type KingdomWarUnitType = (typeof KINGDOM_WAR_UNIT_TYPES)[number];
@@ -117,6 +159,7 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('CANCEL_TRAIN'),
+    itemId: z.string().trim().min(1).max(40).optional(),
   }),
   z.object({
     type: z.literal('TRAIN_UNIT'),
@@ -125,6 +168,12 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('CANCEL_UNIT_TRAIN'),
     itemId: z.string().trim().min(1).max(40).optional(),
+  }),
+  z.object({
+    type: z.literal('UPGRADE_TOWN_HALL'),
+  }),
+  z.object({
+    type: z.literal('CANCEL_TOWN_HALL_UPGRADE'),
   }),
 ]);
 
@@ -183,6 +232,14 @@ export interface KingdomWarBarracksQueueItem {
   totalMs: number;
 }
 
+export interface KingdomWarTownHallUpgradeState {
+  targetLevel: 2 | 3;
+  remainingMs: number;
+  totalMs: number;
+  woodCost: number;
+  goldCost: number;
+}
+
 export interface KingdomWarPopulation {
   used: number;
   max: number;
@@ -209,6 +266,7 @@ export interface KingdomWarFinalSummary {
   villagerCount: number;
   soldierCount: number;
   unitCounts: Record<KingdomWarUnitType, number>;
+  townHallLevel: KingdomWarTownHallLevel;
   score: number;
 }
 
@@ -245,6 +303,9 @@ export interface KingdomWarPrivateState {
   };
   taskCounts: Record<KingdomWarVillagerTask, number>;
   unitCounts: Record<KingdomWarUnitType, number>;
+  townHallLevel: KingdomWarTownHallLevel;
+  gatherBonusPct: number;
+  townHallUpgrade: KingdomWarTownHallUpgradeState | null;
   population: KingdomWarPopulation;
   buildings: KingdomWarBuilding[];
   resourceNodes: KingdomWarResourceNode[];

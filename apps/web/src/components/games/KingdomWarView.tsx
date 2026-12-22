@@ -2,6 +2,8 @@
 
 import {
   KINGDOM_WAR_MAX_POPULATION,
+  KINGDOM_WAR_TOWN_HALL_LEVELS,
+  KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
   KINGDOM_WAR_UNIT_SPECS,
   KINGDOM_WAR_UNIT_TYPES,
   type KingdomWarFactionColor,
@@ -11,6 +13,7 @@ import {
   type KingdomWarVillagerTask,
 } from '@parti/shared';
 import {
+  ArrowUpCircle,
   Clock,
   Coins,
   Crown,
@@ -183,7 +186,8 @@ export function KingdomWarView({
   const [sceneReady, setSceneReady] = useState(false);
   const [selectedVillagerId, setSelectedVillagerId] = useState<string | null>(null);
   const [isBarracksOpen, setIsBarracksOpen] = useState(false);
-  const [hasOpenedBarracksOnce, setHasOpenedBarracksOnce] = useState(false);
+  const [isTownHallOpen, setIsTownHallOpen] = useState(false);
+  const [hasOpenedBuildingOnce, setHasOpenedBuildingOnce] = useState(false);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
@@ -296,6 +300,7 @@ export function KingdomWarView({
             setSelectedVillagerId(id);
             if (id) {
               setIsBarracksOpen(false);
+              setIsTownHallOpen(false);
             }
           },
           onAssignVillager: (villagerId, task, nodeId) => {
@@ -309,8 +314,16 @@ export function KingdomWarView({
           onOpenBarracks: () => {
             setSelectedVillagerId(null);
             setShowQuickHelp(false);
+            setIsTownHallOpen(false);
             setIsBarracksOpen(true);
-            setHasOpenedBarracksOnce(true);
+            setHasOpenedBuildingOnce(true);
+          },
+          onOpenTownHall: () => {
+            setSelectedVillagerId(null);
+            setShowQuickHelp(false);
+            setIsBarracksOpen(false);
+            setIsTownHallOpen(true);
+            setHasOpenedBuildingOnce(true);
           },
           onReady: () => {
             if (!cancelled) {
@@ -465,8 +478,19 @@ export function KingdomWarView({
     void onAction({ type: 'TRAIN_VILLAGER' });
   }, [onAction]);
 
-  const handleCancelTrain = useCallback(() => {
-    void onAction({ type: 'CANCEL_TRAIN' });
+  const handleCancelTrain = useCallback(
+    (itemId?: string) => {
+      void onAction({ type: 'CANCEL_TRAIN', itemId });
+    },
+    [onAction],
+  );
+
+  const handleUpgradeTownHall = useCallback(() => {
+    void onAction({ type: 'UPGRADE_TOWN_HALL' });
+  }, [onAction]);
+
+  const handleCancelTownHallUpgrade = useCallback(() => {
+    void onAction({ type: 'CANCEL_TOWN_HALL_UPGRADE' });
   }, [onAction]);
 
   const handleTrainUnit = useCallback(
@@ -530,7 +554,7 @@ export function KingdomWarView({
                         nickname={row.nickname}
                         isSelf={isSelf}
                         size="sm"
-                        subtitle={faction.label}
+                        subtitle={`${faction.label} · Yönetim Sv.${row.townHallLevel}`}
                       />
                     </div>
                   </div>
@@ -601,6 +625,33 @@ export function KingdomWarView({
     food: 0,
   };
   const unitCounts = privateState?.unitCounts ?? { infantry: 0, archer: 0, lancer: 0 };
+  const townHallLevel = privateState?.townHallLevel ?? 1;
+  const gatherBonusPct = privateState?.gatherBonusPct ?? 0;
+  const townHallUpgrade = privateState?.townHallUpgrade ?? null;
+  const upgradePct = townHallUpgrade
+    ? Math.min(
+        100,
+        Math.max(
+          0,
+          Math.round(
+            ((townHallUpgrade.totalMs - townHallUpgrade.remainingMs) / townHallUpgrade.totalMs) *
+              100,
+          ),
+        ),
+      )
+    : 0;
+  const upgradeSecLeft = townHallUpgrade ? Math.ceil(townHallUpgrade.remainingMs / 1000) : 0;
+  const nextTownHallSpec =
+    townHallLevel < KINGDOM_WAR_TOWN_HALL_MAX_LEVEL
+      ? KINGDOM_WAR_TOWN_HALL_LEVELS[(townHallLevel + 1) as 2 | 3]
+      : null;
+  const canUpgradeTownHall =
+    privateState !== null &&
+    nextTownHallSpec !== null &&
+    townHallUpgrade === null &&
+    resources.wood >= nextTownHallSpec.upgradeWoodCost &&
+    resources.gold >= nextTownHallSpec.upgradeGoldCost &&
+    !isActionPending;
   const population = privateState?.population ?? {
     used: 0,
     max: KINGDOM_WAR_MAX_POPULATION,
@@ -714,6 +765,14 @@ export function KingdomWarView({
             <span>
               {population.used}/{population.max}
             </span>
+            {gatherBonusPct > 0 ? (
+              <span
+                className="rounded bg-emerald-400/25 px-1 text-[10px] font-black text-emerald-200"
+                title={`Yönetim Binası Sv.${townHallLevel} toplama bonusu`}
+              >
+                +{gatherBonusPct}%
+              </span>
+            ) : null}
             {population.soldiers > 0 ? (
               <span className="inline-flex items-center gap-0.5 rounded bg-violet-500/35 px-1 text-[10px] font-black text-violet-100">
                 <Swords className="h-2.5 w-2.5" aria-hidden="true" />
@@ -820,10 +879,14 @@ export function KingdomWarView({
           </div>
         ) : null}
 
-        {/* İlk kez kışla ipucu (kışlaya dokununca otomatik kaybolur) */}
-        {sceneReady && !hasOpenedBarracksOnce && !isBarracksOpen && !showQuickHelp ? (
+        {/* İlk kez bina ipucu (Yönetim Binası veya Kışlaya dokununca otomatik kaybolur) */}
+        {sceneReady &&
+        !hasOpenedBuildingOnce &&
+        !isBarracksOpen &&
+        !isTownHallOpen &&
+        !showQuickHelp ? (
           <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 rounded-xl border border-amber-300/35 bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-amber-100 shadow backdrop-blur">
-            Asker üretmek için haritadaki Kışlaya dokun
+            Binalara dokun: 👑 Yönetim Binası (yükselt) · ⚔️ Kışla (asker eğit)
           </div>
         ) : null}
 
@@ -847,14 +910,38 @@ export function KingdomWarView({
           </button>
         </div>
 
+        {/* Yönetim Binası yükseltmesi devam ederken panel kapalıysa ufak durum rozeti */}
+        {townHallUpgrade && !isTownHallOpen ? (
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedVillagerId(null);
+              setIsBarracksOpen(false);
+              setIsTownHallOpen(true);
+              setHasOpenedBuildingOnce(true);
+            }}
+            className="absolute bottom-2.5 left-2.5 z-10 flex items-center gap-2 overflow-hidden rounded-xl border border-emerald-400/50 bg-slate-950/88 px-3 py-1.5 text-xs font-bold text-emerald-100 shadow-lg backdrop-blur"
+          >
+            <span
+              style={{ width: `${upgradePct}%` }}
+              className="pointer-events-none absolute inset-y-0 left-0 bg-emerald-400/25"
+            />
+            <ArrowUpCircle className="relative h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+            <span className="relative">
+              Yönetim Sv.{townHallUpgrade.targetLevel} · {upgradeSecLeft}s
+            </span>
+          </button>
+        ) : null}
+
         {/* Kışlada aktif üretim varken panel kapalıysa ufak durum rozeti (dokununca panel açılır) */}
         {headBarracks && !isBarracksOpen ? (
           <button
             type="button"
             onClick={() => {
               setSelectedVillagerId(null);
+              setIsTownHallOpen(false);
               setIsBarracksOpen(true);
-              setHasOpenedBarracksOnce(true);
+              setHasOpenedBuildingOnce(true);
             }}
             className="absolute right-2.5 bottom-2.5 z-10 flex items-center gap-2 overflow-hidden rounded-xl border border-amber-300/45 bg-slate-950/88 px-3 py-1.5 text-xs font-bold text-amber-100 shadow-lg backdrop-blur"
           >
@@ -933,9 +1020,197 @@ export function KingdomWarView({
             <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed">
               <li>Tek parmakla haritayı kaydır, iki parmakla yakınlaştır.</li>
               <li>Alttan veya köylü + kaynağa dokunarak odun, altın ve yiyecek topla.</li>
-              <li>Haritadaki Kışlaya dokunarak Piyade, Okçu ve Mızraklı üret.</li>
-              <li>Nüfus sınırı 30 (köylü ve her asker 1 nüfus).</li>
+              <li>
+                👑 Yönetim Binasına dokun: köylü eğit veya Sv.2 (40 nüfus, +%10) / Sv.3 (50 nüfus,
+                +%20) yükselt.
+              </li>
+              <li>⚔️ Kışlaya dokun: Piyade, Okçu ve Mızraklı üret.</li>
             </ul>
+          </div>
+        ) : null}
+
+        {/* YÖNETİM BİNASI PANELİ (Yönetim Binasına dokununca açılır) */}
+        {isTownHallOpen ? (
+          <div className="absolute inset-0 z-20 flex items-center justify-start bg-slate-950/35 p-2 sm:p-3">
+            <button
+              type="button"
+              aria-label="Yönetim Binası panelini kapat"
+              onClick={() => setIsTownHallOpen(false)}
+              className="absolute inset-0 cursor-default"
+            />
+            <section
+              role="dialog"
+              aria-label="Yönetim Binası yönetimi"
+              className="relative z-10 flex max-h-full w-full max-w-sm flex-col gap-2.5 overflow-y-auto rounded-2xl border border-amber-300/45 bg-slate-950/94 p-3 shadow-2xl backdrop-blur-md"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <div className="flex items-center gap-2">
+                  <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  <h2 className="font-display text-sm font-black text-white">
+                    Yönetim Binası · Sv.{townHallLevel}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-sky-200">
+                    Nüfus {population.used}/{population.max}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsTownHallOpen(false)}
+                    aria-label="Yönetim Binası panelini kapat"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Köylü Eğitimi */}
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/5 px-2.5 py-2">
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <UserPlus className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                    <span className="text-xs font-black text-white">Köylü Eğit</span>
+                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                      {population.villagers} köylü
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-semibold text-rose-200">
+                    {privateState?.villagerCostFood ?? 50} yiyecek · 10 sn
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={!canTrainVillager || isActionPending}
+                  onClick={handleTrainVillager}
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                >
+                  Eğit
+                </button>
+              </div>
+
+              {/* Köylü Kuyruğu & İptal */}
+              {queue.length > 0 ? (
+                <div className="flex flex-col gap-1 rounded-xl border border-amber-300/25 bg-amber-500/10 p-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-100">
+                    <span>
+                      Köylü Kuyruğu ({queue.length}/{privateState?.maxTrainQueue ?? 5})
+                    </span>
+                    <span className="text-[10px] text-amber-200/80">İptalde +50 yiyecek</span>
+                  </div>
+                  {queue.map((item, idx) => {
+                    const isHead = idx === 0;
+                    const secLeft = Math.ceil(item.remainingMs / 1000);
+                    return (
+                      <div
+                        key={item.id}
+                        className="relative flex items-center justify-between gap-2 overflow-hidden rounded-lg border border-white/12 bg-slate-950/75 px-2.5 py-1.5 text-xs"
+                      >
+                        {isHead ? (
+                          <span
+                            style={{ width: `${trainPct}%` }}
+                            className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/25 transition-[width] duration-300"
+                          />
+                        ) : null}
+                        <span className="relative font-bold text-white">
+                          Köylü ·{' '}
+                          <span className="text-amber-200">
+                            {isHead ? `${secLeft} sn` : 'Sırada'}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isActionPending}
+                          onClick={() => handleCancelTrain(item.id)}
+                          aria-label="Köylü eğitimini iptal et"
+                          className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/40 bg-rose-500/20 text-rose-200 hover:bg-rose-500/35"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {/* Bina Seviye Yükseltme */}
+              {townHallUpgrade ? (
+                <div className="flex flex-col gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/12 p-2.5">
+                  <div className="flex items-center justify-between text-xs font-black text-emerald-100">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ArrowUpCircle className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                      Sv.{townHallUpgrade.targetLevel} Yükseltiliyor…
+                    </span>
+                    <span className="font-mono">{upgradeSecLeft} sn</span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-900">
+                    <div
+                      style={{ width: `${upgradePct}%` }}
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-[width] duration-300"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isActionPending}
+                    onClick={handleCancelTownHallUpgrade}
+                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-400/45 bg-rose-500/20 px-3 text-xs font-extrabold text-rose-100 hover:bg-rose-500/35"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    İptal Et (+{townHallUpgrade.woodCost} odun, +{townHallUpgrade.goldCost} altın)
+                  </button>
+                </div>
+              ) : nextTownHallSpec ? (
+                <div className="flex flex-col gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-100">
+                      <ArrowUpCircle className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                      Seviye {nextTownHallSpec.level} Yükseltmesi
+                    </span>
+                    <span className="text-[11px] font-bold text-slate-300">
+                      {Math.round(nextTownHallSpec.upgradeMs / 1000)} sn
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-semibold text-emerald-200/90">
+                    Nüfus sınırı {population.max} → {nextTownHallSpec.maxPopulation} · Toplama +%
+                    {nextTownHallSpec.gatherBonusPct}
+                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+                      <span
+                        className={
+                          resources.wood >= nextTownHallSpec.upgradeWoodCost
+                            ? 'text-emerald-200'
+                            : 'text-rose-400'
+                        }
+                      >
+                        {nextTownHallSpec.upgradeWoodCost} odun
+                      </span>
+                      <span
+                        className={
+                          resources.gold >= nextTownHallSpec.upgradeGoldCost
+                            ? 'text-amber-200'
+                            : 'text-rose-400'
+                        }
+                      >
+                        {nextTownHallSpec.upgradeGoldCost} altın
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!canUpgradeTownHall}
+                      onClick={handleUpgradeTownHall}
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3.5 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                    >
+                      Sv.{nextTownHallSpec.level}&apos;e Yükselt
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-amber-300/35 bg-amber-500/15 px-3 py-2 text-center text-xs font-extrabold text-amber-100">
+                  👑 Maksimum Seviye (Sv.3) · Nüfus 50 · Toplama +%20
+                </div>
+              )}
+            </section>
           </div>
         ) : null}
 
@@ -1232,7 +1507,7 @@ export function KingdomWarView({
               <button
                 type="button"
                 disabled={isActionPending}
-                onClick={handleCancelTrain}
+                onClick={() => handleCancelTrain()}
                 aria-label="Son köylü eğitimini iptal et ve yiyeceği iade al"
                 title="Eğitimi İptal Et (+50 yiyecek)"
                 className="inline-flex h-12 w-10 items-center justify-center rounded-xl border border-rose-400/45 bg-rose-500/20 text-rose-200 transition active:scale-95"

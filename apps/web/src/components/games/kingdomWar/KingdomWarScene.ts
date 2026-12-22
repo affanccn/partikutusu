@@ -18,6 +18,7 @@ export interface KingdomWarSceneCallbacks {
   onSelectVillager: (villagerId: string | null) => void;
   onAssignVillager: (villagerId: string, task: KingdomWarVillagerTask, nodeId?: string) => void;
   onOpenBarracks: () => void;
+  onOpenTownHall: () => void;
   onReady: () => void;
 }
 
@@ -48,7 +49,17 @@ interface SoldierVisual {
   targetX: number;
   targetY: number;
   facingLeft: boolean;
+  activity: KingdomWarSoldierPublic['activity'];
   currentAnimKey: string;
+  drillCooldownMs: number;
+  isDrilling: boolean;
+}
+
+interface BuildingProgressOverlay {
+  container: PhaserType.GameObjects.Container;
+  fillBar: PhaserType.GameObjects.Rectangle;
+  icon: PhaserType.GameObjects.Image;
+  label: PhaserType.GameObjects.Text;
 }
 
 interface CullableEntry {
@@ -75,6 +86,7 @@ const PLATEAU_ROW_MAX = 6;
 const MIN_ZOOM = 0.65;
 const MAX_ZOOM = 1.8;
 const CULL_MARGIN_PX = 220;
+const BAR_FILL_MAX_W = 86;
 
 const DECOR_BUSHES: ReadonlyArray<{ x: number; y: number }> = [
   { x: 288, y: 248 },
@@ -152,6 +164,12 @@ function pickSoldierAnimKey(s: KingdomWarSoldierPublic, factionKey: string): str
   return `${factionKey}_${base}_${s.activity === 'moving' ? 'run' : 'idle'}`;
 }
 
+function pickSoldierDrillAnimKey(unitType: KingdomWarUnitType, factionKey: string): string {
+  if (unitType === 'infantry') return `${factionKey}_warrior_attack`;
+  if (unitType === 'archer') return `${factionKey}_archer_shoot`;
+  return `${factionKey}_lancer_attack`;
+}
+
 function getSoldierInitialFrame(unitType: KingdomWarUnitType): string {
   if (unitType === 'infantry') return 'warrior_idle_0';
   if (unitType === 'archer') return 'archer_idle_0';
@@ -159,7 +177,6 @@ function getSoldierInitialFrame(unitType: KingdomWarUnitType): string {
 }
 
 function getSoldierOriginY(unitType: KingdomWarUnitType): number {
-  // Lancer 320x320 çerçevede ayak tabanı y≈198 (0.62); Warrior/Archer 192x192'de y≈137 (0.71)
   return unitType === 'lancer' ? 0.62 : 0.71;
 }
 
@@ -178,8 +195,15 @@ export function createKingdomWarSceneClass(
     private villagers = new Map<string, VillagerVisual>();
     private soldiers = new Map<string, SoldierVisual>();
     private selectionAura: PhaserType.GameObjects.Sprite | null = null;
+    private townHallSprite: PhaserType.GameObjects.Image | null = null;
     private barracksSprite: PhaserType.GameObjects.Image | null = null;
     private barracksActiveGlow: PhaserType.GameObjects.Sprite | null = null;
+    private barracksFlag: PhaserType.GameObjects.Image | null = null;
+    private townHallLabelContainer: PhaserType.GameObjects.Container | null = null;
+    private townHallLabelText: PhaserType.GameObjects.Text | null = null;
+    private barracksLabelContainer: PhaserType.GameObjects.Container | null = null;
+    private townHallProgress: BuildingProgressOverlay | null = null;
+    private barracksProgress: BuildingProgressOverlay | null = null;
     private selectedVillagerId: string | null = null;
     private pendingState: KingdomWarPrivateState | null = null;
     private worldBuilt = false;
@@ -194,7 +218,7 @@ export function createKingdomWarSceneClass(
     private isPinching = false;
     private lastPinchDistance = 0;
     private interactiveHandledDown = false;
-    private pendingBarracksTap = false;
+    private pendingBuildingTap: 'town_hall' | 'barracks' | null = null;
 
     constructor() {
       super({ key: 'KingdomWarScene' });
@@ -270,7 +294,6 @@ export function createKingdomWarSceneClass(
     }
 
     private createAnimations(): void {
-      // Dünya animasyonları
       this.ensureAnim('kw_water_foam', 'world', 'water_foam', 16, 10);
       this.ensureAnim('kw_water_rock', 'world', 'water_rock', 16, 8);
       this.ensureAnim('kw_tree1', 'world', 'tree1', 8, 6);
@@ -280,7 +303,7 @@ export function createKingdomWarSceneClass(
       this.ensureAnim('kw_sheep_grass', 'world', 'sheep_grass', 12, 7);
       this.ensureAnim('kw_sheep_idle', 'world', 'sheep_idle', 6, 6);
 
-      // Köylü (Pawn) animasyonları
+      // Köylü (Pawn)
       this.ensureAnim(`${factionKey}_pawn_idle`, factionKey, 'pawn_idle', 8, 8);
       this.ensureAnim(`${factionKey}_pawn_run`, factionKey, 'pawn_run', 6, 10);
       this.ensureAnim(`${factionKey}_pawn_run_axe`, factionKey, 'pawn_run_axe', 6, 10);
@@ -293,13 +316,16 @@ export function createKingdomWarSceneClass(
       this.ensureAnim(`${factionKey}_pawn_mine`, factionKey, 'pawn_mine', 6, 10);
       this.ensureAnim(`${factionKey}_pawn_harvest`, factionKey, 'pawn_harvest', 4, 8);
 
-      // Asker birimleri (Piyade / Okçu / Mızraklı)
+      // Asker birimleri + talim animasyonları
       this.ensureAnim(`${factionKey}_warrior_idle`, factionKey, 'warrior_idle', 8, 8);
       this.ensureAnim(`${factionKey}_warrior_run`, factionKey, 'warrior_run', 6, 10);
+      this.ensureAnim(`${factionKey}_warrior_attack`, factionKey, 'warrior_attack', 4, 9, 0);
       this.ensureAnim(`${factionKey}_archer_idle`, factionKey, 'archer_idle', 6, 8);
       this.ensureAnim(`${factionKey}_archer_run`, factionKey, 'archer_run', 4, 10);
+      this.ensureAnim(`${factionKey}_archer_shoot`, factionKey, 'archer_shoot', 8, 10, 0);
       this.ensureAnim(`${factionKey}_lancer_idle`, factionKey, 'lancer_idle', 12, 9);
       this.ensureAnim(`${factionKey}_lancer_run`, factionKey, 'lancer_run', 6, 10);
+      this.ensureAnim(`${factionKey}_lancer_attack`, factionKey, 'lancer_attack', 3, 8, 0);
     }
 
     private buildTerrainAndWater(): void {
@@ -429,6 +455,129 @@ export function createKingdomWarSceneClass(
       });
     }
 
+    private createBuildingLabel(
+      x: number,
+      y: number,
+      text: string,
+      borderColor: number,
+      withFlag = false,
+    ): { container: PhaserType.GameObjects.Container; textObj: PhaserType.GameObjects.Text } {
+      const container = this.add.container(x, y).setDepth(4200);
+
+      const textObj = this.add
+        .text(withFlag ? 10 : 0, 0, text, {
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#fefce8',
+          stroke: '#020617',
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5, 0.5)
+        .setResolution(2);
+
+      const padX = withFlag ? 24 : 14;
+      const bgW = Math.max(108, textObj.width + padX * 2);
+      const bgH = 28;
+      const bg = this.add.graphics();
+      bg.fillStyle(0x090d1a, 0.88);
+      bg.lineStyle(2, borderColor, 0.9);
+      bg.fillRoundedRect(-bgW / 2, -bgH / 2, bgW, bgH, 10);
+      bg.strokeRoundedRect(-bgW / 2, -bgH / 2, bgW, bgH, 10);
+      container.add(bg);
+
+      if (withFlag) {
+        const flag = this.add
+          .image(-bgW / 2 + 14, 1, factionKey, 'faction_flag')
+          .setDisplaySize(22, 26)
+          .setOrigin(0.5, 0.5);
+        container.add(flag);
+        this.barracksFlag = flag;
+      }
+
+      container.add(textObj);
+      return { container, textObj };
+    }
+
+    private createBuildingProgressOverlay(
+      x: number,
+      y: number,
+      fillColor: number,
+    ): BuildingProgressOverlay {
+      const container = this.add.container(x, y).setDepth(4250).setVisible(false);
+
+      const bg = this.add.graphics();
+      bg.fillStyle(0x090d1a, 0.9);
+      bg.lineStyle(1.5, fillColor, 0.85);
+      bg.fillRoundedRect(-68, -14, 136, 28, 9);
+      bg.strokeRoundedRect(-68, -14, 136, 28, 9);
+      container.add(bg);
+
+      const icon = this.add
+        .image(-48, 0, factionKey, 'warrior_idle_0')
+        .setDisplaySize(28, 28)
+        .setOrigin(0.5, 0.5);
+      container.add(icon);
+
+      const track = this.add.rectangle(-28, 4, BAR_FILL_MAX_W, 7, 0x1e293b, 1).setOrigin(0, 0.5);
+      container.add(track);
+
+      const fillBar = this.add.rectangle(-28, 4, 2, 7, fillColor, 1).setOrigin(0, 0.5);
+      container.add(fillBar);
+
+      const label = this.add
+        .text(-28, -6, '', {
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#fef3c7',
+        })
+        .setOrigin(0, 0.5)
+        .setResolution(2);
+      container.add(label);
+
+      return { container, fillBar, icon, label };
+    }
+
+    private buildBarracksTrainingYard(bx: number, by: number): void {
+      // Kışla önünde Tiny Swords silah ekipmanlarıyla talim alanı (kılıç, oklar, balta, hançer)
+      const props: ReadonlyArray<{
+        atlas: string;
+        frame: string;
+        x: number;
+        y: number;
+        scale: number;
+        angle: number;
+      }> = [
+        {
+          atlas: factionKey,
+          frame: 'faction_sword',
+          x: bx - 88,
+          y: by + 44,
+          scale: 0.42,
+          angle: -82,
+        },
+        { atlas: 'world', frame: 'tool_axe', x: bx - 66, y: by + 54, scale: 0.68, angle: 16 },
+        { atlas: 'world', frame: 'tool_dagger', x: bx + 84, y: by + 48, scale: 0.66, angle: -24 },
+        { atlas: 'world', frame: 'arrow', x: bx + 106, y: by + 56, scale: 0.72, angle: 28 },
+        { atlas: 'world', frame: 'arrow', x: bx + 114, y: by + 44, scale: 0.68, angle: 22 },
+      ];
+
+      for (const prop of props) {
+        const shadow = this.add
+          .image(prop.x, prop.y + 5, 'world', 'shadow')
+          .setScale(0.36, 0.18)
+          .setAlpha(0.28)
+          .setDepth(Math.round(prop.y) - 1);
+        const sprite = this.add
+          .image(prop.x, prop.y, prop.atlas, prop.frame)
+          .setScale(prop.scale)
+          .setAngle(prop.angle)
+          .setDepth(Math.round(prop.y));
+        this.cullables.push({ x: prop.x, y: prop.y, objects: [shadow, sprite] });
+      }
+    }
+
     private buildWorldEntities(state: KingdomWarPrivateState): void {
       if (this.worldBuilt) return;
       this.worldBuilt = true;
@@ -452,16 +601,46 @@ export function createKingdomWarSceneClass(
           .setOrigin(0.5, 0.9)
           .setDepth(Math.round(footY));
 
-        if (!isCastle) {
-          // Kışlaya dokunulunca üretim panelini aç (kaydırma hareketi değilse)
-          building.setInteractive({ useHandCursor: true });
+        if (isCastle) {
+          // Yönetim Binası için geniş parmak dokunma alanı
+          building.setInteractive(
+            new Phaser.Geom.Rectangle(-24, -24, 368, 304),
+            Phaser.Geom.Rectangle.Contains,
+          );
+          if (building.input) {
+            building.input.cursor = 'pointer';
+          }
           building.on('pointerdown', () => {
             this.interactiveHandledDown = true;
-            this.pendingBarracksTap = true;
+            this.pendingBuildingTap = 'town_hall';
+          });
+          this.townHallSprite = building;
+
+          const { container, textObj } = this.createBuildingLabel(
+            b.x,
+            footY - 196,
+            `👑 Yönetim Binası · Sv.${state.townHallLevel}`,
+            0xfbbf24,
+            false,
+          );
+          this.townHallLabelContainer = container;
+          this.townHallLabelText = textObj;
+          this.townHallProgress = this.createBuildingProgressOverlay(b.x, footY - 160, 0x34d399);
+        } else {
+          // Kışla için geniş parmak dokunma alanı
+          building.setInteractive(
+            new Phaser.Geom.Rectangle(-28, -24, 248, 304),
+            Phaser.Geom.Rectangle.Contains,
+          );
+          if (building.input) {
+            building.input.cursor = 'pointer';
+          }
+          building.on('pointerdown', () => {
+            this.interactiveHandledDown = true;
+            this.pendingBuildingTap = 'barracks';
           });
           this.barracksSprite = building;
 
-          // Kışla eğitim yaparken giriş önünde parlayan çalışma göstergesi
           const glow = this.add
             .sprite(b.x, footY - 8, 'world', 'gold_hl_0')
             .setOrigin(0.5, 0.65)
@@ -471,6 +650,18 @@ export function createKingdomWarSceneClass(
             .setVisible(false);
           glow.play('kw_gold_hl');
           this.barracksActiveGlow = glow;
+
+          const { container } = this.createBuildingLabel(
+            b.x,
+            footY - 172,
+            '⚔️ Kışla',
+            0x38bdf8,
+            true,
+          );
+          this.barracksLabelContainer = container;
+          this.barracksProgress = this.createBuildingProgressOverlay(b.x, footY - 136, 0xf59e0b);
+
+          this.buildBarracksTrainingYard(b.x, b.y);
         }
 
         this.cullables.push({ x: b.x, y: footY, objects: [shadow, building] });
@@ -639,14 +830,80 @@ export function createKingdomWarSceneClass(
       });
     }
 
-    private applyState(state: KingdomWarPrivateState): void {
-      this.buildWorldEntities(state);
+    private updateBuildingOverlays(state: KingdomWarPrivateState): void {
+      if (this.townHallLabelText) {
+        this.townHallLabelText.setText(`👑 Yönetim Binası · Sv.${state.townHallLevel}`);
+      }
 
       if (this.barracksActiveGlow) {
         this.barracksActiveGlow.setVisible(state.barracksQueue.length > 0);
       }
 
-      // Köylülerin senkronizasyonu
+      // Kışla üstü üretim ilerleme çubuğu + üretilen birim ikonu
+      if (this.barracksProgress) {
+        const head = state.barracksQueue[0];
+        if (head) {
+          const ratio = Phaser.Math.Clamp(
+            (head.totalMs - head.remainingMs) / head.totalMs,
+            0.04,
+            1,
+          );
+          const sec = Math.ceil(head.remainingMs / 1000);
+          const unitName =
+            head.unitType === 'infantry'
+              ? 'Piyade'
+              : head.unitType === 'archer'
+                ? 'Okçu'
+                : 'Mızraklı';
+          this.barracksProgress.icon
+            .setTexture(factionKey, getSoldierInitialFrame(head.unitType))
+            .setDisplaySize(
+              head.unitType === 'lancer' ? 38 : 28,
+              head.unitType === 'lancer' ? 38 : 28,
+            );
+          this.barracksProgress.fillBar.width = Math.max(4, Math.round(BAR_FILL_MAX_W * ratio));
+          this.barracksProgress.label.setText(`${unitName} · ${sec}s`);
+          this.barracksProgress.container.setVisible(true);
+        } else {
+          this.barracksProgress.container.setVisible(false);
+        }
+      }
+
+      // Yönetim Binası üstü yükseltme veya köylü eğitim çubuğu
+      if (this.townHallProgress) {
+        if (state.townHallUpgrade) {
+          const u = state.townHallUpgrade;
+          const ratio = Phaser.Math.Clamp((u.totalMs - u.remainingMs) / u.totalMs, 0.04, 1);
+          const sec = Math.ceil(u.remainingMs / 1000);
+          this.townHallProgress.icon.setTexture(factionKey, 'castle').setDisplaySize(26, 22);
+          this.townHallProgress.fillBar.setFillStyle(0x34d399, 1);
+          this.townHallProgress.fillBar.width = Math.max(4, Math.round(BAR_FILL_MAX_W * ratio));
+          this.townHallProgress.label.setText(`⬆ Sv.${u.targetLevel} · ${sec}s`);
+          this.townHallProgress.container.setVisible(true);
+        } else if (state.trainingQueue.length > 0) {
+          const head = state.trainingQueue[0]!;
+          const ratio = Phaser.Math.Clamp(
+            (head.totalMs - head.remainingMs) / head.totalMs,
+            0.04,
+            1,
+          );
+          const sec = Math.ceil(head.remainingMs / 1000);
+          this.townHallProgress.icon.setTexture(factionKey, 'pawn_idle_0').setDisplaySize(26, 26);
+          this.townHallProgress.fillBar.setFillStyle(0xfbbf24, 1);
+          this.townHallProgress.fillBar.width = Math.max(4, Math.round(BAR_FILL_MAX_W * ratio));
+          this.townHallProgress.label.setText(`Köylü · ${sec}s`);
+          this.townHallProgress.container.setVisible(true);
+        } else {
+          this.townHallProgress.container.setVisible(false);
+        }
+      }
+    }
+
+    private applyState(state: KingdomWarPrivateState): void {
+      this.buildWorldEntities(state);
+      this.updateBuildingOverlays(state);
+
+      // Köylüler
       const liveVillagerIds = new Set<string>();
       for (const v of state.villagers) {
         liveVillagerIds.add(v.id);
@@ -724,9 +981,9 @@ export function createKingdomWarSceneClass(
         }
       }
 
-      // Askerlerin senkronizasyonu (Piyade, Okçu, Mızraklı — Kışla önünde takım rengiyle)
+      // Askerler (Kışla önü talim alanı + periyodik saldırı/atış talimi)
       const liveSoldierIds = new Set<string>();
-      for (const s of state.soldiers) {
+      state.soldiers.forEach((s, idx) => {
         liveSoldierIds.add(s.id);
         let visual = this.soldiers.get(s.id);
         const animKey = pickSoldierAnimKey(s, factionKey);
@@ -752,19 +1009,40 @@ export function createKingdomWarSceneClass(
             targetX: s.x,
             targetY: s.y,
             facingLeft: s.facingLeft,
+            activity: s.activity,
             currentAnimKey: animKey,
+            drillCooldownMs: 2_400 + (idx % 5) * 900,
+            isDrilling: false,
           };
+
+          const createdVisual = visual;
+          sprite.on('animationcomplete', () => {
+            if (createdVisual.isDrilling) {
+              createdVisual.isDrilling = false;
+              const idleKey = pickSoldierAnimKey(
+                { ...s, activity: createdVisual.activity },
+                factionKey,
+              );
+              createdVisual.currentAnimKey = idleKey;
+              sprite.play(idleKey, true);
+            }
+          });
+
           this.soldiers.set(s.id, visual);
         } else {
           visual.targetX = s.x;
           visual.targetY = s.y;
           visual.facingLeft = s.facingLeft;
-          if (visual.currentAnimKey !== animKey) {
+          visual.activity = s.activity;
+          if (s.activity === 'moving') {
+            visual.isDrilling = false;
+          }
+          if (!visual.isDrilling && visual.currentAnimKey !== animKey) {
             visual.currentAnimKey = animKey;
             visual.sprite.play(animKey, true);
           }
         }
-      }
+      });
 
       for (const [id, visual] of this.soldiers.entries()) {
         if (!liveSoldierIds.has(id)) {
@@ -788,7 +1066,7 @@ export function createKingdomWarSceneClass(
           this.isPinching = true;
           this.isDragging = false;
           this.dragPointerId = null;
-          this.pendingBarracksTap = false;
+          this.pendingBuildingTap = null;
           this.lastPinchDistance = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
           return;
         }
@@ -820,8 +1098,8 @@ export function createKingdomWarSceneClass(
           this.dragDistancePx += Math.hypot(dx, dy);
           this.dragLastScreen = { x: pointer.x, y: pointer.y };
 
-          if (this.dragDistancePx > 6) {
-            this.pendingBarracksTap = false;
+          if (this.dragDistancePx > 8) {
+            this.pendingBuildingTap = null;
             cam.scrollX -= dx / cam.zoom;
             cam.scrollY -= dy / cam.zoom;
           }
@@ -838,13 +1116,16 @@ export function createKingdomWarSceneClass(
         }
 
         if (this.dragPointerId === pointer.id) {
-          if (this.pendingBarracksTap && this.dragDistancePx < 10) {
+          if (this.pendingBuildingTap && this.dragDistancePx < 10) {
             this.selectedVillagerId = null;
             callbacks.onSelectVillager(null);
-            if (this.barracksSprite) {
-              this.pulseTint(this.barracksSprite, 0xfde68a);
+            if (this.pendingBuildingTap === 'barracks') {
+              if (this.barracksSprite) this.pulseTint(this.barracksSprite, 0xfde68a);
+              callbacks.onOpenBarracks();
+            } else {
+              if (this.townHallSprite) this.pulseTint(this.townHallSprite, 0xfde68a);
+              callbacks.onOpenTownHall();
             }
-            callbacks.onOpenBarracks();
           } else {
             const wasTap = this.dragDistancePx < 10 && !this.interactiveHandledDown;
             if (wasTap && this.selectedVillagerId) {
@@ -856,7 +1137,7 @@ export function createKingdomWarSceneClass(
           this.dragPointerId = null;
         }
 
-        this.pendingBarracksTap = false;
+        this.pendingBuildingTap = null;
         this.interactiveHandledDown = false;
       });
 
@@ -907,6 +1188,19 @@ export function createKingdomWarSceneClass(
         this.waterBg.tilePositionY = Math.cos(this.waterPhase * 0.4) * 4;
       }
 
+      // Kışla bayrağı hafif rüzgar salınımı
+      if (this.barracksFlag) {
+        this.barracksFlag.rotation = Math.sin(this.waterPhase * 2.4) * 0.08;
+      }
+
+      // Uzaklaştırınca da okunaklı kalması için bina etiket ve ilerleme çubuklarını kamera zoom'una göre ölçekle
+      const cam = this.cameras.main;
+      const uiScale = Phaser.Math.Clamp(1 / Math.sqrt(cam.zoom), 0.9, 1.38);
+      if (this.townHallLabelContainer) this.townHallLabelContainer.setScale(uiScale);
+      if (this.barracksLabelContainer) this.barracksLabelContainer.setScale(uiScale);
+      if (this.townHallProgress) this.townHallProgress.container.setScale(uiScale);
+      if (this.barracksProgress) this.barracksProgress.container.setScale(uiScale);
+
       for (const cloud of this.clouds) {
         cloud.sprite.x += cloud.speed * dtSec;
         if (cloud.sprite.x > KINGDOM_WAR_MAP_WIDTH + 280) {
@@ -914,7 +1208,7 @@ export function createKingdomWarSceneClass(
         }
       }
 
-      const view = this.cameras.main.worldView;
+      const view = cam.worldView;
       const left = view.x - CULL_MARGIN_PX;
       const right = view.right + CULL_MARGIN_PX;
       const top = view.y - CULL_MARGIN_PX;
@@ -953,7 +1247,6 @@ export function createKingdomWarSceneClass(
         }
       }
 
-      // Askerlerin yumuşak konum geçişi, Y-sıralaması ve ekran dışı gizleme
       for (const visual of this.soldiers.values()) {
         const nx = Phaser.Math.Linear(visual.sprite.x, visual.targetX, lerpAlpha);
         const ny = Phaser.Math.Linear(visual.sprite.y, visual.targetY, lerpAlpha);
@@ -969,6 +1262,18 @@ export function createKingdomWarSceneClass(
         const inView = nx >= left && nx <= right && ny >= top && ny <= bottom;
         visual.sprite.setVisible(inView);
         visual.shadow.setVisible(inView);
+
+        // Kışla önünde bekleyen askerler aralıklarla talim animasyonu yapar
+        if (inView && visual.activity === 'idle' && !visual.isDrilling) {
+          visual.drillCooldownMs -= delta;
+          if (visual.drillCooldownMs <= 0) {
+            visual.isDrilling = true;
+            visual.drillCooldownMs = 3_600 + Math.random() * 2_800;
+            const drillKey = pickSoldierDrillAnimKey(visual.unitType, factionKey);
+            visual.currentAnimKey = drillKey;
+            visual.sprite.play(drillKey, true);
+          }
+        }
       }
 
       if (this.selectionAura) {

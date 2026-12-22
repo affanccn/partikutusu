@@ -9,6 +9,7 @@ import {
   KINGDOM_WAR_MAX_POPULATION,
   KINGDOM_WAR_MAX_TRAIN_QUEUE,
   KINGDOM_WAR_RATES_PER_MIN,
+  KINGDOM_WAR_TOWN_HALL_LEVELS,
   KINGDOM_WAR_UNIT_SPECS,
   KINGDOM_WAR_VILLAGER_COST_FOOD,
   KINGDOM_WAR_VILLAGER_TRAIN_MS,
@@ -17,6 +18,7 @@ import {
   type KingdomWarPrivateState,
 } from '@parti/shared';
 import { afterEach, describe, expect, it } from 'vitest';
+import { decideBotDecision } from '../bots/botAI';
 import { loadConfig, parseServerEnv } from '../config';
 import { createKingdomWarGame } from '../games/kingdomWarGame';
 import { createDefaultGameRegistry } from '../games/registry';
@@ -304,8 +306,8 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     const queueFull = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'archer' });
     expect(queueFull.ok).toBe(false);
 
-    // Altın yetersizliği testi: doğrudan altın sıfırla (10 piyade = 200 altın harcamak için yiyeceği artır)
-    state.kingdomsByPlayerId['p1']!.goldUnits = 10 * 60_000;
+    // Altın yetersizliği testi
+    state.kingdomsByPlayerId['p1']!.goldUnits = 10 * 6_000_000;
     state.kingdomsByPlayerId['p1']!.barracksQueue = [];
     const noGold = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
     expect(noGold.ok).toBe(false);
@@ -314,7 +316,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     }
 
     // Odun yetersizliği testi
-    state.kingdomsByPlayerId['p1']!.woodUnits = 10 * 60_000;
+    state.kingdomsByPlayerId['p1']!.woodUnits = 10 * 6_000_000;
     const noWood = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'lancer' });
     expect(noWood.ok).toBe(false);
     if (!noWood.ok) {
@@ -329,9 +331,9 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
 
     // Bol kaynak ver ve 25 birim daha üreterek 5 + 25 = 30 nüfusa ulaş
     const k = state.kingdomsByPlayerId['p1']!;
-    k.foodUnits = 5_000 * 60_000;
-    k.woodUnits = 5_000 * 60_000;
-    k.goldUnits = 5_000 * 60_000;
+    k.foodUnits = 5_000 * 6_000_000;
+    k.woodUnits = 5_000 * 6_000_000;
+    k.goldUnits = 5_000 * 6_000_000;
 
     // 10 köylü (5+10=15) + 12 asker (15+12=27) üret, paralel kuyruklarla 30'a tamamla
     for (let batch = 0; batch < 2; batch += 1) {
@@ -543,5 +545,126 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     const visibleRegistry = createDefaultGameRegistry({ enableKingdomWar: true });
     expect(visibleRegistry.get(KINGDOM_WAR_GAME_ID)).toBeDefined();
     expect(visibleRegistry.listSummaries()).toHaveLength(39);
+  });
+
+  it('Yönetim Binası Sv.2 (200o+150a, 20sn -> 40 nüfus, +%10) ve Sv.3 (350o+300a, 30sn -> 50 nüfus, +%20) yükseltmesi ve iptal iadesi çalışır', () => {
+    let clock = 10_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(PLAYERS.slice(0, 2), { prepDurationSeconds: 420 });
+
+    // Başlangıç: 300 odun, 200 altın -> Sv.2 başlatılabilir (200 odun + 150 altın, 20 sn)
+    const up2 = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    expect(up2.ok).toBe(true);
+    if (up2.ok) state = up2.state;
+
+    let p1 = game.getPrivateState(state, 'p1')!;
+    expect(p1.townHallLevel).toBe(1);
+    expect(p1.resources.wood).toBe(100);
+    expect(p1.resources.gold).toBe(50);
+    expect(p1.townHallUpgrade).toMatchObject({
+      targetLevel: 2,
+      remainingMs: KINGDOM_WAR_TOWN_HALL_LEVELS[2].upgradeMs,
+      totalMs: 20_000,
+    });
+
+    // Yükseltme sürerken ikinci yükseltme reddedilmeli
+    const dupUp = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    expect(dupUp.ok).toBe(false);
+
+    // İptal -> 200 odun ve 150 altın eksiksiz iade edilmeli
+    const cancelUp = game.handleAction(state, 'p1', { type: 'CANCEL_TOWN_HALL_UPGRADE' });
+    expect(cancelUp.ok).toBe(true);
+    if (cancelUp.ok) state = cancelUp.state;
+    p1 = game.getPrivateState(state, 'p1')!;
+    expect(p1.townHallUpgrade).toBeNull();
+    expect(p1.resources.wood).toBe(300);
+    expect(p1.resources.gold).toBe(200);
+
+    // Tekrar Sv.2 başlat ve 20 sn ilerlet -> Sv.2 tamamlanmalı (40 nüfus, +%10)
+    const up2Again = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    expect(up2Again.ok).toBe(true);
+    if (up2Again.ok) state = up2Again.state;
+    clock += 20_000;
+    state = game.onTick!(state, 20_000);
+
+    p1 = game.getPrivateState(state, 'p1')!;
+    expect(p1.townHallLevel).toBe(2);
+    expect(p1.townHallUpgrade).toBeNull();
+    expect(p1.population.max).toBe(40);
+    expect(p1.gatherBonusPct).toBe(10);
+
+    // Sv.2 (+%10) toplama hızı: 1 odun işçisi 1 dk'da tam 33 odun üretmeli
+    const assignWood = game.handleAction(state, 'p1', {
+      type: 'ADJUST_TASK',
+      task: 'wood',
+      delta: 1,
+    });
+    expect(assignWood.ok).toBe(true);
+    if (assignWood.ok) state = assignWood.state;
+    const woodBeforeLv2 = game.getPrivateState(state, 'p1')!.resources.wood;
+    for (let i = 0; i < 120; i += 1) {
+      clock += 500;
+      state = game.onTick!(state, 500);
+    }
+    expect(game.getPrivateState(state, 'p1')!.resources.wood).toBe(woodBeforeLv2 + 33);
+
+    // Sv.3 için yetersiz kaynak reddi -> sonra yeterli kaynakla Sv.3 (350 odun + 300 altın, 30 sn)
+    const noResLv3 = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    expect(noResLv3.ok).toBe(false);
+
+    state.kingdomsByPlayerId['p1']!.woodUnits = 400 * 6_000_000;
+    state.kingdomsByPlayerId['p1']!.goldUnits = 350 * 6_000_000;
+    const up3 = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    expect(up3.ok).toBe(true);
+    if (up3.ok) state = up3.state;
+
+    // 30 sn ilerlet -> Sv.3 (50 nüfus, +%20 toplam)
+    clock += 30_000;
+    state = game.onTick!(state, 30_000);
+    p1 = game.getPrivateState(state, 'p1')!;
+    expect(p1.townHallLevel).toBe(3);
+    expect(p1.population.max).toBe(50);
+    expect(p1.gatherBonusPct).toBe(20);
+
+    // Sv.3 (+%20) toplama hızı: 1 odun işçisi 1 dk'da tam 36 odun üretmeli
+    const woodBeforeLv3 = p1.resources.wood;
+    for (let i = 0; i < 120; i += 1) {
+      clock += 500;
+      state = game.onTick!(state, 500);
+    }
+    expect(game.getPrivateState(state, 'p1')!.resources.wood).toBe(woodBeforeLv3 + 36);
+
+    // Sv.3 üstüne yükseltme reddedilmeli
+    const overMax = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    expect(overMax.ok).toBe(false);
+
+    // Gizlilik: townHallUpgrade ve townHallLevel hazırlık fazında publicState'e sızmamalı
+    const pubJson = JSON.stringify(game.getPublicState(state));
+    expect(pubJson).not.toContain('townHallUpgrade');
+    expect(pubJson).not.toContain('gatherBonusPct');
+  });
+
+  it('botlar yeterli kaynağı olunca Yönetim Binasını yükseltme komutu (UPGRADE_TOWN_HALL) üretir', () => {
+    const game = createKingdomWarGame({ now: () => 10_000 });
+    let state = game.createInitialState(PLAYERS.slice(0, 2));
+    // Tüm 5 köylüyü görevlendir (boşta köylü kalmasın), kaynaklar 300 odun / 200 altın
+    for (let i = 0; i < 5; i += 1) {
+      const r = game.handleAction(state, 'p2', { type: 'ADJUST_TASK', task: 'wood', delta: 1 });
+      if (r.ok) state = r.state;
+    }
+    // Köylü basmak için yiyeceği 0 yap ki bot doğrudan Yönetim Binası yükseltmeyi seçsin
+    state.kingdomsByPlayerId['p2']!.foodUnits = 0;
+
+    const decision = decideBotDecision({
+      gameId: KINGDOM_WAR_GAME_ID,
+      botId: 'p2',
+      publicState: game.getPublicState(state),
+      privateState: game.getPrivateState(state, 'p2'),
+      now: 20_000,
+      rng: () => 0.5,
+      memory: new Map(),
+      fastMode: true,
+    });
+    expect(decision).toEqual({ kind: 'action', action: { type: 'UPGRADE_TOWN_HALL' } });
   });
 });

@@ -8,11 +8,12 @@ import {
   KINGDOM_WAR_INITIAL_WOOD,
   KINGDOM_WAR_MAX_BARRACKS_QUEUE,
   KINGDOM_WAR_MAX_PLAYERS,
-  KINGDOM_WAR_MAX_POPULATION,
   KINGDOM_WAR_MAX_TRAIN_QUEUE,
   KINGDOM_WAR_MIN_PLAYERS,
   KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE,
   KINGDOM_WAR_RATES_PER_MIN,
+  KINGDOM_WAR_TOWN_HALL_LEVELS,
+  KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
   KINGDOM_WAR_UNIT_SPECS,
   KINGDOM_WAR_VILLAGER_COST_FOOD,
   KINGDOM_WAR_VILLAGER_TRAIN_MS,
@@ -35,6 +36,8 @@ import {
   type KingdomWarResourceNode,
   type KingdomWarSettings,
   type KingdomWarSoldierPublic,
+  type KingdomWarTownHallLevel,
+  type KingdomWarTownHallUpgradeState,
   type KingdomWarTrainQueueItem,
   type KingdomWarUnitType,
   type KingdomWarVillagerPublic,
@@ -52,13 +55,15 @@ export interface ServerKingdomState {
   factionColor: KingdomWarFactionColor;
   isConnected: boolean;
   isRemoved: boolean;
-  /** Kayan nokta sapmasını önlemek için 60_000 ölçekli tam sayı kaynak birikimleri */
+  /** Kayan nokta sapmasını önlemek için 6_000_000 (60_000 * 100) ölçekli tam sayı kaynak birikimleri */
   woodUnits: number;
   goldUnits: number;
   foodUnits: number;
   totalWoodUnits: number;
   totalGoldUnits: number;
   totalFoodUnits: number;
+  townHallLevel: KingdomWarTownHallLevel;
+  townHallUpgrade: KingdomWarTownHallUpgradeState | null;
   buildings: KingdomWarBuilding[];
   resourceNodes: KingdomWarResourceNode[];
   villagers: ServerVillager[];
@@ -87,7 +92,8 @@ const BARRACKS_POS = { x: 1008, y: 544 };
 const DROP_OFF_POS = { x: 768, y: 608 };
 const BARRACKS_SPAWN_POS = { x: 1008, y: 606 };
 
-const RESOURCE_SCALE = 60_000;
+/** 1 kaynak = 6_000_000 birim (60_000 ms * 100% toplama katsayısı) -> 0 kayan nokta sapması */
+const RESOURCE_SCALE = 6_000_000;
 const VILLAGER_SPEED_PX_PER_SEC = 96;
 const SOLDIER_SPEED_PX_PER_SEC = 104;
 const WORK_CYCLE_DURATION_MS = 3_200;
@@ -210,6 +216,8 @@ function createInitialKingdom(
     totalWoodUnits: 0,
     totalGoldUnits: 0,
     totalFoodUnits: 0,
+    townHallLevel: 1,
+    townHallUpgrade: null,
     buildings: createIslandBuildings(),
     resourceNodes: createIslandResourceNodes(),
     villagers,
@@ -256,9 +264,10 @@ function computePopulation(kingdom: ServerKingdomState): KingdomWarPopulation {
   const villagers = kingdom.villagers.length;
   const soldiers = kingdom.soldiers.length;
   const queued = kingdom.trainingQueue.length + kingdom.barracksQueue.length;
+  const maxPop = KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel].maxPopulation;
   return {
     used: villagers + soldiers + queued,
-    max: KINGDOM_WAR_MAX_POPULATION,
+    max: maxPop,
     villagers,
     soldiers,
     queued,
@@ -273,7 +282,10 @@ function computeKingdomScore(k: ServerKingdomState): number {
   for (const s of k.soldiers) {
     soldierScore += KINGDOM_WAR_UNIT_SPECS[s.unitType].scoreValue;
   }
-  return Math.floor(wood + gold * 1.25 + food + k.villagers.length * 40 + soldierScore);
+  const townHallBonus = (k.townHallLevel - 1) * 200;
+  return Math.floor(
+    wood + gold * 1.25 + food + k.villagers.length * 40 + soldierScore + townHallBonus,
+  );
 }
 
 function pickNodeForTask(
@@ -462,9 +474,10 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
   if (kingdom.isRemoved || dtMs <= 0) return kingdom;
 
   const counts = computeTaskCounts(kingdom.villagers);
-  const woodDeltaUnits = counts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * dtMs;
-  const goldDeltaUnits = counts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * dtMs;
-  const foodDeltaUnits = counts.food * KINGDOM_WAR_RATES_PER_MIN.food * dtMs;
+  const gatherFactor = 100 + KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel].gatherBonusPct;
+  const woodDeltaUnits = counts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * gatherFactor * dtMs;
+  const goldDeltaUnits = counts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * gatherFactor * dtMs;
+  const foodDeltaUnits = counts.food * KINGDOM_WAR_RATES_PER_MIN.food * gatherFactor * dtMs;
 
   let nextVillagers = kingdom.villagers.map((v, idx) => advanceVillager(v, idx, kingdom, dtMs));
   let nextSoldiers = kingdom.soldiers.map((s) => advanceSoldier(s, dtMs));
@@ -472,6 +485,21 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
   let nextBarracksQueue = kingdom.barracksQueue;
   let nextVillagerSeq = kingdom.villagerSeq;
   let nextSoldierSeq = kingdom.soldierSeq;
+  let nextTownHallLevel = kingdom.townHallLevel;
+  let nextTownHallUpgrade = kingdom.townHallUpgrade;
+
+  // Yönetim Binası seviye yükseltmesi
+  if (nextTownHallUpgrade) {
+    if (dtMs >= nextTownHallUpgrade.remainingMs) {
+      nextTownHallLevel = nextTownHallUpgrade.targetLevel;
+      nextTownHallUpgrade = null;
+    } else {
+      nextTownHallUpgrade = {
+        ...nextTownHallUpgrade,
+        remainingMs: nextTownHallUpgrade.remainingMs - dtMs,
+      };
+    }
+  }
 
   // Yönetim Binası köylü üretim kuyruğu
   if (kingdom.trainingQueue.length > 0) {
@@ -546,6 +574,8 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
     totalWoodUnits: kingdom.totalWoodUnits + woodDeltaUnits,
     totalGoldUnits: kingdom.totalGoldUnits + goldDeltaUnits,
     totalFoodUnits: kingdom.totalFoodUnits + foodDeltaUnits,
+    townHallLevel: nextTownHallLevel,
+    townHallUpgrade: nextTownHallUpgrade,
     villagers: nextVillagers,
     soldiers: nextSoldiers,
     trainingQueue: nextQueue,
@@ -569,6 +599,7 @@ function buildFinalSummary(state: KingdomWarGameState): KingdomWarFinalSummary[]
         villagerCount: k.villagers.length,
         soldierCount: k.soldiers.length,
         unitCounts: computeUnitCounts(k.soldiers),
+        townHallLevel: k.townHallLevel,
         score: computeKingdomScore(k),
       };
     })
@@ -744,11 +775,11 @@ export function createKingdomWarGame(
 
       if (action.type === 'TRAIN_VILLAGER') {
         const pop = computePopulation(kingdom);
-        if (pop.used >= KINGDOM_WAR_MAX_POPULATION) {
+        if (pop.used >= pop.max) {
           return {
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
-            message: `Nüfus sınırına (${KINGDOM_WAR_MAX_POPULATION}) ulaşıldı.`,
+            message: `Nüfus sınırına (${pop.max}) ulaşıldı.`,
           };
         }
         if (kingdom.trainingQueue.length >= KINGDOM_WAR_MAX_TRAIN_QUEUE) {
@@ -800,10 +831,106 @@ export function createKingdomWarGame(
             message: 'İptal edilecek köylü eğitimi yok.',
           };
         }
+        const idx = action.itemId
+          ? kingdom.trainingQueue.findIndex((item) => item.id === action.itemId)
+          : kingdom.trainingQueue.length - 1;
+        if (idx < 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'İptal edilmek istenen köylü eğitimi kuyrukta bulunamadı.',
+          };
+        }
+        const nextQueue = kingdom.trainingQueue.slice();
+        nextQueue.splice(idx, 1);
         const nextKingdom: ServerKingdomState = {
           ...kingdom,
           foodUnits: kingdom.foodUnits + KINGDOM_WAR_VILLAGER_COST_FOOD * RESOURCE_SCALE,
-          trainingQueue: kingdom.trainingQueue.slice(0, -1),
+          trainingQueue: nextQueue,
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'UPGRADE_TOWN_HALL') {
+        if (kingdom.townHallLevel >= KINGDOM_WAR_TOWN_HALL_MAX_LEVEL) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Yönetim Binası zaten maksimum seviyede (Sv.${KINGDOM_WAR_TOWN_HALL_MAX_LEVEL}).`,
+          };
+        }
+        if (kingdom.townHallUpgrade !== null) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Yönetim Binası yükseltmesi zaten devam ediyor.',
+          };
+        }
+
+        const targetLevel = (kingdom.townHallLevel + 1) as 2 | 3;
+        const spec = KINGDOM_WAR_TOWN_HALL_LEVELS[targetLevel];
+        const missing: string[] = [];
+        if (unitsToWhole(kingdom.woodUnits) < spec.upgradeWoodCost) {
+          missing.push(`${spec.upgradeWoodCost} odun`);
+        }
+        if (unitsToWhole(kingdom.goldUnits) < spec.upgradeGoldCost) {
+          missing.push(`${spec.upgradeGoldCost} altın`);
+        }
+        if (missing.length > 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Sv.${targetLevel} yükseltmesi için yetersiz kaynak (${missing.join(' + ')} gerekli).`,
+          };
+        }
+
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          woodUnits: kingdom.woodUnits - spec.upgradeWoodCost * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits - spec.upgradeGoldCost * RESOURCE_SCALE,
+          townHallUpgrade: {
+            targetLevel,
+            remainingMs: spec.upgradeMs,
+            totalMs: spec.upgradeMs,
+            woodCost: spec.upgradeWoodCost,
+            goldCost: spec.upgradeGoldCost,
+          },
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'CANCEL_TOWN_HALL_UPGRADE') {
+        if (!kingdom.townHallUpgrade) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'İptal edilecek Yönetim Binası yükseltmesi yok.',
+          };
+        }
+        const { woodCost, goldCost } = kingdom.townHallUpgrade;
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          woodUnits: kingdom.woodUnits + woodCost * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits + goldCost * RESOURCE_SCALE,
+          townHallUpgrade: null,
         };
         return {
           ok: true,
@@ -819,11 +946,11 @@ export function createKingdomWarGame(
 
       if (action.type === 'TRAIN_UNIT') {
         const pop = computePopulation(kingdom);
-        if (pop.used >= KINGDOM_WAR_MAX_POPULATION) {
+        if (pop.used >= pop.max) {
           return {
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
-            message: `Nüfus sınırına (${KINGDOM_WAR_MAX_POPULATION}) ulaşıldı.`,
+            message: `Nüfus sınırına (${pop.max}) ulaşıldı.`,
           };
         }
         if (kingdom.barracksQueue.length >= KINGDOM_WAR_MAX_BARRACKS_QUEUE) {
@@ -1041,6 +1168,8 @@ export function createKingdomWarGame(
       const taskCounts = computeTaskCounts(kingdom.villagers);
       const unitCounts = computeUnitCounts(kingdom.soldiers);
       const population = computePopulation(kingdom);
+      const levelSpec = KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel];
+      const gatherMul = (100 + levelSpec.gatherBonusPct) / 100;
 
       return {
         playerId: kingdom.playerId,
@@ -1051,12 +1180,20 @@ export function createKingdomWarGame(
           food: unitsToWhole(kingdom.foodUnits),
         },
         ratesPerMin: {
-          wood: taskCounts.wood * KINGDOM_WAR_RATES_PER_MIN.wood,
-          gold: taskCounts.gold * KINGDOM_WAR_RATES_PER_MIN.gold,
-          food: taskCounts.food * KINGDOM_WAR_RATES_PER_MIN.food,
+          wood: Math.round(taskCounts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * gatherMul * 10) / 10,
+          gold: Math.round(taskCounts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * gatherMul * 10) / 10,
+          food: Math.round(taskCounts.food * KINGDOM_WAR_RATES_PER_MIN.food * gatherMul * 10) / 10,
         },
         taskCounts,
         unitCounts,
+        townHallLevel: kingdom.townHallLevel,
+        gatherBonusPct: levelSpec.gatherBonusPct,
+        townHallUpgrade: kingdom.townHallUpgrade
+          ? {
+              ...kingdom.townHallUpgrade,
+              remainingMs: Math.ceil(kingdom.townHallUpgrade.remainingMs),
+            }
+          : null,
         population,
         buildings: kingdom.buildings,
         resourceNodes: kingdom.resourceNodes,
@@ -1093,7 +1230,7 @@ export function createKingdomWarGame(
           remainingMs: Math.ceil(q.remainingMs),
           totalMs: q.totalMs,
         })),
-        maxPopulation: KINGDOM_WAR_MAX_POPULATION,
+        maxPopulation: population.max,
         maxTrainQueue: KINGDOM_WAR_MAX_TRAIN_QUEUE,
         maxBarracksQueue: KINGDOM_WAR_MAX_BARRACKS_QUEUE,
         villagerCostFood: KINGDOM_WAR_VILLAGER_COST_FOOD,

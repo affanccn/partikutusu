@@ -512,14 +512,14 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
   [KINGDOM_WAR_GAME_ID]: {
     id: KINGDOM_WAR_GAME_ID,
     summary:
-      '5 dakikalık hazırlıkta krallığının ekonomisini büyüt ve kışladan piyade, okçu ve mızraklı ordunu kur!',
+      '5 dakikalık hazırlıkta krallığının ekonomisini büyüt, Yönetim Binasını yükselt ve Kışladan ordunu kur!',
     steps: [
-      'Oyuna 1 Yönetim Binası, 1 Kışla, 5 köylü, 300 odun, 200 altın ve 300 yiyecekle başlarsın. Ortak nüfus sınırı 30’dur.',
-      'Alt çubuktaki + / - tuşlarıyla ya da haritadan köylüye ve kaynağa dokunarak odun (30/dk), altın (24/dk) ve yiyecek (36/dk) topla; 50 yiyecekle 10 sn’de yeni köylü eğit.',
-      'Haritada Kışla binasına dokunarak Piyade, Okçu veya Mızraklı üret; askerlerin takım rengiyle kışla önünde saf tutar.',
+      'Oyuna 👑 Yönetim Binası (Sv.1), ⚔️ Kışla, 5 köylü, 300 odun, 200 altın ve 300 yiyecekle başlarsın. Alt çubuktan ya da haritada köylü + kaynağa dokunarak odun (30/dk), altın (24/dk) ve yiyecek (36/dk) topla.',
+      '👑 Yönetim Binasına dokunarak köylü eğit veya binayı Sv.2 (40 nüfus, +%10 toplama) ve Sv.3 (50 nüfus, +%20 toplama) seviyesine yükselt.',
+      '⚔️ Kışlaya dokunarak Piyade, Okçu ve Mızraklı üret; askerlerin takım rengiyle kışla önündeki talim alanında saf tutar.',
     ],
     winTip:
-      'İlk dakikada yiyecek ve oduna ağırlık verip nüfusunu hızla büyüt, sonra kışla kuyruğunu boş bırakma!',
+      'İlk dakikalarda odun ve altın biriktirip Yönetim Binasını Sv.2’ye çıkarırsan hem toplama hızın artar hem nüfus sınırın 40’a yükselir!',
     animationKind: 'kingdom-scene',
   },
 };
