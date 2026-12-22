@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -367,10 +368,18 @@ function packAtlas(atlasName, items, maxWidth = 2048) {
       scale: '1',
     },
   };
-  fs.writeFileSync(jsonPath, JSON.stringify(manifest));
+  const jsonText = JSON.stringify(manifest);
+  fs.writeFileSync(jsonPath, jsonText);
+  const hash = crypto
+    .createHash('sha256')
+    .update(pngBuf)
+    .update(jsonText)
+    .digest('hex')
+    .slice(0, 12);
   console.log(
-    `[atlas] ${atlasName}: ${placements.length} frames -> ${chosenW}x${finalH} (${(pngBuf.length / 1024).toFixed(1)} KB)`,
+    `[atlas] ${atlasName}: ${placements.length} frames -> ${chosenW}x${finalH} (${(pngBuf.length / 1024).toFixed(1)} KB, v=${hash})`,
   );
+  return hash;
 }
 
 // 1. World Atlas (terrain, water, trees, gold stones, sheep, shadows, clouds, FX, icons)
@@ -480,7 +489,8 @@ addStripFrames(
 addStripFrames(worldItems, 'arrow', 'Units/Blue Units/Archer/Arrow.png', 64, 64, true);
 addStripFrames(worldItems, 'tool_axe', 'Terrain/Resources/Tools/Tool_02.png', 64, 64, true);
 addStripFrames(worldItems, 'tool_dagger', 'Terrain/Resources/Tools/Tool_03.png', 64, 64, true);
-packAtlas('world-atlas', worldItems);
+const atlasHashes = {};
+atlasHashes.world = packAtlas('world-atlas', worldItems);
 
 // 2. Per-faction atlases (Blue, Red, Yellow, Purple)
 const FACTIONS = [
@@ -689,8 +699,31 @@ for (const faction of FACTIONS) {
     name: 'faction_sword',
     ...cropRegion(swordsSheet, 0, faction.swordRow * 128, 128, 128, true),
   });
-  packAtlas(`faction-${faction.id}`, fItems);
+  atlasHashes[faction.id] = packAtlas(`faction-${faction.id}`, fItems);
 }
+
+const hashesOutPath = path.join(
+  REPO_ROOT,
+  'apps',
+  'web',
+  'src',
+  'components',
+  'games',
+  'kingdomWar',
+  'atlasHashes.ts',
+);
+const hashesSource = `// Otomatik üretildi: scripts/packKingdomWarAtlas.mjs
+// Cache-Control: immutable nedeniyle atlas değiştiğinde URL sürümü otomatik yenilenir.
+export const KINGDOM_WAR_ATLAS_HASHES = {
+  world: '${atlasHashes.world}',
+  blue: '${atlasHashes.blue}',
+  red: '${atlasHashes.red}',
+  yellow: '${atlasHashes.yellow}',
+  purple: '${atlasHashes.purple}',
+} as const;
+`;
+fs.writeFileSync(hashesOutPath, hashesSource);
+console.log(`[atlas] atlasHashes.ts güncellendi`);
 
 // 3. Nasıl Oynanır kartı için gerçek Tiny Swords sahne önizlemesi (480x208)
 function blitRgba(dst, dstW, dstH, src, sx, sy, sw, sh, dx, dy, scale = 1, alphaMul = 1) {

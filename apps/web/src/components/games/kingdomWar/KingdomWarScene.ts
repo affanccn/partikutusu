@@ -11,6 +11,12 @@ import {
   type KingdomWarVillagerTask,
 } from '@parti/shared';
 import type PhaserType from 'phaser';
+import {
+  REQUIRED_FACTION_ANIMS,
+  REQUIRED_WORLD_ANIMS,
+  getFactionAtlasUrls,
+  getWorldAtlasUrls,
+} from './atlasSpec';
 
 export interface KingdomWarSceneCallbacks {
   factionColor: KingdomWarFactionColor;
@@ -52,6 +58,7 @@ interface SoldierVisual {
   activity: KingdomWarSoldierPublic['activity'];
   currentAnimKey: string;
   drillCooldownMs: number;
+  drillElapsedMs: number;
   isDrilling: boolean;
 }
 
@@ -225,16 +232,13 @@ export function createKingdomWarSceneClass(
     }
 
     preload(): void {
-      const base = '/images/games/kingdom-war/atlas';
       if (!this.textures.exists('world')) {
-        this.load.atlas('world', `${base}/world-atlas.png`, `${base}/world-atlas.json`);
+        const worldUrls = getWorldAtlasUrls();
+        this.load.atlas('world', worldUrls.png, worldUrls.json);
       }
       if (!this.textures.exists(factionKey)) {
-        this.load.atlas(
-          factionKey,
-          `${base}/faction-${callbacks.factionColor}.png`,
-          `${base}/faction-${callbacks.factionColor}.json`,
-        );
+        const factionUrls = getFactionAtlasUrls(callbacks.factionColor);
+        this.load.atlas(factionKey, factionUrls.png, factionUrls.json);
       }
     }
 
@@ -277,6 +281,11 @@ export function createKingdomWarSceneClass(
       callbacks.onReady();
     }
 
+    private hasAtlasFrame(atlasKey: string, frameName: string): boolean {
+      if (!this.textures.exists(atlasKey)) return false;
+      return this.textures.get(atlasKey).has(frameName);
+    }
+
     private ensureAnim(
       key: string,
       atlasKey: string,
@@ -284,48 +293,56 @@ export function createKingdomWarSceneClass(
       frameCount: number,
       frameRate: number,
       repeat = -1,
-    ): void {
-      if (this.anims.exists(key)) return;
-      const frames = buildAnimFrames(framePrefix, frameCount).map((f) => ({
+    ): boolean {
+      if (this.anims.exists(key)) return true;
+      if (!this.textures.exists(atlasKey)) return false;
+      const texture = this.textures.get(atlasKey);
+      const rawFrames = buildAnimFrames(framePrefix, frameCount);
+      for (const f of rawFrames) {
+        if (!texture.has(f.frame)) {
+          console.error(`[KingdomWar] Eksik atlas karesi: ${atlasKey}/${f.frame} (${key})`);
+          return false;
+        }
+      }
+      const frames = rawFrames.map((f) => ({
         key: atlasKey,
         frame: f.frame,
       }));
       this.anims.create({ key, frames, frameRate, repeat });
+      return true;
+    }
+
+    private safePlay(
+      sprite: PhaserType.GameObjects.Sprite,
+      animKey: string,
+      ignoreIfPlaying = true,
+    ): void {
+      if (!this.anims.exists(animKey)) return;
+      sprite.play(animKey, ignoreIfPlaying);
     }
 
     private createAnimations(): void {
-      this.ensureAnim('kw_water_foam', 'world', 'water_foam', 16, 10);
-      this.ensureAnim('kw_water_rock', 'world', 'water_rock', 16, 8);
-      this.ensureAnim('kw_tree1', 'world', 'tree1', 8, 6);
-      this.ensureAnim('kw_tree3', 'world', 'tree3', 8, 6);
-      this.ensureAnim('kw_bush1', 'world', 'bush1', 8, 6);
-      this.ensureAnim('kw_gold_hl', 'world', 'gold_hl', 6, 7);
-      this.ensureAnim('kw_sheep_grass', 'world', 'sheep_grass', 12, 7);
-      this.ensureAnim('kw_sheep_idle', 'world', 'sheep_idle', 6, 6);
+      for (const spec of REQUIRED_WORLD_ANIMS) {
+        this.ensureAnim(
+          `kw_${spec.prefix}`,
+          'world',
+          spec.prefix,
+          spec.count,
+          spec.frameRate,
+          spec.repeat ?? -1,
+        );
+      }
 
-      // Köylü (Pawn)
-      this.ensureAnim(`${factionKey}_pawn_idle`, factionKey, 'pawn_idle', 8, 8);
-      this.ensureAnim(`${factionKey}_pawn_run`, factionKey, 'pawn_run', 6, 10);
-      this.ensureAnim(`${factionKey}_pawn_run_axe`, factionKey, 'pawn_run_axe', 6, 10);
-      this.ensureAnim(`${factionKey}_pawn_run_pickaxe`, factionKey, 'pawn_run_pickaxe', 6, 10);
-      this.ensureAnim(`${factionKey}_pawn_run_knife`, factionKey, 'pawn_run_knife', 6, 10);
-      this.ensureAnim(`${factionKey}_pawn_run_wood`, factionKey, 'pawn_run_wood', 6, 9);
-      this.ensureAnim(`${factionKey}_pawn_run_gold`, factionKey, 'pawn_run_gold', 6, 9);
-      this.ensureAnim(`${factionKey}_pawn_run_meat`, factionKey, 'pawn_run_meat', 6, 9);
-      this.ensureAnim(`${factionKey}_pawn_chop`, factionKey, 'pawn_chop', 6, 10);
-      this.ensureAnim(`${factionKey}_pawn_mine`, factionKey, 'pawn_mine', 6, 10);
-      this.ensureAnim(`${factionKey}_pawn_harvest`, factionKey, 'pawn_harvest', 4, 8);
-
-      // Asker birimleri + talim animasyonları
-      this.ensureAnim(`${factionKey}_warrior_idle`, factionKey, 'warrior_idle', 8, 8);
-      this.ensureAnim(`${factionKey}_warrior_run`, factionKey, 'warrior_run', 6, 10);
-      this.ensureAnim(`${factionKey}_warrior_attack`, factionKey, 'warrior_attack', 4, 9, 0);
-      this.ensureAnim(`${factionKey}_archer_idle`, factionKey, 'archer_idle', 6, 8);
-      this.ensureAnim(`${factionKey}_archer_run`, factionKey, 'archer_run', 4, 10);
-      this.ensureAnim(`${factionKey}_archer_shoot`, factionKey, 'archer_shoot', 8, 10, 0);
-      this.ensureAnim(`${factionKey}_lancer_idle`, factionKey, 'lancer_idle', 12, 9);
-      this.ensureAnim(`${factionKey}_lancer_run`, factionKey, 'lancer_run', 6, 10);
-      this.ensureAnim(`${factionKey}_lancer_attack`, factionKey, 'lancer_attack', 3, 8, 0);
+      for (const spec of REQUIRED_FACTION_ANIMS) {
+        this.ensureAnim(
+          `${factionKey}_${spec.prefix}`,
+          factionKey,
+          spec.prefix,
+          spec.count,
+          spec.frameRate,
+          spec.repeat ?? -1,
+        );
+      }
     }
 
     private buildTerrainAndWater(): void {
@@ -486,7 +503,7 @@ export function createKingdomWarSceneClass(
       bg.strokeRoundedRect(-bgW / 2, -bgH / 2, bgW, bgH, 10);
       container.add(bg);
 
-      if (withFlag) {
+      if (withFlag && this.hasAtlasFrame(factionKey, 'faction_flag')) {
         const flag = this.add
           .image(-bgW / 2 + 14, 1, factionKey, 'faction_flag')
           .setDisplaySize(22, 26)
@@ -564,6 +581,7 @@ export function createKingdomWarSceneClass(
       ];
 
       for (const prop of props) {
+        if (!this.hasAtlasFrame(prop.atlas, prop.frame)) continue;
         const shadow = this.add
           .image(prop.x, prop.y + 5, 'world', 'shadow')
           .setScale(0.36, 0.18)
@@ -932,7 +950,7 @@ export function createKingdomWarSceneClass(
           });
 
           const animKey = pickVillagerAnimKey(v, factionKey);
-          sprite.play(animKey);
+          this.safePlay(sprite, animKey, false);
 
           visual = {
             id: v.id,
@@ -964,7 +982,7 @@ export function createKingdomWarSceneClass(
           const animKey = pickVillagerAnimKey(v, factionKey);
           if (visual.currentAnimKey !== animKey) {
             visual.currentAnimKey = animKey;
-            visual.sprite.play(animKey, true);
+            this.safePlay(visual.sprite, animKey, true);
           }
         }
       }
@@ -999,7 +1017,7 @@ export function createKingdomWarSceneClass(
             .sprite(s.x, s.y, factionKey, getSoldierInitialFrame(s.unitType))
             .setOrigin(0.5, getSoldierOriginY(s.unitType))
             .setDepth(Math.round(s.y));
-          sprite.play(animKey);
+          this.safePlay(sprite, animKey, false);
 
           visual = {
             id: s.id,
@@ -1012,6 +1030,7 @@ export function createKingdomWarSceneClass(
             activity: s.activity,
             currentAnimKey: animKey,
             drillCooldownMs: 2_400 + (idx % 5) * 900,
+            drillElapsedMs: 0,
             isDrilling: false,
           };
 
@@ -1019,12 +1038,13 @@ export function createKingdomWarSceneClass(
           sprite.on('animationcomplete', () => {
             if (createdVisual.isDrilling) {
               createdVisual.isDrilling = false;
+              createdVisual.drillElapsedMs = 0;
               const idleKey = pickSoldierAnimKey(
                 { ...s, activity: createdVisual.activity },
                 factionKey,
               );
               createdVisual.currentAnimKey = idleKey;
-              sprite.play(idleKey, true);
+              this.safePlay(sprite, idleKey, true);
             }
           });
 
@@ -1036,10 +1056,11 @@ export function createKingdomWarSceneClass(
           visual.activity = s.activity;
           if (s.activity === 'moving') {
             visual.isDrilling = false;
+            visual.drillElapsedMs = 0;
           }
           if (!visual.isDrilling && visual.currentAnimKey !== animKey) {
             visual.currentAnimKey = animKey;
-            visual.sprite.play(animKey, true);
+            this.safePlay(visual.sprite, animKey, true);
           }
         }
       });
@@ -1264,14 +1285,38 @@ export function createKingdomWarSceneClass(
         visual.shadow.setVisible(inView);
 
         // Kışla önünde bekleyen askerler aralıklarla talim animasyonu yapar
-        if (inView && visual.activity === 'idle' && !visual.isDrilling) {
+        if (visual.isDrilling) {
+          visual.drillElapsedMs += delta;
+          if (visual.drillElapsedMs >= 2_200) {
+            visual.isDrilling = false;
+            visual.drillElapsedMs = 0;
+            const fallbackIdle = pickSoldierAnimKey(
+              {
+                id: visual.id,
+                unitType: visual.unitType,
+                activity: visual.activity,
+                x: nx,
+                y: ny,
+                targetX: visual.targetX,
+                targetY: visual.targetY,
+                facingLeft: visual.facingLeft,
+              },
+              factionKey,
+            );
+            visual.currentAnimKey = fallbackIdle;
+            this.safePlay(visual.sprite, fallbackIdle, true);
+          }
+        } else if (inView && visual.activity === 'idle') {
           visual.drillCooldownMs -= delta;
           if (visual.drillCooldownMs <= 0) {
-            visual.isDrilling = true;
             visual.drillCooldownMs = 3_600 + Math.random() * 2_800;
             const drillKey = pickSoldierDrillAnimKey(visual.unitType, factionKey);
-            visual.currentAnimKey = drillKey;
-            visual.sprite.play(drillKey, true);
+            if (this.anims.exists(drillKey)) {
+              visual.isDrilling = true;
+              visual.drillElapsedMs = 0;
+              visual.currentAnimKey = drillKey;
+              visual.sprite.play(drillKey, true);
+            }
           }
         }
       }

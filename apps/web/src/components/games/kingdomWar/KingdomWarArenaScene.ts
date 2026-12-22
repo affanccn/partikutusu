@@ -12,6 +12,7 @@ import {
   type KingdomWarUnitType,
 } from '@parti/shared';
 import type PhaserType from 'phaser';
+import { getFactionAtlasUrls, getWorldAtlasUrls } from './atlasSpec';
 
 export interface KingdomWarArenaSceneCallbacks {
   factionColor: KingdomWarFactionColor;
@@ -140,16 +141,13 @@ export function createKingdomWarArenaSceneClass(
     }
 
     preload(): void {
-      const base = '/images/games/kingdom-war/atlas';
       if (!this.textures.exists('world')) {
-        this.load.atlas('world', `${base}/world-atlas.png`, `${base}/world-atlas.json`);
+        const worldUrls = getWorldAtlasUrls();
+        this.load.atlas('world', worldUrls.png, worldUrls.json);
       }
       if (!this.textures.exists(factionKey)) {
-        this.load.atlas(
-          factionKey,
-          `${base}/faction-${callbacks.factionColor}.png`,
-          `${base}/faction-${callbacks.factionColor}.json`,
-        );
+        const factionUrls = getFactionAtlasUrls(callbacks.factionColor);
+        this.load.atlas(factionKey, factionUrls.png, factionUrls.json);
       }
     }
 
@@ -202,13 +200,32 @@ export function createKingdomWarArenaSceneClass(
       framePrefix: string,
       frameCount: number,
       frameRate: number,
-    ): void {
-      if (this.anims.exists(key)) return;
-      const frames = buildAnimFrames(framePrefix, frameCount).map((f) => ({
+    ): boolean {
+      if (this.anims.exists(key)) return true;
+      if (!this.textures.exists(atlasKey)) return false;
+      const texture = this.textures.get(atlasKey);
+      const rawFrames = buildAnimFrames(framePrefix, frameCount);
+      for (const f of rawFrames) {
+        if (!texture.has(f.frame)) {
+          console.error(`[KingdomWarArena] Eksik atlas karesi: ${atlasKey}/${f.frame} (${key})`);
+          return false;
+        }
+      }
+      const frames = rawFrames.map((f) => ({
         key: atlasKey,
         frame: f.frame,
       }));
       this.anims.create({ key, frames, frameRate, repeat: -1 });
+      return true;
+    }
+
+    private safePlay(
+      sprite: PhaserType.GameObjects.Sprite,
+      animKey: string,
+      ignoreIfPlaying = true,
+    ): void {
+      if (!this.anims.exists(animKey)) return;
+      sprite.play(animKey, ignoreIfPlaying);
     }
 
     private createAnimations(): void {
@@ -516,7 +533,7 @@ export function createKingdomWarArenaSceneClass(
             .setOrigin(0.5, getUnitOriginY(u.unitType))
             .setFlipX(u.facingLeft)
             .setDepth(Math.round(u.y));
-          sprite.play(idleKey);
+          this.safePlay(sprite, idleKey, false);
 
           visual = {
             id: u.id,
@@ -786,7 +803,7 @@ export function createKingdomWarArenaSceneClass(
         const nextAnim = getUnitAnimKey(visual.unitType, moving, factionKey);
         if (visual.currentAnimKey !== nextAnim) {
           visual.currentAnimKey = nextAnim;
-          visual.sprite.play(nextAnim, true);
+          this.safePlay(visual.sprite, nextAnim, true);
         }
 
         const inView = nx >= left && nx <= right && ny >= top && ny <= bottom;

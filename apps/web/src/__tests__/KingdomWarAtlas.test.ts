@@ -1,0 +1,127 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { KINGDOM_WAR_FACTION_COLORS } from '@parti/shared';
+import { describe, expect, it } from 'vitest';
+import { KINGDOM_WAR_ATLAS_HASHES } from '../components/games/kingdomWar/atlasHashes';
+import {
+  REQUIRED_FACTION_ANIMS,
+  REQUIRED_FACTION_STATIC_FRAMES,
+  REQUIRED_WORLD_ANIMS,
+  REQUIRED_WORLD_STATIC_FRAMES,
+  getFactionAtlasUrls,
+  getWorldAtlasUrls,
+} from '../components/games/kingdomWar/atlasSpec';
+
+interface AtlasFrameEntry {
+  frame: { x: number; y: number; w: number; h: number };
+  sourceSize: { w: number; h: number };
+}
+
+interface AtlasManifestJson {
+  frames: Record<string, AtlasFrameEntry>;
+  meta: {
+    image: string;
+    size: { w: number; h: number };
+  };
+}
+
+const ATLAS_DIR = path.resolve(process.cwd(), 'public/images/games/kingdom-war/atlas');
+
+function readAtlas(name: string): {
+  json: AtlasManifestJson;
+  jsonRaw: string;
+  pngBuf: Buffer;
+  pngWidth: number;
+  pngHeight: number;
+} {
+  const jsonPath = path.join(ATLAS_DIR, `${name}.json`);
+  const pngPath = path.join(ATLAS_DIR, `${name}.png`);
+  expect(fs.existsSync(jsonPath)).toBe(true);
+  expect(fs.existsSync(pngPath)).toBe(true);
+
+  const jsonRaw = fs.readFileSync(jsonPath, 'utf8');
+  const json = JSON.parse(jsonRaw) as AtlasManifestJson;
+  const pngBuf = fs.readFileSync(pngPath);
+  const pngWidth = pngBuf.readUInt32BE(16);
+  const pngHeight = pngBuf.readUInt32BE(20);
+  return { json, jsonRaw, pngBuf, pngWidth, pngHeight };
+}
+
+function sha12(pngBuf: Buffer, jsonRaw: string): string {
+  return crypto.createHash('sha256').update(pngBuf).update(jsonRaw).digest('hex').slice(0, 12);
+}
+
+describe('Krallıkların Savaşı — Atlas Kare, Animasyon ve Cache-Busting Doğrulaması', () => {
+  it('world-atlas tüm statik kareleri, animasyon karelerini ve geçerli PNG sınırlarını içerir', () => {
+    const { json, jsonRaw, pngBuf, pngWidth, pngHeight } = readAtlas('world-atlas');
+    expect(json.meta.size).toEqual({ w: pngWidth, h: pngHeight });
+    expect(KINGDOM_WAR_ATLAS_HASHES.world).toBe(sha12(pngBuf, jsonRaw));
+
+    const urls = getWorldAtlasUrls();
+    expect(urls.png).toContain(`?v=${KINGDOM_WAR_ATLAS_HASHES.world}`);
+    expect(urls.json).toContain(`?v=${KINGDOM_WAR_ATLAS_HASHES.world}`);
+
+    for (const frameName of REQUIRED_WORLD_STATIC_FRAMES) {
+      expect(json.frames[frameName], `world-atlas eksik statik kare: ${frameName}`).toBeDefined();
+    }
+
+    for (const anim of REQUIRED_WORLD_ANIMS) {
+      for (let i = 0; i < anim.count; i += 1) {
+        const frameName = `${anim.prefix}_${i}`;
+        expect(
+          json.frames[frameName],
+          `world-atlas eksik animasyon karesi: ${frameName}`,
+        ).toBeDefined();
+      }
+    }
+
+    for (const [name, entry] of Object.entries(json.frames)) {
+      expect(entry.frame.x, `${name}.x`).toBeGreaterThanOrEqual(0);
+      expect(entry.frame.y, `${name}.y`).toBeGreaterThanOrEqual(0);
+      expect(entry.frame.x + entry.frame.w, `${name}.right`).toBeLessThanOrEqual(pngWidth);
+      expect(entry.frame.y + entry.frame.h, `${name}.bottom`).toBeLessThanOrEqual(pngHeight);
+    }
+  });
+
+  for (const color of KINGDOM_WAR_FACTION_COLORS) {
+    it(`faction-${color} tüm bina, köylü ve asker animasyon karelerini eksiksiz içerir ve sürüm hash'i eşleşir`, () => {
+      const { json, jsonRaw, pngBuf, pngWidth, pngHeight } = readAtlas(`faction-${color}`);
+      expect(json.meta.size).toEqual({ w: pngWidth, h: pngHeight });
+      expect(KINGDOM_WAR_ATLAS_HASHES[color]).toBe(sha12(pngBuf, jsonRaw));
+
+      const urls = getFactionAtlasUrls(color);
+      expect(urls.png).toContain(`faction-${color}.png?v=${KINGDOM_WAR_ATLAS_HASHES[color]}`);
+      expect(urls.json).toContain(`faction-${color}.json?v=${KINGDOM_WAR_ATLAS_HASHES[color]}`);
+
+      for (const frameName of REQUIRED_FACTION_STATIC_FRAMES) {
+        expect(
+          json.frames[frameName],
+          `faction-${color} eksik statik kare: ${frameName}`,
+        ).toBeDefined();
+      }
+
+      for (const anim of REQUIRED_FACTION_ANIMS) {
+        expect(anim.prefix).not.toBe('castle');
+        for (let i = 0; i < anim.count; i += 1) {
+          const frameName = `${anim.prefix}_${i}`;
+          const entry = json.frames[frameName];
+          expect(entry, `faction-${color} eksik animasyon karesi: ${frameName}`).toBeDefined();
+          // Asker/köylü karesi asla castle boyutunda veya castle koordinatında olamaz
+          expect(entry!.frame).not.toEqual(json.frames.castle!.frame);
+        }
+      }
+
+      for (const [name, entry] of Object.entries(json.frames)) {
+        expect(entry.frame.x, `${color}/${name}.x`).toBeGreaterThanOrEqual(0);
+        expect(entry.frame.y, `${color}/${name}.y`).toBeGreaterThanOrEqual(0);
+        expect(entry.frame.x + entry.frame.w, `${color}/${name}.right`).toBeLessThanOrEqual(
+          pngWidth,
+        );
+        expect(entry.frame.y + entry.frame.h, `${color}/${name}.bottom`).toBeLessThanOrEqual(
+          pngHeight,
+        );
+      }
+    });
+  }
+});
