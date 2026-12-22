@@ -547,14 +547,6 @@ for (const faction of FACTIONS) {
   );
   addStripFrames(
     fItems,
-    'pawn_run_hammer',
-    `Units/${faction.folder} Units/Pawn/Pawn_Run Hammer.png`,
-    192,
-    192,
-    true,
-  );
-  addStripFrames(
-    fItems,
     'pawn_run_wood',
     `Units/${faction.folder} Units/Pawn/Pawn_Run Wood.png`,
     192,
@@ -601,12 +593,53 @@ for (const faction of FACTIONS) {
     192,
     true,
   );
+  // Asker birimleri: Piyade (Warrior), Okçu (Archer), Mızraklı (Lancer)
   addStripFrames(
     fItems,
-    'pawn_build',
-    `Units/${faction.folder} Units/Pawn/Pawn_Interact Hammer.png`,
+    'warrior_idle',
+    `Units/${faction.folder} Units/Warrior/Warrior_Idle.png`,
     192,
     192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'warrior_run',
+    `Units/${faction.folder} Units/Warrior/Warrior_Run.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'archer_idle',
+    `Units/${faction.folder} Units/Archer/Archer_Idle.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'archer_run',
+    `Units/${faction.folder} Units/Archer/Archer_Run.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'lancer_idle',
+    `Units/${faction.folder} Units/Lancer/Lancer_Idle.png`,
+    320,
+    320,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'lancer_run',
+    `Units/${faction.folder} Units/Lancer/Lancer_Run.png`,
+    320,
+    320,
     true,
   );
   packAtlas(`faction-${faction.id}`, fItems);

@@ -6,12 +6,14 @@ import {
   KINGDOM_WAR_INITIAL_GOLD,
   KINGDOM_WAR_INITIAL_VILLAGERS,
   KINGDOM_WAR_INITIAL_WOOD,
+  KINGDOM_WAR_MAX_BARRACKS_QUEUE,
   KINGDOM_WAR_MAX_PLAYERS,
+  KINGDOM_WAR_MAX_POPULATION,
   KINGDOM_WAR_MAX_TRAIN_QUEUE,
-  KINGDOM_WAR_MAX_VILLAGERS,
   KINGDOM_WAR_MIN_PLAYERS,
   KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE,
   KINGDOM_WAR_RATES_PER_MIN,
+  KINGDOM_WAR_UNIT_SPECS,
   KINGDOM_WAR_VILLAGER_COST_FOOD,
   KINGDOM_WAR_VILLAGER_TRAIN_MS,
   buildStandingsFromScores,
@@ -21,17 +23,20 @@ import {
   type GameModule,
   type GamePlayerInfo,
   type KingdomWarAction,
+  type KingdomWarBarracksQueueItem,
   type KingdomWarBuilding,
   type KingdomWarFactionColor,
   type KingdomWarFinalSummary,
   type KingdomWarPhase,
+  type KingdomWarPopulation,
   type KingdomWarPrivateState,
   type KingdomWarPublicState,
   type KingdomWarResourceKind,
   type KingdomWarResourceNode,
   type KingdomWarSettings,
+  type KingdomWarSoldierPublic,
   type KingdomWarTrainQueueItem,
-  type KingdomWarVillagerActivity,
+  type KingdomWarUnitType,
   type KingdomWarVillagerPublic,
   type KingdomWarVillagerTask,
 } from '@parti/shared';
@@ -57,9 +62,13 @@ export interface ServerKingdomState {
   buildings: KingdomWarBuilding[];
   resourceNodes: KingdomWarResourceNode[];
   villagers: ServerVillager[];
+  soldiers: KingdomWarSoldierPublic[];
   trainingQueue: KingdomWarTrainQueueItem[];
+  barracksQueue: KingdomWarBarracksQueueItem[];
   villagerSeq: number;
+  soldierSeq: number;
   trainSeq: number;
+  barracksTrainSeq: number;
 }
 
 export interface KingdomWarGameState {
@@ -76,15 +85,30 @@ export interface KingdomWarGameState {
 const CASTLE_POS = { x: 768, y: 512 };
 const BARRACKS_POS = { x: 1008, y: 544 };
 const DROP_OFF_POS = { x: 768, y: 608 };
-const BUILD_WORK_SPOTS: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 936, y: 604 },
-  { x: 1068, y: 604 },
-  { x: 674, y: 584 },
-  { x: 862, y: 584 },
-];
+const BARRACKS_SPAWN_POS = { x: 1008, y: 606 };
+
 const RESOURCE_SCALE = 60_000;
 const VILLAGER_SPEED_PX_PER_SEC = 96;
+const SOLDIER_SPEED_PX_PER_SEC = 104;
 const WORK_CYCLE_DURATION_MS = 3_200;
+
+/** Kışla önünde 30+ askere kadar çakışmasız dizilim ızgarası (4 sıra x 8 sütun = 32 yer) */
+const BARRACKS_FORMATION_ROWS: ReadonlyArray<ReadonlyArray<{ x: number; y: number }>> = [
+  // Sıra 0 (ön saf — Piyadelerin öncelikli sırası)
+  Array.from({ length: 8 }, (_, c) => ({ x: 944 + c * 42, y: 632 })),
+  // Sıra 1 (orta saf — Mızraklıların öncelikli sırası)
+  Array.from({ length: 8 }, (_, c) => ({ x: 944 + c * 42, y: 670 })),
+  // Sıra 2 (arka saf — Okçuların öncelikli sırası)
+  Array.from({ length: 8 }, (_, c) => ({ x: 944 + c * 42, y: 708 })),
+  // Sıra 3 (yedek taşma sırası)
+  Array.from({ length: 8 }, (_, c) => ({ x: 964 + c * 42, y: 744 })),
+];
+
+const UNIT_PREFERRED_ROW_ORDER: Record<KingdomWarUnitType, readonly number[]> = {
+  infantry: [0, 1, 2, 3],
+  lancer: [1, 0, 2, 3],
+  archer: [2, 1, 3, 0],
+};
 
 function unitsToWhole(units: number): number {
   return Math.floor(units / RESOURCE_SCALE);
@@ -128,9 +152,28 @@ function getIdleSpot(index: number): { x: number; y: number } {
   const col = index % 5;
   const row = Math.floor(index / 5);
   return {
-    x: 648 + col * 58 + (row % 2) * 20,
-    y: 620 + row * 38,
+    x: 648 + col * 52 + (row % 2) * 18,
+    y: 620 + row * 36,
   };
+}
+
+function pickBarracksRallySpot(
+  soldiers: readonly KingdomWarSoldierPublic[],
+  unitType: KingdomWarUnitType,
+): { x: number; y: number } {
+  const occupied = new Set(
+    soldiers.map((s) => `${Math.round(s.targetX)},${Math.round(s.targetY)}`),
+  );
+  for (const rowIdx of UNIT_PREFERRED_ROW_ORDER[unitType]) {
+    const row = BARRACKS_FORMATION_ROWS[rowIdx]!;
+    for (const spot of row) {
+      if (!occupied.has(`${spot.x},${spot.y}`)) {
+        return spot;
+      }
+    }
+  }
+  // Teorik üst sınır (30 nüfus) içinde yukarıdaki 32 yer her zaman yeterli; güvenlik yedeği:
+  return { x: 960 + (soldiers.length % 7) * 40, y: 632 + Math.floor(soldiers.length / 7) * 34 };
 }
 
 function createInitialKingdom(
@@ -170,9 +213,13 @@ function createInitialKingdom(
     buildings: createIslandBuildings(),
     resourceNodes: createIslandResourceNodes(),
     villagers,
+    soldiers: [],
     trainingQueue: [],
+    barracksQueue: [],
     villagerSeq: KINGDOM_WAR_INITIAL_VILLAGERS,
+    soldierSeq: 0,
     trainSeq: 0,
+    barracksTrainSeq: 0,
   };
 }
 
@@ -184,7 +231,6 @@ function computeTaskCounts(
     wood: 0,
     gold: 0,
     food: 0,
-    build: 0,
   };
   for (const v of villagers) {
     counts[v.task] += 1;
@@ -192,11 +238,42 @@ function computeTaskCounts(
   return counts;
 }
 
+function computeUnitCounts(
+  soldiers: readonly KingdomWarSoldierPublic[],
+): Record<KingdomWarUnitType, number> {
+  const counts: Record<KingdomWarUnitType, number> = {
+    infantry: 0,
+    archer: 0,
+    lancer: 0,
+  };
+  for (const s of soldiers) {
+    counts[s.unitType] += 1;
+  }
+  return counts;
+}
+
+function computePopulation(kingdom: ServerKingdomState): KingdomWarPopulation {
+  const villagers = kingdom.villagers.length;
+  const soldiers = kingdom.soldiers.length;
+  const queued = kingdom.trainingQueue.length + kingdom.barracksQueue.length;
+  return {
+    used: villagers + soldiers + queued,
+    max: KINGDOM_WAR_MAX_POPULATION,
+    villagers,
+    soldiers,
+    queued,
+  };
+}
+
 function computeKingdomScore(k: ServerKingdomState): number {
   const wood = unitsToWhole(k.woodUnits);
   const gold = unitsToWhole(k.goldUnits);
   const food = unitsToWhole(k.foodUnits);
-  return Math.floor(wood + gold * 1.25 + food + k.villagers.length * 40);
+  let soldierScore = 0;
+  for (const s of k.soldiers) {
+    soldierScore += KINGDOM_WAR_UNIT_SPECS[s.unitType].scoreValue;
+  }
+  return Math.floor(wood + gold * 1.25 + food + k.villagers.length * 40 + soldierScore);
 }
 
 function pickNodeForTask(
@@ -209,7 +286,6 @@ function pickNodeForTask(
     const matched = nodesOfKind.find((n) => n.id === preferredNodeId);
     if (matched) return matched;
   }
-  // En az köylü atanmış kaynağı seç (köylüler haritaya doğal dağılsın)
   let best = nodesOfKind[0]!;
   let bestCount = Infinity;
   for (const node of nodesOfKind) {
@@ -229,47 +305,42 @@ function assignVillagerToTask(
   preferredNodeId?: string,
 ): ServerKingdomState {
   const current = kingdom.villagers[villagerIndex]!;
-  let assignedNodeId: string | null = null;
-  let targetX = current.x;
-  let targetY = current.y;
-  let activity: KingdomWarVillagerActivity = 'idle';
+  let updated: ServerVillager;
 
   if (task === 'idle') {
     const spot = getIdleSpot(villagerIndex);
-    targetX = spot.x;
-    targetY = spot.y;
-    activity = Math.hypot(targetX - current.x, targetY - current.y) > 8 ? 'returning' : 'idle';
-  } else if (task === 'build') {
-    const spot = BUILD_WORK_SPOTS[villagerIndex % BUILD_WORK_SPOTS.length]!;
-    targetX = spot.x;
-    targetY = spot.y;
-    activity = 'moving_to_node';
+    updated = {
+      ...current,
+      task: 'idle',
+      activity: 'idle',
+      targetX: spot.x,
+      targetY: spot.y,
+      facingLeft: spot.x < current.x,
+      carrying: null,
+      assignedNodeId: null,
+      workTimerMs: 0,
+    };
   } else {
     const node = pickNodeForTask(kingdom, task, preferredNodeId);
-    assignedNodeId = node.id;
     const offsetAngle = (villagerIndex % 6) * (Math.PI / 3);
-    targetX = Math.round(node.x + Math.cos(offsetAngle) * 34);
-    targetY = Math.round(node.y + Math.sin(offsetAngle) * 20 + 14);
-    activity = 'moving_to_node';
+    const tx = Math.round(node.x + Math.cos(offsetAngle) * 34);
+    const ty = Math.round(node.y + Math.sin(offsetAngle) * 20 + 14);
+    updated = {
+      ...current,
+      task,
+      activity: 'moving_to_node',
+      targetX: tx,
+      targetY: ty,
+      facingLeft: tx < current.x,
+      carrying: null,
+      assignedNodeId: node.id,
+      workTimerMs: 0,
+    };
   }
 
-  const nextVillagers = [...kingdom.villagers];
-  nextVillagers[villagerIndex] = {
-    ...current,
-    task,
-    activity,
-    targetX,
-    targetY,
-    facingLeft: targetX < current.x,
-    carrying: null,
-    assignedNodeId,
-    workTimerMs: 0,
-  };
-
-  return {
-    ...kingdom,
-    villagers: nextVillagers,
-  };
+  const nextVillagers = kingdom.villagers.slice();
+  nextVillagers[villagerIndex] = updated;
+  return { ...kingdom, villagers: nextVillagers };
 }
 
 function advanceVillager(
@@ -278,14 +349,13 @@ function advanceVillager(
   kingdom: ServerKingdomState,
   dtMs: number,
 ): ServerVillager {
-  const moveStep = (VILLAGER_SPEED_PX_PER_SEC * Math.min(dtMs, 1_500)) / 1000;
+  const moveStep = (VILLAGER_SPEED_PX_PER_SEC * dtMs) / 1000;
 
   if (v.task === 'idle') {
-    if (v.activity === 'idle') return v;
     const dx = v.targetX - v.x;
     const dy = v.targetY - v.y;
     const dist = Math.hypot(dx, dy);
-    if (dist <= moveStep || dist < 4) {
+    if (dist <= moveStep || dist < 2) {
       return { ...v, x: v.targetX, y: v.targetY, activity: 'idle', carrying: null };
     }
     return {
@@ -319,10 +389,6 @@ function advanceVillager(
   }
 
   if (v.activity === 'working') {
-    if (v.task === 'build') {
-      // İnşaat/bakım görevinde köylü binanın yanında çekiç vurmaya devam eder
-      return { ...v, workTimerMs: (v.workTimerMs + dtMs) % WORK_CYCLE_DURATION_MS };
-    }
     const nextTimer = v.workTimerMs + dtMs;
     if (nextTimer >= WORK_CYCLE_DURATION_MS) {
       return {
@@ -338,7 +404,7 @@ function advanceVillager(
     return { ...v, workTimerMs: nextTimer };
   }
 
-  // returning -> Kaleye taşıyıp teslim ettikten sonra tekrar kaynağa döner
+  // returning -> Kaleye teslim ettikten sonra tekrar kaynağa döner
   const dx = v.targetX - v.x;
   const dy = v.targetY - v.y;
   const dist = Math.hypot(dx, dy);
@@ -369,6 +435,29 @@ function advanceVillager(
   };
 }
 
+function advanceSoldier(s: KingdomWarSoldierPublic, dtMs: number): KingdomWarSoldierPublic {
+  if (s.activity === 'idle') return s;
+  const moveStep = (SOLDIER_SPEED_PX_PER_SEC * dtMs) / 1000;
+  const dx = s.targetX - s.x;
+  const dy = s.targetY - s.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= moveStep || dist < 3) {
+    return {
+      ...s,
+      x: s.targetX,
+      y: s.targetY,
+      activity: 'idle',
+      facingLeft: false,
+    };
+  }
+  return {
+    ...s,
+    x: s.x + (dx / dist) * moveStep,
+    y: s.y + (dy / dist) * moveStep,
+    facingLeft: dx < 0,
+  };
+}
+
 function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdomState {
   if (kingdom.isRemoved || dtMs <= 0) return kingdom;
 
@@ -378,9 +467,13 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
   const foodDeltaUnits = counts.food * KINGDOM_WAR_RATES_PER_MIN.food * dtMs;
 
   let nextVillagers = kingdom.villagers.map((v, idx) => advanceVillager(v, idx, kingdom, dtMs));
+  let nextSoldiers = kingdom.soldiers.map((s) => advanceSoldier(s, dtMs));
   let nextQueue = kingdom.trainingQueue;
+  let nextBarracksQueue = kingdom.barracksQueue;
   let nextVillagerSeq = kingdom.villagerSeq;
+  let nextSoldierSeq = kingdom.soldierSeq;
 
+  // Yönetim Binası köylü üretim kuyruğu
   if (kingdom.trainingQueue.length > 0) {
     nextQueue = kingdom.trainingQueue.map((item) => ({ ...item }));
     let remainingStep = dtMs;
@@ -414,6 +507,37 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
     }
   }
 
+  // Kışla asker üretim kuyruğu (köylü kuyruğuyla paralel çalışır)
+  if (kingdom.barracksQueue.length > 0) {
+    nextBarracksQueue = kingdom.barracksQueue.map((item) => ({ ...item }));
+    let remainingStep = dtMs;
+    while (remainingStep > 0 && nextBarracksQueue.length > 0) {
+      const head = nextBarracksQueue[0]!;
+      if (remainingStep >= head.remainingMs) {
+        remainingStep -= head.remainingMs;
+        nextBarracksQueue.shift();
+        nextSoldierSeq += 1;
+        const rallySpot = pickBarracksRallySpot(nextSoldiers, head.unitType);
+        nextSoldiers = [
+          ...nextSoldiers,
+          {
+            id: `s-${nextSoldierSeq}`,
+            unitType: head.unitType,
+            activity: 'moving',
+            x: BARRACKS_SPAWN_POS.x,
+            y: BARRACKS_SPAWN_POS.y,
+            targetX: rallySpot.x,
+            targetY: rallySpot.y,
+            facingLeft: rallySpot.x < BARRACKS_SPAWN_POS.x,
+          },
+        ];
+      } else {
+        head.remainingMs -= remainingStep;
+        remainingStep = 0;
+      }
+    }
+  }
+
   return {
     ...kingdom,
     woodUnits: kingdom.woodUnits + woodDeltaUnits,
@@ -423,8 +547,11 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
     totalGoldUnits: kingdom.totalGoldUnits + goldDeltaUnits,
     totalFoodUnits: kingdom.totalFoodUnits + foodDeltaUnits,
     villagers: nextVillagers,
+    soldiers: nextSoldiers,
     trainingQueue: nextQueue,
+    barracksQueue: nextBarracksQueue,
     villagerSeq: nextVillagerSeq,
+    soldierSeq: nextSoldierSeq,
   };
 }
 
@@ -440,6 +567,8 @@ function buildFinalSummary(state: KingdomWarGameState): KingdomWarFinalSummary[]
         gold: unitsToWhole(k.goldUnits),
         food: unitsToWhole(k.foodUnits),
         villagerCount: k.villagers.length,
+        soldierCount: k.soldiers.length,
+        unitCounts: computeUnitCounts(k.soldiers),
         score: computeKingdomScore(k),
       };
     })
@@ -464,7 +593,7 @@ function finishPreparation(state: KingdomWarGameState, currentClock: number): Ki
     phaseEndsAt: null,
     winnerIds,
     statusMessage: winnerNames
-      ? `Hazırlık tamamlandı! En güçlü ekonomi: ${winnerNames}`
+      ? `Hazırlık tamamlandı! En güçlü krallık: ${winnerNames}`
       : 'Hazırlık süresi tamamlandı!',
   };
 }
@@ -484,7 +613,7 @@ export function createKingdomWarGame(
     id: KINGDOM_WAR_GAME_ID,
     name: 'Krallıkların Savaşı',
     description:
-      '2–4 oyuncu 5 dakikalık hazırlıkta köylülerini odun, altın ve yiyeceğe ata, nüfusunu büyüt ve krallığının ekonomisini kur!',
+      '2–4 oyuncu 5 dakikalık hazırlıkta ekonomini büyüt, kışladan piyade, okçu ve mızraklı yetiştirip krallığını güçlendir!',
     minPlayers: KINGDOM_WAR_MIN_PLAYERS,
     maxPlayers: KINGDOM_WAR_MAX_PLAYERS,
     minPlayersToContinue: KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE,
@@ -501,10 +630,10 @@ export function createKingdomWarGame(
       const kingdomsByPlayerId: Record<string, ServerKingdomState> = {};
       const playerOrder: string[] = [];
 
-      players.forEach((player, idx) => {
+      players.forEach((p, idx) => {
         const factionColor = KINGDOM_WAR_FACTION_COLORS[idx % KINGDOM_WAR_FACTION_COLORS.length]!;
-        kingdomsByPlayerId[player.id] = createInitialKingdom(player, factionColor);
-        playerOrder.push(player.id);
+        kingdomsByPlayerId[p.id] = createInitialKingdom(p, factionColor);
+        playerOrder.push(p.id);
       });
 
       return {
@@ -515,7 +644,7 @@ export function createKingdomWarGame(
         playerOrder,
         kingdomsByPlayerId,
         winnerIds: [],
-        statusMessage: 'Hazırlık başladı! Köylülerini kaynaklara ata ve krallığını büyüt.',
+        statusMessage: 'Hazırlık başladı! Köylülerini kaynaklara ata ve kışladan ordunu kur.',
       };
     },
 
@@ -586,7 +715,6 @@ export function createKingdomWarGame(
           };
         }
 
-        // delta === -1: ilgili görevdeki bir köylüyü boşa çek
         let targetIdx = -1;
         for (let i = kingdom.villagers.length - 1; i >= 0; i -= 1) {
           if (kingdom.villagers[i]!.task === action.task) {
@@ -615,18 +743,19 @@ export function createKingdomWarGame(
       }
 
       if (action.type === 'TRAIN_VILLAGER') {
-        if (kingdom.villagers.length + kingdom.trainingQueue.length >= KINGDOM_WAR_MAX_VILLAGERS) {
+        const pop = computePopulation(kingdom);
+        if (pop.used >= KINGDOM_WAR_MAX_POPULATION) {
           return {
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
-            message: `En fazla ${KINGDOM_WAR_MAX_VILLAGERS} köylüye ulaşabilirsin.`,
+            message: `Nüfus sınırına (${KINGDOM_WAR_MAX_POPULATION}) ulaşıldı.`,
           };
         }
         if (kingdom.trainingQueue.length >= KINGDOM_WAR_MAX_TRAIN_QUEUE) {
           return {
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
-            message: `Eğitim kuyruğu dolu (en fazla ${KINGDOM_WAR_MAX_TRAIN_QUEUE}).`,
+            message: `Köylü eğitim kuyruğu dolu (en fazla ${KINGDOM_WAR_MAX_TRAIN_QUEUE}).`,
           };
         }
         if (unitsToWhole(kingdom.foodUnits) < KINGDOM_WAR_VILLAGER_COST_FOOD) {
@@ -675,6 +804,114 @@ export function createKingdomWarGame(
           ...kingdom,
           foodUnits: kingdom.foodUnits + KINGDOM_WAR_VILLAGER_COST_FOOD * RESOURCE_SCALE,
           trainingQueue: kingdom.trainingQueue.slice(0, -1),
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'TRAIN_UNIT') {
+        const pop = computePopulation(kingdom);
+        if (pop.used >= KINGDOM_WAR_MAX_POPULATION) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Nüfus sınırına (${KINGDOM_WAR_MAX_POPULATION}) ulaşıldı.`,
+          };
+        }
+        if (kingdom.barracksQueue.length >= KINGDOM_WAR_MAX_BARRACKS_QUEUE) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Kışla kuyruğu dolu (en fazla ${KINGDOM_WAR_MAX_BARRACKS_QUEUE}).`,
+          };
+        }
+
+        const spec = KINGDOM_WAR_UNIT_SPECS[action.unitType];
+        const missing: string[] = [];
+        if (unitsToWhole(kingdom.foodUnits) < spec.food) {
+          missing.push(`${spec.food} yiyecek`);
+        }
+        if (unitsToWhole(kingdom.woodUnits) < spec.wood) {
+          missing.push(`${spec.wood} odun`);
+        }
+        if (unitsToWhole(kingdom.goldUnits) < spec.gold) {
+          missing.push(`${spec.gold} altın`);
+        }
+        if (missing.length > 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `${spec.name} için yetersiz kaynak (${missing.join(' + ')} gerekli).`,
+          };
+        }
+
+        const nextSeq = kingdom.barracksTrainSeq + 1;
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          foodUnits: kingdom.foodUnits - spec.food * RESOURCE_SCALE,
+          woodUnits: kingdom.woodUnits - spec.wood * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits - spec.gold * RESOURCE_SCALE,
+          barracksTrainSeq: nextSeq,
+          barracksQueue: [
+            ...kingdom.barracksQueue,
+            {
+              id: `btrain-${nextSeq}`,
+              unitType: spec.id,
+              remainingMs: spec.trainMs,
+              totalMs: spec.trainMs,
+            },
+          ],
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'CANCEL_UNIT_TRAIN') {
+        if (kingdom.barracksQueue.length === 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Kışlada iptal edilecek asker eğitimi yok.',
+          };
+        }
+        const idx = action.itemId
+          ? kingdom.barracksQueue.findIndex((item) => item.id === action.itemId)
+          : kingdom.barracksQueue.length - 1;
+        if (idx < 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'İptal edilmek istenen eğitim kuyrukta bulunamadı.',
+          };
+        }
+
+        const removed = kingdom.barracksQueue[idx]!;
+        const spec = KINGDOM_WAR_UNIT_SPECS[removed.unitType];
+        const nextBarracksQueue = kingdom.barracksQueue.slice();
+        nextBarracksQueue.splice(idx, 1);
+
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          foodUnits: kingdom.foodUnits + spec.food * RESOURCE_SCALE,
+          woodUnits: kingdom.woodUnits + spec.wood * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits + spec.gold * RESOURCE_SCALE,
+          barracksQueue: nextBarracksQueue,
         };
         return {
           ok: true,
@@ -802,6 +1039,9 @@ export function createKingdomWarGame(
       if (!kingdom) return null;
 
       const taskCounts = computeTaskCounts(kingdom.villagers);
+      const unitCounts = computeUnitCounts(kingdom.soldiers);
+      const population = computePopulation(kingdom);
+
       return {
         playerId: kingdom.playerId,
         factionColor: kingdom.factionColor,
@@ -816,6 +1056,8 @@ export function createKingdomWarGame(
           food: taskCounts.food * KINGDOM_WAR_RATES_PER_MIN.food,
         },
         taskCounts,
+        unitCounts,
+        population,
         buildings: kingdom.buildings,
         resourceNodes: kingdom.resourceNodes,
         villagers: kingdom.villagers.map((v) => ({
@@ -830,13 +1072,30 @@ export function createKingdomWarGame(
           carrying: v.carrying,
           assignedNodeId: v.assignedNodeId,
         })),
+        soldiers: kingdom.soldiers.map((s) => ({
+          id: s.id,
+          unitType: s.unitType,
+          activity: s.activity,
+          x: Math.round(s.x),
+          y: Math.round(s.y),
+          targetX: Math.round(s.targetX),
+          targetY: Math.round(s.targetY),
+          facingLeft: s.facingLeft,
+        })),
         trainingQueue: kingdom.trainingQueue.map((q) => ({
           id: q.id,
           remainingMs: Math.ceil(q.remainingMs),
           totalMs: q.totalMs,
         })),
-        maxVillagers: KINGDOM_WAR_MAX_VILLAGERS,
+        barracksQueue: kingdom.barracksQueue.map((q) => ({
+          id: q.id,
+          unitType: q.unitType,
+          remainingMs: Math.ceil(q.remainingMs),
+          totalMs: q.totalMs,
+        })),
+        maxPopulation: KINGDOM_WAR_MAX_POPULATION,
         maxTrainQueue: KINGDOM_WAR_MAX_TRAIN_QUEUE,
+        maxBarracksQueue: KINGDOM_WAR_MAX_BARRACKS_QUEUE,
         villagerCostFood: KINGDOM_WAR_VILLAGER_COST_FOOD,
         villagerTrainMs: KINGDOM_WAR_VILLAGER_TRAIN_MS,
         totalGathered: {

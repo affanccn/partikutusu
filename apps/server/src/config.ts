@@ -30,6 +30,7 @@ export interface ServerConfig {
   ipRoomCreateWindowMs: number;
   ipFailedJoinMax: number;
   ipFailedJoinWindowMs: number;
+  enableKingdomWar: boolean;
   sentryDsn?: string;
   version: string;
 }
@@ -87,6 +88,15 @@ const serverEnvSchema = z.object({
   IP_ROOM_CREATE_WINDOW_MS: intEnv(600_000, 1_000, 86_400_000),
   IP_FAILED_JOIN_MAX: intEnv(30, 1, 1_000),
   IP_FAILED_JOIN_WINDOW_MS: intEnv(60_000, 1_000, 86_400_000),
+  ENABLE_KINGDOM_WAR: z.preprocess(
+    (val) => {
+      if (val === undefined || val === '') return undefined;
+      if (val === 'true' || val === '1' || val === true) return true;
+      if (val === 'false' || val === '0' || val === false) return false;
+      return val;
+    },
+    z.boolean({ invalid_type_error: 'ENABLE_KINGDOM_WAR true/false olmalıdır.' }).optional(),
+  ),
   GIT_SHA: z.string().trim().optional(),
   RENDER_GIT_COMMIT: z.string().trim().optional(),
   SENTRY_DSN: z.string().trim().optional(),
@@ -174,6 +184,7 @@ export function parseServerEnv(env: NodeJS.ProcessEnv = process.env): ServerConf
     ipRoomCreateWindowMs: data.IP_ROOM_CREATE_WINDOW_MS,
     ipFailedJoinMax: data.IP_FAILED_JOIN_MAX,
     ipFailedJoinWindowMs: data.IP_FAILED_JOIN_WINDOW_MS,
+    enableKingdomWar: data.ENABLE_KINGDOM_WAR ?? !isProduction,
     sentryDsn: data.SENTRY_DSN || undefined,
     version,
   };

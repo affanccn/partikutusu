@@ -17,6 +17,8 @@ import {
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
   KINGDOM_WAR_GAME_ID,
+  KINGDOM_WAR_UNIT_SPECS,
+  KINGDOM_WAR_UNIT_TYPES,
   MAFIA_GAME_ID,
   MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
@@ -1389,11 +1391,12 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         return { kind: 'action', action: { type: 'ADJUST_TASK', task: nextTask, delta: 1 } };
       }
 
-      // Yiyecek yeterliyse yeni köylü eğit
+      // Yiyecek yeterliyse ve nüfus uygunsa yeni köylü eğit (en fazla 10 köylüye kadar)
       if (
+        priv.villagers.length + priv.trainingQueue.length < 10 &&
+        priv.population.used < priv.population.max &&
         priv.resources.food >= priv.villagerCostFood &&
-        priv.trainingQueue.length < 2 &&
-        priv.villagers.length + priv.trainingQueue.length < priv.maxVillagers
+        priv.trainingQueue.length < 2
       ) {
         if (
           !isReadyForKey(
@@ -1406,6 +1409,32 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
           return null;
         }
         return { kind: 'action', action: { type: 'TRAIN_VILLAGER' } };
+      }
+
+      // Kışladan kaynakların yettiği askerleri eğit
+      if (priv.population.used < priv.population.max && priv.barracksQueue.length < 2) {
+        const affordable = KINGDOM_WAR_UNIT_TYPES.filter((u) => {
+          const spec = KINGDOM_WAR_UNIT_SPECS[u];
+          return (
+            priv.resources.food >= spec.food &&
+            priv.resources.wood >= spec.wood &&
+            priv.resources.gold >= spec.gold
+          );
+        });
+        if (affordable.length > 0) {
+          if (
+            !isReadyForKey(
+              ctx,
+              `kw:unit:${priv.soldiers.length}:${priv.barracksQueue.length}`,
+              1_500,
+              3_500,
+            )
+          ) {
+            return null;
+          }
+          const unitType = pick(affordable, ctx.rng) ?? affordable[0]!;
+          return { kind: 'action', action: { type: 'TRAIN_UNIT', unitType } };
+        }
       }
 
       return null;

@@ -143,6 +143,17 @@ function formatPlayersLabel(minPlayers: number, maxPlayers: number): string {
   return `${minPlayers}-${maxPlayers} oyuncu`;
 }
 
+/**
+ * Geliştirme aşamasındaki Krallıkların Savaşı oyununu bayrakla kontrol eder.
+ * Yerelde (NODE_ENV !== 'production') varsayılan olarak açık, üretimde gizlidir.
+ */
+export function isKingdomWarCatalogEnabled(): boolean {
+  const flag = process.env.NEXT_PUBLIC_ENABLE_KINGDOM_WAR;
+  if (flag === 'true' || flag === '1') return true;
+  if (flag === 'false' || flag === '0') return false;
+  return process.env.NODE_ENV !== 'production';
+}
+
 export const GAME_CATALOG: Record<string, GameVisualMeta> = {
   [BACKROOMS_GAME_ID]: {
     id: BACKROOMS_GAME_ID,
@@ -728,7 +739,7 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
     id: KINGDOM_WAR_GAME_ID,
     name: 'Krallıkların Savaşı',
     tagline:
-      'Köylülerini ormana, altın madenine ve çayırına gönder; 5 dakikalık hazırlıkta en güçlü ekonomiyi kur!',
+      'Köylülerini kaynaklara ata, kışladan piyade, okçu ve mızraklı yetiştir; 5 dakikada en güçlü krallığı kur!',
     category: 'Gerçek Zamanlı Strateji',
     minPlayers: KINGDOM_WAR_MIN_PLAYERS,
     maxPlayers: KINGDOM_WAR_MAX_PLAYERS,
@@ -738,7 +749,7 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
     accentGradient: 'from-emerald-400 via-amber-400 to-sky-500',
     glowShadow: 'hover:shadow-emerald-500/25',
     badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30',
-    featuredOnHome: true,
+    featuredOnHome: isKingdomWarCatalogEnabled(),
   },
 };
 

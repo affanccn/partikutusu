@@ -23,9 +23,11 @@ export interface AppServer {
 
 export function createAppServer(
   configOverrides: Partial<ServerConfig> = {},
-  registry: GameRegistry = createDefaultGameRegistry(),
+  registry?: GameRegistry,
 ): AppServer {
   const config = loadConfig(configOverrides);
+  const resolvedRegistry =
+    registry ?? createDefaultGameRegistry({ enableKingdomWar: config.enableKingdomWar });
   const corsConfig: CorsConfig = {
     allowedOrigins: config.allowedOrigins,
     allowVercelPreviews: config.allowVercelPreviews,
@@ -89,7 +91,7 @@ export function createAppServer(
     },
   });
 
-  const roomService = new RoomService(registry, config, {
+  const roomService = new RoomService(resolvedRegistry, config, {
     onRoomCreated: (roomCode, playerCount) => {
       logger.info('room_created', {
         roomCode,

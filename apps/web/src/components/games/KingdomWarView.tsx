@@ -1,16 +1,19 @@
 'use client';
 
-import type {
-  KingdomWarFactionColor,
-  KingdomWarPrivateState,
-  KingdomWarPublicState,
-  KingdomWarVillagerTask,
+import {
+  KINGDOM_WAR_MAX_POPULATION,
+  KINGDOM_WAR_UNIT_SPECS,
+  KINGDOM_WAR_UNIT_TYPES,
+  type KingdomWarFactionColor,
+  type KingdomWarPrivateState,
+  type KingdomWarPublicState,
+  type KingdomWarUnitType,
+  type KingdomWarVillagerTask,
 } from '@parti/shared';
 import {
   Clock,
   Coins,
   Crown,
-  Hammer,
   HelpCircle,
   LocateFixed,
   LogOut,
@@ -20,7 +23,10 @@ import {
   Plus,
   RotateCcw,
   RotateCw,
+  Shield,
   Smartphone,
+  Swords,
+  Target,
   Trees,
   UserPlus,
   Users,
@@ -78,7 +84,7 @@ const TASK_BUTTONS: ReadonlyArray<{
   label: string;
   rateLabel: string;
   accentClass: string;
-  icon: 'wood' | 'gold' | 'food' | 'build';
+  icon: 'wood' | 'gold' | 'food';
 }> = [
   {
     task: 'wood',
@@ -101,20 +107,24 @@ const TASK_BUTTONS: ReadonlyArray<{
     accentClass: 'border-rose-400/35 bg-rose-500/15 text-rose-200',
     icon: 'food',
   },
-  {
-    task: 'build',
-    label: 'İnşaat',
-    rateLabel: 'Bakım',
-    accentClass: 'border-sky-400/35 bg-sky-500/15 text-sky-200',
-    icon: 'build',
-  },
 ];
 
 function TaskIcon({ kind, className = 'h-4 w-4' }: { kind: string; className?: string }) {
   if (kind === 'wood') return <Trees className={className} aria-hidden="true" />;
   if (kind === 'gold') return <Coins className={className} aria-hidden="true" />;
-  if (kind === 'food') return <Wheat className={className} aria-hidden="true" />;
-  return <Hammer className={className} aria-hidden="true" />;
+  return <Wheat className={className} aria-hidden="true" />;
+}
+
+function UnitIcon({
+  unitType,
+  className = 'h-4 w-4',
+}: {
+  unitType: KingdomWarUnitType;
+  className?: string;
+}) {
+  if (unitType === 'infantry') return <Swords className={className} aria-hidden="true" />;
+  if (unitType === 'archer') return <Target className={className} aria-hidden="true" />;
+  return <Shield className={className} aria-hidden="true" />;
 }
 
 export function KingdomWarView({
@@ -137,6 +147,8 @@ export function KingdomWarView({
 
   const [sceneReady, setSceneReady] = useState(false);
   const [selectedVillagerId, setSelectedVillagerId] = useState<string | null>(null);
+  const [isBarracksOpen, setIsBarracksOpen] = useState(false);
+  const [hasOpenedBarracksOnce, setHasOpenedBarracksOnce] = useState(false);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showQuickHelp, setShowQuickHelp] = useState(false);
@@ -215,6 +227,9 @@ export function KingdomWarView({
           getInitialState: () => latestPrivateRef.current,
           onSelectVillager: (id) => {
             setSelectedVillagerId(id);
+            if (id) {
+              setIsBarracksOpen(false);
+            }
           },
           onAssignVillager: (villagerId, task, nodeId) => {
             void onActionRef.current({
@@ -223,6 +238,12 @@ export function KingdomWarView({
               task,
               nodeId,
             });
+          },
+          onOpenBarracks: () => {
+            setSelectedVillagerId(null);
+            setShowQuickHelp(false);
+            setIsBarracksOpen(true);
+            setHasOpenedBarracksOnce(true);
           },
           onReady: () => {
             if (!cancelled) {
@@ -327,6 +348,20 @@ export function KingdomWarView({
     void onAction({ type: 'CANCEL_TRAIN' });
   }, [onAction]);
 
+  const handleTrainUnit = useCallback(
+    (unitType: KingdomWarUnitType) => {
+      void onAction({ type: 'TRAIN_UNIT', unitType });
+    },
+    [onAction],
+  );
+
+  const handleCancelUnitTrain = useCallback(
+    (itemId?: string) => {
+      void onAction({ type: 'CANCEL_UNIT_TRAIN', itemId });
+    },
+    [onAction],
+  );
+
   // HAZIRLIK SONU — ÖZET VE SKOR TABLOSU
   if (publicState.phase === 'GAME_OVER') {
     const summary = publicState.finalSummary ?? [];
@@ -347,9 +382,9 @@ export function KingdomWarView({
         </section>
 
         <section className="party-card flex flex-col gap-2.5 p-4">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-300">
-            <span>Krallık Ekonomi Sıralaması</span>
-            <span>Puan = Odun + Yiyecek + Altın × 1.25 + Köylü × 40</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-300">
+            <span>Krallık Sıralaması</span>
+            <span>Puan = Kaynaklar + Köylü + Ordu Gücü</span>
           </div>
           <div className="flex flex-col gap-2">
             {summary.map((row, index) => {
@@ -392,9 +427,19 @@ export function KingdomWarView({
                       <Wheat className="h-3.5 w-3.5" aria-hidden="true" />
                       {row.food}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2 py-1 text-sky-200">
+                    <span
+                      className="inline-flex items-center gap-1 rounded-lg bg-sky-500/15 px-2 py-1 text-sky-200"
+                      title="Köylü sayısı"
+                    >
                       <Users className="h-3.5 w-3.5" aria-hidden="true" />
                       {row.villagerCount}
+                    </span>
+                    <span
+                      className="inline-flex items-center gap-1 rounded-lg bg-violet-500/20 px-2 py-1 text-violet-200"
+                      title={`Piyade: ${row.unitCounts.infantry}, Okçu: ${row.unitCounts.archer}, Mızraklı: ${row.unitCounts.lancer}`}
+                    >
+                      <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+                      {row.soldierCount}
                     </span>
                     <span className="rounded-lg bg-white/15 px-2.5 py-1 font-black text-white">
                       {row.score} puan
@@ -433,10 +478,15 @@ export function KingdomWarView({
     wood: 0,
     gold: 0,
     food: 0,
-    build: 0,
   };
-  const villagerCount = privateState?.villagers.length ?? 0;
-  const maxVillagers = privateState?.maxVillagers ?? 25;
+  const unitCounts = privateState?.unitCounts ?? { infantry: 0, archer: 0, lancer: 0 };
+  const population = privateState?.population ?? {
+    used: 0,
+    max: KINGDOM_WAR_MAX_POPULATION,
+    villagers: 0,
+    soldiers: 0,
+    queued: 0,
+  };
   const queue = privateState?.trainingQueue ?? [];
   const headTrain = queue[0] ?? null;
   const trainPct = headTrain
@@ -449,11 +499,28 @@ export function KingdomWarView({
       )
     : 0;
   const trainSecLeft = headTrain ? Math.ceil(headTrain.remainingMs / 1000) : 0;
-  const canTrain =
+
+  const barracksQueue = privateState?.barracksQueue ?? [];
+  const headBarracks = barracksQueue[0] ?? null;
+  const barracksPct = headBarracks
+    ? Math.min(
+        100,
+        Math.max(
+          0,
+          Math.round(
+            ((headBarracks.totalMs - headBarracks.remainingMs) / headBarracks.totalMs) * 100,
+          ),
+        ),
+      )
+    : 0;
+  const barracksSecLeft = headBarracks ? Math.ceil(headBarracks.remainingMs / 1000) : 0;
+
+  const hasPopRoom = population.used < population.max;
+  const canTrainVillager =
     privateState !== null &&
+    hasPopRoom &&
     resources.food >= privateState.villagerCostFood &&
-    queue.length < privateState.maxTrainQueue &&
-    villagerCount + queue.length < maxVillagers;
+    queue.length < privateState.maxTrainQueue;
 
   const safeRemainingMs = remainingMs ?? 0;
   const isLowTime = safeRemainingMs <= 30_000;
@@ -511,13 +578,19 @@ export function KingdomWarView({
           </div>
 
           <div
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-sky-400/25 bg-sky-500/12 px-2 py-0.5 text-xs font-black text-sky-200"
-            title="Köylü sayısı"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-sky-400/25 bg-sky-500/12 px-2 py-0.5 text-xs font-black text-sky-200"
+            title={`Nüfus: ${population.villagers} köylü, ${population.soldiers} asker, ${population.queued} eğitimde`}
           >
             <Users className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
             <span>
-              {villagerCount}/{maxVillagers}
+              {population.used}/{population.max}
             </span>
+            {population.soldiers > 0 ? (
+              <span className="inline-flex items-center gap-0.5 rounded bg-violet-500/35 px-1 text-[10px] font-black text-violet-100">
+                <Swords className="h-2.5 w-2.5" aria-hidden="true" />
+                {population.soldiers}
+              </span>
+            ) : null}
             {taskCounts.idle > 0 ? (
               <span className="rounded bg-amber-400 px-1 text-[10px] font-black text-slate-950">
                 {taskCounts.idle} boşta
@@ -604,7 +677,14 @@ export function KingdomWarView({
           </div>
         ) : null}
 
-        {/* Sağ üst kompakt yakınlaştırma tuşları (iki parmakla pinch'e ek olarak) */}
+        {/* İlk kez kışla ipucu (kışlaya dokununca otomatik kaybolur) */}
+        {sceneReady && !hasOpenedBarracksOnce && !isBarracksOpen && !showQuickHelp ? (
+          <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 rounded-xl border border-amber-300/35 bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-amber-100 shadow backdrop-blur">
+            Asker üretmek için haritadaki Kışlaya dokun
+          </div>
+        ) : null}
+
+        {/* Sağ üst kompakt yakınlaştırma tuşları */}
         <div className="pointer-events-auto absolute top-2.5 right-2.5 z-10 flex flex-col gap-1.5">
           <button
             type="button"
@@ -624,11 +704,41 @@ export function KingdomWarView({
           </button>
         </div>
 
+        {/* Kışlada aktif üretim varken panel kapalıysa ufak durum rozeti (dokununca panel açılır) */}
+        {headBarracks && !isBarracksOpen ? (
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedVillagerId(null);
+              setIsBarracksOpen(true);
+              setHasOpenedBarracksOnce(true);
+            }}
+            className="absolute right-2.5 bottom-2.5 z-10 flex items-center gap-2 overflow-hidden rounded-xl border border-amber-300/45 bg-slate-950/88 px-3 py-1.5 text-xs font-bold text-amber-100 shadow-lg backdrop-blur"
+          >
+            <span
+              style={{ width: `${barracksPct}%` }}
+              className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/20"
+            />
+            <UnitIcon
+              unitType={headBarracks.unitType}
+              className="relative h-3.5 w-3.5 text-amber-300"
+            />
+            <span className="relative">
+              {KINGDOM_WAR_UNIT_SPECS[headBarracks.unitType].name} · {barracksSecLeft}s
+            </span>
+            {barracksQueue.length > 1 ? (
+              <span className="relative rounded bg-amber-400/25 px-1.5 text-[10px] font-black text-amber-200">
+                ×{barracksQueue.length}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
+
         {/* Hata bildirimi */}
         {actionError ? (
           <div
             role="alert"
-            className="absolute top-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-rose-400/50 bg-rose-950/92 px-3 py-1.5 text-xs font-bold text-rose-100 shadow-lg backdrop-blur"
+            className="absolute top-2.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-rose-400/50 bg-rose-950/92 px-3 py-1.5 text-xs font-bold text-rose-100 shadow-lg backdrop-blur"
           >
             <span>{actionError}</span>
             {onClearError ? (
@@ -660,10 +770,176 @@ export function KingdomWarView({
             </div>
             <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed">
               <li>Tek parmakla haritayı kaydır, iki parmakla yakınlaştır.</li>
-              <li>Alttaki + / - tuşlarıyla ya da köylüye + kaynağa dokunarak görev ver.</li>
-              <li>Kişi başı üretim: 30 odun, 24 altın, 36 yiyecek / dk.</li>
-              <li>Yeni köylü: 50 yiyecek, 10 sn. Yalnız kendi krallığını görürsün.</li>
+              <li>Alttan veya köylü + kaynağa dokunarak odun, altın ve yiyecek topla.</li>
+              <li>Haritadaki Kışlaya dokunarak Piyade, Okçu ve Mızraklı üret.</li>
+              <li>Nüfus sınırı 30 (köylü ve her asker 1 nüfus).</li>
             </ul>
+          </div>
+        ) : null}
+
+        {/* KIŞLA ÜRETİM PANELİ (Yalnızca Kışlaya dokununca açılır) */}
+        {isBarracksOpen ? (
+          <div className="absolute inset-0 z-20 flex items-center justify-end bg-slate-950/35 p-2 sm:p-3">
+            <button
+              type="button"
+              aria-label="Kışla panelini kapat"
+              onClick={() => setIsBarracksOpen(false)}
+              className="absolute inset-0 cursor-default"
+            />
+            <section
+              role="dialog"
+              aria-label="Kışla asker üretimi"
+              className="relative z-10 flex max-h-full w-full max-w-sm flex-col gap-2 overflow-y-auto rounded-2xl border border-amber-300/45 bg-slate-950/94 p-3 shadow-2xl backdrop-blur-md"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <div className="flex items-center gap-2">
+                  <Swords className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                  <h2 className="font-display text-sm font-black text-white">
+                    Kışla · Asker Üretimi
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-sky-200">
+                    Nüfus {population.used}/{population.max}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsBarracksOpen(false)}
+                    aria-label="Kışla panelini kapat"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                {KINGDOM_WAR_UNIT_TYPES.map((unitType) => {
+                  const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
+                  const affordable =
+                    resources.food >= spec.food &&
+                    resources.wood >= spec.wood &&
+                    resources.gold >= spec.gold;
+                  const queueHasSpace =
+                    barracksQueue.length < (privateState?.maxBarracksQueue ?? 5);
+                  const canTrain =
+                    privateState !== null &&
+                    hasPopRoom &&
+                    affordable &&
+                    queueHasSpace &&
+                    !isActionPending;
+
+                  return (
+                    <div
+                      key={unitType}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/5 px-2.5 py-2"
+                    >
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <UnitIcon unitType={unitType} className="h-4 w-4 text-amber-300" />
+                          <span className="text-xs font-black text-white">{spec.name}</span>
+                          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                            {unitCounts[unitType]} adet
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-300">
+                          {spec.food > 0 ? (
+                            <span
+                              className={
+                                resources.food >= spec.food ? 'text-rose-200' : 'text-rose-400'
+                              }
+                            >
+                              {spec.food} yiyecek
+                            </span>
+                          ) : null}
+                          {spec.wood > 0 ? (
+                            <span
+                              className={
+                                resources.wood >= spec.wood ? 'text-emerald-200' : 'text-rose-400'
+                              }
+                            >
+                              {spec.wood} odun
+                            </span>
+                          ) : null}
+                          {spec.gold > 0 ? (
+                            <span
+                              className={
+                                resources.gold >= spec.gold ? 'text-amber-200' : 'text-rose-400'
+                              }
+                            >
+                              {spec.gold} altın
+                            </span>
+                          ) : null}
+                          <span className="text-slate-400">
+                            · {Math.round(spec.trainMs / 1000)} sn
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={!canTrain}
+                        onClick={() => handleTrainUnit(unitType)}
+                        className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                      >
+                        Eğit
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Kışla Üretim Kuyruğu & İptal İadesi */}
+              {barracksQueue.length > 0 ? (
+                <div className="flex flex-col gap-1.5 rounded-xl border border-amber-300/25 bg-amber-500/10 p-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-100">
+                    <span>
+                      Kışla Kuyruğu ({barracksQueue.length}/{privateState?.maxBarracksQueue ?? 5})
+                    </span>
+                    <span className="text-[10px] text-amber-200/80">İptalde tam iade</span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    {barracksQueue.map((item, idx) => {
+                      const spec = KINGDOM_WAR_UNIT_SPECS[item.unitType];
+                      const isHead = idx === 0;
+                      const secLeft = Math.ceil(item.remainingMs / 1000);
+                      return (
+                        <div
+                          key={item.id}
+                          className="relative flex items-center justify-between gap-2 overflow-hidden rounded-lg border border-white/12 bg-slate-950/75 px-2.5 py-1.5 text-xs"
+                        >
+                          {isHead ? (
+                            <span
+                              style={{ width: `${barracksPct}%` }}
+                              className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/25 transition-[width] duration-300"
+                            />
+                          ) : null}
+                          <div className="relative flex items-center gap-1.5 font-bold text-white">
+                            <UnitIcon
+                              unitType={item.unitType}
+                              className="h-3.5 w-3.5 text-amber-300"
+                            />
+                            <span>{spec.name}</span>
+                            <span className="text-[11px] font-semibold text-amber-200">
+                              {isHead ? `${secLeft} sn` : 'Sırada'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isActionPending}
+                            onClick={() => handleCancelUnitTrain(item.id)}
+                            aria-label={`${spec.name} eğitimini iptal et ve kaynakları iade al`}
+                            className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-400/40 bg-rose-500/20 text-rose-200 hover:bg-rose-500/35"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+            </section>
           </div>
         ) : null}
 
@@ -711,11 +987,10 @@ export function KingdomWarView({
         ) : null}
       </main>
 
-      {/* ALT BÜYÜK DOKUNMATİK KOMUT ÇUBUĞU */}
+      {/* ALT BÜYÜK DOKUNMATİK KOMUT ÇUBUĞU (Yalnızca 3 kaynak görevi + Köylü eğitimi) */}
       <footer className="z-20 shrink-0 border-t border-amber-300/20 bg-slate-950/92 px-2 py-1.5 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto">
-          {/* 4 Görev Atama Grubu */}
-          <div className="grid min-w-0 flex-1 grid-cols-4 gap-1.5">
+          <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
             {TASK_BUTTONS.map((item) => {
               const count = taskCounts[item.task];
               const canAdd = taskCounts.idle > 0 && !isActionPending;
@@ -766,10 +1041,10 @@ export function KingdomWarView({
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              disabled={!canTrain || isActionPending}
+              disabled={!canTrainVillager || isActionPending}
               onClick={handleTrainVillager}
               aria-label="Yeni köylü eğit (50 yiyecek, 10 saniye)"
-              className="relative flex min-h-12 min-w-[144px] flex-col items-center justify-center overflow-hidden rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-1 text-slate-950 shadow-md transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:border-white/15 disabled:text-slate-300 sm:min-w-[168px]"
+              className="relative flex min-h-12 min-w-[144px] flex-col items-center justify-center overflow-hidden rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-1 text-slate-950 shadow-md transition active:scale-95 disabled:border-white/15 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-300 sm:min-w-[168px]"
             >
               {headTrain ? (
                 <span

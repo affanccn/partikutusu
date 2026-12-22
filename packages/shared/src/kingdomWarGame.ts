@@ -21,7 +21,53 @@ export const KINGDOM_WAR_RATES_PER_MIN = {
 export const KINGDOM_WAR_VILLAGER_COST_FOOD = 50;
 export const KINGDOM_WAR_VILLAGER_TRAIN_MS = 10_000;
 export const KINGDOM_WAR_MAX_TRAIN_QUEUE = 5;
-export const KINGDOM_WAR_MAX_VILLAGERS = 25;
+export const KINGDOM_WAR_MAX_BARRACKS_QUEUE = 5;
+
+/** Ortak nüfus sınırı: her köylü ve her asker 1 nüfus sayılır */
+export const KINGDOM_WAR_MAX_POPULATION = 30;
+
+export const KINGDOM_WAR_UNIT_TYPES = ['infantry', 'archer', 'lancer'] as const;
+export type KingdomWarUnitType = (typeof KINGDOM_WAR_UNIT_TYPES)[number];
+
+export interface KingdomWarUnitSpec {
+  readonly id: KingdomWarUnitType;
+  readonly name: string;
+  readonly food: number;
+  readonly wood: number;
+  readonly gold: number;
+  readonly trainMs: number;
+  readonly scoreValue: number;
+}
+
+export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSpec> = {
+  infantry: {
+    id: 'infantry',
+    name: 'Piyade',
+    food: 60,
+    wood: 0,
+    gold: 20,
+    trainMs: 15_000,
+    scoreValue: 90,
+  },
+  archer: {
+    id: 'archer',
+    name: 'Okçu',
+    food: 45,
+    wood: 35,
+    gold: 0,
+    trainMs: 20_000,
+    scoreValue: 85,
+  },
+  lancer: {
+    id: 'lancer',
+    name: 'Mızraklı',
+    food: 55,
+    wood: 20,
+    gold: 0,
+    trainMs: 18_000,
+    scoreValue: 80,
+  },
+};
 
 /** Harita dünya boyutları (25x17 karo, 64px karo) */
 export const KINGDOM_WAR_TILE_SIZE = 64;
@@ -33,12 +79,14 @@ export const KINGDOM_WAR_MAP_HEIGHT = KINGDOM_WAR_MAP_ROWS * KINGDOM_WAR_TILE_SI
 export const KINGDOM_WAR_FACTION_COLORS = ['blue', 'red', 'yellow', 'purple'] as const;
 export type KingdomWarFactionColor = (typeof KINGDOM_WAR_FACTION_COLORS)[number];
 
-export const KINGDOM_WAR_VILLAGER_TASKS = ['idle', 'wood', 'gold', 'food', 'build'] as const;
+export const KINGDOM_WAR_VILLAGER_TASKS = ['idle', 'wood', 'gold', 'food'] as const;
 export type KingdomWarVillagerTask = (typeof KINGDOM_WAR_VILLAGER_TASKS)[number];
 
 export type KingdomWarResourceKind = 'wood' | 'gold' | 'food';
 
 export type KingdomWarVillagerActivity = 'idle' | 'moving_to_node' | 'working' | 'returning';
+
+export type KingdomWarSoldierActivity = 'moving' | 'idle';
 
 export type KingdomWarPhase = 'PREPARATION' | 'GAME_OVER';
 
@@ -56,12 +104,12 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('ASSIGN_VILLAGER'),
     villagerId: z.string().trim().min(1).max(40),
-    task: z.enum(['idle', 'wood', 'gold', 'food', 'build']),
+    task: z.enum(['idle', 'wood', 'gold', 'food']),
     nodeId: z.string().trim().min(1).max(40).optional(),
   }),
   z.object({
     type: z.literal('ADJUST_TASK'),
-    task: z.enum(['wood', 'gold', 'food', 'build']),
+    task: z.enum(['wood', 'gold', 'food']),
     delta: z.union([z.literal(1), z.literal(-1)]),
   }),
   z.object({
@@ -69,6 +117,14 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('CANCEL_TRAIN'),
+  }),
+  z.object({
+    type: z.literal('TRAIN_UNIT'),
+    unitType: z.enum(['infantry', 'archer', 'lancer']),
+  }),
+  z.object({
+    type: z.literal('CANCEL_UNIT_TRAIN'),
+    itemId: z.string().trim().min(1).max(40).optional(),
   }),
 ]);
 
@@ -103,10 +159,36 @@ export interface KingdomWarVillagerPublic {
   assignedNodeId: string | null;
 }
 
+export interface KingdomWarSoldierPublic {
+  id: string;
+  unitType: KingdomWarUnitType;
+  activity: KingdomWarSoldierActivity;
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  facingLeft: boolean;
+}
+
 export interface KingdomWarTrainQueueItem {
   id: string;
   remainingMs: number;
   totalMs: number;
+}
+
+export interface KingdomWarBarracksQueueItem {
+  id: string;
+  unitType: KingdomWarUnitType;
+  remainingMs: number;
+  totalMs: number;
+}
+
+export interface KingdomWarPopulation {
+  used: number;
+  max: number;
+  villagers: number;
+  soldiers: number;
+  queued: number;
 }
 
 export interface KingdomWarPublicPlayer {
@@ -125,11 +207,13 @@ export interface KingdomWarFinalSummary {
   gold: number;
   food: number;
   villagerCount: number;
+  soldierCount: number;
+  unitCounts: Record<KingdomWarUnitType, number>;
   score: number;
 }
 
 /**
- * Herkese açık durum: hazırlık fazında hiçbir oyuncunun kaynak, köylü veya
+ * Herkese açık durum: hazırlık fazında hiçbir oyuncunun kaynak, köylü, asker veya
  * eğitim kuyruğu bilgisi burada yer ALMAZ.
  */
 export interface KingdomWarPublicState {
@@ -160,12 +244,17 @@ export interface KingdomWarPrivateState {
     food: number;
   };
   taskCounts: Record<KingdomWarVillagerTask, number>;
+  unitCounts: Record<KingdomWarUnitType, number>;
+  population: KingdomWarPopulation;
   buildings: KingdomWarBuilding[];
   resourceNodes: KingdomWarResourceNode[];
   villagers: KingdomWarVillagerPublic[];
+  soldiers: KingdomWarSoldierPublic[];
   trainingQueue: KingdomWarTrainQueueItem[];
-  maxVillagers: number;
+  barracksQueue: KingdomWarBarracksQueueItem[];
+  maxPopulation: number;
   maxTrainQueue: number;
+  maxBarracksQueue: number;
   villagerCostFood: number;
   villagerTrainMs: number;
   totalGathered: {

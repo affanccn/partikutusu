@@ -511,14 +511,14 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
   [KINGDOM_WAR_GAME_ID]: {
     id: KINGDOM_WAR_GAME_ID,
     summary:
-      '5 dakikalık hazırlıkta krallığının ekonomisini büyüt: köylülerini odun, altın ve yiyeceğe ata, yeni köylüler eğit!',
+      '5 dakikalık hazırlıkta krallığının ekonomisini büyüt ve kışladan piyade, okçu ve mızraklı ordunu kur!',
     steps: [
-      'Oyuna 1 Yönetim Binası, 1 Kışla, 5 köylü, 300 odun, 200 altın ve 300 yiyecekle başlarsın.',
-      'Alt çubuktaki + / - tuşlarıyla ya da haritadan bir köylüye ve kaynağa dokunarak işçi ata; köylüler kişi başı dakikada 30 odun, 24 altın veya 36 yiyecek toplar.',
-      '50 yiyecek harcayarak 10 saniyede yeni köylü eğit; hazırlık süresi dolunca toplam ekonomi puanı en yüksek krallık kazanır.',
+      'Oyuna 1 Yönetim Binası, 1 Kışla, 5 köylü, 300 odun, 200 altın ve 300 yiyecekle başlarsın. Ortak nüfus sınırı 30’dur.',
+      'Alt çubuktaki + / - tuşlarıyla ya da haritadan köylüye ve kaynağa dokunarak odun (30/dk), altın (24/dk) ve yiyecek (36/dk) topla; 50 yiyecekle 10 sn’de yeni köylü eğit.',
+      'Haritada Kışla binasına dokunarak Piyade, Okçu veya Mızraklı üret; askerlerin takım rengiyle kışla önünde saf tutar.',
     ],
     winTip:
-      'Başta yiyeceğe 2-3 köylü verip hızlıca nüfusunu büyüt, ardından odun ve altın üretimini dengele!',
+      'İlk dakikada yiyecek ve oduna ağırlık verip nüfusunu hızla büyüt, sonra kışla kuyruğunu boş bırakma!',
     animationKind: 'water-grid',
   },
 };

@@ -81,7 +81,12 @@ export class GameRegistry {
   }
 }
 
-export function createDefaultGameRegistry(): GameRegistry {
+export interface DefaultRegistryOptions {
+  enableKingdomWar?: boolean;
+}
+
+export function createDefaultGameRegistry(options: DefaultRegistryOptions = {}): GameRegistry {
+  const enableKingdomWar = options.enableKingdomWar ?? true;
   const registry = new GameRegistry();
   registry.register(secretCounterGame);
   registry.register(spyGame);
@@ -121,6 +126,8 @@ export function createDefaultGameRegistry(): GameRegistry {
   registry.register(okey101Game);
   registry.register(backroomsGame);
   registry.register(skyDropGame);
-  registry.register(kingdomWarGame);
+  if (enableKingdomWar) {
+    registry.register(kingdomWarGame);
+  }
   return registry;
 }
