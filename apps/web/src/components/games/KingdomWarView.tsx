@@ -176,6 +176,43 @@ function supportsNativeFullscreen(el: FullscreenElementWithWebkit | null): boole
   );
 }
 
+export function buildKingdomWarPhaserConfig(options: {
+  Phaser: typeof PhaserType;
+  parent: HTMLElement;
+  width: number;
+  height: number;
+  scene: PhaserType.Types.Scenes.SceneType;
+}): PhaserType.Types.Core.GameConfig {
+  const { Phaser, parent, width, height, scene } = options;
+  return {
+    type: Phaser.AUTO,
+    parent,
+    width,
+    height,
+    backgroundColor: '#1b6d85',
+    pixelArt: true,
+    roundPixels: true,
+    antialias: false,
+    // Krallıkların Savaşı Phaser ses motorunu kullanmıyor; iOS Safari'de AudioContext
+    // açılış/odaklanma sırasında InvalidStateError üretmemesi için tamamen kapatılır.
+    audio: {
+      noAudio: true,
+    },
+    input: {
+      activePointers: 3,
+    },
+    scale: {
+      mode: Phaser.Scale.RESIZE,
+      autoCenter: Phaser.Scale.CENTER_BOTH,
+    },
+    fps: {
+      target: 60,
+      smoothStep: true,
+    },
+    scene: [scene],
+  };
+}
+
 export function KingdomWarView({
   publicState,
   privateState,
@@ -432,28 +469,15 @@ export function KingdomWarView({
         );
       }
 
-      phaserGame = new Phaser.Game({
-        type: Phaser.AUTO,
-        parent: container,
-        width: container.clientWidth || window.innerWidth,
-        height: container.clientHeight || window.innerHeight,
-        backgroundColor: '#1b6d85',
-        pixelArt: true,
-        roundPixels: true,
-        antialias: false,
-        input: {
-          activePointers: 3,
-        },
-        scale: {
-          mode: Phaser.Scale.RESIZE,
-          autoCenter: Phaser.Scale.CENTER_BOTH,
-        },
-        fps: {
-          target: 60,
-          smoothStep: true,
-        },
-        scene: [sceneClass],
-      });
+      phaserGame = new Phaser.Game(
+        buildKingdomWarPhaserConfig({
+          Phaser,
+          parent: container,
+          width: container.clientWidth || window.innerWidth,
+          height: container.clientHeight || window.innerHeight,
+          scene: sceneClass,
+        }),
+      );
     }
 
     void mountPhaser();

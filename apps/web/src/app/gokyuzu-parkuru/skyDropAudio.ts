@@ -1,6 +1,26 @@
 const SKY_DROP_MUTE_KEY = 'parti:skydrop-muted';
 
 let sharedCtx: AudioContext | null = null;
+let audioUnlockedByGesture = false;
+let gestureListenerAttached = false;
+let audioDeviceFailed = false;
+
+function markUserGesture(): void {
+  audioUnlockedByGesture = true;
+}
+
+function attachGestureUnlock(): void {
+  if (gestureListenerAttached || typeof window === 'undefined') return;
+  gestureListenerAttached = true;
+  const opts: AddEventListenerOptions = { capture: true, passive: true, once: true };
+  window.addEventListener('pointerdown', markUserGesture, opts);
+  window.addEventListener('touchstart', markUserGesture, opts);
+  window.addEventListener('keydown', markUserGesture, opts);
+}
+
+if (typeof window !== 'undefined') {
+  attachGestureUnlock();
+}
 
 export function isSkyDropMuted(): boolean {
   if (typeof window === 'undefined') return false;
@@ -21,7 +41,15 @@ export function setSkyDropMuted(muted: boolean): void {
 }
 
 function getAudioContext(): AudioContext | null {
-  if (typeof window === 'undefined' || isSkyDropMuted()) return null;
+  if (typeof window === 'undefined' || isSkyDropMuted() || audioDeviceFailed) return null;
+  attachGestureUnlock();
+  const ua =
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }).userActivation
+      : undefined;
+  if (!audioUnlockedByGesture && !ua?.hasBeenActive) {
+    return null;
+  }
   try {
     if (!sharedCtx) {
       const Ctor =
@@ -30,11 +58,20 @@ function getAudioContext(): AudioContext | null {
       if (!Ctor) return null;
       sharedCtx = new Ctor();
     }
-    if (sharedCtx.state === 'suspended') {
-      void sharedCtx.resume();
+    const state = sharedCtx.state as string;
+    if (state === 'closed') {
+      sharedCtx = null;
+      return null;
+    }
+    if (state === 'suspended' || state === 'interrupted') {
+      void Promise.resolve(sharedCtx.resume()).catch(() => {
+        audioDeviceFailed = true;
+      });
+      return null;
     }
     return sharedCtx;
   } catch {
+    audioDeviceFailed = true;
     return null;
   }
 }
