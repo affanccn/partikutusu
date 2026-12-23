@@ -1,11 +1,14 @@
 'use client';
 
 import {
+  KINGDOM_WAR_BARRACKS_LEVELS,
+  KINGDOM_WAR_BARRACKS_MAX_LEVEL,
   KINGDOM_WAR_BATTLE_ORDERS,
   KINGDOM_WAR_COMMAND_SCOPES,
   KINGDOM_WAR_ECONOMY_BUILDING_KINDS,
   KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL,
   KINGDOM_WAR_ECONOMY_BUILDING_SPECS,
+  KINGDOM_WAR_ELITE_REQUIRED_BARRACKS,
   KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL,
   KINGDOM_WAR_EXPANSION_ZONES,
   KINGDOM_WAR_EXPANSION_ZONE_IDS,
@@ -371,6 +374,8 @@ export function KingdomWarView({
   const [isBlacksmithOpen, setIsBlacksmithOpen] = useState(false);
   const [isZonesOpen, setIsZonesOpen] = useState(false);
   const [isScoutOpen, setIsScoutOpen] = useState(false);
+  const [isBuildMenuOpen, setIsBuildMenuOpen] = useState(false);
+  const [buildMenuTab, setBuildMenuTab] = useState<'buildings' | 'tech' | 'zones'>('buildings');
   const [isAllianceOpen, setIsAllianceOpen] = useState(false);
   const [hasOpenedBuildingOnce, setHasOpenedBuildingOnce] = useState(false);
   const [localZoneWarning, setLocalZoneWarning] = useState<string | null>(null);
@@ -491,6 +496,7 @@ export function KingdomWarView({
     setIsBlacksmithOpen(false);
     setIsZonesOpen(false);
     setIsScoutOpen(false);
+    setIsBuildMenuOpen(false);
     setIsAllianceOpen(false);
     setSelectedVillagerId(null);
     setShowQuickHelp(false);
@@ -1147,6 +1153,14 @@ export function KingdomWarView({
     [onAction],
   );
 
+  const handleUpgradeBarracks = useCallback(() => {
+    void onAction({ type: 'UPGRADE_BARRACKS' });
+  }, [onAction]);
+
+  const handleCancelBarracksUpgrade = useCallback(() => {
+    void onAction({ type: 'CANCEL_BARRACKS_UPGRADE' });
+  }, [onAction]);
+
   const handleScoutPlayer = useCallback(
     (targetPlayerId: string) => {
       void onAction({ type: 'SCOUT_PLAYER', targetPlayerId });
@@ -1301,6 +1315,17 @@ export function KingdomWarView({
       : 0;
   const scoutTargets = publicState.players.filter((p) => p.id !== currentPlayerId && !p.isRemoved);
   const townHallLevel = privateState?.townHallLevel ?? 1;
+  const barracksLevel = privateState?.barracksLevel ?? 1;
+  const barracksUpgrade = privateState?.barracksUpgrade ?? null;
+  const nextBarracksSpec =
+    barracksLevel < KINGDOM_WAR_BARRACKS_MAX_LEVEL
+      ? KINGDOM_WAR_BARRACKS_LEVELS[(barracksLevel + 1) as 2 | 3]
+      : null;
+  const canAffordBarracksUpgrade =
+    nextBarracksSpec !== null &&
+    townHallLevel >= nextBarracksSpec.requiredTownHall &&
+    resources.wood >= nextBarracksSpec.upgradeWoodCost &&
+    resources.gold >= nextBarracksSpec.upgradeGoldCost;
   const gatherBonusPct = privateState?.gatherBonusPct ?? 0;
   const trainSpeedBonusPct = privateState?.trainSpeedBonusPct ?? 0;
   const farmLevel = privateState?.farmLevel ?? 0;
@@ -1351,6 +1376,53 @@ export function KingdomWarView({
     resources.wood >= nextTownHallSpec.upgradeWoodCost &&
     resources.gold >= nextTownHallSpec.upgradeGoldCost &&
     !isActionPending;
+  const readyBuildCount = (() => {
+    if (!privateState || !isPreparation) return 0;
+    let count = 0;
+    if (
+      nextTownHallSpec !== null &&
+      townHallUpgrade === null &&
+      resources.wood >= nextTownHallSpec.upgradeWoodCost &&
+      resources.gold >= nextTownHallSpec.upgradeGoldCost
+    ) {
+      count += 1;
+    }
+    if (nextBarracksSpec !== null && barracksUpgrade === null && canAffordBarracksUpgrade) {
+      count += 1;
+    }
+    if (economyBuild === null) {
+      for (const kind of KINGDOM_WAR_ECONOMY_BUILDING_KINDS) {
+        const curLv = kind === 'farm' ? farmLevel : warehouseLevel;
+        if (curLv < KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL) {
+          const nxt = KINGDOM_WAR_ECONOMY_BUILDING_SPECS[kind].levels[(curLv + 1) as 1 | 2 | 3];
+          if (
+            nxt &&
+            townHallLevel >= nxt.requiredTownHall &&
+            resources.wood >= nxt.woodCost &&
+            resources.gold >= nxt.goldCost
+          ) {
+            count += 1;
+          }
+        }
+      }
+    }
+    if (activeTechResearch === null && researchedTechs.length < maxTechPicks) {
+      for (const tid of KINGDOM_WAR_TECH_IDS) {
+        if (researchedTechs.includes(tid)) continue;
+        const tSpec = KINGDOM_WAR_TECH_SPECS[tid];
+        const prereqOk = !tSpec.prerequisite || researchedTechs.includes(tSpec.prerequisite);
+        if (
+          prereqOk &&
+          townHallLevel >= tSpec.requiredTownHall &&
+          resources.wood >= tSpec.woodCost &&
+          resources.gold >= tSpec.goldCost
+        ) {
+          count += 1;
+        }
+      }
+    }
+    return count;
+  })();
   const population = privateState?.population ?? {
     used: 0,
     max: KINGDOM_WAR_MAX_POPULATION,
@@ -2518,6 +2590,38 @@ export function KingdomWarView({
                     </div>
                     <button
                       type="button"
+                      onClick={() => {
+                        setIsTownHallOpen(false);
+                        setIsBarracksOpen(false);
+                        setIsBlacksmithOpen(false);
+                        setIsEconomyOpen(false);
+                        setIsZonesOpen(false);
+                        setIsScoutOpen(false);
+                        setSelectedVillagerId(null);
+                        setIsBuildMenuOpen(true);
+                      }}
+                      aria-label="İnşa ve Araştır menüsünü aç"
+                      className="relative flex min-h-11 min-w-[116px] flex-col items-center justify-center rounded-xl border border-emerald-300/55 bg-gradient-to-r from-emerald-500/25 to-teal-500/25 px-2.5 py-0.5 text-emerald-100 shadow-md transition active:scale-95 hover:from-emerald-500/35 hover:to-teal-500/35 sm:min-w-[138px] [@media(max-height:480px)]:min-h-9 [@media(max-height:480px)]:min-w-[104px] [@media(max-height:480px)]:px-2"
+                    >
+                      <span className="flex items-center gap-1 text-xs font-black [@media(max-height:480px)]:text-[11px]">
+                        <Hammer className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                        <span>İnşa / Araştır</span>
+                      </span>
+                      <span className="text-[10px] font-bold text-emerald-200/85 [@media(max-height:480px)]:hidden">
+                        Bina · Yükseltme · Tech
+                      </span>
+                      {readyBuildCount > 0 ? (
+                        <span
+                          aria-label={`${readyBuildCount} hazır yükseltme veya araştırma`}
+                          className="absolute -top-1.5 -right-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-emerald-200 bg-emerald-400 px-1 text-[10px] font-black text-slate-950 shadow"
+                        >
+                          ⬆{readyBuildCount}
+                        </span>
+                      ) : null}
+                    </button>
+
+                    <button
+                      type="button"
                       disabled={!canTrainVillager || isActionPending}
                       onClick={handleTrainVillager}
                       className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
@@ -3185,6 +3289,481 @@ export function KingdomWarView({
               </div>
             ) : null}
 
+            {/* BİRLEŞİK İNŞA & ARAŞTIR MENÜSÜ (PREPARATION) */}
+            {isPreparation && isBuildMenuOpen ? (
+              <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/55 p-2 sm:p-3">
+                <button
+                  type="button"
+                  aria-label="İnşa ve Araştır menüsünü kapat"
+                  onClick={() => setIsBuildMenuOpen(false)}
+                  className="absolute inset-0 cursor-default"
+                />
+                <section
+                  role="dialog"
+                  aria-label="İnşa ve Araştır Menüsü"
+                  className="relative z-10 flex max-h-full w-full max-w-xl flex-col gap-2.5 overflow-hidden rounded-2xl border border-emerald-300/45 bg-slate-950/96 p-3 shadow-2xl backdrop-blur-md"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-2">
+                      <Hammer className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                      <h2 className="font-display text-sm font-black text-white">
+                        ⚒️ İnşa & Araştır
+                      </h2>
+                      {readyBuildCount > 0 ? (
+                        <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                          ⬆ {readyBuildCount} hazır
+                        </span>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsBuildMenuOpen(false)}
+                      aria-label="İnşa ve Araştır menüsünü kapat"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {/* Sekmeler */}
+                  <div
+                    role="tablist"
+                    aria-label="İnşa ve Araştır sekmeleri"
+                    className="grid grid-cols-3 gap-1.5"
+                  >
+                    {(
+                      [
+                        { id: 'buildings', label: '🏰 Binalar & Yükseltme' },
+                        {
+                          id: 'tech',
+                          label: `⚒️ Teknolojiler (${researchedTechs.length}/${maxTechPicks})`,
+                        },
+                        { id: 'zones', label: '🗺️ Alanlar & Keşif' },
+                      ] as const
+                    ).map((tab) => {
+                      const active = buildMenuTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setBuildMenuTab(tab.id)}
+                          className={`min-h-10 rounded-xl border px-2 py-1 text-[11px] font-black transition ${
+                            active
+                              ? 'border-emerald-300/70 bg-emerald-400/20 text-emerald-100'
+                              : 'border-white/12 bg-white/5 text-slate-300 hover:bg-white/10'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Sekme İçeriği */}
+                  <div className="flex flex-1 flex-col gap-2 overflow-y-auto pr-0.5">
+                    {buildMenuTab === 'buildings' ? (
+                      <>
+                        {/* 1. Yönetim Binası Sv.1-4 */}
+                        <div className="flex flex-col gap-1.5 rounded-xl border border-amber-300/35 bg-amber-500/10 p-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <Crown className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                              <span className="text-xs font-black text-white">
+                                Yönetim Binası · Sv.{townHallLevel}/
+                                {KINGDOM_WAR_TOWN_HALL_MAX_LEVEL}
+                              </span>
+                            </div>
+                            <span className="text-[10px] font-bold text-amber-200">
+                              Nüfus {population.max} · Eğitim +%{trainSpeedBonusPct}
+                            </span>
+                          </div>
+                          {townHallUpgrade ? (
+                            <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-300/35 bg-slate-950/60 px-2.5 py-1.5 text-[11px]">
+                              <span className="font-black text-amber-200">
+                                ⬆ Sv.{townHallUpgrade.targetLevel} yükseltiliyor · {upgradeSecLeft}{' '}
+                                sn ({upgradePct}%)
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isActionPending}
+                                onClick={handleCancelTownHallUpgrade}
+                                className="rounded-lg border border-rose-400/45 bg-rose-500/20 px-2 py-1 text-[10px] font-black text-rose-200"
+                              >
+                                İptal
+                              </button>
+                            </div>
+                          ) : nextTownHallSpec ? (
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="text-[11px] font-semibold text-slate-200">
+                                <div>
+                                  Sv.{nextTownHallSpec.level}: {nextTownHallSpec.upgradeWoodCost}{' '}
+                                  odun + {nextTownHallSpec.upgradeGoldCost} altın ·{' '}
+                                  {Math.round(nextTownHallSpec.upgradeMs / 1000)} sn
+                                </div>
+                                <div className="text-[10px] text-amber-200/90">
+                                  {nextTownHallSpec.unlocksSummary}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={!canUpgradeTownHall}
+                                onClick={handleUpgradeTownHall}
+                                className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3 text-xs font-black text-slate-950 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                              >
+                                <ArrowUpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                Sv.{nextTownHallSpec.level}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] font-bold text-emerald-300">
+                              ✓ En yüksek seviye (Sv.{KINGDOM_WAR_TOWN_HALL_MAX_LEVEL})
+                            </span>
+                          )}
+                        </div>
+
+                        {/* 2. Kışla Sv.1-3 */}
+                        <div className="flex flex-col gap-1.5 rounded-xl border border-sky-300/35 bg-sky-500/10 p-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <Swords className="h-4 w-4 text-sky-300" aria-hidden="true" />
+                              <span className="text-xs font-black text-white">
+                                Kışla · Sv.{barracksLevel}/{KINGDOM_WAR_BARRACKS_MAX_LEVEL}
+                              </span>
+                            </div>
+                            <span className="text-[10px] font-bold text-sky-200">
+                              Asker Eğitimi +%
+                              {KINGDOM_WAR_BARRACKS_LEVELS[barracksLevel].trainSpeedBonusPct}
+                            </span>
+                          </div>
+                          {barracksUpgrade ? (
+                            <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-300/35 bg-slate-950/60 px-2.5 py-1.5 text-[11px]">
+                              <span className="font-black text-sky-200">
+                                ⬆ Sv.{barracksUpgrade.targetLevel} yükseltiliyor ·{' '}
+                                {Math.ceil(barracksUpgrade.remainingMs / 1000)} sn
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isActionPending}
+                                onClick={handleCancelBarracksUpgrade}
+                                className="rounded-lg border border-rose-400/45 bg-rose-500/20 px-2 py-1 text-[10px] font-black text-rose-200"
+                              >
+                                İptal
+                              </button>
+                            </div>
+                          ) : nextBarracksSpec ? (
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="text-[11px] font-semibold text-slate-200">
+                                <div>
+                                  Sv.{nextBarracksSpec.level}: {nextBarracksSpec.upgradeWoodCost}{' '}
+                                  odun + {nextBarracksSpec.upgradeGoldCost} altın ·{' '}
+                                  {Math.round(nextBarracksSpec.upgradeMs / 1000)} sn
+                                </div>
+                                <div className="text-[10px] text-sky-200/90">
+                                  {nextBarracksSpec.unlocksSummary}
+                                </div>
+                                {townHallLevel < nextBarracksSpec.requiredTownHall ? (
+                                  <div className="flex items-center gap-1 text-[10px] font-bold text-rose-300">
+                                    <Lock className="h-3 w-3" aria-hidden="true" />
+                                    Yönetim Binası Sv.{nextBarracksSpec.requiredTownHall} gerekli
+                                  </div>
+                                ) : null}
+                              </div>
+                              <button
+                                type="button"
+                                disabled={!canAffordBarracksUpgrade || isActionPending}
+                                onClick={handleUpgradeBarracks}
+                                className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-gradient-to-r from-sky-400 to-indigo-400 px-3 text-xs font-black text-slate-950 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                              >
+                                <ArrowUpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                Sv.{nextBarracksSpec.level}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] font-bold text-emerald-300">
+                              ✓ En yüksek seviye (Sv.{KINGDOM_WAR_BARRACKS_MAX_LEVEL} · Kalkanlı,
+                              Keşiş & Elit açık)
+                            </span>
+                          )}
+                        </div>
+
+                        {/* 3. Çiftlik & Depo */}
+                        {economyBuild ? (
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1.5 text-[11px]">
+                            <span className="font-black text-emerald-200">
+                              🔨 {economyBuild.kind === 'farm' ? 'Çiftlik' : 'Depo'} Sv.
+                              {economyBuild.targetLevel} inşa ediliyor ·{' '}
+                              {Math.ceil(economyBuild.remainingMs / 1000)} sn
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isActionPending}
+                              onClick={handleCancelEconomyBuilding}
+                              className="rounded-lg border border-rose-400/45 bg-rose-500/20 px-2 py-1 text-[10px] font-black text-rose-200"
+                            >
+                              İptal
+                            </button>
+                          </div>
+                        ) : null}
+
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {KINGDOM_WAR_ECONOMY_BUILDING_KINDS.map((kind) => {
+                            const curLv = kind === 'farm' ? farmLevel : warehouseLevel;
+                            const nextSpec =
+                              curLv < KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL
+                                ? KINGDOM_WAR_ECONOMY_BUILDING_SPECS[kind].levels[
+                                    (curLv + 1) as 1 | 2 | 3
+                                  ]
+                                : null;
+                            const thLocked =
+                              nextSpec !== null && townHallLevel < nextSpec.requiredTownHall;
+                            const affordable =
+                              nextSpec !== null &&
+                              !thLocked &&
+                              economyBuild === null &&
+                              resources.wood >= nextSpec.woodCost &&
+                              resources.gold >= nextSpec.goldCost;
+
+                            return (
+                              <div
+                                key={kind}
+                                className="flex flex-col justify-between gap-1.5 rounded-xl border border-white/12 bg-white/5 p-2.5"
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="text-xs font-black text-white">
+                                    {kind === 'farm' ? '🌾 Çiftlik' : '📦 Depo'} · Sv.{curLv}/
+                                    {KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL}
+                                  </span>
+                                </div>
+                                {nextSpec ? (
+                                  <>
+                                    <div className="text-[10px] font-semibold text-slate-300">
+                                      {nextSpec.summary}
+                                    </div>
+                                    <div className="text-[10px] font-bold text-amber-200">
+                                      {nextSpec.woodCost} odun
+                                      {nextSpec.goldCost > 0
+                                        ? ` + ${nextSpec.goldCost} altın`
+                                        : ''}{' '}
+                                      · {Math.round(nextSpec.buildMs / 1000)} sn
+                                    </div>
+                                    {thLocked ? (
+                                      <div className="flex items-center gap-1 text-[10px] font-bold text-rose-300">
+                                        <Lock className="h-3 w-3" aria-hidden="true" />
+                                        Yönetim Binası Sv.{nextSpec.requiredTownHall} gerekli
+                                      </div>
+                                    ) : null}
+                                    <button
+                                      type="button"
+                                      disabled={!affordable || isActionPending}
+                                      onClick={() => handleBuildEconomyBuilding(kind)}
+                                      className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-3 text-xs font-black text-slate-950 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                                    >
+                                      {curLv === 0 ? 'İnşa Et' : `Sv.${nextSpec.level} Yükselt`}
+                                    </button>
+                                  </>
+                                ) : (
+                                  <span className="text-[11px] font-bold text-emerald-300">
+                                    ✓ En yüksek seviye
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    ) : buildMenuTab === 'tech' ? (
+                      <>
+                        <div className="flex items-center justify-between rounded-xl border border-orange-300/30 bg-orange-500/10 px-2.5 py-1.5 text-[11px]">
+                          <span className="font-bold text-orange-100">
+                            Demirci Teknolojileri · Seçilen: {researchedTechs.length}/{maxTechPicks}
+                          </span>
+                          {researchedTechs.length >= maxTechPicks ? (
+                            <span className="font-black text-amber-300">Sınır doldu</span>
+                          ) : null}
+                        </div>
+
+                        {activeTechResearch ? (
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-orange-300/45 bg-orange-500/15 px-2.5 py-1.5 text-[11px]">
+                            <span className="font-black text-orange-100">
+                              ⚒️ {KINGDOM_WAR_TECH_SPECS[activeTechResearch.techId].name}{' '}
+                              araştırılıyor · {Math.ceil(activeTechResearch.remainingMs / 1000)} sn
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isActionPending}
+                              onClick={handleCancelTechResearch}
+                              className="rounded-lg border border-rose-400/45 bg-rose-500/20 px-2 py-1 text-[10px] font-black text-rose-200"
+                            >
+                              İptal
+                            </button>
+                          </div>
+                        ) : null}
+
+                        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                          {KINGDOM_WAR_TECH_IDS.map((tid) => {
+                            const tSpec = KINGDOM_WAR_TECH_SPECS[tid];
+                            const done = researchedTechs.includes(tid);
+                            const thLocked = townHallLevel < tSpec.requiredTownHall;
+                            const prereqLocked = Boolean(
+                              tSpec.prerequisite && !researchedTechs.includes(tSpec.prerequisite),
+                            );
+                            const capReached = !done && researchedTechs.length >= maxTechPicks;
+                            const affordable =
+                              !done &&
+                              !thLocked &&
+                              !prereqLocked &&
+                              !capReached &&
+                              activeTechResearch === null &&
+                              resources.wood >= tSpec.woodCost &&
+                              resources.gold >= tSpec.goldCost;
+
+                            const lockReason = thLocked
+                              ? `Yönetim Binası Sv.${tSpec.requiredTownHall} gerekli`
+                              : prereqLocked && tSpec.prerequisite
+                                ? `Önce ${KINGDOM_WAR_TECH_SPECS[tSpec.prerequisite].name} gerekli`
+                                : capReached
+                                  ? `Maç teknoloji sınırı doldu (${researchedTechs.length}/${maxTechPicks})`
+                                  : null;
+
+                            return (
+                              <div
+                                key={tid}
+                                className={`flex flex-col justify-between gap-1 rounded-xl border p-2 ${
+                                  done
+                                    ? 'border-emerald-400/40 bg-emerald-500/12'
+                                    : 'border-white/12 bg-white/5'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="text-xs font-black text-white">
+                                    ⚒️ {tSpec.name}
+                                  </span>
+                                  {done ? (
+                                    <span className="rounded bg-emerald-400/25 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+                                      ✓ Açık
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <div className="text-[10px] font-medium text-slate-300">
+                                  {tSpec.description}
+                                </div>
+                                {!done ? (
+                                  <>
+                                    <div className="text-[10px] font-bold text-amber-200">
+                                      {tSpec.woodCost > 0 ? `${tSpec.woodCost} odun + ` : ''}
+                                      {tSpec.goldCost} altın · {Math.round(tSpec.researchMs / 1000)}{' '}
+                                      sn
+                                    </div>
+                                    {lockReason ? (
+                                      <div className="flex items-center gap-1 text-[10px] font-bold text-rose-300">
+                                        <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                        <span>{lockReason}</span>
+                                      </div>
+                                    ) : null}
+                                    <button
+                                      type="button"
+                                      disabled={!affordable || isActionPending}
+                                      onClick={() => handleResearchTech(tid)}
+                                      className="inline-flex min-h-9 items-center justify-center rounded-xl bg-gradient-to-r from-orange-400 to-amber-400 px-3 text-xs font-black text-slate-950 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                                    >
+                                      Araştır
+                                    </button>
+                                  </>
+                                ) : null}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    ) : (
+                      /* Alanlar & Keşif */
+                      <>
+                        <div className="flex flex-col gap-1.5">
+                          {KINGDOM_WAR_EXPANSION_ZONE_IDS.map((zoneId) => {
+                            const zSpec = KINGDOM_WAR_EXPANSION_ZONES[zoneId];
+                            const unlocked =
+                              expansionZones.find((z) => z.id === zoneId)?.unlocked ?? false;
+                            const affordable =
+                              resources.wood >= zSpec.woodCost &&
+                              resources.gold >= zSpec.goldCost &&
+                              resources.food >= zSpec.foodCost;
+                            return (
+                              <div
+                                key={zoneId}
+                                className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/5 px-2.5 py-2"
+                              >
+                                <div className="flex min-w-0 flex-col gap-0.5">
+                                  <span className="flex items-center gap-1 text-xs font-black text-white">
+                                    {!unlocked ? (
+                                      <Lock className="h-3 w-3 text-amber-300" aria-hidden="true" />
+                                    ) : (
+                                      <Check
+                                        className="h-3 w-3 text-emerald-300"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                    {zSpec.name}
+                                  </span>
+                                  <span className="text-[10px] font-medium text-slate-300">
+                                    {zSpec.description}
+                                  </span>
+                                  {!unlocked ? (
+                                    <span className="text-[10px] font-bold text-amber-200/90">
+                                      {[
+                                        zSpec.woodCost > 0 ? `${zSpec.woodCost} odun` : null,
+                                        zSpec.goldCost > 0 ? `${zSpec.goldCost} altın` : null,
+                                        zSpec.foodCost > 0 ? `${zSpec.foodCost} yiyecek` : null,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' + ')}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                {unlocked ? (
+                                  <span className="rounded-lg bg-emerald-400/20 px-2 py-1 text-[11px] font-black text-emerald-200">
+                                    Açık
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={!affordable || isActionPending}
+                                    onClick={() => handleUnlockZone(zoneId)}
+                                    className="inline-flex min-h-10 shrink-0 items-center rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3 text-xs font-black text-slate-950 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                                  >
+                                    Aç
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-xl border border-violet-300/35 bg-violet-500/12 px-3 py-2">
+                          <div className="text-[11px] font-bold text-violet-100">
+                            🔭 Gözcü Kulesi ({KINGDOM_WAR_SCOUT_COST_GOLD} altın · Rakip ordusunu
+                            gör)
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsBuildMenuOpen(false);
+                              setIsScoutOpen(true);
+                            }}
+                            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl bg-violet-400 px-3 text-xs font-black text-slate-950"
+                          >
+                            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                            Gözcü Aç
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </section>
+              </div>
+            ) : null}
+
             {/* KIŞLA ÜRETİM PANELİ (PREPARATION) */}
             {isPreparation && isBarracksOpen ? (
               <div className="absolute inset-0 z-20 flex items-center justify-end bg-slate-950/35 p-2 sm:p-3">
@@ -3203,7 +3782,7 @@ export function KingdomWarView({
                     <div className="flex items-center gap-2">
                       <Swords className="h-4 w-4 text-amber-300" aria-hidden="true" />
                       <h2 className="font-display text-sm font-black text-white">
-                        Kışla · Asker Üretimi
+                        Kışla · Sv.{barracksLevel}
                       </h2>
                     </div>
                     <div className="flex items-center gap-2">
@@ -3224,6 +3803,82 @@ export function KingdomWarView({
                       </button>
                     </div>
                   </div>
+
+                  {/* Kışla Sv.1-3 Yükseltme Kartı */}
+                  {barracksUpgrade ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-400/45 bg-sky-500/15 px-2.5 py-2 text-xs">
+                      <div className="flex flex-col">
+                        <span className="font-black text-sky-100">
+                          ⬆ Kışla Sv.{barracksUpgrade.targetLevel} yükseltiliyor ·{' '}
+                          {Math.ceil(barracksUpgrade.remainingMs / 1000)}s
+                        </span>
+                        <span className="text-[10px] text-sky-200/80">
+                          {KINGDOM_WAR_BARRACKS_LEVELS[barracksUpgrade.targetLevel].unlocksSummary}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isActionPending}
+                        onClick={handleCancelBarracksUpgrade}
+                        className="inline-flex min-h-8 shrink-0 items-center rounded-lg border border-rose-400/45 bg-rose-500/20 px-2 text-[11px] font-bold text-rose-100"
+                      >
+                        İptal
+                      </button>
+                    </div>
+                  ) : nextBarracksSpec ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-300/30 bg-sky-500/10 px-2.5 py-2">
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="text-xs font-black text-sky-100">
+                          ⬆ Kışla Sv.{nextBarracksSpec.level} Yükselt
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-300">
+                          {nextBarracksSpec.unlocksSummary}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold">
+                          <span
+                            className={
+                              resources.wood >= nextBarracksSpec.upgradeWoodCost
+                                ? 'text-emerald-200'
+                                : 'text-rose-400'
+                            }
+                          >
+                            {nextBarracksSpec.upgradeWoodCost}o
+                          </span>
+                          <span
+                            className={
+                              resources.gold >= nextBarracksSpec.upgradeGoldCost
+                                ? 'text-amber-200'
+                                : 'text-rose-400'
+                            }
+                          >
+                            {nextBarracksSpec.upgradeGoldCost}a
+                          </span>
+                          <span className="text-slate-400">
+                            · {Math.round(nextBarracksSpec.upgradeMs / 1000)}s
+                          </span>
+                        </div>
+                        {townHallLevel < nextBarracksSpec.requiredTownHall ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-black text-rose-300">
+                            <Lock className="h-3 w-3" aria-hidden="true" />
+                            Yönetim Binası Sv.{nextBarracksSpec.requiredTownHall} gerekli
+                          </span>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!canAffordBarracksUpgrade || isActionPending}
+                        onClick={handleUpgradeBarracks}
+                        className="inline-flex min-h-9 shrink-0 items-center rounded-xl bg-gradient-to-r from-sky-400 to-cyan-400 px-3 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                      >
+                        {townHallLevel < nextBarracksSpec.requiredTownHall ? 'Kilitli' : 'Yükselt'}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-emerald-200">
+                      ✓ Kışla Maksimum Seviye (Sv.{KINGDOM_WAR_BARRACKS_MAX_LEVEL} · +%30 eğitim
+                      hızı)
+                    </div>
+                  )}
 
                   {!hasPopRoom ? (
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/45 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-bold text-amber-100">
@@ -3258,6 +3913,13 @@ export function KingdomWarView({
                     {KINGDOM_WAR_UNIT_TYPES.map((unitType) => {
                       const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
                       const thLocked = townHallLevel < spec.requiredTownHall;
+                      const barLocked = barracksLevel < spec.requiredBarracks;
+                      const unitLocked = thLocked || barLocked;
+                      const unitLockReason = thLocked
+                        ? `Yönetim Binası Sv.${spec.requiredTownHall} gerekli`
+                        : barLocked
+                          ? `Kışla Sv.${spec.requiredBarracks} gerekli`
+                          : null;
                       const baseCost = getKingdomWarUnitCost(
                         unitType,
                         false,
@@ -3271,7 +3933,7 @@ export function KingdomWarView({
                         barracksQueue.length < (privateState?.maxBarracksQueue ?? 5);
                       const canTrain =
                         privateState !== null &&
-                        !thLocked &&
+                        !unitLocked &&
                         hasPopRoom &&
                         affordable &&
                         queueHasSpace &&
@@ -3280,8 +3942,14 @@ export function KingdomWarView({
                       const eliteCost = spec.supportsElite
                         ? getKingdomWarUnitCost(unitType, true, privateState?.kingdomId)
                         : null;
-                      const eliteUnlocked =
-                        spec.supportsElite && townHallLevel >= KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL;
+                      const eliteThLocked = townHallLevel < KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL;
+                      const eliteBarLocked = barracksLevel < KINGDOM_WAR_ELITE_REQUIRED_BARRACKS;
+                      const eliteUnlocked = spec.supportsElite && !eliteThLocked && !eliteBarLocked;
+                      const eliteLockReason = eliteThLocked
+                        ? `Yönetim Binası Sv.${KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL} gerekli`
+                        : eliteBarLocked
+                          ? `Kışla Sv.${KINGDOM_WAR_ELITE_REQUIRED_BARRACKS} gerekli`
+                          : null;
                       const eliteAffordable =
                         eliteCost !== null &&
                         resources.food >= eliteCost.food &&
@@ -3308,14 +3976,13 @@ export function KingdomWarView({
                                 <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
                                   {unitCounts[unitType]} adet
                                 </span>
-                                {spec.requiredTownHall > 1 ? (
-                                  <span
-                                    className={`rounded px-1.5 py-0.5 text-[10px] font-black ${
-                                      thLocked
-                                        ? 'bg-rose-500/25 text-rose-200'
-                                        : 'bg-emerald-500/20 text-emerald-200'
-                                    }`}
-                                  >
+                                {unitLockReason ? (
+                                  <span className="inline-flex items-center gap-0.5 rounded bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+                                    <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                                    {unitLockReason}
+                                  </span>
+                                ) : spec.requiredTownHall > 1 ? (
+                                  <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
                                     Sv.{spec.requiredTownHall}
                                   </span>
                                 ) : null}
@@ -3367,10 +4034,11 @@ export function KingdomWarView({
                               <button
                                 type="button"
                                 disabled={!canTrain}
+                                title={unitLockReason ?? `${spec.name} eğit`}
                                 onClick={() => handleTrainUnit(unitType, false)}
                                 className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
                               >
-                                {thLocked ? `Sv.${spec.requiredTownHall}` : 'Eğit'}
+                                {unitLocked ? 'Kilitli' : 'Eğit'}
                               </button>
                               {spec.supportsElite ? (
                                 <button
@@ -3379,13 +4047,13 @@ export function KingdomWarView({
                                   title={
                                     eliteUnlocked && eliteCost
                                       ? `Elit ${spec.name} (+%35 Can, +%30 Hasar): ${eliteCost.food}y ${eliteCost.wood}o ${eliteCost.gold}a`
-                                      : 'Elit sürüm için Yönetim Binası Sv.3 gerekli'
+                                      : `Elit sürüm için ${eliteLockReason}`
                                   }
                                   onClick={() => handleTrainUnit(unitType, true)}
                                   className="inline-flex min-h-10 shrink-0 items-center justify-center gap-0.5 rounded-xl border border-yellow-300/60 bg-gradient-to-r from-yellow-300 to-amber-400 px-2.5 text-[11px] font-black text-slate-950 shadow transition active:scale-95 disabled:border-white/10 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-400"
                                 >
                                   <Sparkles className="h-3 w-3" aria-hidden="true" />
-                                  <span>{eliteUnlocked ? 'Elit' : 'Sv.3'}</span>
+                                  <span>{eliteUnlocked ? 'Elit' : 'Kilitli'}</span>
                                 </button>
                               ) : null}
                             </div>
@@ -3581,6 +4249,38 @@ export function KingdomWarView({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsTownHallOpen(false);
+                        setIsBarracksOpen(false);
+                        setIsBlacksmithOpen(false);
+                        setIsEconomyOpen(false);
+                        setIsZonesOpen(false);
+                        setIsScoutOpen(false);
+                        setSelectedVillagerId(null);
+                        setIsBuildMenuOpen(true);
+                      }}
+                      aria-label="İnşa ve Araştır menüsünü aç"
+                      className="relative flex min-h-11 min-w-[116px] flex-col items-center justify-center rounded-xl border border-emerald-300/55 bg-gradient-to-r from-emerald-500/25 to-teal-500/25 px-2.5 py-0.5 text-emerald-100 shadow-md transition active:scale-95 hover:from-emerald-500/35 hover:to-teal-500/35 sm:min-w-[138px] [@media(max-height:480px)]:min-h-9 [@media(max-height:480px)]:min-w-[104px] [@media(max-height:480px)]:px-2"
+                    >
+                      <span className="flex items-center gap-1 text-xs font-black [@media(max-height:480px)]:text-[11px]">
+                        <Hammer className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                        <span>İnşa / Araştır</span>
+                      </span>
+                      <span className="text-[10px] font-bold text-emerald-200/85 [@media(max-height:480px)]:hidden">
+                        Bina · Yükseltme · Tech
+                      </span>
+                      {readyBuildCount > 0 ? (
+                        <span
+                          aria-label={`${readyBuildCount} hazır yükseltme veya araştırma`}
+                          className="absolute -top-1.5 -right-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-emerald-200 bg-emerald-400 px-1 text-[10px] font-black text-slate-950 shadow"
+                        >
+                          ⬆{readyBuildCount}
+                        </span>
+                      ) : null}
+                    </button>
+
                     <button
                       type="button"
                       disabled={!canTrainVillager || isActionPending}

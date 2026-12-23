@@ -1,10 +1,17 @@
 import {
+  KINGDOM_WAR_BARRACKS_LEVELS,
+  KINGDOM_WAR_BARRACKS_MAX_LEVEL,
+  KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL,
+  KINGDOM_WAR_ECONOMY_BUILDING_SPECS,
   KINGDOM_WAR_EXPANSION_ZONES,
   KINGDOM_WAR_EXPANSION_ZONE_IDS,
   KINGDOM_WAR_MAP_HEIGHT,
   KINGDOM_WAR_MAP_WIDTH,
+  KINGDOM_WAR_TECH_IDS,
   KINGDOM_WAR_TECH_SPECS,
   KINGDOM_WAR_TILE_SIZE,
+  KINGDOM_WAR_TOWN_HALL_LEVELS,
+  KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
   type KingdomWarBuildingKind,
   type KingdomWarExpansionZoneId,
   type KingdomWarFactionColor,
@@ -279,6 +286,7 @@ export function createKingdomWarSceneClass(
     private townHallLabelContainer: PhaserType.GameObjects.Container | null = null;
     private townHallLabelText: PhaserType.GameObjects.Text | null = null;
     private barracksLabelContainer: PhaserType.GameObjects.Container | null = null;
+    private barracksLabelText: PhaserType.GameObjects.Text | null = null;
     private farmLabelContainer: PhaserType.GameObjects.Container | null = null;
     private farmLabelText: PhaserType.GameObjects.Text | null = null;
     private warehouseLabelContainer: PhaserType.GameObjects.Container | null = null;
@@ -286,6 +294,11 @@ export function createKingdomWarSceneClass(
     private blacksmithLabelContainer: PhaserType.GameObjects.Container | null = null;
     private blacksmithLabelText: PhaserType.GameObjects.Text | null = null;
     private watchtowerLabelContainer: PhaserType.GameObjects.Container | null = null;
+    private upgradeArrows: Array<{
+      kind: 'town_hall' | 'barracks' | 'farm' | 'warehouse' | 'blacksmith';
+      container: PhaserType.GameObjects.Container;
+      baseY: number;
+    }> = [];
     private townHallProgress: BuildingProgressOverlay | null = null;
     private barracksProgress: BuildingProgressOverlay | null = null;
     private farmProgress: BuildingProgressOverlay | null = null;
@@ -637,6 +650,34 @@ export function createKingdomWarSceneClass(
       return { container, textObj };
     }
 
+    private createUpgradeArrow(
+      kind: 'town_hall' | 'barracks' | 'farm' | 'warehouse' | 'blacksmith',
+      x: number,
+      y: number,
+    ): void {
+      const container = this.add
+        .container(x, y)
+        .setDepth(4280)
+        .setVisible(false)
+        .setData('debugTag', `upgradeArrow:${kind}`);
+      const bg = this.add.graphics();
+      bg.fillStyle(0x10b981, 0.96);
+      bg.lineStyle(2, 0xfef08a, 1);
+      bg.fillCircle(0, 0, 14);
+      bg.strokeCircle(0, 0, 14);
+      const arrowTxt = this.add
+        .text(0, -1, '⬆', {
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#022c22',
+        })
+        .setOrigin(0.5, 0.5)
+        .setResolution(2);
+      container.add([bg, arrowTxt]);
+      this.upgradeArrows.push({ kind, container, baseY: y });
+    }
+
     private createBuildingProgressOverlay(
       x: number,
       y: number,
@@ -954,6 +995,7 @@ export function createKingdomWarSceneClass(
           container.setData('debugTag', 'label:town_hall');
           this.townHallLabelContainer = container;
           this.townHallLabelText = textObj;
+          this.createUpgradeArrow('town_hall', b.x + 114, footY - 208);
           this.townHallProgress = this.createBuildingProgressOverlay(
             b.x,
             footY - 160,
@@ -974,15 +1016,17 @@ export function createKingdomWarSceneClass(
           glow.play('kw_gold_hl');
           this.barracksActiveGlow = glow;
 
-          const { container } = this.createBuildingLabel(
+          const { container, textObj } = this.createBuildingLabel(
             b.x,
             footY - 172,
-            '⚔️ Kışla',
+            `⚔️ Kışla · Sv.${state.barracksLevel}`,
             0x38bdf8,
             true,
           );
           container.setData('debugTag', 'label:barracks');
           this.barracksLabelContainer = container;
+          this.barracksLabelText = textObj;
+          this.createUpgradeArrow('barracks', b.x + 86, footY - 184);
           this.barracksProgress = this.createBuildingProgressOverlay(
             b.x,
             footY - 136,
@@ -1003,6 +1047,7 @@ export function createKingdomWarSceneClass(
           container.setData('debugTag', 'label:farm');
           this.farmLabelContainer = container;
           this.farmLabelText = textObj;
+          this.createUpgradeArrow('farm', b.x + 82, footY - 150);
           this.farmProgress = this.createBuildingProgressOverlay(
             b.x,
             footY - 104,
@@ -1021,6 +1066,7 @@ export function createKingdomWarSceneClass(
           container.setData('debugTag', 'label:warehouse');
           this.warehouseLabelContainer = container;
           this.warehouseLabelText = textObj;
+          this.createUpgradeArrow('warehouse', b.x + 76, footY - 150);
           this.warehouseProgress = this.createBuildingProgressOverlay(
             b.x,
             footY - 104,
@@ -1039,6 +1085,7 @@ export function createKingdomWarSceneClass(
           container.setData('debugTag', 'label:blacksmith');
           this.blacksmithLabelContainer = container;
           this.blacksmithLabelText = textObj;
+          this.createUpgradeArrow('blacksmith', b.x + 82, footY - 150);
           this.blacksmithProgress = this.createBuildingProgressOverlay(
             b.x,
             footY - 104,
@@ -1147,6 +1194,9 @@ export function createKingdomWarSceneClass(
       if (this.townHallLabelText) {
         this.townHallLabelText.setText(`👑 Yönetim Binası · Sv.${state.townHallLevel}`);
       }
+      if (this.barracksLabelText) {
+        this.barracksLabelText.setText(`⚔️ Kışla · Sv.${state.barracksLevel}`);
+      }
 
       if (this.farmSprite) {
         this.farmSprite.setAlpha(state.farmLevel > 0 ? 1 : 0.48);
@@ -1221,42 +1271,133 @@ export function createKingdomWarSceneClass(
       }
 
       if (this.barracksActiveGlow) {
-        this.barracksActiveGlow.setVisible(state.barracksQueue.length > 0);
+        this.barracksActiveGlow.setVisible(
+          state.barracksQueue.length > 0 || state.barracksUpgrade !== null,
+        );
       }
 
-      // Kışla üstü üretim ilerleme çubuğu + üretilen birim ikonu
+      // Kışla üstü yükseltme veya üretim ilerleme çubuğu
       if (this.barracksProgress) {
-        const head = state.barracksQueue[0];
-        if (head) {
-          const ratio = Phaser.Math.Clamp(
-            (head.totalMs - head.remainingMs) / head.totalMs,
-            0.04,
-            1,
-          );
-          const sec = Math.ceil(head.remainingMs / 1000);
-          const unitName =
-            head.unitType === 'infantry'
-              ? 'Piyade'
-              : head.unitType === 'archer'
-                ? 'Okçu'
-                : head.unitType === 'lancer'
-                  ? 'Mızraklı'
-                  : head.unitType === 'shieldbearer'
-                    ? 'Kalkanlı'
-                    : 'Keşiş';
-          const prefix = head.isElite ? '⭐ ' : '';
-          this.barracksProgress.icon
-            .setTexture(factionKey, getSoldierInitialFrame(head.unitType))
-            .setDisplaySize(
-              head.unitType === 'lancer' ? 18 : 28,
-              head.unitType === 'lancer' ? 32 : 28,
-            );
+        if (state.barracksUpgrade) {
+          const bu = state.barracksUpgrade;
+          const ratio = Phaser.Math.Clamp((bu.totalMs - bu.remainingMs) / bu.totalMs, 0.04, 1);
+          const sec = Math.ceil(bu.remainingMs / 1000);
+          this.barracksProgress.icon.setTexture(factionKey, 'barracks').setDisplaySize(22, 26);
+          this.barracksProgress.fillBar.setFillStyle(0x38bdf8, 1);
           this.barracksProgress.fillBar.width = Math.max(4, Math.round(BAR_FILL_MAX_W * ratio));
-          this.barracksProgress.label.setText(`${prefix}${unitName} · ${sec}s`);
+          this.barracksProgress.label.setText(`⬆ Sv.${bu.targetLevel} · ${sec}s`);
           this.barracksProgress.container.setVisible(true);
         } else {
-          this.barracksProgress.container.setVisible(false);
+          const head = state.barracksQueue[0];
+          if (head) {
+            const ratio = Phaser.Math.Clamp(
+              (head.totalMs - head.remainingMs) / head.totalMs,
+              0.04,
+              1,
+            );
+            const sec = Math.ceil(head.remainingMs / 1000);
+            const unitName =
+              head.unitType === 'infantry'
+                ? 'Piyade'
+                : head.unitType === 'archer'
+                  ? 'Okçu'
+                  : head.unitType === 'lancer'
+                    ? 'Mızraklı'
+                    : head.unitType === 'shieldbearer'
+                      ? 'Kalkanlı'
+                      : 'Keşiş';
+            const prefix = head.isElite ? '⭐ ' : '';
+            this.barracksProgress.icon
+              .setTexture(factionKey, getSoldierInitialFrame(head.unitType))
+              .setDisplaySize(
+                head.unitType === 'lancer' ? 18 : 28,
+                head.unitType === 'lancer' ? 32 : 28,
+              );
+            this.barracksProgress.fillBar.setFillStyle(0xf59e0b, 1);
+            this.barracksProgress.fillBar.width = Math.max(4, Math.round(BAR_FILL_MAX_W * ratio));
+            this.barracksProgress.label.setText(`${prefix}${unitName} · ${sec}s`);
+            this.barracksProgress.container.setVisible(true);
+          } else {
+            this.barracksProgress.container.setVisible(false);
+          }
         }
+      }
+
+      // Yapılabilecek yükseltme / inşaat / araştırma varken bina üzerinde ok işareti (⬆) göster
+      const canUpgradeTownHall =
+        !state.townHallUpgrade &&
+        state.townHallLevel < KINGDOM_WAR_TOWN_HALL_MAX_LEVEL &&
+        (() => {
+          const next = KINGDOM_WAR_TOWN_HALL_LEVELS[(state.townHallLevel + 1) as 2 | 3 | 4];
+          return (
+            state.resources.wood >= next.upgradeWoodCost &&
+            state.resources.gold >= next.upgradeGoldCost
+          );
+        })();
+      const canUpgradeBarracks =
+        !state.barracksUpgrade &&
+        state.barracksLevel < KINGDOM_WAR_BARRACKS_MAX_LEVEL &&
+        (() => {
+          const next = KINGDOM_WAR_BARRACKS_LEVELS[(state.barracksLevel + 1) as 2 | 3];
+          return (
+            state.townHallLevel >= next.requiredTownHall &&
+            state.resources.wood >= next.upgradeWoodCost &&
+            state.resources.gold >= next.upgradeGoldCost
+          );
+        })();
+      const canBuildFarm =
+        !state.economyBuild &&
+        state.farmLevel < KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL &&
+        (() => {
+          const next =
+            KINGDOM_WAR_ECONOMY_BUILDING_SPECS.farm.levels[(state.farmLevel + 1) as 1 | 2 | 3];
+          return (
+            state.townHallLevel >= next.requiredTownHall &&
+            state.resources.wood >= next.woodCost &&
+            state.resources.gold >= next.goldCost
+          );
+        })();
+      const canBuildWarehouse =
+        !state.economyBuild &&
+        state.warehouseLevel < KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL &&
+        (() => {
+          const next =
+            KINGDOM_WAR_ECONOMY_BUILDING_SPECS.warehouse.levels[
+              (state.warehouseLevel + 1) as 1 | 2 | 3
+            ];
+          return (
+            state.townHallLevel >= next.requiredTownHall &&
+            state.resources.wood >= next.woodCost &&
+            state.resources.gold >= next.goldCost
+          );
+        })();
+      const canResearchAnyTech =
+        !state.activeTechResearch &&
+        state.researchedTechs.length < state.maxTechPicks &&
+        KINGDOM_WAR_TECH_IDS.some((tid) => {
+          if (state.researchedTechs.includes(tid)) return false;
+          const spec = KINGDOM_WAR_TECH_SPECS[tid];
+          if (state.townHallLevel < spec.requiredTownHall) return false;
+          if (spec.prerequisite && !state.researchedTechs.includes(spec.prerequisite)) return false;
+          return (
+            state.resources.wood >= spec.woodCost &&
+            state.resources.gold >= spec.goldCost &&
+            state.resources.food >= spec.foodCost
+          );
+        });
+
+      const arrowReadyMap: Record<
+        'town_hall' | 'barracks' | 'farm' | 'warehouse' | 'blacksmith',
+        boolean
+      > = {
+        town_hall: canUpgradeTownHall,
+        barracks: canUpgradeBarracks,
+        farm: canBuildFarm,
+        warehouse: canBuildWarehouse,
+        blacksmith: canResearchAnyTech,
+      };
+      for (const arrow of this.upgradeArrows) {
+        arrow.container.setVisible(arrowReadyMap[arrow.kind]);
       }
 
       // Yönetim Binası üstü yükseltme veya köylü eğitim çubuğu
@@ -1792,6 +1933,13 @@ export function createKingdomWarSceneClass(
       if (this.farmProgress) this.farmProgress.container.setScale(uiScale);
       if (this.warehouseProgress) this.warehouseProgress.container.setScale(uiScale);
       if (this.blacksmithProgress) this.blacksmithProgress.container.setScale(uiScale);
+      for (let i = 0; i < this.upgradeArrows.length; i += 1) {
+        const arrow = this.upgradeArrows[i]!;
+        if (arrow.container.visible) {
+          arrow.container.setScale(uiScale);
+          arrow.container.y = arrow.baseY + Math.sin(this.waterPhase * 4.5 + i) * 5;
+        }
+      }
       for (const marker of this.zoneMarkers.values()) {
         if (!marker.unlocked) {
           marker.container.setScale(uiScale);

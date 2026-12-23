@@ -212,6 +212,53 @@ export const KINGDOM_WAR_MAX_POPULATION = 65;
 export const KINGDOM_WAR_TOWN_HALL_MAX_LEVEL = 4;
 export type KingdomWarTownHallLevel = 1 | 2 | 3 | 4;
 
+export const KINGDOM_WAR_BARRACKS_MAX_LEVEL = 3;
+export type KingdomWarBarracksLevel = 1 | 2 | 3;
+
+export interface KingdomWarBarracksLevelSpec {
+  readonly level: KingdomWarBarracksLevel;
+  readonly requiredTownHall: KingdomWarTownHallLevel;
+  /** Asker üretim hızlandırma bonusu (%) */
+  readonly trainSpeedBonusPct: number;
+  readonly upgradeWoodCost: number;
+  readonly upgradeGoldCost: number;
+  readonly upgradeMs: number;
+  readonly unlocksSummary: string;
+}
+
+export const KINGDOM_WAR_BARRACKS_LEVELS: Record<
+  KingdomWarBarracksLevel,
+  KingdomWarBarracksLevelSpec
+> = {
+  1: {
+    level: 1,
+    requiredTownHall: 1,
+    trainSpeedBonusPct: 0,
+    upgradeWoodCost: 0,
+    upgradeGoldCost: 0,
+    upgradeMs: 0,
+    unlocksSummary: 'Piyade, Okçu, Mızraklı',
+  },
+  2: {
+    level: 2,
+    requiredTownHall: 2,
+    trainSpeedBonusPct: 15,
+    upgradeWoodCost: 180,
+    upgradeGoldCost: 120,
+    upgradeMs: 16_000,
+    unlocksSummary: 'Asker eğitimi +%15 hızlı · Kalkanlı açılır',
+  },
+  3: {
+    level: 3,
+    requiredTownHall: 3,
+    trainSpeedBonusPct: 30,
+    upgradeWoodCost: 280,
+    upgradeGoldCost: 220,
+    upgradeMs: 24_000,
+    unlocksSummary: 'Asker eğitimi +%30 hızlı · Keşiş ve Elit birimler açılır',
+  },
+};
+
 export interface KingdomWarTownHallLevelSpec {
   readonly level: KingdomWarTownHallLevel;
   /** Maç modunun baz nüfus sınırına eklenen seviye nüfus bonusu */
@@ -659,6 +706,7 @@ export type KingdomWarUnitType = (typeof KINGDOM_WAR_UNIT_TYPES)[number];
 
 export const KINGDOM_WAR_ELITE_ELIGIBLE_TYPES = ['infantry', 'archer', 'lancer'] as const;
 export const KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL: KingdomWarTownHallLevel = 3;
+export const KINGDOM_WAR_ELITE_REQUIRED_BARRACKS: KingdomWarBarracksLevel = 3;
 export const KINGDOM_WAR_ELITE_COST_MULTIPLIER = 1.45;
 export const KINGDOM_WAR_ELITE_HP_MULTIPLIER = 1.35;
 export const KINGDOM_WAR_ELITE_DAMAGE_MULTIPLIER = 1.3;
@@ -673,6 +721,7 @@ export interface KingdomWarUnitSpec {
   readonly name: string;
   readonly roleSummary: string;
   readonly requiredTownHall: KingdomWarTownHallLevel;
+  readonly requiredBarracks: KingdomWarBarracksLevel;
   readonly supportsElite: boolean;
   readonly food: number;
   readonly wood: number;
@@ -696,6 +745,7 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     name: 'Piyade',
     roleSummary: 'Okçulara karşı ×1.5 güçlü yakın dövüşçü',
     requiredTownHall: 1,
+    requiredBarracks: 1,
     supportsElite: true,
     food: 60,
     wood: 10,
@@ -716,6 +766,7 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     name: 'Okçu',
     roleSummary: 'Mızraklılara karşı ×1.5 güçlü menzilli birlik',
     requiredTownHall: 1,
+    requiredBarracks: 1,
     supportsElite: true,
     food: 45,
     wood: 25,
@@ -736,6 +787,7 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     name: 'Mızraklı',
     roleSummary: 'Piyadelere karşı ×1.5 güçlü uzun mızrakçı',
     requiredTownHall: 1,
+    requiredBarracks: 1,
     supportsElite: true,
     food: 55,
     wood: 20,
@@ -756,6 +808,7 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     name: 'Kalkanlı',
     roleSummary: 'Oklara %55 dayanıklı ağır ön cephe tankı',
     requiredTownHall: 2,
+    requiredBarracks: 2,
     supportsElite: false,
     food: 70,
     wood: 20,
@@ -776,6 +829,7 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     name: 'Keşiş',
     roleSummary: 'Yaralı dost askerleri iyileştiren destek birimi',
     requiredTownHall: 3,
+    requiredBarracks: 3,
     supportsElite: false,
     food: 55,
     wood: 0,
@@ -1068,6 +1122,12 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('CANCEL_TOWN_HALL_UPGRADE'),
+  }),
+  z.object({
+    type: z.literal('UPGRADE_BARRACKS'),
+  }),
+  z.object({
+    type: z.literal('CANCEL_BARRACKS_UPGRADE'),
   }),
   z.object({
     type: z.literal('UNLOCK_RESOURCE_ZONE'),
@@ -1452,6 +1512,14 @@ export interface KingdomWarPublicState {
 /**
  * Oyuncuya özel durum: yalnızca ilgili oyuncunun kendi krallığını ve kendi dizilimini içerir.
  */
+export interface KingdomWarBarracksUpgradeState {
+  targetLevel: 2 | 3;
+  remainingMs: number;
+  totalMs: number;
+  woodCost: number;
+  goldCost: number;
+}
+
 export interface KingdomWarPrivateState {
   playerId: string;
   factionColor: KingdomWarFactionColor;
@@ -1475,6 +1543,8 @@ export interface KingdomWarPrivateState {
   gatherBonusPct: number;
   trainSpeedBonusPct: number;
   townHallUpgrade: KingdomWarTownHallUpgradeState | null;
+  barracksLevel: KingdomWarBarracksLevel;
+  barracksUpgrade: KingdomWarBarracksUpgradeState | null;
   farmLevel: 0 | 1 | 2 | 3;
   warehouseLevel: 0 | 1 | 2 | 3;
   economyBuild: KingdomWarEconomyBuildState | null;

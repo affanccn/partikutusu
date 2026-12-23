@@ -4,6 +4,7 @@ import {
   KINGDOM_WAR_ARENA_HEIGHT,
   KINGDOM_WAR_ARENA_HILLS,
   KINGDOM_WAR_ARENA_WIDTH,
+  KINGDOM_WAR_BARRACKS_LEVELS,
   KINGDOM_WAR_BATTLE_DURATION_MS,
   KINGDOM_WAR_COUNTER_MULTIPLIER,
   KINGDOM_WAR_FLANK_DAMAGE_MULTIPLIER,
@@ -2157,11 +2158,27 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         .ok,
     ).toBe(false);
 
-    // Sv.2'ye yükselt -> Kalkanlı açılır, Keşiş ve Elit hâlâ kilitli
+    // Sv.2'ye yükselt (Yönetim Binası Sv.2 ama Kışla hâlâ Sv.1) -> Kalkanlı Kışla Sv.2 istediği için kilitli kalmalı
     let r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
     if (r.ok) state = r.state;
     clock += 20_000;
     state = game.onTick!(state, 20_000);
+
+    const sbLockedByBarracks = game.handleAction(state, 'p1', {
+      type: 'TRAIN_UNIT',
+      unitType: 'shieldbearer',
+    });
+    expect(sbLockedByBarracks.ok).toBe(false);
+    if (!sbLockedByBarracks.ok) {
+      expect(sbLockedByBarracks.message).toContain('Kışla Sv.2 gerekli');
+    }
+
+    // Kışla Sv.2'ye yükselt -> Kalkanlı açılır, Keşiş ve Elit hâlâ kilitli
+    r = game.handleAction(state, 'p1', { type: 'UPGRADE_BARRACKS' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    clock += KINGDOM_WAR_BARRACKS_LEVELS[2].upgradeMs;
+    state = game.onTick!(state, KINGDOM_WAR_BARRACKS_LEVELS[2].upgradeMs);
 
     r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'shieldbearer' });
     expect(r.ok).toBe(true);
@@ -2172,11 +2189,27 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         .ok,
     ).toBe(false);
 
-    // Sv.3'e yükselt -> Keşiş ve Elit Piyade/Okçu/Mızraklı açılır
+    // Yönetim Binası Sv.3'e yükselt (Kışla hâlâ Sv.2 -> Keşiş & Elit Kışla Sv.3 gerekli demeli)
     r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
     if (r.ok) state = r.state;
     clock += 30_000;
     state = game.onTick!(state, 30_000);
+
+    const monkLockedByBarracks = game.handleAction(state, 'p1', {
+      type: 'TRAIN_UNIT',
+      unitType: 'monk',
+    });
+    expect(monkLockedByBarracks.ok).toBe(false);
+    if (!monkLockedByBarracks.ok) {
+      expect(monkLockedByBarracks.message).toContain('Kışla Sv.3 gerekli');
+    }
+
+    // Kışla Sv.3'e yükselt -> Keşiş ve Elit Piyade/Okçu/Mızraklı açılır
+    r = game.handleAction(state, 'p1', { type: 'UPGRADE_BARRACKS' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    clock += KINGDOM_WAR_BARRACKS_LEVELS[3].upgradeMs;
+    state = game.onTick!(state, KINGDOM_WAR_BARRACKS_LEVELS[3].upgradeMs);
 
     r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'monk' });
     expect(r.ok).toBe(true);
@@ -2672,5 +2705,102 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         ).toBeLessThanOrEqual(1_000);
       }
     }
+  });
+
+  it('Kışla Sv.1-3 yükseltmesi Yönetim Binası kilidi, iptal iadesi, asker eğitim hızı ve bot yükseltmesi doğru çalışır', () => {
+    let clock = 10_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(
+      [
+        { id: 'p1', nickname: 'KışlaTest', kingdomId: 'iron' },
+        { id: 'p2', nickname: 'Rakip', kingdomId: 'merchant' },
+      ],
+      { matchMode: 'normal', prepDurationSeconds: 600 },
+    );
+
+    const k1 = state.kingdomsByPlayerId['p1']!;
+    k1.woodUnits = 4_000 * 6_000_000;
+    k1.goldUnits = 4_000 * 6_000_000;
+    k1.foodUnits = 4_000 * 6_000_000;
+
+    // Yönetim Binası Sv.1 iken Kışla Sv.2 yükseltmesi reddedilmeli
+    const lockedRes = game.handleAction(state, 'p1', { type: 'UPGRADE_BARRACKS' });
+    expect(lockedRes.ok).toBe(false);
+    if (!lockedRes.ok) {
+      expect(lockedRes.message).toContain('Yönetim Binası Sv.2 gerekli');
+    }
+
+    // Yönetim Binası Sv.2 -> Kışla Sv.2 başlat + iptal -> tam iade
+    let r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    if (r.ok) state = r.state;
+    clock += 20_000;
+    state = game.onTick!(state, 20_000);
+
+    const woodBefore = game.getPrivateState(state, 'p1')!.resources.wood;
+    const goldBefore = game.getPrivateState(state, 'p1')!.resources.gold;
+    r = game.handleAction(state, 'p1', { type: 'UPGRADE_BARRACKS' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    expect(game.getPrivateState(state, 'p1')!.resources.wood).toBe(
+      woodBefore - KINGDOM_WAR_BARRACKS_LEVELS[2].upgradeWoodCost,
+    );
+    expect(game.getPrivateState(state, 'p1')!.resources.gold).toBe(
+      goldBefore - KINGDOM_WAR_BARRACKS_LEVELS[2].upgradeGoldCost,
+    );
+
+    r = game.handleAction(state, 'p1', { type: 'CANCEL_BARRACKS_UPGRADE' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    expect(game.getPrivateState(state, 'p1')!.resources.wood).toBe(woodBefore);
+    expect(game.getPrivateState(state, 'p1')!.resources.gold).toBe(goldBefore);
+
+    // Bot AI da Yönetim Binası Sv.2 + kaynak hazırken UPGRADE_BARRACKS kararı verebilmeli
+    const k2 = state.kingdomsByPlayerId['p2']!;
+    k2.townHallLevel = 2;
+    k2.barracksLevel = 1;
+    k2.farmLevel = 2;
+    k2.warehouseLevel = 2;
+    k2.woodUnits = 220 * 6_000_000;
+    k2.goldUnits = 150 * 6_000_000;
+    k2.foodUnits = 100 * 6_000_000;
+    // Köylü kotası dolu olsun ve tüm köylüler görevli olsun ki bot doğrudan Kışla yükseltsin
+    while (k2.villagers.length < 18) {
+      k2.villagers.push({
+        id: `v-bot-${k2.villagers.length}`,
+        task: 'wood',
+        x: 600,
+        y: 600,
+        targetX: 600,
+        targetY: 600,
+        facingLeft: false,
+        assignedNodeId: null,
+      });
+    }
+    for (const v of k2.villagers) v.task = 'wood';
+    const botDecision = decideBotDecision({
+      gameId: KINGDOM_WAR_GAME_ID,
+      botId: 'p2',
+      publicState: game.getPublicState(state),
+      privateState: game.getPrivateState(state, 'p2'),
+      now: clock + 5_000,
+      rng: () => 0.1,
+      memory: new Map(),
+      fastMode: true,
+    });
+    expect(botDecision).toEqual({ kind: 'action', action: { type: 'UPGRADE_BARRACKS' } });
+
+    // Kışla Sv.2 tamamlanınca eğitim süresi ek %15 daha hızlanmalı (TH2 %15 + Kışla2 %15 = %30)
+    r = game.handleAction(state, 'p1', { type: 'UPGRADE_BARRACKS' });
+    if (r.ok) state = r.state;
+    clock += KINGDOM_WAR_BARRACKS_LEVELS[2].upgradeMs;
+    state = game.onTick!(state, KINGDOM_WAR_BARRACKS_LEVELS[2].upgradeMs);
+    expect(game.getPrivateState(state, 'p1')!.barracksLevel).toBe(2);
+
+    r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    expect(game.getPrivateState(state, 'p1')!.barracksQueue[0]!.totalMs).toBe(
+      Math.round(KINGDOM_WAR_UNIT_SPECS.infantry.trainMs * 0.85 * 0.85),
+    );
   });
 });

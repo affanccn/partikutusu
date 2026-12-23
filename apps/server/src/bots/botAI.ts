@@ -17,8 +17,11 @@ import {
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
   KINGDOM_WAR_ARENA_HILLS,
+  KINGDOM_WAR_BARRACKS_LEVELS,
+  KINGDOM_WAR_BARRACKS_MAX_LEVEL,
   KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL,
   KINGDOM_WAR_ECONOMY_BUILDING_SPECS,
+  KINGDOM_WAR_ELITE_REQUIRED_BARRACKS,
   KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL,
   KINGDOM_WAR_EXPANSION_ZONES,
   KINGDOM_WAR_EXPANSION_ZONE_IDS,
@@ -1644,6 +1647,25 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         }
       }
 
+      // 4b) Kışlayı yükselt (Sv.2 -> Sv.3; hız + Kalkanlı/Keşiş/Elit açar)
+      const targetBarracks = strategy === 'rush_army' ? 2 : KINGDOM_WAR_BARRACKS_MAX_LEVEL;
+      if (
+        priv.barracksLevel < Math.min(targetBarracks, KINGDOM_WAR_BARRACKS_MAX_LEVEL) &&
+        priv.barracksUpgrade === null
+      ) {
+        const nextBLevel = (priv.barracksLevel + 1) as 2 | 3;
+        const bSpec = KINGDOM_WAR_BARRACKS_LEVELS[nextBLevel];
+        if (
+          priv.townHallLevel >= bSpec.requiredTownHall &&
+          priv.resources.wood >= bSpec.upgradeWoodCost &&
+          priv.resources.gold >= bSpec.upgradeGoldCost
+        ) {
+          if (isReadyForKey(ctx, `kw:bar:${nextBLevel}`, 1_300, 2_800)) {
+            return { kind: 'action', action: { type: 'UPGRADE_BARRACKS' } };
+          }
+        }
+      }
+
       // 5) Çiftlik ve Depo inşaat/yükseltme
       if (priv.economyBuild === null) {
         const desiredFarm = strategy === 'eco_boom' ? 2 : 1;
@@ -1721,6 +1743,7 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       if (priv.population.used < priv.population.max && priv.barracksQueue.length < 2) {
         const useElite =
           priv.townHallLevel >= KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL &&
+          priv.barracksLevel >= KINGDOM_WAR_ELITE_REQUIRED_BARRACKS &&
           (strategy === 'tech_elite' || ctx.rng() < 0.45);
         const unitFocus = ctx.memory.get(`kw:unitFocus:${ctx.botId}`) as string | undefined;
 
@@ -1730,7 +1753,12 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         }> = [];
         for (const u of KINGDOM_WAR_UNIT_TYPES) {
           const spec = KINGDOM_WAR_UNIT_SPECS[u];
-          if (priv.townHallLevel < spec.requiredTownHall) continue;
+          if (
+            priv.townHallLevel < spec.requiredTownHall ||
+            priv.barracksLevel < spec.requiredBarracks
+          ) {
+            continue;
+          }
           // Keşiş en fazla ordunun %20'si kadar olsun (yalnız keşiş spam'i önle)
           if (
             u === 'monk' &&

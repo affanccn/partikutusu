@@ -2,12 +2,15 @@ import {
   ERROR_CODES,
   KINGDOM_WAR_ARENA_HEIGHT,
   KINGDOM_WAR_ARENA_WIDTH,
+  KINGDOM_WAR_BARRACKS_LEVELS,
+  KINGDOM_WAR_BARRACKS_MAX_LEVEL,
   KINGDOM_WAR_BATTLE_DURATION_MS,
   KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER,
   KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL,
   KINGDOM_WAR_ECONOMY_BUILDING_SPECS,
   KINGDOM_WAR_ELITE_DAMAGE_MULTIPLIER,
   KINGDOM_WAR_ELITE_HP_MULTIPLIER,
+  KINGDOM_WAR_ELITE_REQUIRED_BARRACKS,
   KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL,
   KINGDOM_WAR_ELITE_TRAIN_MS_MULTIPLIER,
   KINGDOM_WAR_EXPANSION_ZONES,
@@ -66,7 +69,9 @@ import {
   type KingdomWarArenaPublic,
   type KingdomWarArenaUnit,
   type KingdomWarArenaZone,
+  type KingdomWarBarracksLevel,
   type KingdomWarBarracksQueueItem,
+  type KingdomWarBarracksUpgradeState,
   type KingdomWarBattleDeathEvent,
   type KingdomWarBattleHealEvent,
   type KingdomWarBattleOrdersByType,
@@ -161,6 +166,8 @@ export interface ServerKingdomState {
   totalFoodUnits: number;
   townHallLevel: KingdomWarTownHallLevel;
   townHallUpgrade: KingdomWarTownHallUpgradeState | null;
+  barracksLevel: KingdomWarBarracksLevel;
+  barracksUpgrade: KingdomWarBarracksUpgradeState | null;
   farmLevel: 0 | 1 | 2 | 3;
   warehouseLevel: 0 | 1 | 2 | 3;
   economyBuild: KingdomWarEconomyBuildState | null;
@@ -478,6 +485,8 @@ function createInitialKingdom(
     totalFoodUnits: 0,
     townHallLevel: 1,
     townHallUpgrade: null,
+    barracksLevel: 1,
+    barracksUpgrade: null,
     farmLevel: 0,
     warehouseLevel: 0,
     economyBuild: null,
@@ -684,6 +693,7 @@ function getEffectiveUnitTrainMs(
   kingdomId: KingdomWarKingdomId,
   townHallLevel: KingdomWarTownHallLevel = 1,
   isElite = false,
+  barracksLevel: KingdomWarBarracksLevel = 1,
 ): number {
   const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
   const base =
@@ -691,10 +701,12 @@ function getEffectiveUnitTrainMs(
       ? spec.trainMs * KINGDOM_WAR_ELITE_TRAIN_MS_MULTIPLIER
       : spec.trainMs;
   const thBonusPct = KINGDOM_WAR_TOWN_HALL_LEVELS[townHallLevel].trainSpeedBonusPct;
+  const barBonusPct = KINGDOM_WAR_BARRACKS_LEVELS[barracksLevel].trainSpeedBonusPct;
   const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
   const thFactor = (100 - thBonusPct) / 100;
+  const barFactor = (100 - barBonusPct) / 100;
   const kFactor = (100 - kSpec.unitTrainSpeedBonusPct) / 100;
-  return Math.max(3_000, Math.round(base * thFactor * kFactor));
+  return Math.max(2_500, Math.round(base * thFactor * barFactor * kFactor));
 }
 
 function computePopulation(kingdom: ServerKingdomState): KingdomWarPopulation {
@@ -1080,6 +1092,8 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
   let nextSoldierSeq = kingdom.soldierSeq;
   let nextTownHallLevel = kingdom.townHallLevel;
   let nextTownHallUpgrade = kingdom.townHallUpgrade;
+  let nextBarracksLevel = kingdom.barracksLevel;
+  let nextBarracksUpgrade = kingdom.barracksUpgrade;
   let nextFarmLevel = kingdom.farmLevel;
   let nextWarehouseLevel = kingdom.warehouseLevel;
   let nextEconomyBuild = kingdom.economyBuild;
@@ -1095,6 +1109,19 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
       nextTownHallUpgrade = {
         ...nextTownHallUpgrade,
         remainingMs: nextTownHallUpgrade.remainingMs - dtMs,
+      };
+    }
+  }
+
+  // Kışla seviye yükseltmesi (Sv.1 -> Sv.3)
+  if (nextBarracksUpgrade) {
+    if (dtMs >= nextBarracksUpgrade.remainingMs) {
+      nextBarracksLevel = nextBarracksUpgrade.targetLevel;
+      nextBarracksUpgrade = null;
+    } else {
+      nextBarracksUpgrade = {
+        ...nextBarracksUpgrade,
+        remainingMs: nextBarracksUpgrade.remainingMs - dtMs,
       };
     }
   }
@@ -1207,6 +1234,8 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
     totalFoodUnits: kingdom.totalFoodUnits + foodDeltaUnits,
     townHallLevel: nextTownHallLevel,
     townHallUpgrade: nextTownHallUpgrade,
+    barracksLevel: nextBarracksLevel,
+    barracksUpgrade: nextBarracksUpgrade,
     farmLevel: nextFarmLevel,
     warehouseLevel: nextWarehouseLevel,
     economyBuild: nextEconomyBuild,
@@ -3525,6 +3554,95 @@ export function createKingdomWarGame(
         };
       }
 
+      if (action.type === 'UPGRADE_BARRACKS') {
+        if (kingdom.barracksUpgrade) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Kışla zaten yükseltiliyor.',
+          };
+        }
+        if (kingdom.barracksLevel >= KINGDOM_WAR_BARRACKS_MAX_LEVEL) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Kışla zaten en yüksek seviyede (Sv.${KINGDOM_WAR_BARRACKS_MAX_LEVEL}).`,
+          };
+        }
+        const targetLevel = (kingdom.barracksLevel + 1) as 2 | 3;
+        const spec = KINGDOM_WAR_BARRACKS_LEVELS[targetLevel];
+        if (kingdom.townHallLevel < spec.requiredTownHall) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Kışla Sv.${targetLevel} için Yönetim Binası Sv.${spec.requiredTownHall} gerekli.`,
+          };
+        }
+        const missing: string[] = [];
+        if (unitsToWhole(kingdom.woodUnits) < spec.upgradeWoodCost) {
+          missing.push(`${spec.upgradeWoodCost} odun`);
+        }
+        if (unitsToWhole(kingdom.goldUnits) < spec.upgradeGoldCost) {
+          missing.push(`${spec.upgradeGoldCost} altın`);
+        }
+        if (missing.length > 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Kışla Sv.${targetLevel} için yetersiz kaynak (${missing.join(' + ')} gerekli).`,
+          };
+        }
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          woodUnits: kingdom.woodUnits - spec.upgradeWoodCost * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits - spec.upgradeGoldCost * RESOURCE_SCALE,
+          barracksUpgrade: {
+            targetLevel,
+            remainingMs: spec.upgradeMs,
+            totalMs: spec.upgradeMs,
+            woodCost: spec.upgradeWoodCost,
+            goldCost: spec.upgradeGoldCost,
+          },
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'CANCEL_BARRACKS_UPGRADE') {
+        if (!kingdom.barracksUpgrade) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'İptal edilecek Kışla yükseltmesi yok.',
+          };
+        }
+        const { woodCost, goldCost } = kingdom.barracksUpgrade;
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          woodUnits: kingdom.woodUnits + woodCost * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits + goldCost * RESOURCE_SCALE,
+          barracksUpgrade: null,
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
       if (action.type === 'TRAIN_UNIT') {
         const pop = computePopulation(kingdom);
         if (pop.used >= pop.max) {
@@ -3551,6 +3669,13 @@ export function createKingdomWarGame(
             message: `${spec.name} için Yönetim Binası Sv.${spec.requiredTownHall} gerekli.`,
           };
         }
+        if (kingdom.barracksLevel < spec.requiredBarracks) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `${spec.name} için Kışla Sv.${spec.requiredBarracks} gerekli.`,
+          };
+        }
         if (isElite) {
           if (!spec.supportsElite) {
             return {
@@ -3564,6 +3689,13 @@ export function createKingdomWarGame(
               ok: false,
               code: ERROR_CODES.INVALID_ACTION,
               message: `Elit ${spec.name} için Yönetim Binası Sv.${KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL} gerekli.`,
+            };
+          }
+          if (kingdom.barracksLevel < KINGDOM_WAR_ELITE_REQUIRED_BARRACKS) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: `Elit ${spec.name} için Kışla Sv.${KINGDOM_WAR_ELITE_REQUIRED_BARRACKS} gerekli.`,
             };
           }
         }
@@ -3593,6 +3725,7 @@ export function createKingdomWarGame(
           kingdom.kingdomId,
           kingdom.townHallLevel,
           isElite,
+          kingdom.barracksLevel,
         );
         const nextKingdom: ServerKingdomState = {
           ...kingdom,
@@ -4191,6 +4324,13 @@ export function createKingdomWarGame(
           ? {
               ...kingdom.townHallUpgrade,
               remainingMs: Math.ceil(kingdom.townHallUpgrade.remainingMs),
+            }
+          : null,
+        barracksLevel: kingdom.barracksLevel,
+        barracksUpgrade: kingdom.barracksUpgrade
+          ? {
+              ...kingdom.barracksUpgrade,
+              remainingMs: Math.ceil(kingdom.barracksUpgrade.remainingMs),
             }
           : null,
         farmLevel: kingdom.farmLevel,
