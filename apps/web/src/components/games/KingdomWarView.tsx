@@ -538,12 +538,12 @@ export function KingdomWarView({
       if (phase === 'BATTLE') {
         playKingdomWarSfx('battle_horn');
       } else if (phase === 'GAME_OVER') {
-        const isWinner = publicState.winnerIds.includes(currentPlayerId);
+        const isWinner = latestPublicRef.current.winnerIds.includes(currentPlayerId);
         playKingdomWarSfx(isWinner ? 'victory' : 'defeat');
       }
       prevPhaseRef.current = phase;
     }
-  }, [phase, publicState.winnerIds, currentPlayerId]);
+  }, [phase, currentPlayerId]);
 
   // Fon müziği faz senkronizasyonu (Hazırlık/Dizilim = sakin, Savaş = savaş müziği, yumuşak geçiş)
   useEffect(() => {
