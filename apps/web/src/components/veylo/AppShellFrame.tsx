@@ -70,7 +70,7 @@ export function AppShellFrame({ children }: AppShellFrameProps) {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[var(--veylo-app-max-w)] flex-col sm:border-x sm:border-white/10 sm:bg-[#020B26]/65 sm:shadow-[0_0_80px_rgba(1,7,26,0.9)]">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[var(--veylo-app-max-w)] flex-col sm:border-x sm:border-white/10 sm:shadow-[0_0_80px_rgba(1,7,26,0.9)]">
       <header
         data-site-header
         className="sticky top-0 z-30 flex min-h-[60px] items-center justify-between gap-2 border-b border-white/10 bg-[#041033]/92 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2.5 backdrop-blur-lg"

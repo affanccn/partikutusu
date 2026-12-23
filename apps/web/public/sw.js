@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vopika-static-v1';
+const CACHE_NAME = 'vopika-static-v2';
 const PRECACHE_URLS = [
   '/manifest.webmanifest',
   '/icons/icon-192.png',
@@ -6,6 +6,7 @@ const PRECACHE_URLS = [
   '/icons/icon-maskable-512.png',
   '/brand/vopika-logo.png',
   '/brand/vopika-mark.png',
+  '/images/vopika-pattern-bg.svg',
 ];
 
 self.addEventListener('install', (event) => {
