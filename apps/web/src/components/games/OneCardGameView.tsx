@@ -108,7 +108,7 @@ export function OneCardGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-violet-500/20 px-2.5 py-1 text-xs font-bold text-violet-200">
             El {publicState.handIndex + 1}/{publicState.totalHands}
@@ -135,7 +135,7 @@ export function OneCardGameView({
             <div
               key={p.id}
               className={`flex flex-col gap-1 rounded-xl border p-2.5 text-xs ${
-                isTurn ? 'border-amber-400 bg-amber-500/15' : 'border-indigo-400/15 bg-[#0b0820]/85'
+                isTurn ? 'border-amber-400 bg-amber-500/15' : 'border-indigo-400/15 bg-[#05143B]/85'
               }`}
             >
               <PlayerBadge
@@ -164,7 +164,7 @@ export function OneCardGameView({
       </section>
 
       {publicState.phase === 'HAND_RESULT' && publicState.handResult ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-amber-400/40 bg-[#130f32]/95 p-5 text-center">
+        <section className="flex flex-col gap-3 rounded-2xl border border-amber-400/40 bg-[#081E52]/95 p-5 text-center">
           <h2 className="text-lg font-black text-amber-300">
             {publicState.handResult.winnerNickname} eli kazandı (+
             {publicState.handResult.pointsEarned} puan)!
@@ -204,7 +204,7 @@ export function OneCardGameView({
           ) : null}
 
           {/* Masa Ortası */}
-          <section className="flex items-center justify-center gap-6 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-5 shadow-xl">
+          <section className="flex items-center justify-center gap-6 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5 shadow-xl">
             <div className="flex flex-col items-center gap-1.5">
               <div
                 className={`flex h-28 w-20 items-center justify-center rounded-2xl border-4 text-2xl font-black shadow-lg ${SUIT_CLASSES[publicState.topCard.color]}`}
@@ -223,7 +223,7 @@ export function OneCardGameView({
                   !privateState?.isMyTurn || privateState.hasDrawnThisTurn || isActionPending
                 }
                 onClick={() => void onAction({ type: 'DRAW_CARD' })}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-indigo-400/35 bg-[#0b0820] px-4 text-xs font-extrabold text-white transition hover:border-amber-400 disabled:opacity-40"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-indigo-400/35 bg-[#05143B] px-4 text-xs font-extrabold text-white transition hover:border-amber-400 disabled:opacity-40"
               >
                 <Plus className="h-4 w-4 text-amber-300" />
                 Kart Çek ({publicState.drawPileCount})
@@ -289,7 +289,7 @@ export function OneCardGameView({
           ) : null}
 
           {/* Oyuncunun Kendi Eli */}
-          <section className="flex flex-col gap-2 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+          <section className="flex flex-col gap-2 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
             <span className="text-xs font-bold text-indigo-200">
               Senin Elin ({privateState?.hand.length ?? 0} kart)
               {privateState?.isMyTurn ? ' — Sıra sende, oynanabilir kartlar parlak!' : ''}

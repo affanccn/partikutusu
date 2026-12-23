@@ -73,7 +73,7 @@ export function OneClueGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-amber-500/20 px-2.5 py-1 text-xs font-bold text-amber-300">
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -104,7 +104,7 @@ export function OneClueGameView({
 
       {publicState.phase === 'WRITING_CLUES' ? (
         isGuesser ? (
-          <section className="flex flex-col items-center gap-2 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-6 text-center">
+          <section className="flex flex-col items-center gap-2 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-6 text-center">
             <EyeOff className="h-9 w-9 text-amber-300" />
             <h2 className="text-base font-extrabold text-white">Sen bu turun tahmincisisin!</h2>
             <p className="text-xs text-indigo-200/80">
@@ -123,7 +123,7 @@ export function OneClueGameView({
         ) : (
           <form
             onSubmit={handleSubmitClue}
-            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4"
+            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4"
           >
             <label className="text-xs font-bold text-indigo-200">
               Benzersiz tek kelimelik bir ipucu yaz (aynı yazılanlar elenir!):
@@ -153,7 +153,7 @@ export function OneClueGameView({
       ) : null}
 
       {publicState.phase === 'GUESSING' ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="flex items-center justify-between text-xs font-bold text-indigo-200">
             <span className="inline-flex items-center gap-1 text-emerald-300">
               <Lightbulb className="h-4 w-4" />
@@ -178,7 +178,7 @@ export function OneClueGameView({
               ))}
             </div>
           ) : (
-            <p className="rounded-xl bg-[#0b0820] p-3 text-center text-xs text-rose-300">
+            <p className="rounded-xl bg-[#05143B] p-3 text-center text-xs text-rose-300">
               {publicState.eliminatedClueCount > 0
                 ? 'Tüm ipuçları çakıştığı için silindi!'
                 : 'Hiç ipucu yazılmadı!'}
@@ -209,7 +209,7 @@ export function OneClueGameView({
                   type="button"
                   disabled={isActionPending}
                   onClick={() => void onAction({ type: 'PASS_GUESS' })}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-indigo-400/30 bg-[#0b0820] font-bold text-indigo-200 transition hover:border-rose-400/50 disabled:opacity-45"
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-indigo-400/30 bg-[#05143B] font-bold text-indigo-200 transition hover:border-rose-400/50 disabled:opacity-45"
                 >
                   <SkipForward className="h-4 w-4" />
                   Pas Geç
@@ -225,7 +225,7 @@ export function OneClueGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div
             className={`rounded-xl border p-3 text-center ${
               publicState.reveal.isCorrect
@@ -248,7 +248,7 @@ export function OneClueGameView({
             {publicState.reveal.allClues.map((c) => (
               <li
                 key={c.playerId}
-                className="flex items-center justify-between rounded-xl bg-[#0b0820]/80 px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-xl bg-[#05143B]/80 px-3 py-2 text-xs"
               >
                 <span className="font-bold text-white">{c.nickname}</span>
                 <div className="flex items-center gap-2">

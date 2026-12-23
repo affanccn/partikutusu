@@ -41,7 +41,7 @@ export function HerdGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-300">
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -59,7 +59,7 @@ export function HerdGameView({
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-5 shadow-xl">
+      <section className="rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5 shadow-xl">
         <p className="text-lg font-extrabold leading-snug text-white">{publicState.question}</p>
         {publicState.phase === 'CHOOSING' ? (
           <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-indigo-200/75">
@@ -82,7 +82,7 @@ export function HerdGameView({
                 className={`flex min-h-[58px] w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left text-base font-bold transition active:scale-[0.99] disabled:opacity-60 ${
                   isSelected
                     ? 'border-emerald-400 bg-emerald-500/20 text-white shadow-lg shadow-emerald-950/50'
-                    : 'border-indigo-400/20 bg-[#120e2e]/90 text-slate-100 hover:border-emerald-400/50'
+                    : 'border-indigo-400/20 bg-[#081E52]/90 text-slate-100 hover:border-emerald-400/50'
                 }`}
               >
                 <span>{opt}</span>
@@ -99,7 +99,7 @@ export function HerdGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           {publicState.statusMessage ? (
             <p className="text-center text-sm font-bold text-emerald-300">
               {publicState.statusMessage}
@@ -116,7 +116,7 @@ export function HerdGameView({
                   className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 ${
                     isMajority
                       ? 'border-emerald-400/60 bg-emerald-500/15'
-                      : 'border-indigo-400/15 bg-[#0b0820]/80'
+                      : 'border-indigo-400/15 bg-[#05143B]/80'
                   }`}
                 >
                   <span className="text-sm font-bold text-white">{opt}</span>
@@ -132,7 +132,7 @@ export function HerdGameView({
             {publicState.reveal.selections.map((sel) => (
               <li
                 key={sel.playerId}
-                className="flex items-center justify-between gap-2 rounded-xl bg-[#0b0820]/80 px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 rounded-xl bg-[#05143B]/80 px-3 py-2 text-xs"
               >
                 <div className="flex min-w-0 flex-col">
                   <span className="truncate font-bold text-white">{sel.nickname}</span>

@@ -151,11 +151,11 @@ export function RoomReactionsLayer({ players }: RoomReactionsLayerProps) {
           title="Emoji tepkisi gönder"
           className={`inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-xl border px-2.5 text-sm font-bold transition ${
             pickerOpen
-              ? 'border-amber-300/70 bg-amber-400/20 text-amber-200'
-              : 'border-white/15 bg-white/5 text-slate-100 hover:bg-white/10'
+              ? 'border-[#FF9500]/75 bg-[#FF9500]/20 text-white'
+              : 'border-white/15 bg-[#05143B] text-white hover:bg-[#0B2A6F]'
           }`}
         >
-          <Smile className="h-4 w-4 text-amber-300" aria-hidden="true" />
+          <Smile className="h-4 w-4 text-[#FF9500]" aria-hidden="true" />
           <span className="hidden text-xs sm:inline">Tepki</span>
         </button>
 
@@ -168,7 +168,7 @@ export function RoomReactionsLayer({ players }: RoomReactionsLayerProps) {
           className={`inline-flex h-11 min-w-11 items-center justify-center rounded-xl border px-2.5 text-xs font-bold transition ${
             hideReactions
               ? 'border-rose-400/50 bg-rose-500/15 text-rose-200'
-              : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+              : 'border-white/15 bg-[#05143B] text-[#C2D4F4] hover:bg-[#0B2A6F]'
           }`}
         >
           {hideReactions ? (
@@ -182,7 +182,7 @@ export function RoomReactionsLayer({ players }: RoomReactionsLayerProps) {
           <div
             role="toolbar"
             aria-label="Tepki emojileri"
-            className="absolute right-0 top-12 z-30 grid w-max max-w-[calc(100vw-2rem)] grid-cols-4 items-center gap-1 rounded-2xl border border-white/20 bg-[#14102b]/95 p-1.5 shadow-2xl shadow-black/70 sm:flex"
+            className="absolute right-0 top-12 z-30 grid w-max max-w-[calc(100vw-2rem)] grid-cols-4 items-center gap-1 rounded-2xl border border-white/20 bg-[#071B4C]/95 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-md sm:flex"
           >
             {ROOM_REACTION_EMOJIS.map((emoji) => (
               <button

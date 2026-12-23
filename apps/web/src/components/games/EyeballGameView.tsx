@@ -186,7 +186,7 @@ export function EyeballGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-cyan-400/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-cyan-400/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-cyan-500/20 px-2.5 py-1 text-xs font-bold text-cyan-200">
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -205,7 +205,7 @@ export function EyeballGameView({
       </section>
 
       {/* Görev Talimatı */}
-      <section className="rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-4 text-center shadow-lg">
+      <section className="rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4 text-center shadow-lg">
         {prompt.kind === 'ANGLE' ? (
           <p className="font-display text-lg font-extrabold text-white">
             Tam <span className="text-amber-300">{prompt.targetAngleDeg}°</span> açı oluştur!
@@ -653,7 +653,7 @@ export function EyeballGameView({
 
       {/* REVEAL Skor Listesi */}
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="flex items-center justify-between text-xs font-bold text-amber-300">
             <span className="inline-flex items-center gap-1">
               <Eye className="h-4 w-4" />
@@ -671,7 +671,7 @@ export function EyeballGameView({
                 className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm ${
                   entry.isBest
                     ? 'border-amber-400/60 bg-amber-500/15'
-                    : 'border-indigo-400/15 bg-[#0b0820]/80'
+                    : 'border-indigo-400/15 bg-[#05143B]/80'
                 }`}
               >
                 <span className="font-bold text-white">{entry.nickname}</span>

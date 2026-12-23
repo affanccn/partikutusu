@@ -99,14 +99,14 @@ export function PartyGameOverCard({
             : ''}
         {subtitle ? ` — ${subtitle}` : ''}
       </div>
-      <section className="flex flex-col items-center gap-2 rounded-2xl border border-amber-400/35 bg-gradient-to-b from-amber-500/15 via-[#171238] to-[#110d2a] p-6 text-center shadow-xl">
-        <Trophy className="h-11 w-11 text-amber-300" />
-        <h2 className="font-display text-2xl font-extrabold text-white">{title}</h2>
-        {subtitle ? <p className="text-sm text-indigo-100/80">{subtitle}</p> : null}
+      <section className="veylo-card flex flex-col items-center gap-2 border-[#FF9500]/45 bg-gradient-to-b from-[#FF9500]/20 via-[#0B2A6F] to-[#05143B] p-6 text-center shadow-xl">
+        <Trophy className="h-11 w-11 text-[#FF9500]" />
+        <h2 className="font-display text-2xl font-black text-white">{title}</h2>
+        {subtitle ? <p className="text-sm text-[#C2D4F4]">{subtitle}</p> : null}
       </section>
 
-      <section className="flex flex-col gap-2.5 rounded-2xl border border-indigo-400/20 bg-[#120e2e]/95 p-4">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-200/70">
+      <section className="veylo-card flex flex-col gap-2.5 p-4">
+        <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9FB7E4]">
           Skor Tablosu
         </h3>
         <ul className="flex flex-col gap-2">
@@ -120,17 +120,17 @@ export function PartyGameOverCard({
             return (
               <li
                 key={player.id}
-                className={`flex items-center justify-between rounded-xl border px-3.5 py-3 ${
+                className={`flex items-center justify-between rounded-2xl border px-3.5 py-3 ${
                   isWinner
-                    ? 'border-amber-400/60 bg-amber-500/15'
+                    ? 'border-[#FF9500]/70 bg-[#FF9500]/18'
                     : isSelf
-                      ? 'border-violet-400/40 bg-violet-500/10'
-                      : 'border-indigo-400/15 bg-[#0b0820]/80'
+                      ? 'border-sky-400/45 bg-sky-500/12'
+                      : 'border-white/12 bg-[#05143B]/85'
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-xs font-extrabold text-amber-200">
-                    {idx === 0 ? <Medal className="h-4 w-4 text-amber-300" /> : `${idx + 1}.`}
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-xs font-extrabold text-[#FFD28A]">
+                    {idx === 0 ? <Medal className="h-4 w-4 text-[#FF9500]" /> : `${idx + 1}.`}
                   </span>
                   <PlayerBadge
                     playerId={player.id}
@@ -141,7 +141,7 @@ export function PartyGameOverCard({
                     className="min-w-0 flex-1"
                   />
                 </div>
-                <span className="shrink-0 font-mono text-base font-extrabold text-amber-300">
+                <span className="shrink-0 font-mono text-base font-extrabold text-[#FF9500]">
                   {formatScore(player.score)} puan
                 </span>
               </li>
@@ -155,13 +155,13 @@ export function PartyGameOverCard({
           type="button"
           disabled={isActionPending}
           onClick={() => void onReturnToLobby()}
-          className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 text-base font-extrabold text-slate-950 shadow-lg transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
+          className="veylo-btn-primary party-btn-3d inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl text-base font-extrabold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
         >
           <RotateCcw className="h-5 w-5" />
           Lobiye Dön
         </button>
       ) : (
-        <p className="text-center text-xs text-indigo-200/70">
+        <p className="text-center text-xs text-[#9FB7E4]">
           Oda kurucusunun lobiye dönmesi bekleniyor...
         </p>
       )}

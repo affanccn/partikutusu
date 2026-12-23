@@ -45,7 +45,7 @@ export function WhoAmIGameView({
           onReturnToLobby={onReturnToLobby}
         />
 
-        <section className="flex flex-col gap-2 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-2 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
             Herkesin Karakteri
           </h3>
@@ -53,7 +53,7 @@ export function WhoAmIGameView({
             {publicState.players.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between rounded-xl border border-indigo-400/15 bg-[#0b0820]/85 px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-xl border border-indigo-400/15 bg-[#05143B]/85 px-3 py-2 text-xs"
               >
                 <PlayerBadge
                   playerId={p.id}
@@ -86,7 +86,7 @@ export function WhoAmIGameView({
   return (
     <div className="flex flex-col gap-4 pb-8">
       {/* Üst Bilgi Çubuğu */}
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-amber-400/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-amber-400/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-amber-500/20 px-2.5 py-1 text-xs font-bold text-amber-200">
             Sıra: {activePlayer?.nickname ?? '—'}
@@ -113,7 +113,7 @@ export function WhoAmIGameView({
             ? 'border-emerald-400/50 bg-emerald-500/15'
             : myEliminated
               ? 'border-rose-400/50 bg-rose-500/15'
-              : 'border-amber-400/40 bg-gradient-to-br from-amber-500/15 via-[#17123c] to-[#120e2e]'
+              : 'border-amber-400/40 bg-gradient-to-br from-amber-500/15 via-[#17123c] to-[#081E52]'
         }`}
       >
         <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-300">
@@ -161,7 +161,7 @@ export function WhoAmIGameView({
                   className={`flex flex-col gap-1 rounded-2xl border p-3.5 transition ${
                     isTurn
                       ? 'border-amber-400/70 bg-amber-500/10 shadow-md shadow-amber-500/15'
-                      : 'border-indigo-400/20 bg-[#120e2e]/95'
+                      : 'border-indigo-400/20 bg-[#081E52]/95'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">

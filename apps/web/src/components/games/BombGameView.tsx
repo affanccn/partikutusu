@@ -69,7 +69,7 @@ export function BombGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex flex-col items-center gap-3 rounded-2xl border border-orange-500/40 bg-gradient-to-b from-orange-500/15 to-[#120e2e] p-5 text-center shadow-xl">
+      <section className="flex flex-col items-center gap-3 rounded-2xl border border-orange-500/40 bg-gradient-to-b from-orange-500/15 to-[#081E52] p-5 text-center shadow-xl">
         <div className="inline-flex items-center gap-2 rounded-full border border-orange-400/40 bg-orange-500/20 px-3 py-1 text-xs font-extrabold text-orange-200">
           <Flame className="h-4 w-4 animate-pulse text-amber-300" />
           Bomba: {publicState.currentHolderNickname ?? '—'}
@@ -120,7 +120,7 @@ export function BombGameView({
           </button>
         </form>
       ) : (
-        <section className="rounded-2xl border border-indigo-400/20 bg-[#120e2e]/90 p-4 text-center text-xs font-semibold text-indigo-200/80">
+        <section className="rounded-2xl border border-indigo-400/20 bg-[#081E52]/90 p-4 text-center text-xs font-semibold text-indigo-200/80">
           {publicState.currentHolderNickname} kelime düşünüyor...
         </section>
       )}
@@ -137,7 +137,7 @@ export function BombGameView({
                   ? 'border-rose-500/20 bg-zinc-950/60 opacity-50'
                   : isHolder
                     ? 'border-orange-400 bg-orange-500/15'
-                    : 'border-indigo-400/15 bg-[#0b0820]/80'
+                    : 'border-indigo-400/15 bg-[#05143B]/80'
               }`}
             >
               <PlayerBadge
@@ -164,7 +164,7 @@ export function BombGameView({
       </section>
 
       {publicState.recentWords.length > 0 ? (
-        <section className="flex flex-wrap gap-1.5 rounded-2xl border border-indigo-400/15 bg-[#0b0820]/80 p-3">
+        <section className="flex flex-wrap gap-1.5 rounded-2xl border border-indigo-400/15 bg-[#05143B]/80 p-3">
           {publicState.recentWords.map((item, idx) => (
             <span
               key={`${item.word}-${idx}`}

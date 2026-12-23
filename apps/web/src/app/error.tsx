@@ -30,7 +30,7 @@ export default function GlobalErrorPage({
           <button
             type="button"
             onClick={reset}
-            className="party-btn-3d inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-5 text-sm font-extrabold text-slate-950"
+            className="party-btn-3d inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF9500] to-[#FF5E00] px-5 text-sm font-extrabold text-slate-950"
           >
             <RotateCcw className="h-4 w-4" />
             Tekrar Dene

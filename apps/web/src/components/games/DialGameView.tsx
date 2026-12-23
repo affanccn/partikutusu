@@ -72,7 +72,7 @@ export function DialGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-sky-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-sky-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-bold text-sky-300">
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -91,7 +91,7 @@ export function DialGameView({
       </section>
 
       {/* Zıt Kavram Çubuğu */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-5 shadow-xl">
+      <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5 shadow-xl">
         <div className="flex items-center justify-between gap-3 text-sm font-extrabold">
           <span className="rounded-xl border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-sky-200">
             0 • {publicState.leftLabel}
@@ -136,7 +136,7 @@ export function DialGameView({
         isNarrator ? (
           <form
             onSubmit={handleSubmitClue}
-            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4"
+            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4"
           >
             <label className="text-xs font-bold text-indigo-200">
               Hedefe göre tek kelimelik bir ipucu yaz (boşluksuz):
@@ -163,7 +163,7 @@ export function DialGameView({
             </button>
           </form>
         ) : (
-          <section className="rounded-2xl border border-indigo-400/20 bg-[#120e2e]/90 p-6 text-center">
+          <section className="rounded-2xl border border-indigo-400/20 bg-[#081E52]/90 p-6 text-center">
             <p className="text-sm font-bold text-white">
               {publicState.narratorNickname} hedefi inceleyip ipucu yazıyor...
             </p>
@@ -173,14 +173,14 @@ export function DialGameView({
 
       {publicState.phase === 'GUESSING' ? (
         isNarrator ? (
-          <section className="rounded-2xl border border-indigo-400/20 bg-[#120e2e]/90 p-6 text-center">
+          <section className="rounded-2xl border border-indigo-400/20 bg-[#081E52]/90 p-6 text-center">
             <p className="text-sm font-bold text-white">Diğer oyuncular kadranı ayarlıyor...</p>
             <p className="mt-1 text-xs text-indigo-200/75">
               {publicState.lockedCount}/{publicState.totalGuessers} kişi kilitledi
             </p>
           </section>
         ) : (
-          <section className="flex flex-col gap-4 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-5">
+          <section className="flex flex-col gap-4 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-indigo-200">Tahminin</span>
               <span className="rounded-lg bg-sky-500/20 px-3 py-1 font-mono text-lg font-black text-sky-200">
@@ -223,7 +223,7 @@ export function DialGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 p-3 text-center">
             <span className="text-xs font-bold text-emerald-200">Doğru Hedef</span>
             <p className="font-mono text-3xl font-black text-white">
@@ -257,7 +257,7 @@ export function DialGameView({
             {publicState.reveal.guesses.map((g) => (
               <li
                 key={g.playerId}
-                className="flex items-center justify-between rounded-xl bg-[#0b0820]/80 px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-xl bg-[#05143B]/80 px-3 py-2 text-xs"
               >
                 <span className="font-bold text-white">{g.nickname}</span>
                 <div className="flex items-center gap-2">

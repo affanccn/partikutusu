@@ -27,7 +27,7 @@ export function ThisOrThatGameView({
   if (publicState.phase === 'GAME_OVER') {
     return (
       <div className="flex flex-col gap-5 pb-8">
-        <section className="flex flex-col items-center gap-2 rounded-2xl border border-pink-400/40 bg-gradient-to-b from-pink-500/20 via-[#171238] to-[#110d2a] p-6 text-center shadow-xl">
+        <section className="flex flex-col items-center gap-2 rounded-2xl border border-pink-400/40 bg-gradient-to-b from-pink-500/20 via-[#0B2A6F] to-[#05143B] p-6 text-center shadow-xl">
           <HeartHandshake className="h-11 w-11 text-pink-300" />
           <h2 className="font-display text-2xl font-extrabold text-white">Zevk İkizi Açıklandı!</h2>
           {publicState.tasteTwins.length > 0 ? (
@@ -48,7 +48,7 @@ export function ThisOrThatGameView({
         </section>
 
         {publicState.allPairs.length > 0 ? (
-          <section className="flex flex-col gap-2 rounded-2xl border border-indigo-400/20 bg-[#120e2e]/95 p-4">
+          <section className="flex flex-col gap-2 rounded-2xl border border-indigo-400/20 bg-[#081E52]/95 p-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-200/70">
               Tüm Eşleşmeler
             </h3>
@@ -56,7 +56,7 @@ export function ThisOrThatGameView({
               {publicState.allPairs.map((pair) => (
                 <li
                   key={`${pair.playerAId}-${pair.playerBId}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#0b0820]/85 px-3.5 py-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#05143B]/85 px-3.5 py-2.5 text-xs"
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <PlayerBadge
@@ -85,7 +85,7 @@ export function ThisOrThatGameView({
             type="button"
             disabled={isActionPending}
             onClick={() => void onReturnToLobby()}
-            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 text-base font-extrabold text-slate-950 shadow-lg transition hover:brightness-110 disabled:opacity-50"
+            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF9500] to-[#FF5E00] text-base font-extrabold text-slate-950 shadow-lg transition hover:brightness-110 disabled:opacity-50"
           >
             <RotateCcw className="h-5 w-5" />
             Lobiye Dön
@@ -101,7 +101,7 @@ export function ThisOrThatGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-sky-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-sky-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-bold text-sky-300">
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -119,7 +119,7 @@ export function ThisOrThatGameView({
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-5 text-center shadow-xl">
+      <section className="rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5 text-center shadow-xl">
         <p className="text-xl font-extrabold text-white">{publicState.prompt}</p>
         {publicState.phase === 'CHOOSING' ? (
           <p className="mt-1.5 text-xs text-indigo-200/75">
@@ -137,7 +137,7 @@ export function ThisOrThatGameView({
             className={`flex min-h-[110px] items-center justify-center gap-2 rounded-2xl border p-5 text-center text-lg font-black transition active:scale-[0.98] disabled:opacity-60 ${
               privateState?.mySide === 'A'
                 ? 'border-sky-400 bg-sky-500/25 text-white shadow-lg'
-                : 'border-sky-400/30 bg-[#120e2e]/95 text-sky-100 hover:border-sky-400'
+                : 'border-sky-400/30 bg-[#081E52]/95 text-sky-100 hover:border-sky-400'
             }`}
           >
             <span>{publicState.optionA}</span>
@@ -153,7 +153,7 @@ export function ThisOrThatGameView({
             className={`flex min-h-[110px] items-center justify-center gap-2 rounded-2xl border p-5 text-center text-lg font-black transition active:scale-[0.98] disabled:opacity-60 ${
               privateState?.mySide === 'B'
                 ? 'border-pink-400 bg-pink-500/25 text-white shadow-lg'
-                : 'border-pink-400/30 bg-[#120e2e]/95 text-pink-100 hover:border-pink-400'
+                : 'border-pink-400/30 bg-[#081E52]/95 text-pink-100 hover:border-pink-400'
             }`}
           >
             <span>{publicState.optionB}</span>
@@ -165,7 +165,7 @@ export function ThisOrThatGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-sky-400/40 bg-sky-500/15 p-3">
               <span className="text-xs font-extrabold text-sky-200">{publicState.optionA}</span>

@@ -1,9 +1,11 @@
-const CACHE_NAME = 'parti-kutusu-static-v1';
+const CACHE_NAME = 'veylo-static-v1';
 const PRECACHE_URLS = [
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/images/emoji-sticker-bg.svg',
+  '/icons/icon-maskable-512.png',
+  '/brand/veylo-logo.png',
+  '/brand/veylo-mark.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -50,6 +52,7 @@ self.addEventListener('fetch', (event) => {
   const isStaticAsset =
     url.pathname.startsWith('/images/') ||
     url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/brand/') ||
     url.pathname.startsWith('/_next/static/') ||
     url.pathname === '/manifest.webmanifest';
 

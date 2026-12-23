@@ -702,7 +702,7 @@ export function HigherLowerSoloGame({
                   ? reveal.isCorrect
                     ? 'border-emerald-300 bg-emerald-500 text-slate-950'
                     : 'border-rose-300 bg-rose-500 text-white'
-                  : 'border-white/25 bg-[#0b0917] text-amber-300'
+                  : 'border-white/25 bg-[#020B26] text-amber-300'
               }`}
             >
               {reveal ? (

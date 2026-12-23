@@ -71,7 +71,7 @@ export function TimingGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <span className="rounded-lg bg-amber-500/20 px-2.5 py-1 text-xs font-bold text-amber-300">
           Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
         </span>
@@ -81,7 +81,7 @@ export function TimingGameView({
       </section>
 
       {publicState.phase === 'COUNTDOWN' ? (
-        <section className="flex flex-col items-center gap-3 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-8 text-center shadow-xl">
+        <section className="flex flex-col items-center gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-8 text-center shadow-xl">
           <span className="text-xs font-bold uppercase tracking-wider text-amber-200">
             Hazır Ol! Hedef {(publicState.targetMs / 1000).toFixed(1)} saniye
           </span>
@@ -93,7 +93,7 @@ export function TimingGameView({
       ) : null}
 
       {publicState.phase === 'RUNNING' ? (
-        <section className="flex flex-col items-center gap-4 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-6 text-center shadow-xl">
+        <section className="flex flex-col items-center gap-4 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-6 text-center shadow-xl">
           <div className="flex items-center gap-2 text-xs font-bold text-indigo-200">
             <Timer className="h-4 w-4 text-sky-300" />
             <span>
@@ -139,7 +139,7 @@ export function TimingGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 p-3 text-center">
             <span className="text-xs font-bold text-amber-200">Hedef Süre</span>
             <p className="font-mono text-2xl font-black text-white">
@@ -151,7 +151,7 @@ export function TimingGameView({
             {publicState.reveal.map((entry) => (
               <li
                 key={entry.playerId}
-                className="flex items-center justify-between rounded-xl bg-[#0b0820]/85 px-3 py-2.5 text-xs"
+                className="flex items-center justify-between rounded-xl bg-[#05143B]/85 px-3 py-2.5 text-xs"
               >
                 <div className="flex flex-col">
                   <span className="font-bold text-white">

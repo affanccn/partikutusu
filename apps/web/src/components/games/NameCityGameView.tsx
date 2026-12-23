@@ -70,7 +70,7 @@ export function NameCityGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-teal-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-teal-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/50 bg-amber-400/20 font-display text-xl font-black text-amber-200">
             {publicState.letter}
@@ -109,7 +109,7 @@ export function NameCityGameView({
       {canSubmit ? (
         <form
           onSubmit={handleSave}
-          className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4"
+          className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4"
         >
           {NAME_CITY_CATEGORIES.map((cat) => (
             <div key={cat} className="flex flex-col gap-1">
@@ -163,7 +163,7 @@ export function NameCityGameView({
       ) : null}
 
       {publicState.phase === 'REVIEW' ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <p className="text-xs font-semibold text-indigo-200/80">
             Şüpheli bulduğun cevaba dokunarak itiraz edebilirsin. Çoğunluk itiraz ederse o cevap 0
             puan alır. ({publicState.approvedCount}/{publicState.totalActiveCount} kişi onayladı)
@@ -175,7 +175,7 @@ export function NameCityGameView({
               return (
                 <div
                   key={playerEntry.playerId}
-                  className="flex flex-col gap-2 rounded-xl border border-indigo-400/20 bg-[#0b0820]/90 p-3"
+                  className="flex flex-col gap-2 rounded-xl border border-indigo-400/20 bg-[#05143B]/90 p-3"
                 >
                   <span className="text-xs font-extrabold text-teal-300">
                     {playerEntry.nickname} {isSelf ? '(Sen)' : ''}
@@ -200,7 +200,7 @@ export function NameCityGameView({
                           className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${
                             challengedByMe
                               ? 'border-rose-400 bg-rose-500/20 text-rose-100'
-                              : 'border-white/10 bg-[#130f32] text-white hover:border-amber-400/40'
+                              : 'border-white/10 bg-[#081E52] text-white hover:border-amber-400/40'
                           } disabled:cursor-default disabled:opacity-75`}
                         >
                           <div className="min-w-0">
@@ -237,11 +237,11 @@ export function NameCityGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           {publicState.revealResults.map((res) => (
             <div
               key={res.playerId}
-              className="flex flex-col gap-2 rounded-xl border border-indigo-400/20 bg-[#0b0820]/90 p-3"
+              className="flex flex-col gap-2 rounded-xl border border-indigo-400/20 bg-[#05143B]/90 p-3"
             >
               <div className="flex items-center justify-between">
                 <span className="text-sm font-extrabold text-white">{res.nickname}</span>
@@ -255,7 +255,7 @@ export function NameCityGameView({
                   return (
                     <div
                       key={cat}
-                      className="rounded-lg border border-white/10 bg-[#130f32] px-2 py-1.5 text-[11px]"
+                      className="rounded-lg border border-white/10 bg-[#081E52] px-2 py-1.5 text-[11px]"
                     >
                       <span className="block text-[10px] text-indigo-300/75">
                         {NAME_CITY_CATEGORY_LABELS[cat]}

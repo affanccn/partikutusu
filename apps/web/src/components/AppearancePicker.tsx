@@ -76,7 +76,7 @@ export function AppearancePicker({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-white/15 bg-[#0e0b20]/90 p-3.5">
+    <div className="flex flex-col gap-3 rounded-2xl border border-white/12 bg-[#05143B]/90 p-3.5">
       <div className="flex items-center justify-between gap-2">
         <PlayerBadge
           nickname={nicknamePreview.trim() || 'Görünüm Önizleme'}
@@ -91,9 +91,9 @@ export function AppearancePicker({
             type="button"
             onClick={() => setIsOpen((prev) => !prev)}
             aria-expanded={isOpen}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-extrabold text-slate-200 transition hover:bg-white/10"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-[#0B2A6F] px-3 text-xs font-extrabold text-white transition hover:bg-[#113588]"
           >
-            <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5 text-[#FF9500]" aria-hidden="true" />
             <span>{isOpen ? 'Gizle' : 'Değiştir'}</span>
             {isOpen ? (
               <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -110,14 +110,14 @@ export function AppearancePicker({
           <div className="flex flex-col gap-1.5">
             <span
               id="appearance-color-label"
-              className="text-[11px] font-extrabold uppercase tracking-wider text-slate-300"
+              className="text-[11px] font-extrabold uppercase tracking-wider text-[#C2D4F4]"
             >
               Oyuncu Rengi
             </span>
             <div
               role="radiogroup"
               aria-labelledby="appearance-color-label"
-              className="grid grid-cols-6 gap-1.5 sm:grid-cols-12"
+              className="grid grid-cols-6 gap-1.5"
             >
               {PLAYER_COLORS.map((item, idx) => {
                 const isSelected = item.id === color;
@@ -138,7 +138,7 @@ export function AppearancePicker({
                     onKeyDown={(e) => handleColorKeyDown(idx, e)}
                     onClick={() => onChangeColor(item.id)}
                     style={{ backgroundColor: item.bgHex, color: item.textHex }}
-                    className={`relative flex min-h-11 w-full items-center justify-center rounded-xl transition focus:outline-none focus:ring-2 focus:ring-amber-300 ${
+                    className={`relative flex min-h-11 w-full items-center justify-center rounded-xl transition focus:outline-none focus:ring-2 focus:ring-[#FF9500] ${
                       isSelected
                         ? 'scale-105 ring-2 ring-white shadow-lg'
                         : isTaken
@@ -159,14 +159,14 @@ export function AppearancePicker({
           <div className="flex flex-col gap-1.5">
             <span
               id="appearance-avatar-label"
-              className="text-[11px] font-extrabold uppercase tracking-wider text-slate-300"
+              className="text-[11px] font-extrabold uppercase tracking-wider text-[#C2D4F4]"
             >
               Avatar ({PLAYER_AVATARS.length} seçenek)
             </span>
             <div
               role="radiogroup"
               aria-labelledby="appearance-avatar-label"
-              className="grid max-h-44 grid-cols-5 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-8"
+              className="grid max-h-44 grid-cols-5 gap-1.5 overflow-y-auto pr-1"
             >
               {PLAYER_AVATARS.map((item, idx) => {
                 const isSelected = item === avatar;
@@ -184,10 +184,10 @@ export function AppearancePicker({
                     tabIndex={isSelected ? 0 : -1}
                     onKeyDown={(e) => handleAvatarKeyDown(idx, e)}
                     onClick={() => onChangeAvatar(item)}
-                    className={`flex min-h-11 w-full items-center justify-center rounded-xl border text-xl transition focus:outline-none focus:ring-2 focus:ring-amber-300 ${
+                    className={`flex min-h-11 w-full items-center justify-center rounded-xl border text-xl transition focus:outline-none focus:ring-2 focus:ring-[#FF9500] ${
                       isSelected
-                        ? 'border-amber-300 bg-amber-400/25 shadow-inner'
-                        : 'border-white/10 bg-white/5 hover:border-white/30 hover:bg-white/10'
+                        ? 'border-[#FF9500] bg-[#FF9500]/25 shadow-inner'
+                        : 'border-white/10 bg-[#0B2A6F]/55 hover:border-white/30 hover:bg-[#0B2A6F]'
                     } disabled:opacity-50`}
                   >
                     <span aria-hidden="true">{item}</span>

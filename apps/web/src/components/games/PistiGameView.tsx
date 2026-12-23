@@ -78,7 +78,7 @@ export function PistiGameView({
   return (
     <div className="flex flex-col gap-4 pb-8">
       {/* Üst Bilgi Çubuğu */}
-      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-xs font-extrabold text-emerald-200">
             El {publicState.handIndex + 1}/{publicState.totalHands}
@@ -156,7 +156,7 @@ export function PistiGameView({
             {publicState.handResult.breakdowns.map((row) => (
               <li
                 key={row.playerId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0b0820]/90 px-3.5 py-2.5 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#05143B]/90 px-3.5 py-2.5 text-xs"
               >
                 <PlayerBadge
                   playerId={row.playerId}
@@ -231,7 +231,7 @@ export function PistiGameView({
           </section>
 
           {/* Oyuncunun Eli */}
-          <section className="flex flex-col gap-3 rounded-2xl border border-white/15 bg-[#120e2e]/95 p-4">
+          <section className="flex flex-col gap-3 rounded-2xl border border-white/15 bg-[#081E52]/95 p-4">
             <div className="flex items-center justify-between text-xs">
               <span className="font-extrabold text-white">
                 {isMyTurn ? 'Sıra Sende! Bir Kart Seç' : 'Elin'}

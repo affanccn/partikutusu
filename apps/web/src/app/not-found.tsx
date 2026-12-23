@@ -5,7 +5,7 @@ export default function NotFoundPage() {
   return (
     <div className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center py-12">
       <div className="party-card flex w-full flex-col items-center gap-4 p-8 text-center">
-        <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-300 via-orange-400 to-pink-500 text-slate-950 shadow-lg">
+        <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF9500] to-[#FF5E00] text-slate-950 shadow-lg">
           <Gamepad2 className="h-7 w-7" />
         </span>
         <span className="rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-300">
@@ -19,7 +19,7 @@ export default function NotFoundPage() {
         </p>
         <Link
           href="/"
-          className="party-btn-3d party-glow-orange mt-2 inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-6 text-sm font-extrabold text-slate-950 transition hover:brightness-110"
+          className="party-btn-3d party-glow-orange mt-2 inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF9500] to-[#FF5E00] px-6 text-sm font-extrabold text-slate-950 transition hover:brightness-110"
         >
           <Home className="h-4 w-4" />
           Ana Ekrana Dön

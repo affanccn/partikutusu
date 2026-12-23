@@ -99,7 +99,7 @@ export function FaucetGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-sky-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-sky-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-bold text-sky-300">
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -118,7 +118,7 @@ export function FaucetGameView({
       </section>
 
       {publicState.phase === 'FILLING' ? (
-        <section className="flex flex-col items-center gap-4 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-5 shadow-xl">
+        <section className="flex flex-col items-center gap-4 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5 shadow-xl">
           <p className="text-center text-xs font-semibold text-indigo-200/85">
             Düğmeye basılı tutarak suyu doldur! %{publicState.curtainPercent} seviyesinde perde
             iner. Taşırmadan çizgiye en yakın bırak!
@@ -183,7 +183,7 @@ export function FaucetGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <ul className="flex flex-col gap-2">
             {publicState.reveal.map((entry) => (
               <li
@@ -191,7 +191,7 @@ export function FaucetGameView({
                 className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs ${
                   entry.overflowed
                     ? 'border-rose-500/40 bg-rose-500/10'
-                    : 'border-white/10 bg-[#0b0820]/85'
+                    : 'border-white/10 bg-[#05143B]/85'
                 }`}
               >
                 <div className="flex flex-col">

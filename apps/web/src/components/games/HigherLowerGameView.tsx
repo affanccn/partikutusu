@@ -99,7 +99,7 @@ export function HigherLowerGameView({
                   className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
                     isWinner
                       ? 'border-amber-300/60 bg-amber-400/15'
-                      : 'border-white/10 bg-[#0d0a1f]/80'
+                      : 'border-white/10 bg-[#05143B]/80'
                   }`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -174,7 +174,7 @@ export function HigherLowerGameView({
   return (
     <div className="flex flex-col gap-4 pb-8">
       {/* Üst Tur, Kategori ve Geri Sayım Çubuğu */}
-      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-lg bg-amber-400/20 px-2.5 py-1 text-xs font-extrabold text-amber-200">
             Tur {publicState.roundIndex + 1}/{publicState.maxRounds}
@@ -376,7 +376,7 @@ export function HigherLowerGameView({
 
       {/* Tur Sonucu (REVEAL) Seçim Listesi */}
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           {publicState.statusMessage ? (
             <p className="text-center text-sm font-extrabold text-amber-200">
               {publicState.statusMessage}

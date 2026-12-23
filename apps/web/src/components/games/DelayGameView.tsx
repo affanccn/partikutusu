@@ -59,7 +59,7 @@ export function DelayGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-violet-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-violet-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-violet-500/20 px-2.5 py-1 text-xs font-bold text-violet-200">
             Doğru: {privateState?.correctCount ?? 0}
@@ -99,7 +99,7 @@ export function DelayGameView({
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-2 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-5 shadow-xl">
+      <section className="flex flex-col gap-2 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5 shadow-xl">
         <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
           {!privateState?.finishedAll && privateState?.currentQuestionText === null
             ? 'Son Cevap'
@@ -135,7 +135,7 @@ export function DelayGameView({
       ) : (
         <form
           onSubmit={handleSubmit}
-          className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4"
+          className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4"
         >
           <input
             ref={inputRef}
@@ -162,7 +162,7 @@ export function DelayGameView({
         {publicState.players.map((p) => (
           <div
             key={p.id}
-            className="flex items-center gap-2 rounded-xl border border-indigo-400/15 bg-[#0b0820]/80 px-3 py-1.5 text-xs"
+            className="flex items-center gap-2 rounded-xl border border-indigo-400/15 bg-[#05143B]/80 px-3 py-1.5 text-xs"
           >
             <span className="font-bold text-white">{p.nickname}</span>
             <span className="font-mono font-extrabold text-amber-300">{p.score}</span>

@@ -422,8 +422,8 @@ export function LobbyView({
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: `Parti Kutusu — Oda ${room.code}`,
-          text: `${room.code} kodlu Parti Kutusu odasına katıl!`,
+          title: `Veylo — Oda ${room.code}`,
+          text: `${room.code} kodlu Veylo odasına katıl!`,
           url: shareUrl,
         });
         return;
@@ -509,7 +509,7 @@ export function LobbyView({
                   {Array.from(room.code).map((digit, i) => (
                     <span
                       key={i}
-                      className="flex h-12 w-11 items-center justify-center rounded-2xl border border-white/15 bg-[#0e0b1e] font-display text-2xl font-bold text-amber-300 shadow-inner shadow-black/40 transition duration-200 hover:scale-105 hover:border-amber-300/60 sm:h-14 sm:w-12 sm:text-3xl"
+                      className="flex h-12 w-11 items-center justify-center rounded-2xl border border-white/15 bg-[#05143B] font-display text-2xl font-bold text-amber-300 shadow-inner shadow-black/40 transition duration-200 hover:scale-105 hover:border-amber-300/60 sm:h-14 sm:w-12 sm:text-3xl"
                     >
                       {digit}
                     </span>
@@ -526,7 +526,7 @@ export function LobbyView({
               <button
                 type="button"
                 onClick={() => void handleCopyCode()}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-indigo-400/25 bg-[#0b0820]/90 px-3 text-xs font-bold text-slate-100 transition hover:border-amber-400/50 active:scale-[0.98]"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-indigo-400/25 bg-[#05143B]/90 px-3 text-xs font-bold text-slate-100 transition hover:border-amber-400/50 active:scale-[0.98]"
               >
                 {copiedCode ? (
                   <>
@@ -584,7 +584,7 @@ export function LobbyView({
             type="button"
             disabled={isActionPending}
             onClick={() => void onLeaveRoom()}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-indigo-400/20 bg-[#0b0820]/80 px-4 text-xs font-bold text-indigo-200/85 transition hover:border-rose-400/45 hover:bg-rose-500/10 hover:text-rose-200 disabled:opacity-50"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-indigo-400/20 bg-[#05143B]/80 px-4 text-xs font-bold text-indigo-200/85 transition hover:border-rose-400/45 hover:bg-rose-500/10 hover:text-rose-200 disabled:opacity-50"
           >
             <LogOut className="h-3.5 w-3.5" />
             Odadan Ayrıl
@@ -643,7 +643,7 @@ export function LobbyView({
                   ) : null}
                 </>
               ) : null}
-              <span className="rounded-full border border-indigo-400/25 bg-[#0b0820] px-3 py-1 text-xs font-extrabold text-amber-300">
+              <span className="rounded-full border border-indigo-400/25 bg-[#05143B] px-3 py-1 text-xs font-extrabold text-amber-300">
                 {room.players.length} / {room.maxPlayers} Oyuncu
               </span>
             </div>
@@ -656,9 +656,9 @@ export function LobbyView({
             </p>
           ) : null}
 
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0b0820]">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#05143B]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-[#FF9500] to-[#FF5E00] transition-all duration-500"
               style={{ width: `${Math.min(100, (room.players.length / room.maxPlayers) * 100)}%` }}
             />
           </div>
@@ -675,7 +675,7 @@ export function LobbyView({
                   className={`flex flex-col gap-3 rounded-2xl border p-3.5 transition-all duration-300 ${
                     isSelf
                       ? `${colorTheme.cardBorder} ${colorTheme.cardBg} shadow-lg ${colorTheme.glow}`
-                      : 'border-indigo-400/15 bg-[#0d0a24]/85 hover:border-indigo-300/30'
+                      : 'border-indigo-400/15 bg-[#05143B]/85 hover:border-indigo-300/30'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2.5">
@@ -798,7 +798,7 @@ export function LobbyView({
       </div>
 
       {/* Oyun Modu Seçici (Tek Oyun | Turnuva) ve Host Rastgele Oyun Barı */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#14102b]/90 px-4 py-3">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#071B4C]/90 px-4 py-3">
         <div className="flex items-center gap-2">
           <span className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
             Oyun Modu:
@@ -899,9 +899,9 @@ export function LobbyView({
       {lobbyMode === 'single' ? (
         <>
           <div className="grid items-stretch gap-5 xl:grid-cols-12">
-            <section className="party-card flex flex-col justify-between gap-4 border-white/15 bg-gradient-to-br from-[#221a33]/95 via-[#151228]/95 to-[#181430]/95 p-4 sm:flex-row sm:items-center sm:p-5 xl:col-span-6">
+            <section className="party-card flex flex-col justify-between gap-4 border-white/15 bg-gradient-to-br from-[#221a33]/95 via-[#081E52]/95 to-[#181430]/95 p-4 sm:flex-row sm:items-center sm:p-5 xl:col-span-6">
               <div className="flex items-center gap-3.5">
-                <div className="relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0d0a24] shadow-md">
+                <div className="relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#05143B] shadow-md">
                   <GameCoverImage
                     src={selectedVisual.coverImage}
                     alt={`${selectedGame?.name ?? selectedVisual.name} oyun kapağı`}
@@ -953,7 +953,7 @@ export function LobbyView({
                           : undefined;
                       void onStartGame(validPair);
                     }}
-                    className="party-btn-3d party-shimmer party-glow-orange inline-flex h-12 min-w-[180px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-5 text-sm font-extrabold text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="party-btn-3d party-shimmer party-glow-orange inline-flex h-12 min-w-[180px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF9500] to-[#FF5E00] px-5 text-sm font-extrabold text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     Oyunu Başlat
@@ -1857,7 +1857,7 @@ export function LobbyView({
                       onClick={() => void onSelectKingdom(kId)}
                       className={`flex min-h-[92px] flex-col justify-between gap-2 rounded-2xl border p-3 text-left transition active:scale-[0.98] disabled:opacity-50 ${
                         isMine
-                          ? 'border-amber-300 bg-gradient-to-br from-amber-400/25 via-emerald-500/15 to-[#120e2e] ring-2 ring-amber-300/60'
+                          ? 'border-amber-300 bg-gradient-to-br from-amber-400/25 via-emerald-500/15 to-[#081E52] ring-2 ring-amber-300/60'
                           : 'border-white/15 bg-white/5 hover:border-white/35 hover:bg-white/10'
                       }`}
                     >
@@ -1937,10 +1937,10 @@ export function LobbyView({
                       className={`group flex flex-1 flex-col overflow-hidden rounded-2xl border text-left transition-[transform,border-color] duration-200 ${
                         isSelected
                           ? 'border-amber-300 bg-gradient-to-b from-[#2a2146] to-[#17132c] text-white shadow-xl shadow-amber-400/15 ring-2 ring-amber-300/50'
-                          : 'party-card-interactive border-white/10 bg-[#151228]/95 text-slate-100 hover:border-amber-300/50'
+                          : 'party-card-interactive border-white/10 bg-[#081E52]/95 text-slate-100 hover:border-amber-300/50'
                       } disabled:cursor-default`}
                     >
-                      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl border-b border-white/10 bg-[#0d0a24] shadow-inner">
+                      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl border-b border-white/10 bg-[#05143B] shadow-inner">
                         <GameCoverImage
                           src={visual.coverImage}
                           alt={`${game.name} oyun kapağı`}
@@ -1948,7 +1948,7 @@ export function LobbyView({
                           loading="lazy"
                           className="object-cover transition duration-300 group-hover:scale-105"
                         />
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#151228] via-transparent to-transparent" />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#081E52] via-transparent to-transparent" />
                         <span
                           className={`absolute left-2.5 top-2.5 rounded-full border bg-[#100d20]/90 px-2 py-0.5 text-[10px] font-bold ${visual.badgeClass}`}
                         >
@@ -1993,7 +1993,7 @@ export function LobbyView({
                       onClick={() => setGuideModalGameId(game.id)}
                       title={`${game.name} nasıl oynanır?`}
                       aria-label={`${game.name} nasıl oynanır?`}
-                      className="absolute right-2.5 top-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/60 bg-[#0e0b1e]/95 text-amber-300 shadow-lg transition hover:scale-110 hover:bg-amber-400 hover:text-slate-950"
+                      className="absolute right-2.5 top-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/60 bg-[#05143B]/95 text-amber-300 shadow-lg transition hover:scale-110 hover:bg-amber-400 hover:text-slate-950"
                     >
                       <HelpCircle className="h-4 w-4" />
                     </button>
@@ -2017,7 +2017,7 @@ export function LobbyView({
               type="button"
               onClick={() => setGuideModalGameId(null)}
               aria-label="Kapat"
-              className="absolute -top-3 right-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-[#120e2e] text-white shadow-lg hover:bg-rose-500"
+              className="absolute -top-3 right-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-[#081E52] text-white shadow-lg hover:bg-rose-500"
             >
               <X className="h-4 w-4" />
             </button>

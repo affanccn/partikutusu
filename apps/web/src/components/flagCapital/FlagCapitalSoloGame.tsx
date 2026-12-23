@@ -291,7 +291,7 @@ export function FlagCapitalSoloGame({
         </div>
 
         {mode === 'altmis-saniye' ? (
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-[#0b0820] px-3.5 py-1.5 font-mono text-base font-black text-amber-300">
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-[#05143B] px-3.5 py-1.5 font-mono text-base font-black text-amber-300">
             <Clock className="h-4 w-4" aria-hidden="true" />
             {Math.ceil(remainingMs / 1000)} sn
           </div>
@@ -389,7 +389,7 @@ export function FlagCapitalSoloGame({
                 } else if (isSelected && !isRight) {
                   btnStyle = 'border-rose-400 bg-rose-500/25 text-rose-100';
                 } else {
-                  btnStyle = 'border-white/10 bg-[#0d0a1f]/60 text-slate-400 opacity-65';
+                  btnStyle = 'border-white/10 bg-[#05143B]/60 text-slate-400 opacity-65';
                 }
               }
 

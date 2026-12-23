@@ -222,7 +222,7 @@ export function Okey101GameView({
     const sorted = [...publicState.players].sort((a, b) => a.totalPenalty - b.totalPenalty);
     return (
       <div className="flex flex-col gap-4 pb-8">
-        <section className="flex flex-col items-center gap-3 rounded-3xl border border-amber-400/40 bg-gradient-to-b from-amber-500/20 via-[#171238] to-[#110d2a] p-6 text-center shadow-2xl">
+        <section className="flex flex-col items-center gap-3 rounded-3xl border border-amber-400/40 bg-gradient-to-b from-amber-500/20 via-[#0B2A6F] to-[#05143B] p-6 text-center shadow-2xl">
           <Trophy className="h-10 w-10 text-amber-300" aria-hidden="true" />
           <h2 className="font-display text-2xl font-black text-white">101 Okey Tamamlandı!</h2>
           <p className="text-xs text-slate-300">En az ceza puanına sahip oyuncu kazanır.</p>
@@ -234,7 +234,7 @@ export function Okey101GameView({
                 className={`flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 ${
                   publicState.winnerIds.includes(p.id)
                     ? 'border-amber-300/60 bg-amber-400/15'
-                    : 'border-white/10 bg-[#0d0a1f]/85'
+                    : 'border-white/10 bg-[#05143B]/85'
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -367,7 +367,7 @@ export function Okey101GameView({
   return (
     <div className="flex flex-col gap-3.5 pb-8">
       {/* Üst Bilgi Çubuğu */}
-      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/25 bg-[#120e2e]/95 p-3 shadow-lg">
+      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/25 bg-[#081E52]/95 p-3 shadow-lg">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-lg bg-amber-400/20 px-2.5 py-1 font-extrabold text-amber-200">
             El {publicState.handIndex + 1}/{publicState.totalHands}
@@ -439,7 +439,7 @@ export function Okey101GameView({
             {publicState.handResult.rows.map((row) => (
               <li
                 key={row.playerId}
-                className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0b0820]/90 px-3.5 py-2.5 text-xs"
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#05143B]/90 px-3.5 py-2.5 text-xs"
               >
                 <PlayerBadge
                   playerId={row.playerId}
