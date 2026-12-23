@@ -287,7 +287,7 @@ function main(): void {
   // 400 x 2-oyunculu maç (tüm krallık çiftleri + stratejiler + birim odakları, Hızlı ve Normal)
   const MATCHES_2P = 400;
   for (let i = 0; i < MATCHES_2P; i += 1) {
-    const mode: KingdomWarMatchMode = i % 2 === 0 ? 'fast' : 'normal';
+    const mode: KingdomWarMatchMode = i % 2 === 0 ? 'normal' : 'long';
     const k1 = KINGDOM_WAR_KINGDOM_IDS[i % KINGDOM_WAR_KINGDOM_IDS.length]!;
     const k2 =
       KINGDOM_WAR_KINGDOM_IDS[(i + 1 + Math.floor(i / 5)) % KINGDOM_WAR_KINGDOM_IDS.length]!;
@@ -320,7 +320,7 @@ function main(): void {
   // 200 x 4-oyunculu maç (Hızlı ve Normal)
   const MATCHES_4P = 200;
   for (let i = 0; i < MATCHES_4P; i += 1) {
-    const mode: KingdomWarMatchMode = i % 2 === 0 ? 'fast' : 'normal';
+    const mode: KingdomWarMatchMode = i % 2 === 0 ? 'normal' : 'long';
     const entries = Array.from({ length: 4 }, (_, slot) => ({
       id: `p${slot + 1}`,
       kingdomId: KINGDOM_WAR_KINGDOM_IDS[(i + slot) % KINGDOM_WAR_KINGDOM_IDS.length]!,

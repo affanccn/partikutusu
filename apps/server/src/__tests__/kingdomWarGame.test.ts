@@ -62,8 +62,8 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
 
     const pub = game.getPublicState(state);
     expect(pub.phase).toBe('PREPARATION');
-    expect(pub.prepDurationSeconds).toBe(300);
-    expect(pub.phaseEndsAt).toBe(clock + 300_000);
+    expect(pub.prepDurationSeconds).toBe(600);
+    expect(pub.phaseEndsAt).toBe(clock + 600_000);
     expect(pub.players).toHaveLength(3);
     expect(new Set(pub.players.map((p) => p.factionColor)).size).toBe(3);
 
@@ -380,7 +380,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     let clock = 10_000;
     const game = createKingdomWarGame({ now: () => clock });
     let state = game.createInitialState(PLAYERS.slice(0, 2), {
-      matchMode: 'fast',
+      matchMode: 'dev2m',
       prepDurationSeconds: 600,
     });
 
@@ -534,7 +534,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     let clock = 100_000;
     const game = createKingdomWarGame({ now: () => clock });
     let state = game.createInitialState(PLAYERS.slice(0, 2), {
-      matchMode: 'fast',
+      matchMode: 'normal',
       prepDurationSeconds: 180,
     });
 
@@ -599,7 +599,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     let clock = 50_000;
     const game = createKingdomWarGame({ now: () => clock });
     let state = game.createInitialState(PLAYERS.slice(0, 2), {
-      matchMode: 'fast',
+      matchMode: 'dev2m',
       prepDurationSeconds: 180,
     });
 
@@ -643,7 +643,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('FORMATION fazı: grup yerleşimi, bölge dışı reddi, hazır dizilimler (balanced/defense/offense) ve 4. aşama asker verisi doğru çalışır', () => {
     let clock = 200_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS, { matchMode: 'fast', prepDurationSeconds: 180 });
+    let state = game.createInitialState(PLAYERS, { matchMode: 'dev2m', prepDurationSeconds: 180 });
 
     // p1: piyade + okçu + mızraklı; p2: piyade; p3: 0 asker (izleyici olacak)
     for (const unitType of ['infantry', 'archer', 'lancer'] as const) {
@@ -776,7 +776,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     let clock = 500_000;
     const game = createKingdomWarGame({ now: () => clock });
     let state = game.createInitialState(PLAYERS.slice(0, 2), {
-      matchMode: 'fast',
+      matchMode: 'normal',
       prepDurationSeconds: 180,
     });
 
@@ -824,7 +824,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     let clock = 10_000;
     const game = createKingdomWarGame({ now: () => clock });
     let state = game.createInitialState(PLAYERS.slice(0, 2), {
-      matchMode: 'fast',
+      matchMode: 'dev2m',
       prepDurationSeconds: 180,
     });
 
@@ -914,7 +914,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     let clock = 10_000;
     const game = createKingdomWarGame({ now: () => clock });
     let state = game.createInitialState(PLAYERS.slice(0, 2), {
-      matchMode: 'fast',
+      matchMode: 'dev2m',
       prepDurationSeconds: 420,
     });
 
@@ -1054,7 +1054,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     let clock = 1_000_000;
     const game = createKingdomWarGame({ now: () => clock });
     let state = game.createInitialState(PLAYERS.slice(0, 2), {
-      matchMode: 'fast',
+      matchMode: 'dev2m',
       prepDurationSeconds: 300,
     });
     const botMemory = new Map<string, unknown>();
@@ -1194,7 +1194,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     let clock = 10_000;
     const game = createKingdomWarGame({ now: () => clock });
     let state = game.createInitialState(PLAYERS.slice(0, 2), {
-      matchMode: 'fast',
+      matchMode: 'dev2m',
       prepDurationSeconds: 420,
     });
     const k = state.kingdomsByPlayerId['p1']!;
@@ -1268,7 +1268,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     const game = createKingdomWarGame({ now: () => clock });
     let state = game.createInitialState(
       armies.map((a) => ({ id: a.playerId, nickname: a.nickname, kingdomId: 'merchant' as const })),
-      { matchMode: 'fast', prepDurationSeconds: 180 },
+      { matchMode: 'dev2m', prepDurationSeconds: 180 },
     );
     for (const a of armies) {
       const k = state.kingdomsByPlayerId[a.playerId]!;
@@ -1643,7 +1643,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('3 oyunculu FORMATION & BATTLE ittifakı: müttefikler birbirine vurmaz ve düşman elenince ortak kazanırlar', () => {
     let clock = 200_000;
     const game = createKingdomWarGame({ now: () => clock });
-    let state = game.createInitialState(PLAYERS, { matchMode: 'fast', prepDurationSeconds: 180 });
+    let state = game.createInitialState(PLAYERS, { matchMode: 'dev2m', prepDurationSeconds: 180 });
     for (const [pid, count] of [
       ['p1', 4],
       ['p2', 4],
@@ -1833,7 +1833,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     // Kalabalık (+10 nüfus, hızlı ve indirimli asker eğitimi) doğrulama
     const p1Priv = mod.getPrivateState(room.gameState, p1.playerId) as KingdomWarPrivateState;
     expect(p1Priv.population.max).toBe(
-      KINGDOM_WAR_MATCH_MODE_SPECS.fast.basePopulation +
+      KINGDOM_WAR_MATCH_MODE_SPECS.normal.basePopulation +
         KINGDOM_WAR_KINGDOM_SPECS.swarm.populationBonus,
     );
     service.handleGameAction('sock-k1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
@@ -1876,11 +1876,11 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(fAfter.resources.food).toBe(KINGDOM_WAR_INITIAL_FOOD + KINGDOM_WAR_RATES_PER_MIN.food);
   });
 
-  it('maç modları (Hızlı 5 dk/50, Normal 10 dk/65, Uzun 20 dk/80 + 3 dk dizilim) ve seviye+krallık nüfus eklemesi çalışır', () => {
+  it('maç modları (Normal 10 dk/65, Uzun 20 dk/80, Destansı 30 dk/100 ve yalnızca local Test 2 dk/50) kaynak ve teknoloji sınırlarını doğru ölçekler', () => {
     const clock = 50_000;
     const game = createKingdomWarGame({ now: () => clock });
 
-    for (const mode of ['fast', 'normal', 'long'] as const) {
+    for (const mode of ['normal', 'long', 'epic', 'dev2m'] as const) {
       const spec = KINGDOM_WAR_MATCH_MODE_SPECS[mode];
       const st = game.createInitialState(
         [
@@ -1893,8 +1893,23 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       expect(pub.matchMode).toBe(mode);
       expect(pub.prepDurationSeconds).toBe(spec.prepDurationSeconds);
       expect(pub.formationDurationSeconds).toBe(spec.formationDurationSeconds);
-      expect(game.getPrivateState(st, 'p1')!.population.max).toBe(spec.basePopulation + 10);
-      expect(game.getPrivateState(st, 'p2')!.population.max).toBe(spec.basePopulation);
+      const p1Priv = game.getPrivateState(st, 'p1')!;
+      const p2Priv = game.getPrivateState(st, 'p2')!;
+      expect(p1Priv.population.max).toBe(spec.basePopulation + 10);
+      expect(p2Priv.population.max).toBe(spec.basePopulation);
+      expect(p2Priv.maxTechPicks).toBe(spec.maxTechPicks);
+    }
+
+    // Üretim ortamında 2 dakikalık test modu reddedilmeli
+    const prevNodeEnv = process.env.NODE_ENV;
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      const err = game.validateSettings!(PLAYERS.slice(0, 2), { matchMode: 'dev2m' });
+      expect(err).toContain('yerel geliştirme');
+      const okNormal = game.validateSettings!(PLAYERS.slice(0, 2), { matchMode: 'normal' });
+      expect(okNormal).toBeNull();
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
     }
   });
 
@@ -1968,7 +1983,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         { id: 'p1', nickname: 'Demir', kingdomId: 'iron' },
         { id: 'p2', nickname: 'Tüccar', kingdomId: 'merchant' },
       ],
-      { matchMode: 'fast', prepDurationSeconds: 600 },
+      { matchMode: 'dev2m', prepDurationSeconds: 600 },
     );
 
     // İlk odun düğümünü hızla tükenme sınırına getir (10 odun kalsın), diğer 5 odun düğümünü de 5 oduna çek
@@ -2036,7 +2051,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         { id: 'p1', nickname: 'Demir', kingdomId: 'iron' },
         { id: 'p2', nickname: 'Tüccar', kingdomId: 'merchant' },
       ],
-      { matchMode: 'fast', prepDurationSeconds: 600 },
+      { matchMode: 'dev2m', prepDurationSeconds: 600 },
     );
 
     const k1 = state.kingdomsByPlayerId['p1']!;
@@ -2338,7 +2353,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         { id: 'p1', nickname: 'Gözcü', kingdomId: 'merchant' },
         { id: 'p2', nickname: 'Hedef', kingdomId: 'iron' },
       ],
-      { matchMode: 'fast' },
+      { matchMode: 'dev2m' },
     );
 
     // p2'ye 2 piyade + 1 elit okçu ekle
@@ -2464,7 +2479,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         { id: 'p1', nickname: 'Taktikci', kingdomId: 'iron' },
         { id: 'p2', nickname: 'Rakip', kingdomId: 'merchant' },
       ],
-      { matchMode: 'fast', prepDurationSeconds: 180 },
+      { matchMode: 'dev2m', prepDurationSeconds: 180 },
     );
 
     const k1 = state.kingdomsByPlayerId['p1']!;

@@ -908,9 +908,12 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
         key: 'matchMode',
         label: 'Maç Modu',
         options: [
-          { value: 'fast', label: 'Hızlı (5 dk · 50 nüfus)' },
           { value: 'normal', label: 'Normal (10 dk · 65 nüfus)' },
           { value: 'long', label: 'Uzun (20 dk · 80 nüfus)' },
+          { value: 'epic', label: 'Destansı (30 dk · 100 nüfus)' },
+          ...(process.env.NODE_ENV !== 'production'
+            ? [{ value: 'dev2m', label: '🧪 Test (2 dk · 50 nüfus · Local)' }]
+            : []),
         ],
       },
     ],

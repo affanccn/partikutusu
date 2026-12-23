@@ -2510,12 +2510,24 @@ export function createKingdomWarGame(
     actionSchema: kingdomWarActionSchema,
     settingsSchema: kingdomWarSettingsSchema,
 
+    validateSettings(_players: GamePlayerInfo[], settings: KingdomWarSettings): string | null {
+      const parsed = kingdomWarSettingsSchema.safeParse(settings);
+      if (!parsed.success) {
+        return parsed.error.issues[0]?.message ?? 'Krallıkların Savaşı ayarları geçersiz.';
+      }
+      if (parsed.data.matchMode === 'dev2m' && process.env.NODE_ENV === 'production') {
+        return '2 dakikalık test modu yalnızca yerel geliştirme ortamında kullanılabilir.';
+      }
+      return null;
+    },
+
     createInitialState(players: GamePlayerInfo[], rawSettings?: unknown): KingdomWarGameState {
       const parsed = kingdomWarSettingsSchema.safeParse(rawSettings ?? {});
       const settings: KingdomWarSettings = parsed.success
         ? parsed.data
         : kingdomWarSettingsSchema.parse({});
-      const matchCfg = resolveKingdomWarMatchConfig(settings);
+      const allowDevModes = process.env.NODE_ENV !== 'production';
+      const matchCfg = resolveKingdomWarMatchConfig(settings, { allowDevModes });
       const baseClock = now();
       const kingdomsByPlayerId: Record<string, ServerKingdomState> = {};
       const playerOrder: string[] = [];

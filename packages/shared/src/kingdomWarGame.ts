@@ -123,7 +123,8 @@ export const KINGDOM_WAR_KINGDOM_SPECS: Record<KingdomWarKingdomId, KingdomWarKi
   },
 };
 
-export const KINGDOM_WAR_MATCH_MODES = ['fast', 'normal', 'long'] as const;
+export const KINGDOM_WAR_PUBLIC_MATCH_MODES = ['normal', 'long', 'epic'] as const;
+export const KINGDOM_WAR_MATCH_MODES = ['dev2m', 'normal', 'long', 'epic'] as const;
 export type KingdomWarMatchMode = (typeof KINGDOM_WAR_MATCH_MODES)[number];
 
 export interface KingdomWarMatchModeSpec {
@@ -134,25 +135,17 @@ export interface KingdomWarMatchModeSpec {
   readonly basePopulation: number;
   readonly resourceNodeMultiplier: number;
   readonly maxTechPicks: number;
+  readonly devOnly?: boolean;
 }
 
 export const KINGDOM_WAR_MATCH_MODE_SPECS: Record<KingdomWarMatchMode, KingdomWarMatchModeSpec> = {
-  fast: {
-    id: 'fast',
-    label: 'Hızlı (5 dk · 50 nüfus)',
-    prepDurationSeconds: 300,
-    formationDurationSeconds: 120,
-    basePopulation: 50,
-    resourceNodeMultiplier: 1,
-    maxTechPicks: 3,
-  },
   normal: {
     id: 'normal',
     label: 'Normal (10 dk · 65 nüfus)',
     prepDurationSeconds: 600,
     formationDurationSeconds: 120,
     basePopulation: 65,
-    resourceNodeMultiplier: 1.7,
+    resourceNodeMultiplier: 1.8,
     maxTechPicks: 4,
   },
   long: {
@@ -161,8 +154,27 @@ export const KINGDOM_WAR_MATCH_MODE_SPECS: Record<KingdomWarMatchMode, KingdomWa
     prepDurationSeconds: 1200,
     formationDurationSeconds: 180,
     basePopulation: 80,
-    resourceNodeMultiplier: 2.8,
-    maxTechPicks: 5,
+    resourceNodeMultiplier: 3.4,
+    maxTechPicks: 6,
+  },
+  epic: {
+    id: 'epic',
+    label: 'Destansı (30 dk · 100 nüfus)',
+    prepDurationSeconds: 1800,
+    formationDurationSeconds: 180,
+    basePopulation: 100,
+    resourceNodeMultiplier: 5.0,
+    maxTechPicks: 7,
+  },
+  dev2m: {
+    id: 'dev2m',
+    label: '🧪 Test (2 dk · 50 nüfus · Local)',
+    prepDurationSeconds: 120,
+    formationDurationSeconds: 60,
+    basePopulation: 50,
+    resourceNodeMultiplier: 1.0,
+    maxTechPicks: 3,
+    devOnly: true,
   },
 };
 
@@ -194,8 +206,8 @@ export const KINGDOM_WAR_VILLAGER_TRAIN_MS = 10_000;
 export const KINGDOM_WAR_MAX_TRAIN_QUEUE = 5;
 export const KINGDOM_WAR_MAX_BARRACKS_QUEUE = 5;
 
-/** Başlangıç baz nüfus sınırı (Hızlı mod Sv.1): seviye ve krallık bonusları buna eklenir */
-export const KINGDOM_WAR_MAX_POPULATION = 50;
+/** Başlangıç baz nüfus sınırı (Normal 10 dk Sv.1): seviye ve krallık bonusları buna eklenir */
+export const KINGDOM_WAR_MAX_POPULATION = 65;
 
 export const KINGDOM_WAR_TOWN_HALL_MAX_LEVEL = 4;
 export type KingdomWarTownHallLevel = 1 | 2 | 3 | 4;
@@ -983,17 +995,20 @@ export type KingdomWarPhase = 'PREPARATION' | 'FORMATION' | 'BATTLE' | 'GAME_OVE
 export type KingdomWarArenaZoneSlot = 'west' | 'east' | 'nw' | 'ne' | 'sw' | 'se' | 'south';
 
 export const kingdomWarSettingsSchema = z.object({
-  matchMode: z.enum(KINGDOM_WAR_MATCH_MODES).default('fast'),
+  matchMode: z.enum(KINGDOM_WAR_MATCH_MODES).default('normal'),
   prepDurationSeconds: z.number().int().min(60).max(1800).optional(),
 });
 
 export type KingdomWarSettings = z.infer<typeof kingdomWarSettingsSchema>;
 
 export const DEFAULT_KINGDOM_WAR_SETTINGS: KingdomWarSettings = {
-  matchMode: 'fast',
+  matchMode: 'normal',
 };
 
-export function resolveKingdomWarMatchConfig(settings: KingdomWarSettings): {
+export function resolveKingdomWarMatchConfig(
+  settings: KingdomWarSettings,
+  options?: { allowDevModes?: boolean },
+): {
   matchMode: KingdomWarMatchMode;
   prepDurationSeconds: number;
   formationDurationSeconds: number;
@@ -1001,8 +1016,11 @@ export function resolveKingdomWarMatchConfig(settings: KingdomWarSettings): {
   resourceNodeMultiplier: number;
   maxTechPicks: number;
 } {
+  const allowDevModes = options?.allowDevModes ?? true;
+  const requestedSpec =
+    KINGDOM_WAR_MATCH_MODE_SPECS[settings.matchMode] ?? KINGDOM_WAR_MATCH_MODE_SPECS.normal;
   const modeSpec =
-    KINGDOM_WAR_MATCH_MODE_SPECS[settings.matchMode] ?? KINGDOM_WAR_MATCH_MODE_SPECS.fast;
+    requestedSpec.devOnly && !allowDevModes ? KINGDOM_WAR_MATCH_MODE_SPECS.normal : requestedSpec;
   return {
     matchMode: modeSpec.id,
     prepDurationSeconds: settings.prepDurationSeconds ?? modeSpec.prepDurationSeconds,
