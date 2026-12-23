@@ -512,14 +512,14 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
   [KINGDOM_WAR_GAME_ID]: {
     id: KINGDOM_WAR_GAME_ID,
     summary:
-      '5 dakikada krallığını büyüt, ordunu ortak arenada diz, gerçek zamanlı savaşta emirler ver ve 3+ oyuncuda ittifaklarla zafere ulaş!',
+      '5 krallıktan birini ve maç modunu (Hızlı 5 dk / Normal 10 dk / Uzun 20 dk) seç; ekonomini ve ordunu geliştir, ortak arenada gruplarını diz ve taktiksel savaşta zafere ulaş!',
     steps: [
-      'Hazırlık (5 dk): Köylülerini odun (30/dk), altın (24/dk) ve yiyeceğe (36/dk) ata; 👑 Yönetim Binasını Sv.2 (40 nüfus, +%10) ve Sv.3 (50 nüfus, +%20) yap; ⚔️ Kışladan Piyade, Okçu ve Mızraklı yetiştir.',
-      'Ordu Dizilimi (2 dk): Birim gruplarını kendi bölgende yerleştir ya da Dengeli / Savunma / Hücum dizilimlerini seç; 3+ oyuncuda 🤝 İttifak teklif edebilirsin.',
-      'Savaş (3 dk): Mızraklı > Piyade > Okçu > Mızraklı (×1.5 hasar). Tüm orduya veya tek birim tipine Saldır, Savun, Geri Çekil ve Hedef Seç emri ver; ayakta kalan son krallık veya ittifak kazanır!',
+      'Krallık & Hazırlık: Tüccar, Demir, Orman, Muhafız veya Kalabalık bonusundan yararlan. Tükenen ağaç/altın/sürü yerine yeni alanlar aç; Yönetim Binasını Sv.1-4 (+%15 hız/seviye), Çiftlik, Depo ve sınırlı Demirci teknolojilerini yönet; Gözcü Kulesinden rakibin ordusunu keşfet.',
+      'Birlikler & Dizilim (2 dk · Uzun 3 dk): Piyade, Okçu, Mızraklı, Sv.2 Kalkanlı (oklara %55 dayanıklı), Sv.3 Keşiş (iyileştirir) ve Sv.3 Elit birimler yetiştir. Arenada aynı tipten çoklu grup böl, cephe yönü seç veya hazır dizilim uygula; 3+ oyuncuda ittifak kurabilirsin.',
+      'Savaş (maks. 5 dk): Mızraklı > Piyade > Okçu > Mızraklı (×1.5 hasar). Yandan +%25, arkadan +%50 hasar; Okçu Tepesi (+menzil/+hasar) ve yavaşlatan Orman arazisiyle grup bazlı saldırı/savunma/konum emirleri ver!',
     ],
     winTip:
-      'Karşıt üçgenini kullan: rakibin okçularına piyade, piyadesine mızraklı, mızraklısına okçu sür; 3-4 kişilik maçlarda ittifakla 2v1 ya da 2v2 kurabilirsin!',
+      'Gözcü Kulesiyle rakibin ordusunu erkenden öğrenip karşıt birlik ve Demirci teknolojilerini seç; savaşta okçularını tepeye çıkarıp süvarisiz kanattan yan/arka darbe indir!',
     animationKind: 'kingdom-scene',
   },
 };

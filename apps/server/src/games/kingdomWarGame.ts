@@ -625,6 +625,8 @@ function getEffectiveUnitMaxHp(
   const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
   if (unitType === 'infantry' && kSpec.infantryHpBonusPct > 0) {
     hp = (hp * (100 + kSpec.infantryHpBonusPct)) / 100;
+  } else if (unitType === 'shieldbearer' && kSpec.shieldbearerHpBonusPct > 0) {
+    hp = (hp * (100 + kSpec.shieldbearerHpBonusPct)) / 100;
   }
   if (isElite && KINGDOM_WAR_UNIT_SPECS[unitType].supportsElite) {
     hp *= KINGDOM_WAR_ELITE_HP_MULTIPLIER;
@@ -672,9 +674,13 @@ function getEffectiveUnitAttackDamage(
   return base;
 }
 
-function getEffectiveArmorMultiplier(researchedTechs: readonly KingdomWarTechId[] = []): number {
-  const armorPct = getTechBonuses(researchedTechs).armorReductionPct;
-  return Math.max(0.5, (100 - armorPct) / 100);
+function getEffectiveArmorMultiplier(
+  researchedTechs: readonly KingdomWarTechId[] = [],
+  kingdomId?: KingdomWarKingdomId,
+): number {
+  const techArmorPct = getTechBonuses(researchedTechs).armorReductionPct;
+  const kingdomArmorPct = kingdomId ? KINGDOM_WAR_KINGDOM_SPECS[kingdomId].armorBonusPct : 0;
+  return Math.max(0.5, (100 - techArmorPct - kingdomArmorPct) / 100);
 }
 
 function getEffectiveUnitTrainMs(
@@ -1986,7 +1992,10 @@ function advanceBattle(
           targetOwner?.battleGroupOrders[target.groupId]?.order ??
           targetOwner?.battleOrders[target.unitType]?.order;
         const defendMul = targetOrder === 'defend' ? KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER : 1;
-        const armorMul = getEffectiveArmorMultiplier(targetOwner?.researchedTechs ?? []);
+        const armorMul = getEffectiveArmorMultiplier(
+          targetOwner?.researchedTechs ?? [],
+          targetOwner?.kingdomId,
+        );
         const directional = computeDirectionalDamageMultiplier(
           target.facingRad,
           target.x,
@@ -3439,7 +3448,7 @@ export function createKingdomWarGame(
           }
         }
 
-        const cost = getKingdomWarUnitCost(action.unitType, isElite);
+        const cost = getKingdomWarUnitCost(action.unitType, isElite, kingdom.kingdomId);
         const missing: string[] = [];
         if (unitsToWhole(kingdom.foodUnits) < cost.food) {
           missing.push(`${cost.food} yiyecek`);
@@ -3514,7 +3523,11 @@ export function createKingdomWarGame(
         }
 
         const removed = kingdom.barracksQueue[idx]!;
-        const cost = getKingdomWarUnitCost(removed.unitType, Boolean(removed.isElite));
+        const cost = getKingdomWarUnitCost(
+          removed.unitType,
+          Boolean(removed.isElite),
+          kingdom.kingdomId,
+        );
         const nextBarracksQueue = kingdom.barracksQueue.slice();
         nextBarracksQueue.splice(idx, 1);
 

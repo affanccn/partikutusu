@@ -2446,15 +2446,21 @@ export function KingdomWarView({
                 </div>
                 <ul className="list-disc space-y-1 pl-4 text-[11px] leading-relaxed">
                   <li>Tek parmakla haritayı kaydır, iki parmakla yakınlaştır.</li>
-                  <li>Alttan veya köylü + kaynağa dokunarak odun, altın ve yiyecek topla.</li>
                   <li>
-                    👑 Yönetim Binasına dokun: köylü eğit veya Sv.2 (40 nüfus, +%10) / Sv.3 (50
-                    nüfus, +%20) yükselt.
+                    Kaynaklar (ağaç, altın, sürü) tükenir — bitmeden Kuzey Ormanı, Doğu Madeni ve
+                    Güney Ovası alanlarını aç.
                   </li>
-                  <li>⚔️ Kışlaya dokun: Piyade, Okçu ve Mızraklı üret.</li>
                   <li>
-                    Ortak arenada dizilim yap; savaşta Mızraklı &gt; Piyade &gt; Okçu &gt; Mızraklı
-                    (×1.5 hasar) avantajını kullan. 3+ oyuncuda ittifak kurabilirsin!
+                    👑 Yönetim Binası Sv.1-4: her seviye üretim hızını +%15 artırır; Çiftlik, Depo
+                    ve Demirci (sınırlı teknoloji seçimi) ile ekonomini özelleştir.
+                  </li>
+                  <li>
+                    ⚔️ Kışla: Piyade, Okçu, Mızraklı, Sv.2 Kalkanlı (oklara dayanıklı), Sv.3 Keşiş
+                    (iyileştirir) ve Sv.3 Elit birimler. 🔭 Gözcü Kulesinden altınla rakibi keşfet.
+                  </li>
+                  <li>
+                    Ortak arenada grupları böl, cephe yönü ver; Okçu Tepesi (+menzil/+hasar) ve
+                    Orman (yavaşlatır) kullan. Yandan +%25, arkadan +%50 hasar!
                   </li>
                 </ul>
               </div>
@@ -3252,10 +3258,15 @@ export function KingdomWarView({
                     {KINGDOM_WAR_UNIT_TYPES.map((unitType) => {
                       const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
                       const thLocked = townHallLevel < spec.requiredTownHall;
+                      const baseCost = getKingdomWarUnitCost(
+                        unitType,
+                        false,
+                        privateState?.kingdomId,
+                      );
                       const affordable =
-                        resources.food >= spec.food &&
-                        resources.wood >= spec.wood &&
-                        resources.gold >= spec.gold;
+                        resources.food >= baseCost.food &&
+                        resources.wood >= baseCost.wood &&
+                        resources.gold >= baseCost.gold;
                       const queueHasSpace =
                         barracksQueue.length < (privateState?.maxBarracksQueue ?? 5);
                       const canTrain =
@@ -3267,7 +3278,7 @@ export function KingdomWarView({
                         !isActionPending;
 
                       const eliteCost = spec.supportsElite
-                        ? getKingdomWarUnitCost(unitType, true)
+                        ? getKingdomWarUnitCost(unitType, true, privateState?.kingdomId)
                         : null;
                       const eliteUnlocked =
                         spec.supportsElite && townHallLevel >= KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL;
@@ -3313,37 +3324,37 @@ export function KingdomWarView({
                                 {spec.roleSummary}
                               </span>
                               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-300">
-                                {spec.food > 0 ? (
+                                {baseCost.food > 0 ? (
                                   <span
                                     className={
-                                      resources.food >= spec.food
+                                      resources.food >= baseCost.food
                                         ? 'text-rose-200'
                                         : 'text-rose-400'
                                     }
                                   >
-                                    {spec.food}y
+                                    {baseCost.food}y
                                   </span>
                                 ) : null}
-                                {spec.wood > 0 ? (
+                                {baseCost.wood > 0 ? (
                                   <span
                                     className={
-                                      resources.wood >= spec.wood
+                                      resources.wood >= baseCost.wood
                                         ? 'text-emerald-200'
                                         : 'text-rose-400'
                                     }
                                   >
-                                    {spec.wood}o
+                                    {baseCost.wood}o
                                   </span>
                                 ) : null}
-                                {spec.gold > 0 ? (
+                                {baseCost.gold > 0 ? (
                                   <span
                                     className={
-                                      resources.gold >= spec.gold
+                                      resources.gold >= baseCost.gold
                                         ? 'text-amber-200'
                                         : 'text-rose-400'
                                     }
                                   >
-                                    {spec.gold}a
+                                    {baseCost.gold}a
                                   </span>
                                 ) : null}
                                 <span className="text-slate-400">

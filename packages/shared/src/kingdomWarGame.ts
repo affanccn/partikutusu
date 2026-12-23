@@ -33,8 +33,11 @@ export interface KingdomWarKingdomSpec {
   readonly infantryHpBonusPct: number;
   readonly archerRangeBonusPct: number;
   readonly lancerDamageBonusPct: number;
+  readonly shieldbearerHpBonusPct: number;
+  readonly armorBonusPct: number;
   readonly populationBonus: number;
   readonly unitTrainSpeedBonusPct: number;
+  readonly unitCostDiscountPct: number;
 }
 
 export const KINGDOM_WAR_KINGDOM_SPECS: Record<KingdomWarKingdomId, KingdomWarKingdomSpec> = {
@@ -42,14 +45,17 @@ export const KINGDOM_WAR_KINGDOM_SPECS: Record<KingdomWarKingdomId, KingdomWarKi
     id: 'merchant',
     name: 'Tüccar',
     emoji: '🪙',
-    bonusSummary: 'Kaynak toplama +%15',
-    gatherBonusPct: 15,
+    bonusSummary: 'Kaynak toplama +%4',
+    gatherBonusPct: 4,
     woodBonusPct: 0,
     infantryHpBonusPct: 0,
     archerRangeBonusPct: 0,
     lancerDamageBonusPct: 0,
+    shieldbearerHpBonusPct: 0,
+    armorBonusPct: 0,
     populationBonus: 0,
     unitTrainSpeedBonusPct: 0,
+    unitCostDiscountPct: 0,
   },
   iron: {
     id: 'iron',
@@ -61,47 +67,59 @@ export const KINGDOM_WAR_KINGDOM_SPECS: Record<KingdomWarKingdomId, KingdomWarKi
     infantryHpBonusPct: 20,
     archerRangeBonusPct: 0,
     lancerDamageBonusPct: 0,
+    shieldbearerHpBonusPct: 0,
+    armorBonusPct: 0,
     populationBonus: 0,
     unitTrainSpeedBonusPct: 0,
+    unitCostDiscountPct: 0,
   },
   forest: {
     id: 'forest',
     name: 'Orman',
     emoji: '🏹',
-    bonusSummary: 'Okçu menzili +%15, odun +%10',
+    bonusSummary: 'Okçu menzili +%15, odun +%12',
     gatherBonusPct: 0,
-    woodBonusPct: 10,
+    woodBonusPct: 12,
     infantryHpBonusPct: 0,
     archerRangeBonusPct: 15,
     lancerDamageBonusPct: 0,
+    shieldbearerHpBonusPct: 0,
+    armorBonusPct: 0,
     populationBonus: 0,
     unitTrainSpeedBonusPct: 0,
+    unitCostDiscountPct: 0,
   },
   guardian: {
     id: 'guardian',
     name: 'Muhafız',
     emoji: '⚔️',
-    bonusSummary: 'Mızraklı hasarı +%15',
+    bonusSummary: 'Mızraklı +%20, kalkanlı +%12 can, -%4 zırh',
     gatherBonusPct: 0,
     woodBonusPct: 0,
     infantryHpBonusPct: 0,
     archerRangeBonusPct: 0,
-    lancerDamageBonusPct: 15,
+    lancerDamageBonusPct: 20,
+    shieldbearerHpBonusPct: 12,
+    armorBonusPct: 4,
     populationBonus: 0,
     unitTrainSpeedBonusPct: 0,
+    unitCostDiscountPct: 0,
   },
   swarm: {
     id: 'swarm',
     name: 'Kalabalık',
     emoji: '👥',
-    bonusSummary: 'Nüfus +10, asker eğitimi %10 hızlı',
+    bonusSummary: 'Nüfus +10, asker eğitimi %14 hızlı ve %5 ucuz',
     gatherBonusPct: 0,
     woodBonusPct: 0,
     infantryHpBonusPct: 0,
     archerRangeBonusPct: 0,
     lancerDamageBonusPct: 0,
+    shieldbearerHpBonusPct: 0,
+    armorBonusPct: 0,
     populationBonus: 10,
-    unitTrainSpeedBonusPct: 10,
+    unitTrainSpeedBonusPct: 14,
+    unitCostDiscountPct: 5,
   },
 };
 
@@ -668,13 +686,13 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     requiredTownHall: 1,
     supportsElite: true,
     food: 60,
-    wood: 0,
+    wood: 10,
     gold: 20,
-    trainMs: 15_000,
+    trainMs: 17_500,
     scoreValue: 90,
     maxHp: 360,
     attackDamage: 18,
-    attackCooldownMs: 1_000,
+    attackCooldownMs: 8_200,
     attackRangePx: 42,
     moveSpeedPxPerSec: 94,
     isRanged: false,
@@ -688,13 +706,13 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     requiredTownHall: 1,
     supportsElite: true,
     food: 45,
-    wood: 35,
+    wood: 25,
     gold: 0,
-    trainMs: 20_000,
+    trainMs: 16_000,
     scoreValue: 85,
     maxHp: 195,
     attackDamage: 22,
-    attackCooldownMs: 1_750,
+    attackCooldownMs: 5_600,
     attackRangePx: 410,
     moveSpeedPxPerSec: 86,
     isRanged: true,
@@ -710,11 +728,11 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     food: 55,
     wood: 20,
     gold: 0,
-    trainMs: 18_000,
+    trainMs: 17_500,
     scoreValue: 80,
     maxHp: 330,
     attackDamage: 15,
-    attackCooldownMs: 1_200,
+    attackCooldownMs: 5_800,
     attackRangePx: 96,
     moveSpeedPxPerSec: 98,
     isRanged: false,
@@ -728,13 +746,13 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     requiredTownHall: 2,
     supportsElite: false,
     food: 70,
-    wood: 25,
+    wood: 20,
     gold: 35,
     trainMs: 19_000,
     scoreValue: 115,
     maxHp: 495,
     attackDamage: 13,
-    attackCooldownMs: 1_250,
+    attackCooldownMs: 7_200,
     attackRangePx: 44,
     moveSpeedPxPerSec: 82,
     isRanged: false,
@@ -754,29 +772,36 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     scoreValue: 120,
     maxHp: 255,
     attackDamage: 0,
-    attackCooldownMs: 1_800,
+    attackCooldownMs: 9_600,
     attackRangePx: 220,
     moveSpeedPxPerSec: 88,
     isRanged: false,
     isHealer: true,
-    healAmount: 58,
+    healAmount: 55,
   },
 };
 
 export function getKingdomWarUnitCost(
   unitType: KingdomWarUnitType,
   isElite = false,
+  kingdomId?: KingdomWarKingdomId,
 ): { food: number; wood: number; gold: number } {
   const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
-  if (!isElite || !spec.supportsElite) {
-    return { food: spec.food, wood: spec.wood, gold: spec.gold };
-  }
-  const round5 = (v: number) =>
-    v <= 0 ? 0 : Math.round((v * KINGDOM_WAR_ELITE_COST_MULTIPLIER) / 5) * 5;
+  const discountPct = kingdomId ? KINGDOM_WAR_KINGDOM_SPECS[kingdomId].unitCostDiscountPct : 0;
+  const discountFactor = (100 - discountPct) / 100;
+  const eliteFactor = isElite && spec.supportsElite ? KINGDOM_WAR_ELITE_COST_MULTIPLIER : 1;
+  const scale = (v: number) => {
+    if (v <= 0) return 0;
+    if (eliteFactor === 1 && discountPct === 0) return v;
+    if (discountPct > 0) {
+      return Math.max(1, Math.round(v * eliteFactor * discountFactor));
+    }
+    return Math.max(5, Math.round((v * eliteFactor) / 5) * 5);
+  };
   return {
-    food: round5(spec.food),
-    wood: round5(spec.wood),
-    gold: round5(spec.gold),
+    food: scale(spec.food),
+    wood: scale(spec.wood),
+    gold: scale(spec.gold),
   };
 }
 

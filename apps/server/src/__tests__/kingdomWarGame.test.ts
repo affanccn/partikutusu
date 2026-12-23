@@ -229,8 +229,9 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(afterQueue.resources).toEqual({
       wood:
         KINGDOM_WAR_INITIAL_WOOD -
+        KINGDOM_WAR_UNIT_SPECS.infantry.wood -
         KINGDOM_WAR_UNIT_SPECS.archer.wood -
-        KINGDOM_WAR_UNIT_SPECS.lancer.wood, // 300 - 35 - 20 = 245
+        KINGDOM_WAR_UNIT_SPECS.lancer.wood,
       gold: KINGDOM_WAR_INITIAL_GOLD - KINGDOM_WAR_UNIT_SPECS.infantry.gold, // 200 - 20 = 180
       food:
         KINGDOM_WAR_INITIAL_FOOD -
@@ -247,12 +248,16 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       queued: 3,
     });
 
-    // 14.5 sn -> henüz kimse doğmadı
-    clock += 14_500;
-    state = game.onTick!(state, 14_500);
+    const infMs = KINGDOM_WAR_UNIT_SPECS.infantry.trainMs;
+    const archMs = KINGDOM_WAR_UNIT_SPECS.archer.trainMs;
+    const lancMs = KINGDOM_WAR_UNIT_SPECS.lancer.trainMs;
+
+    // Piyade bitmeden 500 ms önce -> henüz kimse doğmadı
+    clock += infMs - 500;
+    state = game.onTick!(state, infMs - 500);
     expect(game.getPrivateState(state, 'p1')!.soldiers).toHaveLength(0);
 
-    // +500 ms (toplam 15 sn) -> Piyade doğmalı
+    // +500 ms -> Piyade doğmalı
     clock += 500;
     state = game.onTick!(state, 500);
     let p1 = game.getPrivateState(state, 'p1')!;
@@ -265,11 +270,11 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     });
     expect(p1.barracksQueue).toHaveLength(2);
     expect(p1.barracksQueue[0]!.unitType).toBe('archer');
-    expect(p1.barracksQueue[0]!.remainingMs).toBe(20_000);
+    expect(p1.barracksQueue[0]!.remainingMs).toBe(archMs);
 
-    // +20 sn -> Okçu doğmalı
-    clock += 20_000;
-    state = game.onTick!(state, 20_000);
+    // +archMs -> Okçu doğmalı
+    clock += archMs;
+    state = game.onTick!(state, archMs);
     p1 = game.getPrivateState(state, 'p1')!;
     expect(p1.unitCounts).toEqual({
       infantry: 1,
@@ -281,9 +286,9 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(p1.barracksQueue).toHaveLength(1);
     expect(p1.barracksQueue[0]!.unitType).toBe('lancer');
 
-    // +18 sn -> Mızraklı doğmalı, sonra yürüyüp kışla önünde saf tutmalı
-    clock += 18_000;
-    state = game.onTick!(state, 18_000);
+    // +lancMs -> Mızraklı doğmalı, sonra yürüyüp kışla önünde saf tutmalı
+    clock += lancMs;
+    state = game.onTick!(state, lancMs);
     clock += 4_000;
     state = game.onTick!(state, 4_000);
 
@@ -395,8 +400,9 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         expect(ru.ok).toBe(true);
         if (ru.ok) state = ru.state;
       }
-      clock += 75_000;
-      state = game.onTick!(state, 75_000);
+      const batchTickMs = 5 * KINGDOM_WAR_UNIT_SPECS.infantry.trainMs;
+      clock += batchTickMs;
+      state = game.onTick!(state, batchTickMs);
     }
 
     // Şu an 25 köylü + 20 asker = 45 nüfus
@@ -453,8 +459,9 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(a3.ok).toBe(true);
     if (a3.ok) state = a3.state;
 
-    clock += 15_000;
-    state = game.onTick!(state, 15_000);
+    const trainTick = KINGDOM_WAR_UNIT_SPECS.infantry.trainMs;
+    clock += trainTick;
+    state = game.onTick!(state, trainTick);
 
     const pub = game.getPublicState(state);
     expect(pub.finalSummary).toBeNull();
@@ -498,9 +505,12 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
 
     service.handleDisconnect('sock-2');
 
-    // 15 sn ilerlet -> hem köylü (10 sn) hem piyade (15 sn) kopma sırasında tamamlansın
+    // Piyade süresi kadar ilerlet -> hem köylü (10 sn) hem piyade kopma sırasında tamamlansın
     const mod = registry.get(KINGDOM_WAR_GAME_ID)!;
-    roomBefore.gameState = mod.onTick!(roomBefore.gameState, 15_000);
+    roomBefore.gameState = mod.onTick!(
+      roomBefore.gameState,
+      KINGDOM_WAR_UNIT_SPECS.infantry.trainMs,
+    );
 
     const reconnected = service.reconnectPlayer(
       p1.roomCode,
@@ -1317,19 +1327,19 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(KINGDOM_WAR_UNIT_SPECS.infantry).toMatchObject({
       maxHp: 360,
       attackDamage: 18,
-      attackCooldownMs: 1_000,
+      attackCooldownMs: 8_200,
       isRanged: false,
     });
     expect(KINGDOM_WAR_UNIT_SPECS.archer).toMatchObject({
       maxHp: 195,
       attackDamage: 22,
-      attackCooldownMs: 1_750,
+      attackCooldownMs: 5_600,
       isRanged: true,
     });
     expect(KINGDOM_WAR_UNIT_SPECS.lancer).toMatchObject({
       maxHp: 330,
       attackDamage: 15,
-      attackCooldownMs: 1_200,
+      attackCooldownMs: 5_800,
       isRanged: false,
     });
 
@@ -1808,7 +1818,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     // Takım renkleri ayrı kalmalı
     expect(new Set(pub.players.map((p) => p.factionColor)).size).toBe(2);
 
-    // Kalabalık (+10 nüfus, %10 hızlı asker eğitimi) doğrulama
+    // Kalabalık (+10 nüfus, hızlı ve indirimli asker eğitimi) doğrulama
     const p1Priv = mod.getPrivateState(room.gameState, p1.playerId) as KingdomWarPrivateState;
     expect(p1Priv.population.max).toBe(
       KINGDOM_WAR_MATCH_MODE_SPECS.fast.basePopulation +
@@ -1816,12 +1826,14 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     );
     service.handleGameAction('sock-k1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
     const afterTrain = mod.getPrivateState(room.gameState, p1.playerId) as KingdomWarPrivateState;
+    const expectedSwarmFactor =
+      (100 - KINGDOM_WAR_KINGDOM_SPECS.swarm.unitTrainSpeedBonusPct) / 100;
     expect(afterTrain.barracksQueue[0]!.totalMs).toBe(
-      Math.round(KINGDOM_WAR_UNIT_SPECS.infantry.trainMs * 0.9),
+      Math.round(KINGDOM_WAR_UNIT_SPECS.infantry.trainMs * expectedSwarmFactor),
     );
     expect(p2.playerId).toBeTruthy();
 
-    // Tüccar (+%15 tüm kaynaklar) ve Orman (+%10 odun) toplama bonusları
+    // Tüccar (tüm kaynaklar bonus) ve Orman (odun bonusu) toplama bonusları
     let clock = 10_000;
     const game = createKingdomWarGame({ now: () => clock });
     let st = game.createInitialState([
@@ -1838,10 +1850,18 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     st = game.onTick!(st, 60_000);
     const mAfter = game.getPrivateState(st, 'm')!;
     const fAfter = game.getPrivateState(st, 'f')!;
-    expect(mAfter.resources.wood).toBe(KINGDOM_WAR_INITIAL_WOOD + 34); // 30 * 1.15 = 34.5 -> 34
-    expect(mAfter.resources.food).toBe(KINGDOM_WAR_INITIAL_FOOD + 41); // 36 * 1.15 = 41.4 -> 41
-    expect(fAfter.resources.wood).toBe(KINGDOM_WAR_INITIAL_WOOD + 33); // 30 * 1.10 = 33
-    expect(fAfter.resources.food).toBe(KINGDOM_WAR_INITIAL_FOOD + 36);
+    const mFactor = (100 + KINGDOM_WAR_KINGDOM_SPECS.merchant.gatherBonusPct) / 100;
+    const fWoodFactor = (100 + KINGDOM_WAR_KINGDOM_SPECS.forest.woodBonusPct) / 100;
+    expect(mAfter.resources.wood).toBe(
+      KINGDOM_WAR_INITIAL_WOOD + Math.floor(KINGDOM_WAR_RATES_PER_MIN.wood * mFactor),
+    );
+    expect(mAfter.resources.food).toBe(
+      KINGDOM_WAR_INITIAL_FOOD + Math.floor(KINGDOM_WAR_RATES_PER_MIN.food * mFactor),
+    );
+    expect(fAfter.resources.wood).toBe(
+      KINGDOM_WAR_INITIAL_WOOD + Math.floor(KINGDOM_WAR_RATES_PER_MIN.wood * fWoodFactor),
+    );
+    expect(fAfter.resources.food).toBe(KINGDOM_WAR_INITIAL_FOOD + KINGDOM_WAR_RATES_PER_MIN.food);
   });
 
   it('maç modları (Hızlı 5 dk/50, Normal 10 dk/65, Uzun 20 dk/80 + 3 dk dizilim) ve seviye+krallık nüfus eklemesi çalışır', () => {
@@ -1884,16 +1904,18 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     k1.goldUnits = 5_000 * 6_000_000;
     k1.foodUnits = 5_000 * 6_000_000;
 
-    // Sv.1: köylü 10.000ms, piyade 15.000ms
+    const baseInfMs = KINGDOM_WAR_UNIT_SPECS.infantry.trainMs;
+
+    // Sv.1: köylü 10.000ms, piyade baz süre
     expect(game.getPrivateState(state, 'p1')!.villagerTrainMs).toBe(10_000);
     let r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
     expect(r.ok).toBe(true);
     if (r.ok) state = r.state;
-    expect(game.getPrivateState(state, 'p1')!.barracksQueue[0]!.totalMs).toBe(15_000);
+    expect(game.getPrivateState(state, 'p1')!.barracksQueue[0]!.totalMs).toBe(baseInfMs);
     r = game.handleAction(state, 'p1', { type: 'CANCEL_UNIT_TRAIN' });
     if (r.ok) state = r.state;
 
-    // Sv.2 (%15 hızlı): köylü 8.500ms, piyade 12.750ms
+    // Sv.2 (%15 hızlı): köylü 8.500ms, piyade %85 süre
     r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
     if (r.ok) state = r.state;
     clock += 20_000;
@@ -1904,9 +1926,11 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(game.getPrivateState(state, 'p1')!.trainingQueue[0]!.totalMs).toBe(8_500);
     r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
     if (r.ok) state = r.state;
-    expect(game.getPrivateState(state, 'p1')!.barracksQueue[0]!.totalMs).toBe(12_750);
+    expect(game.getPrivateState(state, 'p1')!.barracksQueue[0]!.totalMs).toBe(
+      Math.round(baseInfMs * 0.85),
+    );
 
-    // Sv.3 (%30 hızlı) -> Sv.4 (%45 hızlı): köylü 5.500ms, piyade 8.250ms
+    // Sv.3 (%30 hızlı) -> Sv.4 (%45 hızlı): köylü 5.500ms, piyade %55 süre
     r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
     if (r.ok) state = r.state;
     clock += 30_000;
@@ -1921,7 +1945,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
     if (r.ok) state = r.state;
     const queue = game.getPrivateState(state, 'p1')!.barracksQueue;
-    expect(queue[queue.length - 1]!.totalMs).toBe(8_250);
+    expect(queue[queue.length - 1]!.totalMs).toBe(Math.round(baseInfMs * 0.55));
   });
 
   it('kaynak düğümleri tükenir, köylü boş düğüme geçer ve yeni alan açmak kaynak tüketip yeni düğüm ekler', () => {

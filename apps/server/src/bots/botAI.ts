@@ -16,12 +16,21 @@ import {
   FLAG_CAPITAL_GAME_ID,
   HERD_GAME_ID,
   HIGHER_LOWER_GAME_ID,
+  KINGDOM_WAR_ARENA_HILLS,
+  KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL,
+  KINGDOM_WAR_ECONOMY_BUILDING_SPECS,
+  KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL,
+  KINGDOM_WAR_EXPANSION_ZONES,
+  KINGDOM_WAR_EXPANSION_ZONE_IDS,
   KINGDOM_WAR_FORMATION_PRESETS,
   KINGDOM_WAR_GAME_ID,
+  KINGDOM_WAR_SCOUT_COST_GOLD,
+  KINGDOM_WAR_TECH_SPECS,
   KINGDOM_WAR_TOWN_HALL_LEVELS,
   KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
   KINGDOM_WAR_UNIT_SPECS,
   KINGDOM_WAR_UNIT_TYPES,
+  getKingdomWarUnitCost,
   MAFIA_GAME_ID,
   MANGALA_GAME_ID,
   NAME_CITY_GAME_ID,
@@ -1368,6 +1377,20 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       const priv = ctx.privateState as KingdomWarPrivateState | null;
       if (!priv) return null;
 
+      type KwStrategy = 'eco_boom' | 'rush_army' | 'tech_elite' | 'balanced_fort';
+      const stratKey = `kw:strategy:${ctx.botId}`;
+      let strategy = ctx.memory.get(stratKey) as KwStrategy | undefined;
+      if (!strategy) {
+        const strategies: readonly KwStrategy[] = [
+          'eco_boom',
+          'rush_army',
+          'tech_elite',
+          'balanced_fort',
+        ];
+        strategy = pick(strategies, ctx.rng) ?? 'balanced_fort';
+        ctx.memory.set(stratKey, strategy);
+      }
+
       // 3+ oyunculu FORMATION veya BATTLE'da ittifak tekliflerini değerlendir
       if (
         (pub.phase === 'FORMATION' || pub.phase === 'BATTLE') &&
@@ -1426,10 +1449,11 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         }
       }
 
-      // 4. aşama BATTLE fazında bot düşmanlara karşı saldırı/savunma/hedef emri verir (müttefikleri hariç tutar)
+      // 4. aşama BATTLE fazında bot düşmanlara karşı saldırı/savunma/tepe/kanat emri verir
       if (pub.phase === 'BATTLE') {
         if (priv.isSpectator || priv.isEliminated) return null;
-        if (!isReadyForKey(ctx, `kw:battle-cmd:${Math.floor(ctx.now / 4_000)}`, 1_200, 3_200)) {
+        const bucket = Math.floor(ctx.now / 4_000);
+        if (!isReadyForKey(ctx, `kw:battle-cmd:${bucket}`, 1_200, 3_200)) {
           return null;
         }
         const alliedSet = new Set(priv.alliedPlayerIds);
@@ -1446,6 +1470,35 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         const target = [...enemies].sort((a, b) => a.remainingHp - b.remainingHp)[0]!;
         const me = pub.players.find((p) => p.id === ctx.botId);
         const myUnits = me?.aliveUnits ?? 0;
+
+        // Okçuları erken aşamada en yakın Okçu Tepesi'ne yönlendir (taktiksel tepe kullanımı)
+        const hillSentKey = `kw:hill-sent:${ctx.botId}`;
+        if (
+          !ctx.memory.get(hillSentKey) &&
+          priv.unitCounts.archer >= 3 &&
+          priv.myZone &&
+          (strategy === 'balanced_fort' || strategy === 'tech_elite')
+        ) {
+          ctx.memory.set(hillSentKey, true);
+          const zcx = (priv.myZone.minX + priv.myZone.maxX) / 2;
+          const nearestHill = [...KINGDOM_WAR_ARENA_HILLS].sort(
+            (a, b) => Math.abs((a.minX + a.maxX) / 2 - zcx) - Math.abs((b.minX + b.maxX) / 2 - zcx),
+          )[0]!;
+          return {
+            kind: 'action',
+            action: {
+              type: 'SET_BATTLE_ORDER',
+              scope: 'archer',
+              order: 'defend',
+              targetPlayerId: target.id,
+              moveTarget: {
+                x: Math.round((nearestHill.minX + nearestHill.maxX) / 2),
+                y: Math.round((nearestHill.minY + nearestHill.maxY) / 2),
+              },
+            },
+          };
+        }
+
         const order = myUnits > 0 && myUnits <= 2 && ctx.rng() < 0.3 ? 'defend' : 'attack';
         return {
           kind: 'action',
@@ -1454,19 +1507,43 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
             scope: 'all',
             order,
             targetPlayerId: target.id,
+            moveTarget: null,
           },
         };
       }
 
-      // 3. aşama FORMATION fazında bot hazır dizilim seçip Hazırım der
+      // 3. aşama FORMATION fazında bot hazır dizilim seçip (isteğe bağlı bölerek) Hazırım der
       if (pub.phase === 'FORMATION') {
         if (priv.isSpectator || priv.formationReady) return null;
         const presetDoneKey = `kw:form-preset:${ctx.botId}`;
         if (!ctx.memory.get(presetDoneKey)) {
           if (!isReadyForKey(ctx, `kw:form-p:${ctx.botId}`, 700, 1_800)) return null;
           ctx.memory.set(presetDoneKey, true);
-          const preset = pick(KINGDOM_WAR_FORMATION_PRESETS, ctx.rng) ?? 'balanced';
-          return { kind: 'action', action: { type: 'APPLY_FORMATION_PRESET', preset } };
+          const preferredPreset =
+            strategy === 'rush_army'
+              ? 'offense'
+              : strategy === 'balanced_fort'
+                ? 'defense'
+                : (pick(KINGDOM_WAR_FORMATION_PRESETS, ctx.rng) ?? 'balanced');
+          return {
+            kind: 'action',
+            action: { type: 'APPLY_FORMATION_PRESET', preset: preferredPreset },
+          };
+        }
+        const splitDoneKey = `kw:form-split:${ctx.botId}`;
+        if (
+          !ctx.memory.get(splitDoneKey) &&
+          strategy === 'rush_army' &&
+          priv.formationGroups.length > 0
+        ) {
+          ctx.memory.set(splitDoneKey, true);
+          const bigGroup = priv.formationGroups.find((g) => g.unitCount >= 6);
+          if (bigGroup) {
+            return {
+              kind: 'action',
+              action: { type: 'SPLIT_FORMATION_GROUP', groupId: bigGroup.id },
+            };
+          }
         }
         if (!isReadyForKey(ctx, `kw:form-ready:${ctx.botId}`, 1_100, 2_400)) return null;
         return { kind: 'action', action: { type: 'SET_FORMATION_READY', ready: true } };
@@ -1474,7 +1551,7 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
 
       if (pub.phase !== 'PREPARATION') return null;
 
-      // Boşta köylü varsa tükenmemiş kaynaklara dengeli şekilde ata (yiyecek → odun → altın)
+      // 1) Boşta köylü varsa tükenmemiş kaynaklara dengeli şekilde ata
       if (priv.taskCounts.idle > 0) {
         const availableKinds = (['food', 'wood', 'gold'] as const).filter((kind) =>
           priv.resourceNodes.some((n) => n.kind === kind && !n.depleted),
@@ -1497,9 +1574,37 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         }
       }
 
-      // Yiyecek yeterliyse ve nüfus uygunsa yeni köylü eğit (en fazla 10 köylüye kadar)
+      // 2) Herhangi bir kaynakta <= 1 aktif düğüm kaldıysa yeni alan aç
+      for (const zoneId of KINGDOM_WAR_EXPANSION_ZONE_IDS) {
+        const zState = priv.expansionZones.find((z) => z.id === zoneId);
+        if (zState?.unlocked) continue;
+        const zSpec = KINGDOM_WAR_EXPANSION_ZONES[zoneId];
+        const activeCount = priv.resourceNodes.filter(
+          (n) => n.kind === zSpec.resourceKind && !n.depleted,
+        ).length;
+        if (
+          activeCount <= 1 &&
+          priv.resources.wood >= zSpec.woodCost &&
+          priv.resources.gold >= zSpec.goldCost &&
+          priv.resources.food >= zSpec.foodCost
+        ) {
+          if (isReadyForKey(ctx, `kw:zone:${zoneId}`, 1_000, 2_000)) {
+            return { kind: 'action', action: { type: 'UNLOCK_RESOURCE_ZONE', zoneId } };
+          }
+        }
+      }
+
+      // 3) Köylü eğitimi (stratejiye göre hedef köylü sayısı)
+      const targetVillagers =
+        strategy === 'rush_army'
+          ? 10
+          : strategy === 'eco_boom'
+            ? 14
+            : strategy === 'tech_elite'
+              ? 11
+              : 11;
       if (
-        priv.villagers.length + priv.trainingQueue.length < 10 &&
+        priv.villagers.length + priv.trainingQueue.length < targetVillagers &&
         priv.population.used < priv.population.max &&
         priv.resources.food >= priv.villagerCostFood &&
         priv.trainingQueue.length < 2
@@ -1508,8 +1613,8 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
           !isReadyForKey(
             ctx,
             `kw:train:${priv.villagers.length}:${priv.trainingQueue.length}`,
-            1_400,
-            3_200,
+            1_200,
+            2_600,
           )
         ) {
           return null;
@@ -1517,8 +1622,15 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         return { kind: 'action', action: { type: 'TRAIN_VILLAGER' } };
       }
 
-      // Kaynak yeterliyse Yönetim Binasını yükselt (Sv.2 -> Sv.4)
-      if (priv.townHallLevel < KINGDOM_WAR_TOWN_HALL_MAX_LEVEL && priv.townHallUpgrade === null) {
+      // 4) Yönetim Binasını yükselt (Sv.2 -> Sv.4; stratejiye göre hedef seviye)
+      const targetTownHall = strategy === 'eco_boom' ? KINGDOM_WAR_TOWN_HALL_MAX_LEVEL : 3;
+      const thReadyForRush =
+        strategy !== 'rush_army' || priv.townHallLevel < 2 || priv.soldiers.length >= 10;
+      if (
+        thReadyForRush &&
+        priv.townHallLevel < Math.min(targetTownHall, KINGDOM_WAR_TOWN_HALL_MAX_LEVEL) &&
+        priv.townHallUpgrade === null
+      ) {
         const nextLevel = (priv.townHallLevel + 1) as 2 | 3 | 4;
         const nextSpec = KINGDOM_WAR_TOWN_HALL_LEVELS[nextLevel];
         if (
@@ -1532,30 +1644,150 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         }
       }
 
-      // Kışladan kaynakların ve Yönetim Binası seviyesinin yettiği askerleri eğit
+      // 5) Çiftlik ve Depo inşaat/yükseltme
+      if (priv.economyBuild === null) {
+        const desiredFarm = strategy === 'eco_boom' ? 2 : 1;
+        const desiredWh = strategy === 'eco_boom' ? 2 : strategy === 'rush_army' ? 0 : 1;
+        const candidates: Array<'farm' | 'warehouse'> = [];
+        if (priv.farmLevel < Math.min(desiredFarm, KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL)) {
+          candidates.push('farm');
+        }
+        if (priv.warehouseLevel < Math.min(desiredWh, KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL)) {
+          candidates.push('warehouse');
+        }
+        for (const kind of candidates) {
+          const curLvl = kind === 'farm' ? priv.farmLevel : priv.warehouseLevel;
+          const nextLvl = (curLvl + 1) as 1 | 2 | 3;
+          const bSpec = KINGDOM_WAR_ECONOMY_BUILDING_SPECS[kind].levels[nextLvl];
+          if (
+            priv.townHallLevel >= bSpec.requiredTownHall &&
+            priv.resources.wood >= bSpec.woodCost &&
+            priv.resources.gold >= bSpec.goldCost
+          ) {
+            if (isReadyForKey(ctx, `kw:eco:${kind}:${nextLvl}`, 1_500, 3_000)) {
+              return { kind: 'action', action: { type: 'BUILD_ECONOMY_BUILDING', kind } };
+            }
+          }
+        }
+      }
+
+      // 6) Demirci teknolojileri (maç sınırı dahilinde stratejiye uygun dallar)
+      const minSoldiersBeforeTech = strategy === 'tech_elite' ? 5 : 2;
+      if (
+        priv.activeTechResearch === null &&
+        priv.researchedTechs.length < priv.maxTechPicks &&
+        priv.soldiers.length >= minSoldiersBeforeTech
+      ) {
+        const techPriority =
+          strategy === 'eco_boom'
+            ? (['gather_1', 'armor_1', 'attack_1', 'armor_2', 'attack_2'] as const)
+            : strategy === 'tech_elite'
+              ? (['attack_1', 'armor_1', 'attack_2', 'armor_2', 'range_1'] as const)
+              : strategy === 'rush_army'
+                ? (['attack_1', 'range_1', 'armor_1'] as const)
+                : (['armor_1', 'range_1', 'attack_1', 'gather_1', 'range_2'] as const);
+        for (const techId of techPriority) {
+          if (priv.researchedTechs.includes(techId)) continue;
+          const tSpec = KINGDOM_WAR_TECH_SPECS[techId];
+          if (priv.townHallLevel < tSpec.requiredTownHall) continue;
+          if (tSpec.prerequisite && !priv.researchedTechs.includes(tSpec.prerequisite)) continue;
+          if (
+            priv.resources.wood >= tSpec.woodCost &&
+            priv.resources.gold >= tSpec.goldCost &&
+            priv.resources.food >= tSpec.foodCost
+          ) {
+            if (isReadyForKey(ctx, `kw:tech:${techId}`, 1_600, 3_200)) {
+              return { kind: 'action', action: { type: 'RESEARCH_TECH', techId } };
+            }
+            break;
+          }
+        }
+      }
+
+      // 7) Ara sıra keşif gözcüsü gönder (altın bolsa)
+      if (
+        priv.scoutReports.length === 0 &&
+        priv.scoutCooldownEndsAt === null &&
+        priv.resources.gold >= KINGDOM_WAR_SCOUT_COST_GOLD + 120 &&
+        priv.soldiers.length >= 4
+      ) {
+        const enemy = pub.players.find((p) => p.id !== ctx.botId && !p.isRemoved);
+        if (enemy && isReadyForKey(ctx, `kw:scout:${ctx.botId}`, 2_500, 5_000)) {
+          return { kind: 'action', action: { type: 'SCOUT_PLAYER', targetPlayerId: enemy.id } };
+        }
+      }
+
+      // 8) Kışladan strateji & krallık sinerjisine uygun asker (ve Sv.3'te elit!) eğit
       if (priv.population.used < priv.population.max && priv.barracksQueue.length < 2) {
-        const affordable = KINGDOM_WAR_UNIT_TYPES.filter((u) => {
+        const useElite =
+          priv.townHallLevel >= KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL &&
+          (strategy === 'tech_elite' || ctx.rng() < 0.45);
+        const unitFocus = ctx.memory.get(`kw:unitFocus:${ctx.botId}`) as string | undefined;
+
+        const weightedPool: Array<{
+          unitType: (typeof KINGDOM_WAR_UNIT_TYPES)[number];
+          isElite: boolean;
+        }> = [];
+        for (const u of KINGDOM_WAR_UNIT_TYPES) {
           const spec = KINGDOM_WAR_UNIT_SPECS[u];
-          return (
-            priv.townHallLevel >= spec.requiredTownHall &&
-            priv.resources.food >= spec.food &&
-            priv.resources.wood >= spec.wood &&
-            priv.resources.gold >= spec.gold
-          );
-        });
-        if (affordable.length > 0) {
+          if (priv.townHallLevel < spec.requiredTownHall) continue;
+          // Keşiş en fazla ordunun %20'si kadar olsun (yalnız keşiş spam'i önle)
+          if (
+            u === 'monk' &&
+            priv.unitCounts.monk >= Math.max(1, Math.floor(priv.soldiers.length * 0.2))
+          ) {
+            continue;
+          }
+          const tryElite = useElite && spec.supportsElite;
+          const cost = getKingdomWarUnitCost(u, tryElite, priv.kingdomId);
+          const canAfford =
+            priv.resources.food >= cost.food &&
+            priv.resources.wood >= cost.wood &&
+            priv.resources.gold >= cost.gold;
+          const fallbackCost = getKingdomWarUnitCost(u, false, priv.kingdomId);
+          const canAffordBase =
+            priv.resources.food >= fallbackCost.food &&
+            priv.resources.wood >= fallbackCost.wood &&
+            priv.resources.gold >= fallbackCost.gold;
+
+          if (!canAfford && !canAffordBase) continue;
+          const entry = { unitType: u, isElite: canAfford ? tryElite : false };
+          let weight = 1;
+          if (unitFocus === u) weight += 4;
+          else if (unitFocus === 'elite_heavy' && entry.isElite) weight += 3;
+          else if (
+            (priv.kingdomId === 'iron' && u === 'infantry') ||
+            (priv.kingdomId === 'forest' && u === 'archer') ||
+            (priv.kingdomId === 'guardian' && u === 'lancer') ||
+            (strategy === 'balanced_fort' && (u === 'shieldbearer' || u === 'archer'))
+          ) {
+            weight += 2;
+          }
+          for (let w = 0; w < weight; w += 1) {
+            weightedPool.push(entry);
+          }
+        }
+
+        if (weightedPool.length > 0) {
           if (
             !isReadyForKey(
               ctx,
               `kw:unit:${priv.soldiers.length}:${priv.barracksQueue.length}`,
-              1_500,
-              3_500,
+              1_100,
+              2_600,
             )
           ) {
             return null;
           }
-          const unitType = pick(affordable, ctx.rng) ?? affordable[0]!;
-          return { kind: 'action', action: { type: 'TRAIN_UNIT', unitType } };
+          const chosen = pick(weightedPool, ctx.rng) ?? weightedPool[0]!;
+          return {
+            kind: 'action',
+            action: {
+              type: 'TRAIN_UNIT',
+              unitType: chosen.unitType,
+              isElite: chosen.isElite || undefined,
+            },
+          };
         }
       }
 
