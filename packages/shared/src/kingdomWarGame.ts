@@ -611,30 +611,55 @@ export const KINGDOM_WAR_TECH_SPECS: Record<KingdomWarTechId, KingdomWarTechSpec
   },
 };
 
-export const KINGDOM_WAR_UNIT_TYPES = ['infantry', 'archer', 'lancer'] as const;
+export const KINGDOM_WAR_UNIT_TYPES = [
+  'infantry',
+  'archer',
+  'lancer',
+  'shieldbearer',
+  'monk',
+] as const;
 export type KingdomWarUnitType = (typeof KINGDOM_WAR_UNIT_TYPES)[number];
+
+export const KINGDOM_WAR_ELITE_ELIGIBLE_TYPES = ['infantry', 'archer', 'lancer'] as const;
+export const KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL: KingdomWarTownHallLevel = 3;
+export const KINGDOM_WAR_ELITE_COST_MULTIPLIER = 1.45;
+export const KINGDOM_WAR_ELITE_HP_MULTIPLIER = 1.35;
+export const KINGDOM_WAR_ELITE_DAMAGE_MULTIPLIER = 1.3;
+export const KINGDOM_WAR_ELITE_TRAIN_MS_MULTIPLIER = 1.2;
+export const KINGDOM_WAR_SHIELDBEARER_ARROW_MULTIPLIER = 0.45;
+
+export const KINGDOM_WAR_SCOUT_COST_GOLD = 75;
+export const KINGDOM_WAR_SCOUT_COOLDOWN_MS = 25_000;
 
 export interface KingdomWarUnitSpec {
   readonly id: KingdomWarUnitType;
   readonly name: string;
+  readonly roleSummary: string;
+  readonly requiredTownHall: KingdomWarTownHallLevel;
+  readonly supportsElite: boolean;
   readonly food: number;
   readonly wood: number;
   readonly gold: number;
   readonly trainMs: number;
   readonly scoreValue: number;
-  /** 4. aşama savaş istatistikleri */
+  /** Savaş istatistikleri */
   readonly maxHp: number;
   readonly attackDamage: number;
   readonly attackCooldownMs: number;
   readonly attackRangePx: number;
   readonly moveSpeedPxPerSec: number;
   readonly isRanged: boolean;
+  readonly isHealer: boolean;
+  readonly healAmount: number;
 }
 
 export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSpec> = {
   infantry: {
     id: 'infantry',
     name: 'Piyade',
+    roleSummary: 'Okçulara karşı ×1.5 güçlü yakın dövüşçü',
+    requiredTownHall: 1,
+    supportsElite: true,
     food: 60,
     wood: 0,
     gold: 20,
@@ -646,10 +671,15 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     attackRangePx: 42,
     moveSpeedPxPerSec: 94,
     isRanged: false,
+    isHealer: false,
+    healAmount: 0,
   },
   archer: {
     id: 'archer',
     name: 'Okçu',
+    roleSummary: 'Mızraklılara karşı ×1.5 güçlü menzilli birlik',
+    requiredTownHall: 1,
+    supportsElite: true,
     food: 45,
     wood: 35,
     gold: 0,
@@ -661,10 +691,15 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     attackRangePx: 335,
     moveSpeedPxPerSec: 86,
     isRanged: true,
+    isHealer: false,
+    healAmount: 0,
   },
   lancer: {
     id: 'lancer',
     name: 'Mızraklı',
+    roleSummary: 'Piyadelere karşı ×1.5 güçlü uzun mızrakçı',
+    requiredTownHall: 1,
+    supportsElite: true,
     food: 55,
     wood: 20,
     gold: 0,
@@ -676,12 +711,73 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     attackRangePx: 96,
     moveSpeedPxPerSec: 98,
     isRanged: false,
+    isHealer: false,
+    healAmount: 0,
+  },
+  shieldbearer: {
+    id: 'shieldbearer',
+    name: 'Kalkanlı',
+    roleSummary: 'Oklara %55 dayanıklı ağır ön cephe tankı',
+    requiredTownHall: 2,
+    supportsElite: false,
+    food: 70,
+    wood: 25,
+    gold: 35,
+    trainMs: 19_000,
+    scoreValue: 115,
+    maxHp: 165,
+    attackDamage: 13,
+    attackCooldownMs: 1_250,
+    attackRangePx: 44,
+    moveSpeedPxPerSec: 82,
+    isRanged: false,
+    isHealer: false,
+    healAmount: 0,
+  },
+  monk: {
+    id: 'monk',
+    name: 'Keşiş',
+    roleSummary: 'Yaralı dost askerleri iyileştiren destek birimi',
+    requiredTownHall: 3,
+    supportsElite: false,
+    food: 55,
+    wood: 0,
+    gold: 65,
+    trainMs: 22_000,
+    scoreValue: 120,
+    maxHp: 85,
+    attackDamage: 0,
+    attackCooldownMs: 1_800,
+    attackRangePx: 220,
+    moveSpeedPxPerSec: 88,
+    isRanged: false,
+    isHealer: true,
+    healAmount: 24,
   },
 };
 
+export function getKingdomWarUnitCost(
+  unitType: KingdomWarUnitType,
+  isElite = false,
+): { food: number; wood: number; gold: number } {
+  const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
+  if (!isElite || !spec.supportsElite) {
+    return { food: spec.food, wood: spec.wood, gold: spec.gold };
+  }
+  const round5 = (v: number) =>
+    v <= 0 ? 0 : Math.round((v * KINGDOM_WAR_ELITE_COST_MULTIPLIER) / 5) * 5;
+  return {
+    food: round5(spec.food),
+    wood: round5(spec.wood),
+    gold: round5(spec.gold),
+  };
+}
+
 /**
- * Taş-kağıt-makas savaş çarpanı:
- * Mızraklı > Piyade > Okçu > Mızraklı (×1.5 hasar)
+ * Taş-kağıt-makas ve kalkan savaş çarpanı:
+ * - Mızraklı > Piyade > Okçu > Mızraklı (×1.5 hasar)
+ * - Okçu → Kalkanlı: ×0.45 (oklara %55 dayanıklı)
+ * - Mızraklı → Kalkanlı: ×1.25 (zırh delici)
  */
 export function getKingdomWarDamageMultiplier(
   attacker: KingdomWarUnitType,
@@ -693,6 +789,12 @@ export function getKingdomWarDamageMultiplier(
     (attacker === 'archer' && defender === 'lancer')
   ) {
     return KINGDOM_WAR_COUNTER_MULTIPLIER;
+  }
+  if (attacker === 'archer' && defender === 'shieldbearer') {
+    return KINGDOM_WAR_SHIELDBEARER_ARROW_MULTIPLIER;
+  }
+  if (attacker === 'lancer' && defender === 'shieldbearer') {
+    return 1.25;
   }
   return 1;
 }
@@ -722,7 +824,14 @@ export type KingdomWarFormationPreset = (typeof KINGDOM_WAR_FORMATION_PRESETS)[n
 export const KINGDOM_WAR_BATTLE_ORDERS = ['attack', 'defend', 'retreat'] as const;
 export type KingdomWarBattleOrder = (typeof KINGDOM_WAR_BATTLE_ORDERS)[number];
 
-export const KINGDOM_WAR_COMMAND_SCOPES = ['all', 'infantry', 'archer', 'lancer'] as const;
+export const KINGDOM_WAR_COMMAND_SCOPES = [
+  'all',
+  'infantry',
+  'archer',
+  'lancer',
+  'shieldbearer',
+  'monk',
+] as const;
 export type KingdomWarCommandScope = (typeof KINGDOM_WAR_COMMAND_SCOPES)[number];
 
 export type KingdomWarResourceKind = 'wood' | 'gold' | 'food';
@@ -789,11 +898,16 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('TRAIN_UNIT'),
-    unitType: z.enum(['infantry', 'archer', 'lancer']),
+    unitType: z.enum(KINGDOM_WAR_UNIT_TYPES),
+    isElite: z.boolean().optional(),
   }),
   z.object({
     type: z.literal('CANCEL_UNIT_TRAIN'),
     itemId: z.string().trim().min(1).max(40).optional(),
+  }),
+  z.object({
+    type: z.literal('SCOUT_PLAYER'),
+    targetPlayerId: z.string().trim().min(1).max(64),
   }),
   z.object({
     type: z.literal('UPGRADE_TOWN_HALL'),
@@ -821,7 +935,7 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('PLACE_FORMATION_GROUP'),
-    unitType: z.enum(['infantry', 'archer', 'lancer']),
+    unitType: z.enum(KINGDOM_WAR_UNIT_TYPES),
     x: z.number().finite(),
     y: z.number().finite(),
   }),
@@ -835,7 +949,7 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('SET_BATTLE_ORDER'),
-    scope: z.enum(['all', 'infantry', 'archer', 'lancer']),
+    scope: z.enum(KINGDOM_WAR_COMMAND_SCOPES),
     order: z.enum(['attack', 'defend', 'retreat']),
     targetPlayerId: z.string().trim().min(1).max(64).nullable().optional(),
   }),
@@ -856,7 +970,8 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
 
 export type KingdomWarAction = z.infer<typeof kingdomWarActionSchema>;
 
-export type KingdomWarBuildingKind = 'town_hall' | 'barracks' | 'farm' | 'warehouse' | 'blacksmith';
+export type KingdomWarBuildingKind =
+  'town_hall' | 'barracks' | 'farm' | 'warehouse' | 'blacksmith' | 'watchtower';
 
 export interface KingdomWarBuilding {
   id: string;
@@ -917,6 +1032,7 @@ export interface KingdomWarVillagerPublic {
 export interface KingdomWarSoldierPublic {
   id: string;
   unitType: KingdomWarUnitType;
+  isElite?: boolean;
   activity: KingdomWarSoldierActivity;
   x: number;
   y: number;
@@ -930,6 +1046,7 @@ export interface KingdomWarArenaUnit {
   id: string;
   ownerId: string;
   unitType: KingdomWarUnitType;
+  isElite?: boolean;
   x: number;
   y: number;
   facingLeft: boolean;
@@ -960,6 +1077,7 @@ export interface KingdomWarBattleUnitPublic {
   ownerId: string;
   factionColor: KingdomWarFactionColor;
   unitType: KingdomWarUnitType;
+  isElite?: boolean;
   x: number;
   y: number;
   facingLeft: boolean;
@@ -967,6 +1085,16 @@ export interface KingdomWarBattleUnitPublic {
   maxHp: number;
   state: KingdomWarBattleUnitActivity;
   lastAttackSeq: number;
+}
+
+export interface KingdomWarBattleHealEvent {
+  id: string;
+  ownerId: string;
+  factionColor: KingdomWarFactionColor;
+  x: number;
+  y: number;
+  amount: number;
+  at: number;
 }
 
 export interface KingdomWarBattleProjectilePublic {
@@ -994,6 +1122,7 @@ export interface KingdomWarBattlePublic {
   units: KingdomWarBattleUnitPublic[];
   projectiles: KingdomWarBattleProjectilePublic[];
   recentDeaths: KingdomWarBattleDeathEvent[];
+  recentHeals?: KingdomWarBattleHealEvent[];
 }
 
 export interface KingdomWarUnitOrderState {
@@ -1027,8 +1156,23 @@ export interface KingdomWarTrainQueueItem {
 export interface KingdomWarBarracksQueueItem {
   id: string;
   unitType: KingdomWarUnitType;
+  isElite?: boolean;
   remainingMs: number;
   totalMs: number;
+}
+
+export interface KingdomWarScoutReport {
+  id: string;
+  targetPlayerId: string;
+  targetNickname: string;
+  targetFactionColor: KingdomWarFactionColor;
+  targetKingdomId: KingdomWarKingdomId;
+  scoutedAt: number;
+  townHallLevel: KingdomWarTownHallLevel;
+  totalSoldiers: number;
+  eliteCount: number;
+  unitCounts: Record<KingdomWarUnitType, number>;
+  researchedTechCount: number;
 }
 
 export interface KingdomWarTownHallUpgradeState {
@@ -1083,6 +1227,7 @@ export interface KingdomWarFinalSummary {
   losses: number;
   isEliminated: boolean;
   unitCounts: Record<KingdomWarUnitType, number>;
+  eliteCount: number;
   townHallLevel: KingdomWarTownHallLevel;
   score: number;
 }
@@ -1132,6 +1277,9 @@ export interface KingdomWarPrivateState {
   };
   taskCounts: Record<KingdomWarVillagerTask, number>;
   unitCounts: Record<KingdomWarUnitType, number>;
+  eliteCount: number;
+  scoutReports: KingdomWarScoutReport[];
+  scoutCooldownEndsAt: number | null;
   townHallLevel: KingdomWarTownHallLevel;
   gatherBonusPct: number;
   trainSpeedBonusPct: number;
@@ -1332,24 +1480,30 @@ export function computePresetGroupAnchors(
 
   if (preset === 'defense') {
     return {
-      infantry: point(-0.15, 0.32),
-      lancer: point(-0.15, -0.32),
-      archer: point(-0.72, 0),
+      shieldbearer: point(0.28, 0),
+      infantry: point(-0.1, 0.34),
+      lancer: point(-0.1, -0.34),
+      monk: point(-0.46, 0),
+      archer: point(-0.74, 0),
     };
   }
 
   if (preset === 'offense') {
     return {
-      infantry: point(0.72, -0.3),
-      lancer: point(0.72, 0.3),
-      archer: point(0.18, 0),
+      shieldbearer: point(0.76, 0),
+      infantry: point(0.68, -0.34),
+      lancer: point(0.68, 0.34),
+      monk: point(0.32, 0),
+      archer: point(0.12, 0),
     };
   }
 
-  // balanced: önde piyade, ortada mızraklı, arkada okçu
+  // balanced: en önde kalkanlı, önde piyade, ortada mızraklı, destek keşiş, arkada okçu
   return {
+    shieldbearer: point(0.76, 0),
     infantry: point(0.56, 0),
     lancer: point(0, 0),
+    monk: point(-0.28, 0),
     archer: point(-0.56, 0),
   };
 }

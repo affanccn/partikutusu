@@ -6,11 +6,13 @@ import {
   KINGDOM_WAR_ECONOMY_BUILDING_KINDS,
   KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL,
   KINGDOM_WAR_ECONOMY_BUILDING_SPECS,
+  KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL,
   KINGDOM_WAR_EXPANSION_ZONES,
   KINGDOM_WAR_EXPANSION_ZONE_IDS,
   KINGDOM_WAR_FORMATION_PRESETS,
   KINGDOM_WAR_KINGDOM_SPECS,
   KINGDOM_WAR_MAX_POPULATION,
+  KINGDOM_WAR_SCOUT_COST_GOLD,
   KINGDOM_WAR_TECH_BRANCHES,
   KINGDOM_WAR_TECH_IDS,
   KINGDOM_WAR_TECH_SPECS,
@@ -18,6 +20,7 @@ import {
   KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
   KINGDOM_WAR_UNIT_SPECS,
   KINGDOM_WAR_UNIT_TYPES,
+  getKingdomWarUnitCost,
   type KingdomWarBattleOrder,
   type KingdomWarCommandScope,
   type KingdomWarEconomyBuildingKind,
@@ -45,6 +48,7 @@ import {
   Flag,
   Hammer,
   Handshake,
+  Heart,
   HelpCircle,
   Home,
   LocateFixed,
@@ -57,10 +61,12 @@ import {
   Plus,
   RotateCcw,
   RotateCw,
+  Search,
   Share,
   Shield,
   Skull,
   Smartphone,
+  Sparkles,
   Swords,
   Target,
   Trees,
@@ -188,6 +194,8 @@ const COMMAND_SCOPE_LABELS: Record<KingdomWarCommandScope, string> = {
   infantry: 'Piyade',
   archer: 'Okçu',
   lancer: 'Mızraklı',
+  shieldbearer: 'Kalkanlı',
+  monk: 'Keşiş',
 };
 
 const TASK_BUTTONS: ReadonlyArray<{
@@ -235,7 +243,9 @@ function UnitIcon({
 }) {
   if (unitType === 'infantry') return <Swords className={className} aria-hidden="true" />;
   if (unitType === 'archer') return <Target className={className} aria-hidden="true" />;
-  return <Shield className={className} aria-hidden="true" />;
+  if (unitType === 'monk') return <Heart className={className} aria-hidden="true" />;
+  if (unitType === 'shieldbearer') return <Shield className={className} aria-hidden="true" />;
+  return <Crosshair className={className} aria-hidden="true" />;
 }
 
 const IOS_A2HS_HINT_STORAGE_KEY = 'parti:kw-ios-a2hs-hint:v1';
@@ -347,6 +357,7 @@ export function KingdomWarView({
   const [isEconomyOpen, setIsEconomyOpen] = useState(false);
   const [isBlacksmithOpen, setIsBlacksmithOpen] = useState(false);
   const [isZonesOpen, setIsZonesOpen] = useState(false);
+  const [isScoutOpen, setIsScoutOpen] = useState(false);
   const [isAllianceOpen, setIsAllianceOpen] = useState(false);
   const [hasOpenedBuildingOnce, setHasOpenedBuildingOnce] = useState(false);
   const [localZoneWarning, setLocalZoneWarning] = useState<string | null>(null);
@@ -465,6 +476,7 @@ export function KingdomWarView({
     setIsEconomyOpen(false);
     setIsBlacksmithOpen(false);
     setIsZonesOpen(false);
+    setIsScoutOpen(false);
     setIsAllianceOpen(false);
     setSelectedVillagerId(null);
     setShowQuickHelp(false);
@@ -652,6 +664,7 @@ export function KingdomWarView({
                 setIsEconomyOpen(false);
                 setIsBlacksmithOpen(false);
                 setIsZonesOpen(false);
+                setIsScoutOpen(false);
               }
             },
             onAssignVillager: (villagerId, task, nodeId) => {
@@ -669,6 +682,7 @@ export function KingdomWarView({
               setIsEconomyOpen(false);
               setIsBlacksmithOpen(false);
               setIsZonesOpen(false);
+              setIsScoutOpen(false);
               setIsBarracksOpen(true);
               setHasOpenedBuildingOnce(true);
             },
@@ -679,6 +693,7 @@ export function KingdomWarView({
               setIsEconomyOpen(false);
               setIsBlacksmithOpen(false);
               setIsZonesOpen(false);
+              setIsScoutOpen(false);
               setIsTownHallOpen(true);
               setHasOpenedBuildingOnce(true);
             },
@@ -689,6 +704,7 @@ export function KingdomWarView({
               setIsTownHallOpen(false);
               setIsBlacksmithOpen(false);
               setIsZonesOpen(false);
+              setIsScoutOpen(false);
               setIsEconomyOpen(true);
               setHasOpenedBuildingOnce(true);
             },
@@ -699,6 +715,7 @@ export function KingdomWarView({
               setIsTownHallOpen(false);
               setIsEconomyOpen(false);
               setIsZonesOpen(false);
+              setIsScoutOpen(false);
               setIsBlacksmithOpen(true);
               setHasOpenedBuildingOnce(true);
             },
@@ -709,7 +726,19 @@ export function KingdomWarView({
               setIsTownHallOpen(false);
               setIsEconomyOpen(false);
               setIsBlacksmithOpen(false);
+              setIsScoutOpen(false);
               setIsZonesOpen(true);
+              setHasOpenedBuildingOnce(true);
+            },
+            onOpenScout: () => {
+              setSelectedVillagerId(null);
+              setShowQuickHelp(false);
+              setIsBarracksOpen(false);
+              setIsTownHallOpen(false);
+              setIsEconomyOpen(false);
+              setIsBlacksmithOpen(false);
+              setIsZonesOpen(false);
+              setIsScoutOpen(true);
               setHasOpenedBuildingOnce(true);
             },
             onDebugInspect: (snapshot) => {
@@ -1063,8 +1092,15 @@ export function KingdomWarView({
   );
 
   const handleTrainUnit = useCallback(
-    (unitType: KingdomWarUnitType) => {
-      void onAction({ type: 'TRAIN_UNIT', unitType });
+    (unitType: KingdomWarUnitType, isElite = false) => {
+      void onAction({ type: 'TRAIN_UNIT', unitType, isElite: isElite || undefined });
+    },
+    [onAction],
+  );
+
+  const handleScoutPlayer = useCallback(
+    (targetPlayerId: string) => {
+      void onAction({ type: 'SCOUT_PLAYER', targetPlayerId });
     },
     [onAction],
   );
@@ -1154,7 +1190,19 @@ export function KingdomWarView({
   const resources = privateState?.resources ?? { wood: 0, gold: 0, food: 0 };
   const rates = privateState?.ratesPerMin ?? { wood: 0, gold: 0, food: 0 };
   const taskCounts = privateState?.taskCounts ?? { idle: 0, wood: 0, gold: 0, food: 0 };
-  const unitCounts = privateState?.unitCounts ?? { infantry: 0, archer: 0, lancer: 0 };
+  const unitCounts = privateState?.unitCounts ?? {
+    infantry: 0,
+    archer: 0,
+    lancer: 0,
+    shieldbearer: 0,
+    monk: 0,
+  };
+  const scoutReports = privateState?.scoutReports ?? [];
+  const scoutCooldownSec =
+    privateState?.scoutCooldownEndsAt && privateState.scoutCooldownEndsAt > publicState.serverNow
+      ? Math.ceil((privateState.scoutCooldownEndsAt - publicState.serverNow) / 1000)
+      : 0;
+  const scoutTargets = publicState.players.filter((p) => p.id !== currentPlayerId && !p.isRemoved);
   const townHallLevel = privateState?.townHallLevel ?? 1;
   const gatherBonusPct = privateState?.gatherBonusPct ?? 0;
   const trainSpeedBonusPct = privateState?.trainSpeedBonusPct ?? 0;
@@ -1267,6 +1315,8 @@ export function KingdomWarView({
     infantry: 0,
     archer: 0,
     lancer: 0,
+    shieldbearer: 0,
+    monk: 0,
   };
   if (isBattle && publicState.battle) {
     for (const u of publicState.battle.units) {
@@ -1276,7 +1326,11 @@ export function KingdomWarView({
     }
   }
   const myTotalAliveBattleUnits =
-    myAliveBattleCounts.infantry + myAliveBattleCounts.archer + myAliveBattleCounts.lancer;
+    myAliveBattleCounts.infantry +
+    myAliveBattleCounts.archer +
+    myAliveBattleCounts.lancer +
+    myAliveBattleCounts.shieldbearer +
+    myAliveBattleCounts.monk;
 
   const activeBattleRefUnit: KingdomWarUnitType = battleScope === 'all' ? 'infantry' : battleScope;
   const activeBattleOrderState = privateState?.battleOrders?.[activeBattleRefUnit] ?? {
@@ -1496,7 +1550,9 @@ export function KingdomWarView({
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="rounded-md bg-white/10 px-2 py-0.5 text-slate-200">
                             Üretilen: {row.unitCounts.infantry}P / {row.unitCounts.archer}O /{' '}
-                            {row.unitCounts.lancer}M
+                            {row.unitCounts.lancer}M / {row.unitCounts.shieldbearer ?? 0}K /{' '}
+                            {row.unitCounts.monk ?? 0}Ş
+                            {row.eliteCount > 0 ? ` · ⭐${row.eliteCount} Elit` : ''}
                           </span>
                           <span className="rounded-md bg-white/15 px-2 py-0.5 font-black text-white">
                             {row.score} puan
@@ -1704,6 +1760,39 @@ export function KingdomWarView({
                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{formatClock(safeRemainingMs)}</span>
               </div>
+
+              {isPreparation || isFormation ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsTownHallOpen(false);
+                    setIsBarracksOpen(false);
+                    setIsEconomyOpen(false);
+                    setIsBlacksmithOpen(false);
+                    setIsZonesOpen(false);
+                    setIsAllianceOpen(false);
+                    setIsScoutOpen((prev) => !prev);
+                    setHasOpenedBuildingOnce(true);
+                  }}
+                  aria-label="Keşif ve gözcü raporları panelini aç"
+                  title={`Keşif (${KINGDOM_WAR_SCOUT_COST_GOLD} Altın)`}
+                  className={`relative inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-1.5 text-[11px] font-extrabold transition ${
+                    isScoutOpen
+                      ? 'border-violet-300/70 bg-violet-500/25 text-violet-100'
+                      : scoutReports.length > 0
+                        ? 'border-violet-400/45 bg-violet-500/15 text-violet-100 hover:bg-violet-500/25'
+                        : 'border-white/15 bg-white/10 text-slate-100 hover:bg-white/20'
+                  }`}
+                >
+                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden lg:inline">Keşif</span>
+                  {scoutReports.length > 0 ? (
+                    <span className="rounded bg-violet-400/30 px-1 text-[10px] font-black text-violet-100">
+                      {scoutReports.length}
+                    </span>
+                  ) : null}
+                </button>
+              ) : null}
 
               {canUseAlliances ? (
                 <button
@@ -2859,6 +2948,128 @@ export function KingdomWarView({
               </div>
             ) : null}
 
+            {/* KEŞİF / GÖZCÜ PANELİ (PREPARATION & FORMATION) */}
+            {(isPreparation || isFormation) && isScoutOpen ? (
+              <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/45 p-2 sm:p-3">
+                <button
+                  type="button"
+                  aria-label="Keşif panelini kapat"
+                  onClick={() => setIsScoutOpen(false)}
+                  className="absolute inset-0 cursor-default"
+                />
+                <section
+                  role="dialog"
+                  aria-label="Gözcü ve Keşif Raporları"
+                  className="relative z-10 flex max-h-full w-full max-w-md flex-col gap-2.5 overflow-y-auto rounded-2xl border border-violet-300/45 bg-slate-950/95 p-3 shadow-2xl backdrop-blur-md"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-2">
+                      <Search className="h-4 w-4 text-violet-300" aria-hidden="true" />
+                      <h2 className="font-display text-sm font-black text-white">
+                        🔭 Gözcü Kulesi · Keşif ({KINGDOM_WAR_SCOUT_COST_GOLD} Altın)
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsScoutOpen(false)}
+                      aria-label="Keşif panelini kapat"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-slate-200 hover:bg-white/20"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] font-medium text-slate-300">
+                    {KINGDOM_WAR_SCOUT_COST_GOLD} altın harcayarak rakibin o anki ordu bileşimini,
+                    elit sayısını ve Yönetim Binası seviyesini yalnızca sen görürsün.
+                    {scoutCooldownSec > 0 ? ` (Hazırlık: ${scoutCooldownSec} sn)` : ''}
+                  </p>
+
+                  <div className="flex flex-col gap-2">
+                    {scoutTargets.map((enemy) => {
+                      const meta = FACTION_META[enemy.factionColor];
+                      const kMeta = KINGDOM_WAR_KINGDOM_SPECS[enemy.kingdomId];
+                      const report = scoutReports.find((r) => r.targetPlayerId === enemy.id);
+                      const canScout =
+                        resources.gold >= KINGDOM_WAR_SCOUT_COST_GOLD &&
+                        scoutCooldownSec === 0 &&
+                        !isActionPending;
+
+                      return (
+                        <div
+                          key={enemy.id}
+                          className="flex flex-col gap-1.5 rounded-xl border border-white/12 bg-white/5 p-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span
+                                className={`h-2.5 w-2.5 shrink-0 rounded-full ${meta.dotClass}`}
+                              />
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-black text-white">
+                                  {enemy.nickname}
+                                </div>
+                                <div className="text-[10px] font-semibold text-slate-300">
+                                  {kMeta.emoji} {kMeta.name} · {meta.label}
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={!canScout}
+                              onClick={() => handleScoutPlayer(enemy.id)}
+                              className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-gradient-to-r from-violet-400 to-fuchsia-400 px-3 text-xs font-black text-slate-950 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                            >
+                              <Coins className="h-3.5 w-3.5" aria-hidden="true" />
+                              {scoutCooldownSec > 0
+                                ? `${scoutCooldownSec}s`
+                                : `${KINGDOM_WAR_SCOUT_COST_GOLD} Gözcü`}
+                            </button>
+                          </div>
+
+                          {report ? (
+                            <div className="flex flex-col gap-1 rounded-lg border border-violet-400/30 bg-violet-500/12 px-2 py-1.5 text-[11px]">
+                              <div className="flex flex-wrap items-center justify-between gap-1 font-bold text-violet-100">
+                                <span>
+                                  Yönetim Sv.{report.townHallLevel} · Toplam {report.totalSoldiers}{' '}
+                                  asker
+                                  {report.eliteCount > 0 ? ` (⭐${report.eliteCount} Elit)` : ''}
+                                </span>
+                                <span className="text-[10px] text-violet-200/80">
+                                  {report.researchedTechCount} teknoloji
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap gap-1.5 text-[10px] font-extrabold text-slate-100">
+                                <span className="rounded bg-slate-950/60 px-1.5 py-0.5">
+                                  Piyade: {report.unitCounts.infantry}
+                                </span>
+                                <span className="rounded bg-slate-950/60 px-1.5 py-0.5">
+                                  Okçu: {report.unitCounts.archer}
+                                </span>
+                                <span className="rounded bg-slate-950/60 px-1.5 py-0.5">
+                                  Mızraklı: {report.unitCounts.lancer}
+                                </span>
+                                <span className="rounded bg-slate-950/60 px-1.5 py-0.5">
+                                  Kalkanlı: {report.unitCounts.shieldbearer}
+                                </span>
+                                <span className="rounded bg-slate-950/60 px-1.5 py-0.5">
+                                  Keşiş: {report.unitCounts.monk}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-[10px] font-medium text-slate-400">
+                              Henüz keşif raporu yok.
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+            ) : null}
+
             {/* KIŞLA ÜRETİM PANELİ (PREPARATION) */}
             {isPreparation && isBarracksOpen ? (
               <div className="absolute inset-0 z-20 flex items-center justify-end bg-slate-950/35 p-2 sm:p-3">
@@ -2931,6 +3142,7 @@ export function KingdomWarView({
                   <div className="flex flex-col gap-1.5">
                     {KINGDOM_WAR_UNIT_TYPES.map((unitType) => {
                       const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
+                      const thLocked = townHallLevel < spec.requiredTownHall;
                       const affordable =
                         resources.food >= spec.food &&
                         resources.wood >= spec.wood &&
@@ -2939,68 +3151,125 @@ export function KingdomWarView({
                         barracksQueue.length < (privateState?.maxBarracksQueue ?? 5);
                       const canTrain =
                         privateState !== null &&
+                        !thLocked &&
                         hasPopRoom &&
                         affordable &&
+                        queueHasSpace &&
+                        !isActionPending;
+
+                      const eliteCost = spec.supportsElite
+                        ? getKingdomWarUnitCost(unitType, true)
+                        : null;
+                      const eliteUnlocked =
+                        spec.supportsElite && townHallLevel >= KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL;
+                      const eliteAffordable =
+                        eliteCost !== null &&
+                        resources.food >= eliteCost.food &&
+                        resources.wood >= eliteCost.wood &&
+                        resources.gold >= eliteCost.gold;
+                      const canTrainElite =
+                        privateState !== null &&
+                        eliteUnlocked &&
+                        hasPopRoom &&
+                        eliteAffordable &&
                         queueHasSpace &&
                         !isActionPending;
 
                       return (
                         <div
                           key={unitType}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/5 px-2.5 py-2"
+                          className="flex flex-col gap-1.5 rounded-xl border border-white/12 bg-white/5 px-2.5 py-2"
                         >
-                          <div className="flex min-w-0 flex-col gap-0.5">
-                            <div className="flex items-center gap-1.5">
-                              <UnitIcon unitType={unitType} className="h-4 w-4 text-amber-300" />
-                              <span className="text-xs font-black text-white">{spec.name}</span>
-                              <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
-                                {unitCounts[unitType]} adet
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-col gap-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <UnitIcon unitType={unitType} className="h-4 w-4 text-amber-300" />
+                                <span className="text-xs font-black text-white">{spec.name}</span>
+                                <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                                  {unitCounts[unitType]} adet
+                                </span>
+                                {spec.requiredTownHall > 1 ? (
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 text-[10px] font-black ${
+                                      thLocked
+                                        ? 'bg-rose-500/25 text-rose-200'
+                                        : 'bg-emerald-500/20 text-emerald-200'
+                                    }`}
+                                  >
+                                    Sv.{spec.requiredTownHall}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <span className="text-[10px] font-medium text-slate-300">
+                                {spec.roleSummary}
                               </span>
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-300">
+                                {spec.food > 0 ? (
+                                  <span
+                                    className={
+                                      resources.food >= spec.food
+                                        ? 'text-rose-200'
+                                        : 'text-rose-400'
+                                    }
+                                  >
+                                    {spec.food}y
+                                  </span>
+                                ) : null}
+                                {spec.wood > 0 ? (
+                                  <span
+                                    className={
+                                      resources.wood >= spec.wood
+                                        ? 'text-emerald-200'
+                                        : 'text-rose-400'
+                                    }
+                                  >
+                                    {spec.wood}o
+                                  </span>
+                                ) : null}
+                                {spec.gold > 0 ? (
+                                  <span
+                                    className={
+                                      resources.gold >= spec.gold
+                                        ? 'text-amber-200'
+                                        : 'text-rose-400'
+                                    }
+                                  >
+                                    {spec.gold}a
+                                  </span>
+                                ) : null}
+                                <span className="text-slate-400">
+                                  · {Math.round(spec.trainMs / 1000)}s
+                                </span>
+                              </div>
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-300">
-                              {spec.food > 0 ? (
-                                <span
-                                  className={
-                                    resources.food >= spec.food ? 'text-rose-200' : 'text-rose-400'
+
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={!canTrain}
+                                onClick={() => handleTrainUnit(unitType, false)}
+                                className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
+                              >
+                                {thLocked ? `Sv.${spec.requiredTownHall}` : 'Eğit'}
+                              </button>
+                              {spec.supportsElite ? (
+                                <button
+                                  type="button"
+                                  disabled={!canTrainElite}
+                                  title={
+                                    eliteUnlocked && eliteCost
+                                      ? `Elit ${spec.name} (+%35 Can, +%30 Hasar): ${eliteCost.food}y ${eliteCost.wood}o ${eliteCost.gold}a`
+                                      : 'Elit sürüm için Yönetim Binası Sv.3 gerekli'
                                   }
+                                  onClick={() => handleTrainUnit(unitType, true)}
+                                  className="inline-flex min-h-10 shrink-0 items-center justify-center gap-0.5 rounded-xl border border-yellow-300/60 bg-gradient-to-r from-yellow-300 to-amber-400 px-2.5 text-[11px] font-black text-slate-950 shadow transition active:scale-95 disabled:border-white/10 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-400"
                                 >
-                                  {spec.food} yiyecek
-                                </span>
+                                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                                  <span>{eliteUnlocked ? 'Elit' : 'Sv.3'}</span>
+                                </button>
                               ) : null}
-                              {spec.wood > 0 ? (
-                                <span
-                                  className={
-                                    resources.wood >= spec.wood
-                                      ? 'text-emerald-200'
-                                      : 'text-rose-400'
-                                  }
-                                >
-                                  {spec.wood} odun
-                                </span>
-                              ) : null}
-                              {spec.gold > 0 ? (
-                                <span
-                                  className={
-                                    resources.gold >= spec.gold ? 'text-amber-200' : 'text-rose-400'
-                                  }
-                                >
-                                  {spec.gold} altın
-                                </span>
-                              ) : null}
-                              <span className="text-slate-400">
-                                · {Math.round(spec.trainMs / 1000)} sn
-                              </span>
                             </div>
                           </div>
-
-                          <button
-                            type="button"
-                            disabled={!canTrain}
-                            onClick={() => handleTrainUnit(unitType)}
-                            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 text-xs font-black text-slate-950 shadow transition active:scale-95 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400"
-                          >
-                            Eğit
-                          </button>
                         </div>
                       );
                     })}
@@ -3036,7 +3305,7 @@ export function KingdomWarView({
                                   unitType={item.unitType}
                                   className="h-3.5 w-3.5 text-amber-300"
                                 />
-                                <span>{spec.name}</span>
+                                <span>{item.isElite ? `⭐ Elit ${spec.name}` : spec.name}</span>
                                 <span className="text-[11px] font-semibold text-amber-200">
                                   {isHead ? `${secLeft} sn` : 'Sırada'}
                                 </span>

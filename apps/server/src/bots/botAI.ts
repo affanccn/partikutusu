@@ -1532,11 +1532,12 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         }
       }
 
-      // Kışladan kaynakların yettiği askerleri eğit
+      // Kışladan kaynakların ve Yönetim Binası seviyesinin yettiği askerleri eğit
       if (priv.population.used < priv.population.max && priv.barracksQueue.length < 2) {
         const affordable = KINGDOM_WAR_UNIT_TYPES.filter((u) => {
           const spec = KINGDOM_WAR_UNIT_SPECS[u];
           return (
+            priv.townHallLevel >= spec.requiredTownHall &&
             priv.resources.food >= spec.food &&
             priv.resources.wood >= spec.wood &&
             priv.resources.gold >= spec.gold

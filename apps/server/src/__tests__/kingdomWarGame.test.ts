@@ -74,11 +74,18 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       'farm',
       'warehouse',
       'blacksmith',
+      'watchtower',
     ]);
     expect(p1.villagers).toHaveLength(KINGDOM_WAR_INITIAL_VILLAGERS);
     expect(p1.soldiers).toHaveLength(0);
     expect(p1.taskCounts).toEqual({ idle: 5, wood: 0, gold: 0, food: 0 });
-    expect(p1.unitCounts).toEqual({ infantry: 0, archer: 0, lancer: 0 });
+    expect(p1.unitCounts).toEqual({
+      infantry: 0,
+      archer: 0,
+      lancer: 0,
+      shieldbearer: 0,
+      monk: 0,
+    });
     expect(p1.population).toEqual({
       used: 5,
       max: KINGDOM_WAR_MAX_POPULATION,
@@ -244,7 +251,13 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     clock += 500;
     state = game.onTick!(state, 500);
     let p1 = game.getPrivateState(state, 'p1')!;
-    expect(p1.unitCounts).toEqual({ infantry: 1, archer: 0, lancer: 0 });
+    expect(p1.unitCounts).toEqual({
+      infantry: 1,
+      archer: 0,
+      lancer: 0,
+      shieldbearer: 0,
+      monk: 0,
+    });
     expect(p1.barracksQueue).toHaveLength(2);
     expect(p1.barracksQueue[0]!.unitType).toBe('archer');
     expect(p1.barracksQueue[0]!.remainingMs).toBe(20_000);
@@ -253,7 +266,13 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     clock += 20_000;
     state = game.onTick!(state, 20_000);
     p1 = game.getPrivateState(state, 'p1')!;
-    expect(p1.unitCounts).toEqual({ infantry: 1, archer: 1, lancer: 0 });
+    expect(p1.unitCounts).toEqual({
+      infantry: 1,
+      archer: 1,
+      lancer: 0,
+      shieldbearer: 0,
+      monk: 0,
+    });
     expect(p1.barracksQueue).toHaveLength(1);
     expect(p1.barracksQueue[0]!.unitType).toBe('lancer');
 
@@ -264,7 +283,13 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     state = game.onTick!(state, 4_000);
 
     p1 = game.getPrivateState(state, 'p1')!;
-    expect(p1.unitCounts).toEqual({ infantry: 1, archer: 1, lancer: 1 });
+    expect(p1.unitCounts).toEqual({
+      infantry: 1,
+      archer: 1,
+      lancer: 1,
+      shieldbearer: 0,
+      monk: 0,
+    });
     expect(p1.barracksQueue).toHaveLength(0);
     expect(p1.soldiers.every((s) => s.activity === 'idle')).toBe(true);
     expect(p1.soldiers.every((s) => s.y >= 620 && s.x >= 930)).toBe(true);
@@ -533,7 +558,13 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(pub.finalSummary).toHaveLength(2);
     expect(pub.finalSummary![0]!.playerId).toBe('p1');
     expect(pub.finalSummary![0]!.soldierCount).toBe(1);
-    expect(pub.finalSummary![0]!.unitCounts).toEqual({ infantry: 1, archer: 0, lancer: 0 });
+    expect(pub.finalSummary![0]!.unitCounts).toEqual({
+      infantry: 1,
+      archer: 0,
+      lancer: 0,
+      shieldbearer: 0,
+      monk: 0,
+    });
     // 200 başlangıç - 20 piyade + 144 üretim = 324 altın
     expect(pub.finalSummary![0]!.gold).toBe(324);
 
@@ -2040,5 +2071,295 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     // 4. teknoloji (range_1) maç sınırı (3) nedeniyle reddedilmeli!
     const fourthTech = game.handleAction(state, 'p1', { type: 'RESEARCH_TECH', techId: 'range_1' });
     expect(fourthTech.ok).toBe(false);
+  });
+
+  // ==================== DERİNLİK 4 & 5: KALKANLI, KEŞİŞ, ELİT VE KEŞİF ====================
+
+  it('Sv.2 Kalkanlı, Sv.3 Keşiş ve Sv.3 Elit birimler doğru kilit/maliyetle eğitilir; Kalkanlı oklara dayanıklı, Keşiş dostu iyileştirir', () => {
+    let clock = 10_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(
+      [
+        { id: 'p1', nickname: 'KalkanVeKesis', kingdomId: 'iron' },
+        { id: 'p2', nickname: 'OkcuOrdusu', kingdomId: 'forest' },
+      ],
+      { matchMode: 'normal', prepDurationSeconds: 600 },
+    );
+
+    const k1 = state.kingdomsByPlayerId['p1']!;
+    k1.woodUnits = 4_000 * 6_000_000;
+    k1.goldUnits = 4_000 * 6_000_000;
+    k1.foodUnits = 4_000 * 6_000_000;
+
+    // Sv.1'de Kalkanlı, Keşiş ve Elit Piyade RED edilmeli
+    expect(
+      game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'shieldbearer' }).ok,
+    ).toBe(false);
+    expect(game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'monk' }).ok).toBe(false);
+    expect(
+      game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry', isElite: true })
+        .ok,
+    ).toBe(false);
+
+    // Sv.2'ye yükselt -> Kalkanlı açılır, Keşiş ve Elit hâlâ kilitli
+    let r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    if (r.ok) state = r.state;
+    clock += 20_000;
+    state = game.onTick!(state, 20_000);
+
+    r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'shieldbearer' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    expect(game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'monk' }).ok).toBe(false);
+    expect(
+      game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry', isElite: true })
+        .ok,
+    ).toBe(false);
+
+    // Sv.3'e yükselt -> Keşiş ve Elit Piyade/Okçu/Mızraklı açılır
+    r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    if (r.ok) state = r.state;
+    clock += 30_000;
+    state = game.onTick!(state, 30_000);
+
+    r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'monk' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+
+    const foodBeforeElite = game.getPrivateState(state, 'p1')!.resources.food;
+    r = game.handleAction(state, 'p1', {
+      type: 'TRAIN_UNIT',
+      unitType: 'infantry',
+      isElite: true,
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    // Elit maliyet iptalde tam iade edilmeli
+    const foodAfterElite = game.getPrivateState(state, 'p1')!.resources.food;
+    expect(foodAfterElite).toBeLessThan(foodBeforeElite - KINGDOM_WAR_UNIT_SPECS.infantry.food);
+    r = game.handleAction(state, 'p1', { type: 'CANCEL_UNIT_TRAIN' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    expect(game.getPrivateState(state, 'p1')!.resources.food).toBe(foodBeforeElite);
+
+    // Tekrar elit piyade ekle ve eğitimi tamamla
+    r = game.handleAction(state, 'p1', {
+      type: 'TRAIN_UNIT',
+      unitType: 'infantry',
+      isElite: true,
+    });
+    if (r.ok) state = r.state;
+    clock += 60_000;
+    state = game.onTick!(state, 60_000);
+
+    const p1Priv = game.getPrivateState(state, 'p1')!;
+    expect(p1Priv.unitCounts.shieldbearer).toBe(1);
+    expect(p1Priv.unitCounts.monk).toBe(1);
+    expect(p1Priv.unitCounts.infantry).toBe(1);
+    expect(p1Priv.eliteCount).toBe(1);
+
+    // Kalkanlı ok direnci çarpanı doğrulama
+    expect(getKingdomWarDamageMultiplier('archer', 'shieldbearer')).toBe(0.45);
+
+    // Savaş testi: 3 Kalkanlı + 2 Keşiş vs 5 Okçu -> Kalkanlı + Keşiş iyileştirmesiyle kazanmalı ve heal olayı üretilmeli
+    const k2 = state.kingdomsByPlayerId['p2']!;
+    k1.soldiers = [
+      {
+        id: 's1',
+        unitType: 'shieldbearer',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: false,
+      },
+      {
+        id: 's2',
+        unitType: 'shieldbearer',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: false,
+      },
+      {
+        id: 's3',
+        unitType: 'shieldbearer',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: false,
+      },
+      {
+        id: 's4',
+        unitType: 'monk',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: false,
+      },
+      {
+        id: 's5',
+        unitType: 'monk',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: false,
+      },
+    ];
+    k2.soldiers = [
+      {
+        id: 'e1',
+        unitType: 'archer',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: true,
+      },
+      {
+        id: 'e2',
+        unitType: 'archer',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: true,
+      },
+      {
+        id: 'e3',
+        unitType: 'archer',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: true,
+      },
+      {
+        id: 'e4',
+        unitType: 'archer',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: true,
+      },
+      {
+        id: 'e5',
+        unitType: 'archer',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: true,
+      },
+    ];
+
+    // Hazırlığı bitir -> FORMATION -> BATTLE
+    clock += 500_000;
+    state = game.onTick!(state, 500_000);
+    r = game.handleAction(state, 'p1', { type: 'SET_FORMATION_READY', ready: true });
+    if (r.ok) state = r.state;
+    r = game.handleAction(state, 'p2', { type: 'SET_FORMATION_READY', ready: true });
+    if (r.ok) state = r.state;
+
+    let sawHealEvent = false;
+    for (let t = 0; t < 600 && !game.isFinished(state); t += 1) {
+      clock += 250;
+      state = game.onTick!(state, 250);
+      const b = game.getPublicState(state).battle;
+      if (b?.recentHeals && b.recentHeals.length > 0) {
+        sawHealEvent = true;
+      }
+    }
+    expect(sawHealEvent).toBe(true);
+    expect(game.getPublicState(state).winnerIds).toEqual(['p1']);
+  });
+
+  it('Keşif (SCOUT_PLAYER) 75 altın harcar, bekleme süresi uygular, doğru ordu bileşimini yalnızca gönderene gösterir', () => {
+    const clock = 20_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(
+      [
+        { id: 'p1', nickname: 'Gözcü', kingdomId: 'merchant' },
+        { id: 'p2', nickname: 'Hedef', kingdomId: 'iron' },
+      ],
+      { matchMode: 'fast' },
+    );
+
+    // p2'ye 2 piyade + 1 elit okçu ekle
+    const k2 = state.kingdomsByPlayerId['p2']!;
+    k2.townHallLevel = 3;
+    k2.soldiers = [
+      {
+        id: 's1',
+        unitType: 'infantry',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: false,
+      },
+      {
+        id: 's2',
+        unitType: 'infantry',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: false,
+      },
+      {
+        id: 's3',
+        unitType: 'archer',
+        isElite: true,
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: false,
+      },
+    ];
+
+    const goldBefore = game.getPrivateState(state, 'p1')!.resources.gold;
+    const scout = game.handleAction(state, 'p1', { type: 'SCOUT_PLAYER', targetPlayerId: 'p2' });
+    expect(scout.ok).toBe(true);
+    if (scout.ok) state = scout.state;
+
+    const p1Priv = game.getPrivateState(state, 'p1')!;
+    const p2Priv = game.getPrivateState(state, 'p2')!;
+    expect(p1Priv.resources.gold).toBe(goldBefore - 75);
+    expect(p1Priv.scoutReports).toHaveLength(1);
+    expect(p1Priv.scoutReports[0]).toMatchObject({
+      targetPlayerId: 'p2',
+      townHallLevel: 3,
+      totalSoldiers: 3,
+      eliteCount: 1,
+      unitCounts: { infantry: 2, archer: 1, lancer: 0, shieldbearer: 0, monk: 0 },
+    });
+
+    // Bekleme süresinde (25 sn dolmadan) ikinci keşif reddedilmeli
+    const tooSoon = game.handleAction(state, 'p1', { type: 'SCOUT_PLAYER', targetPlayerId: 'p2' });
+    expect(tooSoon.ok).toBe(false);
+
+    // Gizlilik: p2'nin privateState'inde veya publicState'te rapor sızmamalı
+    expect(p2Priv.scoutReports).toHaveLength(0);
+    expect(JSON.stringify(game.getPublicState(state))).not.toContain('scoutReports');
   });
 });

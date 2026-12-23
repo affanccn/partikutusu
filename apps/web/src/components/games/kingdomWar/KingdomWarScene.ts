@@ -39,6 +39,7 @@ export interface KingdomWarSceneCallbacks {
   onOpenEconomy: (focus?: 'farm' | 'warehouse') => void;
   onOpenBlacksmith: () => void;
   onOpenZones: (focus?: KingdomWarExpansionZoneId) => void;
+  onOpenScout: () => void;
   onDebugInspect?: (snapshot: DebugSceneSnapshot) => void;
   onReady: () => void;
 }
@@ -67,6 +68,7 @@ interface VillagerVisual {
 interface SoldierVisual {
   id: string;
   unitType: KingdomWarUnitType;
+  isElite: boolean;
   sprite: PhaserType.GameObjects.Sprite;
   shadow: PhaserType.GameObjects.Image;
   targetX: number;
@@ -214,18 +216,34 @@ function pickVillagerAnimKey(v: KingdomWarVillagerPublic, factionKey: string): s
 }
 
 function pickSoldierAnimKey(s: KingdomWarSoldierPublic, factionKey: string): string {
+  if (s.unitType === 'shieldbearer') {
+    return `${factionKey}_${s.activity === 'moving' ? 'warrior_run' : 'warrior_guard'}`;
+  }
+  if (s.unitType === 'monk') {
+    return `${factionKey}_monk_${s.activity === 'moving' ? 'run' : 'idle'}`;
+  }
   const base =
     s.unitType === 'infantry' ? 'warrior' : s.unitType === 'archer' ? 'archer' : 'lancer';
   return `${factionKey}_${base}_${s.activity === 'moving' ? 'run' : 'idle'}`;
 }
 
-function pickSoldierDrillAnimKey(unitType: KingdomWarUnitType, factionKey: string): string {
-  if (unitType === 'infantry') return `${factionKey}_warrior_attack`;
+function pickSoldierDrillAnimKey(
+  unitType: KingdomWarUnitType,
+  factionKey: string,
+  isElite = false,
+): string {
+  if (unitType === 'shieldbearer') return `${factionKey}_warrior_attack2`;
+  if (unitType === 'monk') return `${factionKey}_monk_heal`;
+  if (unitType === 'infantry') {
+    return isElite ? `${factionKey}_warrior_attack2` : `${factionKey}_warrior_attack`;
+  }
   if (unitType === 'archer') return `${factionKey}_archer_shoot`;
   return `${factionKey}_lancer_attack`;
 }
 
 function getSoldierInitialFrame(unitType: KingdomWarUnitType): string {
+  if (unitType === 'shieldbearer') return 'warrior_guard_0';
+  if (unitType === 'monk') return 'monk_idle_0';
   if (unitType === 'infantry') return 'warrior_idle_0';
   if (unitType === 'archer') return 'archer_idle_0';
   return 'lancer_idle_0';
@@ -255,6 +273,7 @@ export function createKingdomWarSceneClass(
     private farmSprite: PhaserType.GameObjects.Image | null = null;
     private warehouseSprite: PhaserType.GameObjects.Image | null = null;
     private blacksmithSprite: PhaserType.GameObjects.Image | null = null;
+    private watchtowerSprite: PhaserType.GameObjects.Image | null = null;
     private barracksActiveGlow: PhaserType.GameObjects.Sprite | null = null;
     private barracksFlag: PhaserType.GameObjects.Image | null = null;
     private townHallLabelContainer: PhaserType.GameObjects.Container | null = null;
@@ -266,6 +285,7 @@ export function createKingdomWarSceneClass(
     private warehouseLabelText: PhaserType.GameObjects.Text | null = null;
     private blacksmithLabelContainer: PhaserType.GameObjects.Container | null = null;
     private blacksmithLabelText: PhaserType.GameObjects.Text | null = null;
+    private watchtowerLabelContainer: PhaserType.GameObjects.Container | null = null;
     private townHallProgress: BuildingProgressOverlay | null = null;
     private barracksProgress: BuildingProgressOverlay | null = null;
     private farmProgress: BuildingProgressOverlay | null = null;
@@ -279,6 +299,7 @@ export function createKingdomWarSceneClass(
     private farmPos = { x: 680, y: 920 };
     private warehousePos = { x: 760, y: 520 };
     private blacksmithPos = { x: 1240, y: 500 };
+    private watchtowerPos = { x: 450, y: 920 };
     private dropOffPos = { x: 960, y: 668 };
     private floatIconPool: PhaserType.GameObjects.Image[] = [];
     private resourceTargets: ResourceHitTarget[] = [];
@@ -919,8 +940,14 @@ export function createKingdomWarSceneClass(
                 ? 'house_farm'
                 : b.kind === 'warehouse'
                   ? 'house_warehouse'
-                  : 'house_blacksmith';
-        const footY = isCastle ? b.y + 52 : isBarracks ? b.y + 42 : b.y + 34;
+                  : b.kind === 'watchtower'
+                    ? 'watchtower'
+                    : 'house_blacksmith';
+        const footY = isCastle
+          ? b.y + 52
+          : isBarracks || b.kind === 'watchtower'
+            ? b.y + 42
+            : b.y + 34;
 
         if (b.kind === 'town_hall') {
           this.townHallPos = { x: b.x, y: b.y };
@@ -933,6 +960,8 @@ export function createKingdomWarSceneClass(
           this.warehousePos = { x: b.x, y: b.y };
         } else if (b.kind === 'blacksmith') {
           this.blacksmithPos = { x: b.x, y: b.y };
+        } else if (b.kind === 'watchtower') {
+          this.watchtowerPos = { x: b.x, y: b.y };
         }
 
         const shadow = this.add
@@ -1054,6 +1083,17 @@ export function createKingdomWarSceneClass(
             0xf97316,
             'blacksmith',
           );
+        } else if (b.kind === 'watchtower') {
+          this.watchtowerSprite = building;
+          const { container } = this.createBuildingLabel(
+            b.x,
+            footY - 182,
+            '🔭 Gözcü Kulesi',
+            0xa78bfa,
+            false,
+          );
+          container.setData('debugTag', 'label:watchtower');
+          this.watchtowerLabelContainer = container;
         }
 
         this.cullables.push({ x: b.x, y: footY, objects: [shadow, building] });
@@ -1237,7 +1277,12 @@ export function createKingdomWarSceneClass(
               ? 'Piyade'
               : head.unitType === 'archer'
                 ? 'Okçu'
-                : 'Mızraklı';
+                : head.unitType === 'lancer'
+                  ? 'Mızraklı'
+                  : head.unitType === 'shieldbearer'
+                    ? 'Kalkanlı'
+                    : 'Keşiş';
+          const prefix = head.isElite ? '⭐ ' : '';
           this.barracksProgress.icon
             .setTexture(factionKey, getSoldierInitialFrame(head.unitType))
             .setDisplaySize(
@@ -1245,7 +1290,7 @@ export function createKingdomWarSceneClass(
               head.unitType === 'lancer' ? 38 : 28,
             );
           this.barracksProgress.fillBar.width = Math.max(4, Math.round(BAR_FILL_MAX_W * ratio));
-          this.barracksProgress.label.setText(`${unitName} · ${sec}s`);
+          this.barracksProgress.label.setText(`${prefix}${unitName} · ${sec}s`);
           this.barracksProgress.container.setVisible(true);
         } else {
           this.barracksProgress.container.setVisible(false);
@@ -1369,16 +1414,22 @@ export function createKingdomWarSceneClass(
             .setAlpha(0.36)
             .setDepth(Math.round(s.y) - 1);
 
+          const isElite = Boolean(s.isElite);
           const sprite = this.add
             .sprite(s.x, s.y, factionKey, getSoldierInitialFrame(s.unitType))
             .setOrigin(0.5, getSoldierOriginY(s.unitType))
+            .setScale(isElite ? 1.13 : 1)
             .setDepth(Math.round(s.y))
-            .setData('debugTag', `soldier:${s.id}:${s.unitType}`);
+            .setData('debugTag', `soldier:${s.id}:${s.unitType}${isElite ? ':elite' : ''}`);
+          if (isElite) {
+            sprite.setTint(0xfef08a);
+          }
           this.safePlay(sprite, animKey, false);
 
           visual = {
             id: s.id,
             unitType: s.unitType,
+            isElite,
             sprite,
             shadow,
             targetX: s.x,
@@ -1489,6 +1540,16 @@ export function createKingdomWarSceneClass(
             worldY >= this.blacksmithPos.y - 145 &&
             worldY <= this.blacksmithPos.y + 52,
         },
+        {
+          kind: 'watchtower',
+          cx: this.watchtowerPos.x,
+          cy: this.watchtowerPos.y - 50,
+          hit:
+            worldX >= this.watchtowerPos.x - 90 &&
+            worldX <= this.watchtowerPos.x + 90 &&
+            worldY >= this.watchtowerPos.y - 190 &&
+            worldY <= this.watchtowerPos.y + 58,
+        },
       ];
 
       let best: KingdomWarBuildingKind | null = null;
@@ -1578,6 +1639,9 @@ export function createKingdomWarSceneClass(
         } else if (buildingHit === 'warehouse') {
           if (this.warehouseSprite) this.pulseTint(this.warehouseSprite, 0x7dd3fc);
           callbacks.onOpenEconomy('warehouse');
+        } else if (buildingHit === 'watchtower') {
+          if (this.watchtowerSprite) this.pulseTint(this.watchtowerSprite, 0xc4b5fd);
+          callbacks.onOpenScout();
         } else {
           if (this.blacksmithSprite) this.pulseTint(this.blacksmithSprite, 0xfdba74);
           callbacks.onOpenBlacksmith();
@@ -1760,6 +1824,7 @@ export function createKingdomWarSceneClass(
       if (this.farmLabelContainer) this.farmLabelContainer.setScale(uiScale);
       if (this.warehouseLabelContainer) this.warehouseLabelContainer.setScale(uiScale);
       if (this.blacksmithLabelContainer) this.blacksmithLabelContainer.setScale(uiScale);
+      if (this.watchtowerLabelContainer) this.watchtowerLabelContainer.setScale(uiScale);
       if (this.townHallProgress) this.townHallProgress.container.setScale(uiScale);
       if (this.barracksProgress) this.barracksProgress.container.setScale(uiScale);
       if (this.farmProgress) this.farmProgress.container.setScale(uiScale);
@@ -1859,7 +1924,7 @@ export function createKingdomWarSceneClass(
           visual.drillCooldownMs -= delta;
           if (visual.drillCooldownMs <= 0) {
             visual.drillCooldownMs = 3_600 + Math.random() * 2_800;
-            const drillKey = pickSoldierDrillAnimKey(visual.unitType, factionKey);
+            const drillKey = pickSoldierDrillAnimKey(visual.unitType, factionKey, visual.isElite);
             if (this.anims.exists(drillKey)) {
               visual.isDrilling = true;
               visual.drillElapsedMs = 0;

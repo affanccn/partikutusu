@@ -6,6 +6,10 @@ import {
   KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER,
   KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL,
   KINGDOM_WAR_ECONOMY_BUILDING_SPECS,
+  KINGDOM_WAR_ELITE_DAMAGE_MULTIPLIER,
+  KINGDOM_WAR_ELITE_HP_MULTIPLIER,
+  KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL,
+  KINGDOM_WAR_ELITE_TRAIN_MS_MULTIPLIER,
   KINGDOM_WAR_EXPANSION_ZONES,
   KINGDOM_WAR_EXPANSION_ZONE_IDS,
   KINGDOM_WAR_FACTION_COLORS,
@@ -23,6 +27,8 @@ import {
   KINGDOM_WAR_MIN_PLAYERS_FOR_ALLIANCE,
   KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE,
   KINGDOM_WAR_RATES_PER_MIN,
+  KINGDOM_WAR_SCOUT_COOLDOWN_MS,
+  KINGDOM_WAR_SCOUT_COST_GOLD,
   KINGDOM_WAR_TECH_SPECS,
   KINGDOM_WAR_TOWN_HALL_LEVELS,
   KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
@@ -36,6 +42,7 @@ import {
   computePresetGroupAnchors,
   getKingdomWarDamageMultiplier,
   getKingdomWarMaxAllianceSize,
+  getKingdomWarUnitCost,
   isPointInArenaZone,
   kingdomWarActionSchema,
   kingdomWarSettingsSchema,
@@ -52,6 +59,7 @@ import {
   type KingdomWarArenaZone,
   type KingdomWarBarracksQueueItem,
   type KingdomWarBattleDeathEvent,
+  type KingdomWarBattleHealEvent,
   type KingdomWarBattleOrdersByType,
   type KingdomWarBattleProjectilePublic,
   type KingdomWarBattleUnitActivity,
@@ -71,6 +79,7 @@ import {
   type KingdomWarResourceKind,
   type KingdomWarResourceNode,
   type KingdomWarResourceZoneId,
+  type KingdomWarScoutReport,
   type KingdomWarSettings,
   type KingdomWarSoldierPublic,
   type KingdomWarTechId,
@@ -104,6 +113,7 @@ export interface ServerBattleUnit {
   ownerId: string;
   factionColor: KingdomWarFactionColor;
   unitType: KingdomWarUnitType;
+  isElite?: boolean;
   x: number;
   y: number;
   homeX: number;
@@ -161,6 +171,9 @@ export interface ServerKingdomState {
   kills: number;
   losses: number;
   lastDamagedAt: number | null;
+  scoutReports: KingdomWarScoutReport[];
+  scoutCooldownEndsAt: number;
+  scoutSeq: number;
 }
 
 export interface KingdomWarGameState {
@@ -178,12 +191,14 @@ export interface KingdomWarGameState {
   battleUnits: ServerBattleUnit[];
   battleProjectiles: KingdomWarBattleProjectilePublic[];
   battleDeaths: KingdomWarBattleDeathEvent[];
+  battleHeals: KingdomWarBattleHealEvent[];
   alliances: Array<[string, string]>;
   allianceProposals: KingdomWarAllianceProposalPublic[];
   recentAlerts: KingdomWarAlertEvent[];
   alertSeq: number;
   projectileSeq: number;
   deathSeq: number;
+  healSeq: number;
   battleHadCombat: boolean;
   winnerIds: string[];
   statusMessage: string | null;
@@ -196,6 +211,7 @@ const ARENA_PLAYABLE_MIN_Y = 264;
 const ARENA_PLAYABLE_MAX_Y = 1144;
 const PROJECTILE_TTL_MS = 700;
 const DEATH_EVENT_TTL_MS = 1_200;
+const HEAL_EVENT_TTL_MS = 950;
 const ALERT_TTL_MS = 6_000;
 const UNDER_ATTACK_COOLDOWN_MS = 8_000;
 
@@ -217,6 +233,8 @@ function createDefaultBattleOrders(): KingdomWarBattleOrdersByType {
     infantry: { order: 'attack', targetPlayerId: null },
     archer: { order: 'attack', targetPlayerId: null },
     lancer: { order: 'attack', targetPlayerId: null },
+    shieldbearer: { order: 'attack', targetPlayerId: null },
+    monk: { order: 'attack', targetPlayerId: null },
   };
 }
 
@@ -225,6 +243,7 @@ const BARRACKS_POS = { x: 1520, y: 660 };
 const FARM_POS = { x: 680, y: 920 };
 const WAREHOUSE_POS = { x: 760, y: 520 };
 const BLACKSMITH_POS = { x: 1240, y: 500 };
+const WATCHTOWER_POS = { x: 450, y: 920 };
 const DROP_OFF_POS = { x: 960, y: 785 };
 const BARRACKS_SPAWN_POS = { x: 1520, y: 742 };
 
@@ -249,8 +268,10 @@ const BARRACKS_FORMATION_ROWS: ReadonlyArray<ReadonlyArray<{ x: number; y: numbe
 ];
 
 const UNIT_PREFERRED_ROW_ORDER: Record<KingdomWarUnitType, readonly number[]> = {
+  shieldbearer: [0, 1, 2, 3, 4],
   infantry: [0, 1, 2, 3, 4],
   lancer: [2, 1, 0, 3, 4],
+  monk: [3, 4, 2, 1, 0],
   archer: [3, 4, 2, 1, 0],
 };
 
@@ -276,6 +297,13 @@ function createIslandBuildings(): KingdomWarBuilding[] {
       name: 'Demirci',
       x: BLACKSMITH_POS.x,
       y: BLACKSMITH_POS.y,
+    },
+    {
+      id: 'b-watchtower',
+      kind: 'watchtower',
+      name: 'Gözcü Kulesi',
+      x: WATCHTOWER_POS.x,
+      y: WATCHTOWER_POS.y,
     },
   ];
 }
@@ -466,6 +494,9 @@ function createInitialKingdom(
     kills: 0,
     losses: 0,
     lastDamagedAt: null,
+    scoutReports: [],
+    scoutCooldownEndsAt: 0,
+    scoutSeq: 0,
   };
 }
 
@@ -552,6 +583,8 @@ function computeUnitCounts(
     infantry: 0,
     archer: 0,
     lancer: 0,
+    shieldbearer: 0,
+    monk: 0,
   };
   for (const s of soldiers) {
     counts[s.unitType] += 1;
@@ -559,16 +592,28 @@ function computeUnitCounts(
   return counts;
 }
 
+function countEliteSoldiers(soldiers: readonly KingdomWarSoldierPublic[]): number {
+  let count = 0;
+  for (const s of soldiers) {
+    if (s.isElite) count += 1;
+  }
+  return count;
+}
+
 function getEffectiveUnitMaxHp(
   unitType: KingdomWarUnitType,
   kingdomId: KingdomWarKingdomId,
+  isElite = false,
 ): number {
-  const base = KINGDOM_WAR_UNIT_SPECS[unitType].maxHp;
+  let hp = KINGDOM_WAR_UNIT_SPECS[unitType].maxHp;
   const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
   if (unitType === 'infantry' && kSpec.infantryHpBonusPct > 0) {
-    return Math.round((base * (100 + kSpec.infantryHpBonusPct)) / 100);
+    hp = (hp * (100 + kSpec.infantryHpBonusPct)) / 100;
   }
-  return base;
+  if (isElite && KINGDOM_WAR_UNIT_SPECS[unitType].supportsElite) {
+    hp *= KINGDOM_WAR_ELITE_HP_MULTIPLIER;
+  }
+  return Math.round(hp);
 }
 
 function getEffectiveUnitAttackRange(
@@ -595,8 +640,12 @@ function getEffectiveUnitAttackDamage(
   unitType: KingdomWarUnitType,
   kingdomId: KingdomWarKingdomId,
   researchedTechs: readonly KingdomWarTechId[] = [],
+  isElite = false,
 ): number {
-  const base = KINGDOM_WAR_UNIT_SPECS[unitType].attackDamage;
+  let base = KINGDOM_WAR_UNIT_SPECS[unitType].attackDamage;
+  if (isElite && KINGDOM_WAR_UNIT_SPECS[unitType].supportsElite) {
+    base *= KINGDOM_WAR_ELITE_DAMAGE_MULTIPLIER;
+  }
   const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
   const techAtkPct = getTechBonuses(researchedTechs).attackBonusPct;
   const kingdomBonus = unitType === 'lancer' ? kSpec.lancerDamageBonusPct : 0;
@@ -616,8 +665,13 @@ function getEffectiveUnitTrainMs(
   unitType: KingdomWarUnitType,
   kingdomId: KingdomWarKingdomId,
   townHallLevel: KingdomWarTownHallLevel = 1,
+  isElite = false,
 ): number {
-  const base = KINGDOM_WAR_UNIT_SPECS[unitType].trainMs;
+  const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
+  const base =
+    isElite && spec.supportsElite
+      ? spec.trainMs * KINGDOM_WAR_ELITE_TRAIN_MS_MULTIPLIER
+      : spec.trainMs;
   const thBonusPct = KINGDOM_WAR_TOWN_HALL_LEVELS[townHallLevel].trainSpeedBonusPct;
   const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
   const thFactor = (100 - thBonusPct) / 100;
@@ -648,7 +702,8 @@ function computeKingdomScore(k: ServerKingdomState): number {
   const food = unitsToWhole(k.foodUnits);
   let soldierScore = 0;
   for (const s of k.soldiers) {
-    soldierScore += KINGDOM_WAR_UNIT_SPECS[s.unitType].scoreValue;
+    const baseScore = KINGDOM_WAR_UNIT_SPECS[s.unitType].scoreValue;
+    soldierScore += s.isElite ? Math.round(baseScore * 1.5) : baseScore;
   }
   const townHallBonus = (k.townHallLevel - 1) * 200;
   const ecoBuildingsBonus = (k.farmLevel + k.warehouseLevel) * 90;
@@ -1108,6 +1163,7 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
           {
             id: `s-${nextSoldierSeq}`,
             unitType: head.unitType,
+            isElite: head.isElite ? true : undefined,
             activity: 'moving',
             x: BARRACKS_SPAWN_POS.x,
             y: BARRACKS_SPAWN_POS.y,
@@ -1190,6 +1246,7 @@ function buildFinalSummary(state: KingdomWarGameState): KingdomWarFinalSummary[]
       losses: k.losses,
       isEliminated: k.isEliminated,
       unitCounts: computeUnitCounts(k.soldiers),
+      eliteCount: countEliteSoldiers(k.soldiers),
       townHallLevel: k.townHallLevel,
       score: state.battleHadCombat ? battleScore : econScore,
     };
@@ -1211,7 +1268,7 @@ function buildFinalSummary(state: KingdomWarGameState): KingdomWarFinalSummary[]
 function buildPresetArenaUnits(
   ownerId: string,
   kingdomId: KingdomWarKingdomId,
-  soldiers: ReadonlyArray<{ id: string; unitType: KingdomWarUnitType }>,
+  soldiers: ReadonlyArray<{ id: string; unitType: KingdomWarUnitType; isElite?: boolean }>,
   zone: KingdomWarArenaZone,
   preset: KingdomWarFormationPreset,
 ): KingdomWarArenaUnit[] {
@@ -1223,13 +1280,14 @@ function buildPresetArenaUnits(
     if (group.length === 0) continue;
     const anchor = anchors[unitType];
     const slots = computeFormationGroupPositions(zone, group.length, anchor.x, anchor.y);
-    const maxHp = getEffectiveUnitMaxHp(unitType, kingdomId);
     group.forEach((unit, idx) => {
       const pos = slots[idx] ?? anchor;
+      const maxHp = getEffectiveUnitMaxHp(unitType, kingdomId, Boolean(unit.isElite));
       result.push({
         id: unit.id,
         ownerId,
         unitType,
+        isElite: unit.isElite ? true : undefined,
         x: pos.x,
         y: pos.y,
         facingLeft: zone.facingLeft,
@@ -1364,30 +1422,15 @@ function clearMutualTargetsForAllies(
   for (const pid of groupMembers) {
     const k = next[pid];
     if (!k) continue;
-    const nextOrders: KingdomWarBattleOrdersByType = {
-      infantry: {
-        ...k.battleOrders.infantry,
+    const nextOrders = { ...k.battleOrders };
+    for (const uType of KINGDOM_WAR_UNIT_TYPES) {
+      const cur = k.battleOrders[uType];
+      nextOrders[uType] = {
+        ...cur,
         targetPlayerId:
-          k.battleOrders.infantry.targetPlayerId &&
-          groupSet.has(k.battleOrders.infantry.targetPlayerId)
-            ? null
-            : k.battleOrders.infantry.targetPlayerId,
-      },
-      archer: {
-        ...k.battleOrders.archer,
-        targetPlayerId:
-          k.battleOrders.archer.targetPlayerId && groupSet.has(k.battleOrders.archer.targetPlayerId)
-            ? null
-            : k.battleOrders.archer.targetPlayerId,
-      },
-      lancer: {
-        ...k.battleOrders.lancer,
-        targetPlayerId:
-          k.battleOrders.lancer.targetPlayerId && groupSet.has(k.battleOrders.lancer.targetPlayerId)
-            ? null
-            : k.battleOrders.lancer.targetPlayerId,
-      },
-    };
+          cur.targetPlayerId && groupSet.has(cur.targetPlayerId) ? null : cur.targetPlayerId,
+      };
+    }
     next[pid] = { ...k, battleOrders: nextOrders };
   }
   return next;
@@ -1501,12 +1544,13 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
     if (hasActiveUnits) {
       activeArmies.push(pid);
       for (const u of k.arenaUnits) {
-        const effectiveMaxHp = getEffectiveUnitMaxHp(u.unitType, k.kingdomId);
+        const effectiveMaxHp = getEffectiveUnitMaxHp(u.unitType, k.kingdomId, Boolean(u.isElite));
         battleUnits.push({
           id: `${pid}:${u.id}`,
           ownerId: pid,
           factionColor: k.factionColor,
           unitType: u.unitType,
+          isElite: u.isElite ? true : undefined,
           x: Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, u.x)),
           y: Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, u.y)),
           homeX: u.x,
@@ -1555,6 +1599,7 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
         battleUnits,
         battleProjectiles: [],
         battleDeaths: [],
+        battleHeals: [],
         battleHadCombat: false,
       },
       currentClock,
@@ -1584,10 +1629,12 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
     battleUnits,
     battleProjectiles: [],
     battleDeaths: [],
+    battleHeals: [],
     recentAlerts: startAlert.alerts,
     alertSeq: startAlert.nextSeq,
     projectileSeq: 0,
     deathSeq: 0,
+    healSeq: 0,
     battleHadCombat: true,
     statusMessage: 'Savaş başladı! Orduna Saldır, Savun veya Geri Çekil emri ver.',
   };
@@ -1615,6 +1662,11 @@ function advanceBattle(
     damage: number;
     isRanged: boolean;
   }> = [];
+  const pendingHeals: Array<{
+    healerIdx: number;
+    targetIdx: number;
+    amount: number;
+  }> = [];
 
   const unitCount = units.length;
   const pendingDamage = new Float64Array(unitCount);
@@ -1630,6 +1682,108 @@ function advanceBattle(
     const spec = KINGDOM_WAR_UNIT_SPECS[u.unitType];
     const effectiveRangePx = getEffectiveUnitAttackRange(u.unitType, ownerKingdomId, ownerTechs);
     const rangeSq = effectiveRangePx * effectiveRangePx;
+
+    const moveToward = (tx: number, ty: number, speedMul = 1) => {
+      const dx = tx - u.x;
+      const dy = ty - u.y;
+      const dist = Math.hypot(dx, dy);
+      const step = spec.moveSpeedPxPerSec * speedMul * dtSec;
+      u.attackCooldownMs = Math.max(0, u.attackCooldownMs);
+      if (dist <= 4) {
+        u.state = 'idle';
+        return;
+      }
+      const move = Math.min(dist, step);
+      u.x += (dx / dist) * move;
+      u.y += (dy / dist) * move;
+      u.facingLeft = dx < 0;
+      u.state = 'moving';
+    };
+
+    // KEŞİŞ (İYİLEŞTİRİCİ) DAVRANIŞI: en yaralı dost birimi iyileştirir, düşmana saldırmaz
+    if (spec.isHealer) {
+      let bestAllyInRangeIdx = -1;
+      let bestAllyInRangeRatio = 1;
+      let nearestWoundedIdx = -1;
+      let nearestWoundedDistSq = Infinity;
+      let nearestFriendlyFighterIdx = -1;
+      let nearestFriendlyFighterDistSq = Infinity;
+
+      for (let j = 0; j < unitCount; j += 1) {
+        if (i === j) continue;
+        const other = units[j]!;
+        if (other.hp <= 0 || !arePlayersAllied(state, u.ownerId, other.ownerId)) continue;
+        const dx = other.x - u.x;
+        const dy = other.y - u.y;
+        const dSq = dx * dx + dy * dy;
+
+        if (
+          !KINGDOM_WAR_UNIT_SPECS[other.unitType].isHealer &&
+          dSq < nearestFriendlyFighterDistSq
+        ) {
+          nearestFriendlyFighterDistSq = dSq;
+          nearestFriendlyFighterIdx = j;
+        }
+        if (other.hp < other.maxHp) {
+          const hpRatio = other.hp / Math.max(1, other.maxHp);
+          if (dSq <= rangeSq && hpRatio < bestAllyInRangeRatio) {
+            bestAllyInRangeRatio = hpRatio;
+            bestAllyInRangeIdx = j;
+          }
+          if (dSq < nearestWoundedDistSq) {
+            nearestWoundedDistSq = dSq;
+            nearestWoundedIdx = j;
+          }
+        }
+      }
+
+      const castHeal = (tIdx: number) => {
+        const target = units[tIdx]!;
+        u.facingLeft = target.x < u.x;
+        u.state = 'attacking';
+        if (u.attackCooldownMs <= 0) {
+          u.attackCooldownMs = Math.max(0, u.attackCooldownMs + spec.attackCooldownMs);
+          u.lastAttackSeq += 1;
+          pendingHeals.push({
+            healerIdx: i,
+            targetIdx: tIdx,
+            amount: spec.healAmount,
+          });
+        }
+      };
+
+      if (orderState.order === 'retreat') {
+        const retreatPt = getZoneRetreatPoint(zoneByPlayerId.get(u.ownerId));
+        if (Math.hypot(retreatPt.x - u.x, retreatPt.y - u.y) > 36) {
+          moveToward(retreatPt.x, retreatPt.y, 1.12);
+        } else if (bestAllyInRangeIdx >= 0) {
+          castHeal(bestAllyInRangeIdx);
+        } else {
+          u.state = 'idle';
+        }
+      } else if (bestAllyInRangeIdx >= 0) {
+        castHeal(bestAllyInRangeIdx);
+      } else if (orderState.order === 'defend') {
+        const distFromHome = Math.hypot(u.x - u.homeX, u.y - u.homeY);
+        if (nearestWoundedIdx >= 0 && distFromHome < 150) {
+          const target = units[nearestWoundedIdx]!;
+          moveToward(target.x, target.y, 0.95);
+        } else if (distFromHome > 18) {
+          moveToward(u.homeX, u.homeY, 0.95);
+        } else {
+          u.state = 'idle';
+        }
+      } else if (nearestWoundedIdx >= 0) {
+        const target = units[nearestWoundedIdx]!;
+        moveToward(target.x, target.y, 1);
+      } else if (nearestFriendlyFighterIdx >= 0 && nearestFriendlyFighterDistSq > 110 * 110) {
+        const ally = units[nearestFriendlyFighterIdx]!;
+        moveToward(ally.x, ally.y, 0.92);
+      } else {
+        u.state = 'idle';
+      }
+      continue;
+    }
 
     // Hedef düşman birimini seç:
     // 1) Öncelikli hedef oyuncu varsa onun birimleri tercih edilir.
@@ -1701,7 +1855,12 @@ function advanceBattle(
         const targetOrder = targetOwner?.battleOrders[target.unitType]?.order;
         const defendMul = targetOrder === 'defend' ? KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER : 1;
         const armorMul = getEffectiveArmorMultiplier(targetOwner?.researchedTechs ?? []);
-        const baseDmg = getEffectiveUnitAttackDamage(u.unitType, ownerKingdomId, ownerTechs);
+        const baseDmg = getEffectiveUnitAttackDamage(
+          u.unitType,
+          ownerKingdomId,
+          ownerTechs,
+          Boolean(u.isElite),
+        );
         const damage = Math.max(1, Math.round(baseDmg * mult * defendMul * armorMul));
         u.attackCooldownMs = Math.max(0, u.attackCooldownMs + spec.attackCooldownMs);
         u.lastAttackSeq += 1;
@@ -1713,23 +1872,6 @@ function advanceBattle(
           isRanged: spec.isRanged,
         });
       }
-    };
-
-    const moveToward = (tx: number, ty: number, speedMul = 1) => {
-      const dx = tx - u.x;
-      const dy = ty - u.y;
-      const dist = Math.hypot(dx, dy);
-      const step = spec.moveSpeedPxPerSec * speedMul * dtSec;
-      u.attackCooldownMs = Math.max(0, u.attackCooldownMs);
-      if (dist <= 4) {
-        u.state = 'idle';
-        return;
-      }
-      const move = Math.min(dist, step);
-      u.x += (dx / dist) * move;
-      u.y += (dy / dist) * move;
-      u.facingLeft = dx < 0;
-      u.state = 'moving';
     };
 
     if (orderState.order === 'retreat') {
@@ -1799,17 +1941,39 @@ function advanceBattle(
     a.y = Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, a.y + pushY));
   }
 
-  // Eşzamanlı hasar uygulama, oklar ve ölüm olayları
+  // Eşzamanlı hasar uygulama, iyileştirmeler, oklar ve ölüm olayları
   let projectileSeq = state.projectileSeq;
   let deathSeq = state.deathSeq;
+  let healSeq = state.healSeq;
   const nextProjectiles = state.battleProjectiles.filter(
     (p) => nextClock - p.launchedAt < PROJECTILE_TTL_MS,
   );
   const nextDeaths = state.battleDeaths.filter((d) => nextClock - d.at < DEATH_EVENT_TTL_MS);
+  const nextHeals = state.battleHeals.filter((h) => nextClock - h.at < HEAL_EVENT_TTL_MS);
 
   const killDeltaByPlayer = new Map<string, number>();
   const lossDeltaByPlayer = new Map<string, number>();
   const damagedPlayers = new Set<string>();
+
+  // Keşiş iyileştirmeleri önce uygulanır (hayattaki dostlara)
+  for (const heal of pendingHeals) {
+    const healer = units[heal.healerIdx]!;
+    const target = units[heal.targetIdx]!;
+    if (healer.hp <= 0 || target.hp <= 0 || target.hp >= target.maxHp) continue;
+    const applied = Math.min(target.maxHp - target.hp, heal.amount);
+    if (applied <= 0) continue;
+    target.hp += applied;
+    healSeq += 1;
+    nextHeals.push({
+      id: `heal-${healSeq}`,
+      ownerId: healer.ownerId,
+      factionColor: healer.factionColor,
+      x: Math.round(target.x),
+      y: Math.round(target.y),
+      amount: applied,
+      at: nextClock,
+    });
+  }
 
   for (const hit of pendingHits) {
     const attacker = units[hit.attackerIdx]!;
@@ -1909,10 +2073,12 @@ function advanceBattle(
     battleUnits: aliveUnits,
     battleProjectiles: nextProjectiles.slice(-48),
     battleDeaths: nextDeaths.slice(-48),
+    battleHeals: nextHeals.slice(-32),
     recentAlerts,
     alertSeq,
     projectileSeq,
     deathSeq,
+    healSeq,
     statusMessage,
   };
 
@@ -2110,12 +2276,14 @@ export function createKingdomWarGame(
         battleUnits: [],
         battleProjectiles: [],
         battleDeaths: [],
+        battleHeals: [],
         alliances: [],
         allianceProposals: [],
         recentAlerts: [],
         alertSeq: 0,
         projectileSeq: 0,
         deathSeq: 0,
+        healSeq: 0,
         battleHadCombat: false,
         winnerIds: [],
         statusMessage: 'Hazırlık başladı! Köylülerini kaynaklara ata ve kışladan ordunu kur.',
@@ -2141,6 +2309,84 @@ export function createKingdomWarGame(
           ok: false,
           code: ERROR_CODES.INVALID_ACTION,
           message: 'Oyun sona erdiği için yeni komut verilemez.',
+        };
+      }
+
+      // KEŞİF KOMUTU: Altınla gözcü gönderip rakibin anlık ordu bileşimini gör (PREPARATION & FORMATION)
+      if (action.type === 'SCOUT_PLAYER') {
+        if (state.phase !== 'PREPARATION' && state.phase !== 'FORMATION') {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Keşif yalnızca hazırlık veya ordu dizilimi aşamasında yapılabilir.',
+          };
+        }
+        if (action.targetPlayerId === playerId) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Kendi krallığına gözcü gönderemezsin.',
+          };
+        }
+        const target = state.kingdomsByPlayerId[action.targetPlayerId];
+        if (!target || target.isRemoved) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Seçilen krallık bulunamadı.',
+          };
+        }
+        const currentClock = Math.max(state.clockMs, now());
+        if (currentClock < kingdom.scoutCooldownEndsAt) {
+          const waitSec = Math.ceil((kingdom.scoutCooldownEndsAt - currentClock) / 1000);
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Gözcülerin hazırlanıyor (${waitSec} sn bekle).`,
+          };
+        }
+        if (unitsToWhole(kingdom.goldUnits) < KINGDOM_WAR_SCOUT_COST_GOLD) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Gözcü göndermek için ${KINGDOM_WAR_SCOUT_COST_GOLD} altın gerekli.`,
+          };
+        }
+        const nextScoutSeq = kingdom.scoutSeq + 1;
+        const report: KingdomWarScoutReport = {
+          id: `scout-${nextScoutSeq}`,
+          targetPlayerId: target.playerId,
+          targetNickname: target.nickname,
+          targetFactionColor: target.factionColor,
+          targetKingdomId: target.kingdomId,
+          scoutedAt: currentClock,
+          townHallLevel: target.townHallLevel,
+          totalSoldiers: target.soldiers.length,
+          eliteCount: countEliteSoldiers(target.soldiers),
+          unitCounts: computeUnitCounts(target.soldiers),
+          researchedTechCount: target.researchedTechs.length,
+        };
+        const nextReports = [
+          report,
+          ...kingdom.scoutReports.filter((r) => r.targetPlayerId !== target.playerId),
+        ].slice(0, 12);
+
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          goldUnits: kingdom.goldUnits - KINGDOM_WAR_SCOUT_COST_GOLD * RESOURCE_SCALE,
+          scoutReports: nextReports,
+          scoutCooldownEndsAt: currentClock + KINGDOM_WAR_SCOUT_COOLDOWN_MS,
+          scoutSeq: nextScoutSeq,
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
         };
       }
 
@@ -2352,6 +2598,8 @@ export function createKingdomWarGame(
           infantry: { ...kingdom.battleOrders.infantry },
           archer: { ...kingdom.battleOrders.archer },
           lancer: { ...kingdom.battleOrders.lancer },
+          shieldbearer: { ...kingdom.battleOrders.shieldbearer },
+          monk: { ...kingdom.battleOrders.monk },
         };
         const scopes: readonly KingdomWarUnitType[] =
           action.scope === 'all' ? KINGDOM_WAR_UNIT_TYPES : [action.scope];
@@ -2784,21 +3032,47 @@ export function createKingdomWarGame(
         }
 
         const spec = KINGDOM_WAR_UNIT_SPECS[action.unitType];
+        const isElite = Boolean(action.isElite);
+        if (kingdom.townHallLevel < spec.requiredTownHall) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `${spec.name} için Yönetim Binası Sv.${spec.requiredTownHall} gerekli.`,
+          };
+        }
+        if (isElite) {
+          if (!spec.supportsElite) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: `${spec.name} biriminin elit sürümü bulunmuyor.`,
+            };
+          }
+          if (kingdom.townHallLevel < KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: `Elit ${spec.name} için Yönetim Binası Sv.${KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL} gerekli.`,
+            };
+          }
+        }
+
+        const cost = getKingdomWarUnitCost(action.unitType, isElite);
         const missing: string[] = [];
-        if (unitsToWhole(kingdom.foodUnits) < spec.food) {
-          missing.push(`${spec.food} yiyecek`);
+        if (unitsToWhole(kingdom.foodUnits) < cost.food) {
+          missing.push(`${cost.food} yiyecek`);
         }
-        if (unitsToWhole(kingdom.woodUnits) < spec.wood) {
-          missing.push(`${spec.wood} odun`);
+        if (unitsToWhole(kingdom.woodUnits) < cost.wood) {
+          missing.push(`${cost.wood} odun`);
         }
-        if (unitsToWhole(kingdom.goldUnits) < spec.gold) {
-          missing.push(`${spec.gold} altın`);
+        if (unitsToWhole(kingdom.goldUnits) < cost.gold) {
+          missing.push(`${cost.gold} altın`);
         }
         if (missing.length > 0) {
           return {
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
-            message: `${spec.name} için yetersiz kaynak (${missing.join(' + ')} gerekli).`,
+            message: `${isElite ? `Elit ${spec.name}` : spec.name} için yetersiz kaynak (${missing.join(' + ')} gerekli).`,
           };
         }
 
@@ -2807,18 +3081,20 @@ export function createKingdomWarGame(
           spec.id,
           kingdom.kingdomId,
           kingdom.townHallLevel,
+          isElite,
         );
         const nextKingdom: ServerKingdomState = {
           ...kingdom,
-          foodUnits: kingdom.foodUnits - spec.food * RESOURCE_SCALE,
-          woodUnits: kingdom.woodUnits - spec.wood * RESOURCE_SCALE,
-          goldUnits: kingdom.goldUnits - spec.gold * RESOURCE_SCALE,
+          foodUnits: kingdom.foodUnits - cost.food * RESOURCE_SCALE,
+          woodUnits: kingdom.woodUnits - cost.wood * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits - cost.gold * RESOURCE_SCALE,
           barracksTrainSeq: nextSeq,
           barracksQueue: [
             ...kingdom.barracksQueue,
             {
               id: `btrain-${nextSeq}`,
               unitType: spec.id,
+              isElite: isElite ? true : undefined,
               remainingMs: effectiveTrainMs,
               totalMs: effectiveTrainMs,
             },
@@ -2856,15 +3132,15 @@ export function createKingdomWarGame(
         }
 
         const removed = kingdom.barracksQueue[idx]!;
-        const spec = KINGDOM_WAR_UNIT_SPECS[removed.unitType];
+        const cost = getKingdomWarUnitCost(removed.unitType, Boolean(removed.isElite));
         const nextBarracksQueue = kingdom.barracksQueue.slice();
         nextBarracksQueue.splice(idx, 1);
 
         const nextKingdom: ServerKingdomState = {
           ...kingdom,
-          foodUnits: kingdom.foodUnits + spec.food * RESOURCE_SCALE,
-          woodUnits: kingdom.woodUnits + spec.wood * RESOURCE_SCALE,
-          goldUnits: kingdom.goldUnits + spec.gold * RESOURCE_SCALE,
+          foodUnits: kingdom.foodUnits + cost.food * RESOURCE_SCALE,
+          woodUnits: kingdom.woodUnits + cost.wood * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits + cost.gold * RESOURCE_SCALE,
           barracksQueue: nextBarracksQueue,
         };
         return {
@@ -3318,6 +3594,7 @@ export function createKingdomWarGame(
                   ownerId: u.ownerId,
                   factionColor: u.factionColor,
                   unitType: u.unitType,
+                  isElite: u.isElite ? true : undefined,
                   x: Math.round(u.x),
                   y: Math.round(u.y),
                   facingLeft: u.facingLeft,
@@ -3328,6 +3605,7 @@ export function createKingdomWarGame(
                 })),
                 projectiles: state.battleProjectiles,
                 recentDeaths: state.battleDeaths,
+                recentHeals: state.battleHeals,
               }
             : null,
         alliances: state.alliances.map(([a, b]) => [a, b] as [string, string]),
@@ -3380,6 +3658,15 @@ export function createKingdomWarGame(
         },
         taskCounts,
         unitCounts,
+        eliteCount: countEliteSoldiers(kingdom.soldiers),
+        scoutReports: kingdom.scoutReports.map((r) => ({
+          ...r,
+          unitCounts: { ...r.unitCounts },
+        })),
+        scoutCooldownEndsAt:
+          kingdom.scoutCooldownEndsAt > Math.max(state.clockMs, now())
+            ? kingdom.scoutCooldownEndsAt
+            : null,
         townHallLevel: kingdom.townHallLevel,
         gatherBonusPct: totalGatherBonusPct,
         trainSpeedBonusPct: levelSpec.trainSpeedBonusPct,
@@ -3424,6 +3711,7 @@ export function createKingdomWarGame(
         soldiers: kingdom.soldiers.map((s) => ({
           id: s.id,
           unitType: s.unitType,
+          isElite: s.isElite ? true : undefined,
           activity: s.activity,
           x: Math.round(s.x),
           y: Math.round(s.y),
@@ -3439,6 +3727,7 @@ export function createKingdomWarGame(
         barracksQueue: kingdom.barracksQueue.map((q) => ({
           id: q.id,
           unitType: q.unitType,
+          isElite: q.isElite ? true : undefined,
           remainingMs: Math.ceil(q.remainingMs),
           totalMs: q.totalMs,
         })),
@@ -3462,6 +3751,8 @@ export function createKingdomWarGame(
           infantry: { ...kingdom.battleOrders.infantry },
           archer: { ...kingdom.battleOrders.archer },
           lancer: { ...kingdom.battleOrders.lancer },
+          shieldbearer: { ...kingdom.battleOrders.shieldbearer },
+          monk: { ...kingdom.battleOrders.monk },
         },
         alliedPlayerIds: getAlliedPlayerIds(state, playerId),
         incomingAllianceProposals: state.allianceProposals

@@ -9,6 +9,7 @@ import {
   type KingdomWarArenaZone,
   type KingdomWarArenaZoneSlot,
   type KingdomWarBattleDeathEvent,
+  type KingdomWarBattleHealEvent,
   type KingdomWarBattleProjectilePublic,
   type KingdomWarBattleUnitActivity,
   type KingdomWarBattleUnitPublic,
@@ -52,6 +53,7 @@ interface ArenaUnitVisual {
   factionColor: KingdomWarFactionColor;
   factionKey: string;
   unitType: KingdomWarUnitType;
+  isElite: boolean;
   sprite: PhaserType.GameObjects.Sprite;
   shadow: PhaserType.GameObjects.Image;
   targetX: number;
@@ -218,6 +220,8 @@ function buildAnimFrames(prefix: string, count: number): Array<{ key: string; fr
 }
 
 function getUnitInitialFrame(unitType: KingdomWarUnitType): string {
+  if (unitType === 'shieldbearer') return 'warrior_guard_0';
+  if (unitType === 'monk') return 'monk_idle_0';
   if (unitType === 'infantry') return 'warrior_idle_0';
   if (unitType === 'archer') return 'archer_idle_0';
   return 'lancer_idle_0';
@@ -228,12 +232,26 @@ function getUnitOriginY(unitType: KingdomWarUnitType): number {
 }
 
 function getUnitAnimKey(unitType: KingdomWarUnitType, moving: boolean, factionKey: string): string {
+  if (unitType === 'shieldbearer') {
+    return `${factionKey}_${moving ? 'warrior_run' : 'warrior_guard'}`;
+  }
+  if (unitType === 'monk') {
+    return `${factionKey}_monk_${moving ? 'run' : 'idle'}`;
+  }
   const base = unitType === 'infantry' ? 'warrior' : unitType === 'archer' ? 'archer' : 'lancer';
   return `${factionKey}_${base}_${moving ? 'run' : 'idle'}`;
 }
 
-function getUnitAttackAnimKey(unitType: KingdomWarUnitType, factionKey: string): string {
-  if (unitType === 'infantry') return `${factionKey}_warrior_attack`;
+function getUnitAttackAnimKey(
+  unitType: KingdomWarUnitType,
+  factionKey: string,
+  isElite = false,
+): string {
+  if (unitType === 'shieldbearer') return `${factionKey}_warrior_attack2`;
+  if (unitType === 'monk') return `${factionKey}_monk_heal`;
+  if (unitType === 'infantry') {
+    return isElite ? `${factionKey}_warrior_attack2` : `${factionKey}_warrior_attack`;
+  }
   if (unitType === 'archer') return `${factionKey}_archer_shoot`;
   return `${factionKey}_lancer_attack`;
 }
@@ -256,6 +274,7 @@ export function createKingdomWarArenaSceneClass(
     private flyingArrows: FlyingArrowVisual[] = [];
     private seenProjectileIds = new Set<string>();
     private seenDeathIds = new Set<string>();
+    private seenHealIds = new Set<string>();
     private zoneGraphics: PhaserType.GameObjects.Graphics | null = null;
     private ownZonePulseGraphics: PhaserType.GameObjects.Graphics | null = null;
     private zoneLabels: ZoneLabelEntry[] = [];
@@ -426,12 +445,18 @@ export function createKingdomWarArenaSceneClass(
         this.ensureAnim(`${key}_warrior_idle`, key, 'warrior_idle', 8, 8);
         this.ensureAnim(`${key}_warrior_run`, key, 'warrior_run', 6, 10);
         this.ensureAnim(`${key}_warrior_attack`, key, 'warrior_attack', 4, 10, 0);
+        this.ensureAnim(`${key}_warrior_guard`, key, 'warrior_guard', 6, 7);
+        this.ensureAnim(`${key}_warrior_attack2`, key, 'warrior_attack2', 4, 10, 0);
         this.ensureAnim(`${key}_archer_idle`, key, 'archer_idle', 6, 8);
         this.ensureAnim(`${key}_archer_run`, key, 'archer_run', 4, 10);
         this.ensureAnim(`${key}_archer_shoot`, key, 'archer_shoot', 8, 12, 0);
         this.ensureAnim(`${key}_lancer_idle`, key, 'lancer_idle', 12, 9);
         this.ensureAnim(`${key}_lancer_run`, key, 'lancer_run', 6, 10);
         this.ensureAnim(`${key}_lancer_attack`, key, 'lancer_attack', 3, 9, 0);
+        this.ensureAnim(`${key}_monk_idle`, key, 'monk_idle', 6, 7);
+        this.ensureAnim(`${key}_monk_run`, key, 'monk_run', 4, 9);
+        this.ensureAnim(`${key}_monk_heal`, key, 'monk_heal', 11, 12, 0);
+        this.ensureAnim(`${key}_monk_heal_fx`, key, 'monk_heal_fx', 11, 14, 0);
       }
     }
 
@@ -958,13 +983,18 @@ export function createKingdomWarArenaSceneClass(
             .setAlpha(0.36)
             .setDepth(Math.round(u.y) - 1);
 
+          const isElite = Boolean(u.isElite);
           const idleKey = getUnitAnimKey(u.unitType, false, factionKey);
           const sprite = this.add
             .sprite(u.x, u.y, factionKey, getUnitInitialFrame(u.unitType))
             .setOrigin(0.5, getUnitOriginY(u.unitType))
+            .setScale(isElite ? 1.13 : 1)
             .setFlipX(u.facingLeft)
             .setDepth(Math.round(u.y))
-            .setData('debugTag', `arenaUnit:${u.id}:${u.unitType}`);
+            .setData('debugTag', `arenaUnit:${u.id}:${u.unitType}${isElite ? ':elite' : ''}`);
+          if (isElite) {
+            sprite.setTint(0xfef08a);
+          }
           this.safePlay(sprite, idleKey, false);
 
           visual = {
@@ -973,6 +1003,7 @@ export function createKingdomWarArenaSceneClass(
             factionColor: callbacks.factionColor,
             factionKey,
             unitType: u.unitType,
+            isElite,
             sprite,
             shadow,
             targetX: u.x,
@@ -1054,10 +1085,35 @@ export function createKingdomWarArenaSceneClass(
       }
     }
 
+    private spawnHealBurst(h: KingdomWarBattleHealEvent): void {
+      const fxFactionKey = `faction_${h.factionColor}`;
+      const animKey = `${fxFactionKey}_monk_heal_fx`;
+      if (!this.hasAtlasFrame(fxFactionKey, 'monk_heal_fx_0')) return;
+      const fx = this.add
+        .sprite(h.x, h.y - 10, fxFactionKey, 'monk_heal_fx_0')
+        .setOrigin(0.5, 0.72)
+        .setScale(0.85)
+        .setDepth(Math.round(h.y) + 10);
+      if (this.anims.exists(animKey)) {
+        fx.play(animKey);
+        fx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+          fx.destroy();
+        });
+      } else {
+        this.tweens.add({
+          targets: fx,
+          alpha: 0,
+          duration: 420,
+          onComplete: () => fx.destroy(),
+        });
+      }
+    }
+
     private syncBattleState(
       units: readonly KingdomWarBattleUnitPublic[],
       projectiles: readonly KingdomWarBattleProjectilePublic[],
       deaths: readonly KingdomWarBattleDeathEvent[],
+      heals: readonly KingdomWarBattleHealEvent[] = [],
     ): void {
       const nowMs = this.time?.now ?? 0;
       const liveIds = new Set<string>();
@@ -1068,9 +1124,10 @@ export function createKingdomWarArenaSceneClass(
         let visual = this.unitVisuals.get(u.id);
 
         if (!visual) {
+          const isElite = Boolean(u.isElite);
           const shadow = this.add
             .image(u.x, u.y + 3, 'world', 'shadow')
-            .setScale(0.76, 0.36)
+            .setScale(isElite ? 0.86 : 0.76, isElite ? 0.42 : 0.36)
             .setAlpha(0.36)
             .setDepth(Math.round(u.y) - 1);
 
@@ -1078,9 +1135,16 @@ export function createKingdomWarArenaSceneClass(
           const sprite = this.add
             .sprite(u.x, u.y, uFactionKey, getUnitInitialFrame(u.unitType))
             .setOrigin(0.5, getUnitOriginY(u.unitType))
+            .setScale(isElite ? 1.14 : 1)
             .setFlipX(u.facingLeft)
             .setDepth(Math.round(u.y))
-            .setData('debugTag', `battleUnit:${u.id}:${u.unitType}:${u.factionColor}`);
+            .setData(
+              'debugTag',
+              `battleUnit:${u.id}:${u.unitType}:${u.factionColor}${isElite ? ':elite' : ''}`,
+            );
+          if (isElite) {
+            sprite.setTint(0xfef08a);
+          }
           this.safePlay(sprite, idleKey, false);
 
           visual = {
@@ -1089,6 +1153,7 @@ export function createKingdomWarArenaSceneClass(
             factionColor: u.factionColor,
             factionKey: uFactionKey,
             unitType: u.unitType,
+            isElite,
             sprite,
             shadow,
             targetX: u.x,
@@ -1112,9 +1177,10 @@ export function createKingdomWarArenaSceneClass(
 
           if (u.lastAttackSeq > visual.lastAttackSeq) {
             visual.lastAttackSeq = u.lastAttackSeq;
-            const atkKey = getUnitAttackAnimKey(u.unitType, visual.factionKey);
+            const atkKey = getUnitAttackAnimKey(u.unitType, visual.factionKey, visual.isElite);
             visual.currentAnimKey = atkKey;
-            visual.attackAnimUntilMs = nowMs + (u.unitType === 'archer' ? 660 : 420);
+            visual.attackAnimUntilMs =
+              nowMs + (u.unitType === 'monk' ? 760 : u.unitType === 'archer' ? 660 : 420);
             this.safePlay(visual.sprite, atkKey, false);
           }
         }
@@ -1149,6 +1215,17 @@ export function createKingdomWarArenaSceneClass(
         const keep = new Set(deaths.map((d) => d.id));
         this.seenDeathIds = keep;
       }
+
+      for (const h of heals) {
+        if (!this.seenHealIds.has(h.id)) {
+          this.seenHealIds.add(h.id);
+          this.spawnHealBurst(h);
+        }
+      }
+      if (this.seenHealIds.size > 200) {
+        const keep = new Set(heals.map((h) => h.id));
+        this.seenHealIds = keep;
+      }
     }
 
     private applyState(pub: KingdomWarPublicState, priv: KingdomWarPrivateState | null): void {
@@ -1164,7 +1241,12 @@ export function createKingdomWarArenaSceneClass(
             this.centerCameraSmooth();
           }
         }
-        this.syncBattleState(pub.battle.units, pub.battle.projectiles, pub.battle.recentDeaths);
+        this.syncBattleState(
+          pub.battle.units,
+          pub.battle.projectiles,
+          pub.battle.recentDeaths,
+          pub.battle.recentHeals ?? [],
+        );
       } else {
         this.hpBarGraphics?.clear();
         this.syncOwnArenaUnits(priv?.arenaUnits ?? []);
@@ -1515,9 +1597,13 @@ export function createKingdomWarArenaSceneClass(
           hpGfx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
           hpGfx.fillStyle(fillHex, 0.96);
           hpGfx.fillRect(bx, by, Math.max(1, Math.round(barW * ratio)), barH);
-          // Takım rengi ince sol uç işaretçisi
+          // Takım rengi ince sol uç işaretçisi + Elit altın üst taç noktası
           hpGfx.fillStyle(teamHex, 1);
           hpGfx.fillRect(bx - 3, by - 1, 2, barH + 2);
+          if (visual.isElite) {
+            hpGfx.fillStyle(0xfbbf24, 1);
+            hpGfx.fillRect(bx + barW + 1, by - 1, 3, barH + 2);
+          }
         }
       }
 
