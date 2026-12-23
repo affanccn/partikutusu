@@ -1,14 +1,15 @@
 {
-  "name": "Parti Kutusu — 30 Gerçek Zamanlı Parti Oyunu",
-  "short_name": "Parti Kutusu",
-  "description": "İndirme gerektirmeden, 4 haneli oda koduyla arkadaşlarınla tarayıcıdan 30 parti oyunu oyna.",
+  "name": "Veylo — Canlı Parti Oyunları",
+  "short_name": "Veylo",
+  "description": "4 haneli oda koduyla arkadaşlarınla anında çok oyunculu parti oyunları oyna.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#0b0917",
-  "background_color": "#0b0917",
+  "theme_color": "#020B26",
+  "background_color": "#020B26",
   "lang": "tr",
+  "categories": ["games", "entertainment", "social"],
   "icons": [
     {
       "src": "/icons/icon-192.png",

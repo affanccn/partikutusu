@@ -422,8 +422,8 @@ export function LobbyView({
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: `Parti Kutusu — Oda ${room.code}`,
-          text: `${room.code} kodlu Parti Kutusu odasına katıl!`,
+          title: `Veylo — Oda ${room.code}`,
+          text: `${room.code} kodlu Veylo odasına katıl!`,
           url: shareUrl,
         });
         return;

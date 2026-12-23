@@ -128,23 +128,23 @@ export function JoinRoomCard({
   return (
     <form
       onSubmit={handleSubmit}
-      className="relative flex flex-col justify-between gap-5 overflow-hidden rounded-3xl border border-violet-400/25 bg-gradient-to-br from-[#1b1636]/95 via-[#151228]/95 to-[#1d1430]/95 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_40px_-14px_rgba(3,2,12,0.75)]"
+      className="veylo-card relative flex flex-col justify-between gap-5 overflow-hidden p-5"
     >
       <div className="relative flex flex-col gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-400 via-purple-500 to-fuchsia-500 text-white shadow-lg shadow-violet-500/25 ring-1 ring-white/20">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF9500] to-[#FF5E00] text-white shadow-lg shadow-[#FF5E00]/30">
             <KeyRound className="h-5 w-5" />
           </div>
-          <div>
-            <h2 className="font-display text-xl font-bold text-white">Odaya Katıl</h2>
-            <p className="text-xs text-slate-300">
+          <div className="min-w-0">
+            <h2 className="font-display text-xl font-extrabold text-white">Odaya Katıl</h2>
+            <p className="text-xs text-[#C2D4F4]">
               Arkadaşından aldığın 4 haneli kodu gir ve masaya otur.
             </p>
           </div>
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-violet-200/85">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-[#C2D4F4]">
             Oda Kodu
           </span>
           <div className="grid grid-cols-4 gap-2.5">
@@ -164,9 +164,9 @@ export function JoinRoomCard({
                 onKeyDown={(e) => handleKeyDown(index, e)}
                 onChange={(e) => handleDigitChange(index, e.target.value)}
                 placeholder="•"
-                className={`h-16 w-full rounded-2xl border-2 bg-[#0d0a1c] text-center font-display text-3xl font-bold text-amber-200 placeholder:text-slate-600 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400/35 ${
+                className={`h-16 w-full rounded-2xl border-2 bg-[#05143B] text-center font-display text-3xl font-black text-white placeholder:text-[#4F6CA8] focus:border-[#FF9500] focus:outline-none focus:ring-2 focus:ring-[#FF9500]/35 ${
                   digit
-                    ? 'border-violet-400/75 shadow-inner shadow-violet-500/20'
+                    ? 'border-[#FF9500]/80 shadow-inner shadow-[#FF9500]/20'
                     : 'border-white/15'
                 } read-only:opacity-80`}
               />
@@ -175,7 +175,7 @@ export function JoinRoomCard({
         </div>
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-bold uppercase tracking-wider text-violet-200/85">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-[#C2D4F4]">
             Takma Ad ({MIN_NICKNAME_LENGTH}-{MAX_NICKNAME_LENGTH} karakter)
           </span>
           <input
@@ -186,7 +186,7 @@ export function JoinRoomCard({
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
             placeholder="Örn. Kaptan"
-            className="h-14 rounded-2xl border border-white/15 bg-[#0d0a1c] px-4 text-base font-semibold text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400/30"
+            className="h-14 rounded-2xl border border-white/15 bg-[#05143B] px-4 text-base font-bold text-white placeholder:text-[#5F7DB8] focus:border-[#FF9500] focus:outline-none focus:ring-2 focus:ring-[#FF9500]/30"
           />
         </label>
 
@@ -211,7 +211,7 @@ export function JoinRoomCard({
           <div
             role="alert"
             aria-live="polite"
-            className="rounded-2xl border border-rose-400/40 bg-rose-500/20 px-4 py-3 text-sm font-medium text-rose-100"
+            className="rounded-2xl border border-rose-400/45 bg-rose-500/20 px-4 py-3 text-sm font-semibold text-rose-100"
           >
             {errorMessage}
           </div>
@@ -226,7 +226,7 @@ export function JoinRoomCard({
           roomCode.length !== 4 ||
           nickname.trim().length < MIN_NICKNAME_LENGTH
         }
-        className="party-btn-3d party-glow-purple inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-500 via-purple-500 to-fuchsia-500 px-5 text-base font-extrabold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+        className="veylo-btn-primary party-btn-3d inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-extrabold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <DoorOpen className="h-5 w-5" />
         <span>{isSubmitting ? 'Katılınıyor...' : 'Odaya Katıl'}</span>
