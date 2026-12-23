@@ -684,51 +684,13 @@ export function createKingdomWarSceneClass(
     }
 
     private buildBarracksTrainingYard(bx: number, by: number): void {
-      // Talim meydanı sınır çerçevesi (Kışla konumuna göre göreceli — harita hizalaması kaymaz)
+      // Talim meydanı sınır çerçevesi (Kışla konumuna göre göreceli — 100 askere kadar saf alanı,
+      // Mızraklı'nın 150px dikey mızrağına çakışacak kenar ekipmanı konulmaz)
       const yardGfx = this.add.graphics().setDepth(9);
       yardGfx.fillStyle(0x785a32, 0.14);
       yardGfx.lineStyle(2, 0xfef08a, 0.28);
-      yardGfx.fillRoundedRect(bx - 214, by + 144, 500, 272, 18);
-      yardGfx.strokeRoundedRect(bx - 214, by + 144, 500, 272, 18);
-
-      // Talim alanı kenar ekipmanları (asker sıralarının dışında, sol/sağ köşelerde)
-      const props: ReadonlyArray<{
-        atlas: string;
-        frame: string;
-        x: number;
-        y: number;
-        scale: number;
-        angle: number;
-      }> = [
-        {
-          atlas: factionKey,
-          frame: 'faction_sword',
-          x: bx - 228,
-          y: by + 168,
-          scale: 0.42,
-          angle: -82,
-        },
-        { atlas: 'world', frame: 'tool_axe', x: bx - 210, y: by + 206, scale: 0.68, angle: 16 },
-        { atlas: 'world', frame: 'tool_dagger', x: bx + 306, y: by + 172, scale: 0.66, angle: -24 },
-        { atlas: 'world', frame: 'arrow', x: bx + 318, y: by + 206, scale: 0.72, angle: 28 },
-        { atlas: 'world', frame: 'arrow', x: bx + 324, y: by + 194, scale: 0.68, angle: 22 },
-      ];
-
-      for (const prop of props) {
-        if (!this.hasAtlasFrame(prop.atlas, prop.frame)) continue;
-        const shadow = this.add
-          .image(prop.x, prop.y + 5, 'world', 'shadow')
-          .setScale(0.36, 0.18)
-          .setAlpha(0.28)
-          .setDepth(Math.round(prop.y) - 1);
-        const sprite = this.add
-          .image(prop.x, prop.y, prop.atlas, prop.frame)
-          .setScale(prop.scale)
-          .setAngle(prop.angle)
-          .setDepth(Math.round(prop.y))
-          .setData('debugTag', `barracks:prop:${prop.frame}`);
-        this.cullables.push({ x: prop.x, y: prop.y, objects: [shadow, sprite] });
-      }
+      yardGfx.fillRoundedRect(bx - 214, by + 150, 500, 430, 18);
+      yardGfx.strokeRoundedRect(bx - 214, by + 150, 500, 430, 18);
     }
 
     private addResourceNodeVisual(node: KingdomWarResourceNode, idx: number): void {
@@ -1286,8 +1248,8 @@ export function createKingdomWarSceneClass(
           this.barracksProgress.icon
             .setTexture(factionKey, getSoldierInitialFrame(head.unitType))
             .setDisplaySize(
-              head.unitType === 'lancer' ? 38 : 28,
-              head.unitType === 'lancer' ? 38 : 28,
+              head.unitType === 'lancer' ? 18 : 28,
+              head.unitType === 'lancer' ? 32 : 28,
             );
           this.barracksProgress.fillBar.width = Math.max(4, Math.round(BAR_FILL_MAX_W * ratio));
           this.barracksProgress.label.setText(`${prefix}${unitName} · ${sec}s`);

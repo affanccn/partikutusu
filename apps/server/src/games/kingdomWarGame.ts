@@ -268,26 +268,18 @@ const VILLAGER_SPEED_PX_PER_SEC = 104;
 const SOLDIER_SPEED_PX_PER_SEC = 116;
 const WORK_CYCLE_DURATION_MS = 3_200;
 
-/** Kışla güney-doğusunda 50 askere kadar düzenli, çakışmasız saf ızgarası (5 sıra x 10 sütun = 50 yer) */
-const BARRACKS_FORMATION_ROWS: ReadonlyArray<ReadonlyArray<{ x: number; y: number }>> = [
-  // Sıra 0 (ön saf — Piyadelerin öncelikli sırası)
-  Array.from({ length: 10 }, (_, c) => ({ x: 1340 + c * 48, y: 848 })),
-  // Sıra 1 (ikinci saf — Piyade / Mızraklı)
-  Array.from({ length: 10 }, (_, c) => ({ x: 1340 + c * 48, y: 896 })),
-  // Sıra 2 (orta saf — Mızraklıların öncelikli sırası)
-  Array.from({ length: 10 }, (_, c) => ({ x: 1340 + c * 48, y: 944 })),
-  // Sıra 3 (arka saf — Okçuların öncelikli sırası)
-  Array.from({ length: 10 }, (_, c) => ({ x: 1340 + c * 48, y: 992 })),
-  // Sıra 4 (yedek arka saf — Sv.3 50 nüfus desteği)
-  Array.from({ length: 10 }, (_, c) => ({ x: 1340 + c * 48, y: 1040 })),
-];
+/** Kışla güney-doğusunda 100 askere kadar düzenli, çakışmasız saf ızgarası (10 sıra x 10 sütun = 100 yer) */
+const BARRACKS_FORMATION_ROWS: ReadonlyArray<ReadonlyArray<{ x: number; y: number }>> = Array.from(
+  { length: 10 },
+  (_, r) => Array.from({ length: 10 }, (__, c) => ({ x: 1340 + c * 48, y: 856 + r * 45 })),
+);
 
 const UNIT_PREFERRED_ROW_ORDER: Record<KingdomWarUnitType, readonly number[]> = {
-  shieldbearer: [0, 1, 2, 3, 4],
-  infantry: [0, 1, 2, 3, 4],
-  lancer: [2, 1, 0, 3, 4],
-  monk: [3, 4, 2, 1, 0],
-  archer: [3, 4, 2, 1, 0],
+  shieldbearer: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  infantry: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  lancer: [2, 1, 0, 3, 4, 5, 6, 7, 8, 9],
+  monk: [3, 4, 5, 6, 7, 8, 9, 2, 1, 0],
+  archer: [3, 4, 5, 6, 7, 8, 9, 2, 1, 0],
 };
 
 function unitsToWhole(units: number): number {

@@ -739,29 +739,8 @@ export function createKingdomWarArenaSceneClass(
         this.driftingClouds.push({ sprite: cloud, speed: c.speed });
       }
 
-      // Toprak meydan ortasında yola engel olmayan zemin savaş izleri (düşmüş silahlar & oklar)
-      const cx = KINGDOM_WAR_ARENA_WIDTH / 2;
-      const cy = KINGDOM_WAR_ARENA_HEIGHT / 2;
-      const groundProps: ReadonlyArray<{ frame: string; x: number; y: number; angle: number }> = [
-        { frame: 'tool_axe', x: cx - 12, y: cy - 4, angle: -30 },
-        { frame: 'tool_dagger', x: cx + 14, y: cy + 4, angle: 32 },
-        { frame: 'arrow', x: cx - 120, y: cy - 135, angle: 24 },
-        { frame: 'arrow', x: cx + 128, y: cy + 142, angle: -154 },
-        { frame: 'arrow', x: cx + 86, y: cy - 170, angle: -28 },
-        { frame: 'arrow', x: cx - 94, y: cy + 168, angle: 148 },
-      ];
-      for (const prop of groundProps) {
-        if (!this.hasAtlasFrame('world', prop.frame)) continue;
-        const img = this.add
-          .image(prop.x, prop.y, 'world', prop.frame)
-          .setScale(0.66)
-          .setAngle(prop.angle)
-          .setAlpha(0.72)
-          .setDepth(12);
-        this.cullables.push({ x: prop.x, y: prop.y, objects: [img] });
-      }
-
-      // Kenar orman, kayalar, kütükler ve yıkık savaş alanı kalıntıları (tamamen dış kuşakta)
+      // Kenar orman, kayalar, kütükler ve yıkık savaş alanı kalıntıları (tamamen dış kuşakta;
+      // merkez toprak meydan temiz tutulur ki asker/mızrak sprite'larının arkasına silah parçası binmesin)
       ARENA_PERIMETER_DECOR.forEach((d, idx) => {
         const depth = Math.round(d.y);
         if (d.kind === 'tree') {

@@ -107,7 +107,6 @@ export const REQUIRED_FACTION_STATIC_FRAMES: readonly string[] = [
   'watchtower',
   'monastery',
   'faction_flag',
-  'faction_sword',
 ];
 
 export const REQUIRED_FACTION_ANIMS: readonly AtlasAnimSpec[] = [

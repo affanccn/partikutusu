@@ -220,4 +220,43 @@ describe('Krallıkların Savaşı — Atlas Kare, Animasyon ve Cache-Busting Do�
       }
     }
   });
+
+  it('tüm renklerdeki 21 Lancer (Mızraklı) karesi 320x320 kaynak boyutunda, atlas içinde çakışmasız ve faction_sword artığı temizlenmiştir', () => {
+    const lancerPrefixes = [
+      { prefix: 'lancer_idle', count: 12, maxW: 85, maxH: 165 },
+      { prefix: 'lancer_run', count: 6, maxW: 85, maxH: 160 },
+      { prefix: 'lancer_attack', count: 3, maxW: 180, maxH: 95 },
+    ] as const;
+
+    for (const color of KINGDOM_WAR_FACTION_COLORS) {
+      const { json } = readAtlas(`faction-${color}`);
+      expect(json.frames['faction_sword']).toBeUndefined();
+
+      const allFrames = Object.entries(json.frames);
+      // Tüm atlas kareleri birbirleriyle sıfır çakışma göstermeli
+      for (let i = 0; i < allFrames.length; i += 1) {
+        const [nameA, entryA] = allFrames[i]!;
+        const a = entryA.frame;
+        for (let j = i + 1; j < allFrames.length; j += 1) {
+          const [nameB, entryB] = allFrames[j]!;
+          const b = entryB.frame;
+          const overlaps = a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+          expect(overlaps, `${color}: ${nameA} ile ${nameB} atlas içinde çakışıyor!`).toBe(false);
+        }
+      }
+
+      for (const spec of lancerPrefixes) {
+        for (let idx = 0; idx < spec.count; idx += 1) {
+          const key = `${spec.prefix}_${idx}`;
+          const entry = json.frames[key];
+          expect(entry, `${color}/${key} eksik`).toBeDefined();
+          expect(entry!.sourceSize).toEqual({ w: 320, h: 320 });
+          expect(entry!.frame.w).toBeGreaterThan(30);
+          expect(entry!.frame.w).toBeLessThanOrEqual(spec.maxW);
+          expect(entry!.frame.h).toBeGreaterThan(40);
+          expect(entry!.frame.h).toBeLessThanOrEqual(spec.maxH);
+        }
+      }
+    }
+  });
 });

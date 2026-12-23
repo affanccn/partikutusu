@@ -567,15 +567,11 @@ atlasHashes.world = packAtlas('world-atlas', worldItems);
 
 // 2. Per-faction atlases (Blue, Red, Yellow, Purple)
 const FACTIONS = [
-  { id: 'blue', folder: 'Blue', swordRow: 0 },
-  { id: 'red', folder: 'Red', swordRow: 1 },
-  { id: 'yellow', folder: 'Yellow', swordRow: 2 },
-  { id: 'purple', folder: 'Purple', swordRow: 3 },
+  { id: 'blue', folder: 'Blue' },
+  { id: 'red', folder: 'Red' },
+  { id: 'yellow', folder: 'Yellow' },
+  { id: 'purple', folder: 'Purple' },
 ];
-
-const swordsSheet = decodePngRgba(
-  path.join(ASSETS_ROOT, 'UI Elements/UI Elements/Swords/Swords.png'),
-);
 
 for (const faction of FACTIONS) {
   const fItems = [];
@@ -841,7 +837,7 @@ for (const faction of FACTIONS) {
     320,
     true,
   );
-  // Takım renginde dikey flama (Ribbon_{Color}.png sol-alt parça) ve kılıç kabzası/ucu
+  // Takım renginde dikey flama (Ribbon_{Color}.png sol-alt parça)
   const ribbonImg = decodePngRgba(
     path.join(
       ASSETS_ROOT,
@@ -851,10 +847,6 @@ for (const faction of FACTIONS) {
   fItems.push({
     name: 'faction_flag',
     ...cropRegion(ribbonImg, 0, 384, 192, 192, true),
-  });
-  fItems.push({
-    name: 'faction_sword',
-    ...cropRegion(swordsSheet, 0, faction.swordRow * 128, 128, 128, true),
   });
   atlasHashes[faction.id] = packAtlas(`faction-${faction.id}`, fItems);
 }
