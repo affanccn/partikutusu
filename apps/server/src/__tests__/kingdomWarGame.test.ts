@@ -884,7 +884,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(pub.winnerIds).toEqual(['p1']);
   });
 
-  it('özellik bayrağı (ENABLE_KINGDOM_WAR): yerelde açık, üretimde varsayılan gizli ve env ile açılabilir', () => {
+  it('özellik bayrağı (ENABLE_KINGDOM_WAR): varsayılan olarak açık ve env ile kapatılabilir', () => {
     const devCfg = parseServerEnv({ NODE_ENV: 'development' });
     expect(devCfg.enableKingdomWar).toBe(true);
 
@@ -892,14 +892,14 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       NODE_ENV: 'production',
       ALLOWED_ORIGINS: 'https://partikutusu.vercel.app',
     });
-    expect(prodDefaultCfg.enableKingdomWar).toBe(false);
+    expect(prodDefaultCfg.enableKingdomWar).toBe(true);
 
-    const prodEnabledCfg = parseServerEnv({
+    const prodDisabledCfg = parseServerEnv({
       NODE_ENV: 'production',
       ALLOWED_ORIGINS: 'https://partikutusu.vercel.app',
-      ENABLE_KINGDOM_WAR: 'true',
+      ENABLE_KINGDOM_WAR: 'false',
     });
-    expect(prodEnabledCfg.enableKingdomWar).toBe(true);
+    expect(prodDisabledCfg.enableKingdomWar).toBe(false);
 
     const hiddenRegistry = createDefaultGameRegistry({ enableKingdomWar: false });
     expect(hiddenRegistry.get(KINGDOM_WAR_GAME_ID)).toBeUndefined();

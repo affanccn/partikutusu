@@ -49,3 +49,5 @@ services:
         value: '30'
       - key: IP_FAILED_JOIN_WINDOW_MS
         value: '60000'
+      - key: ENABLE_KINGDOM_WAR
+        value: 'true'
