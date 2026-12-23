@@ -14,25 +14,20 @@ import {
 import {
   AlertTriangle,
   ArrowRight,
-  ArrowUpDown,
   ChevronRight,
   Clock,
-  Compass,
   DoorOpen,
   ExternalLink,
-  Flag,
   Gamepad2,
   HelpCircle,
   Play,
   PlusCircle,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   Trophy,
   Users,
   X,
 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -62,6 +57,13 @@ import {
 import { readAllHigherLowerBests } from '../lib/higherLowerStorage';
 import { saveRoomSession, withDevSlotQuery } from '../lib/sessionStorage';
 import { emitWithAck } from '../lib/socket';
+
+const SOLO_SHORTCUTS = [
+  { href: '/yuksek-dusuk', title: 'Yüksek mi Düşük mü?', meta: 'Rekor Modu' },
+  { href: '/bayrak-baskent', title: 'Bayrak & Başkent', meta: '154 Ülke' },
+  { href: '/gokyuzu-parkuru', title: 'Gökyüzü Parkuru', meta: '3D Arena' },
+  { href: '/backrooms', title: 'Son Kat: Backrooms', meta: '3D Kaçış' },
+] as const;
 
 export default function HomePage() {
   const router = useRouter();
@@ -101,6 +103,17 @@ export default function HomePage() {
       0,
     );
     setSoloRecords({ higherLowerBest: hlMax, flagCapitalBest: fcMax });
+  }, []);
+
+  useEffect(() => {
+    const onGoHome = () => {
+      setActiveTab('home');
+      setCreateSheetOpen(false);
+      setGuideModalGameId(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('vopika:go-home', onGoHome);
+    return () => window.removeEventListener('vopika:go-home', onGoHome);
   }, []);
 
   const isConnected = status === 'connected' && !configError;
@@ -216,73 +229,56 @@ export default function HomePage() {
       key={game.id}
       className="veylo-card party-card-interactive flex flex-col overflow-hidden"
     >
-      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/10 bg-[#05143B]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-white/10 bg-[#05143B]">
         <GameCoverImage
           src={game.coverImage}
           alt={`${game.name} oyun kapağı`}
-          sizes="(max-width: 440px) 100vw, 400px"
+          sizes="(max-width: 440px) 50vw, 200px"
           priority={priority}
           loading={priority ? undefined : 'lazy'}
           className="object-cover"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#081E52] via-[#081E52]/15 to-transparent" />
-
-        <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full border border-white/20 bg-[#020B26]/85 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur-sm">
-            {game.category}
-          </span>
-          {game.soloHref ? (
-            <span className="rounded-full border border-emerald-400/45 bg-emerald-950/85 px-2.5 py-1 text-[11px] font-extrabold text-emerald-200">
-              Tek Kişilik
-            </span>
-          ) : null}
-        </div>
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#081E52]/80 via-transparent to-transparent" />
 
         <button
           type="button"
           onClick={() => setGuideModalGameId(game.id)}
           aria-label={`${game.name} nasıl oynanır?`}
-          className="absolute right-2.5 top-2.5 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-[#020B26]/85 text-[#FF9500] shadow-lg backdrop-blur-sm transition active:scale-95 hover:bg-[#FF9500] hover:text-white"
+          className="absolute right-1.5 top-1.5 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#020B26]/75 text-white/90 backdrop-blur-sm transition active:scale-95 hover:bg-[#FF9500] hover:text-white"
         >
-          <HelpCircle className="h-5 w-5" />
+          <HelpCircle className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+      <div className="flex flex-1 flex-col justify-between gap-2.5 p-3">
         <div className="flex flex-col gap-1">
-          <h3 className="font-display text-lg font-extrabold leading-snug text-white">
+          <h3 className="line-clamp-1 font-display text-[15px] font-extrabold leading-tight text-white">
             {game.name}
           </h3>
-          <p className="line-clamp-2 text-xs leading-relaxed text-[#C2D4F4]">{game.tagline}</p>
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#9FB7E4]">
+            <Users className="h-3 w-3 shrink-0 text-[#FF9500]" />
+            <span className="truncate">{game.playersLabel}</span>
+            <span aria-hidden="true" className="text-white/25">
+              ·
+            </span>
+            <Clock className="h-3 w-3 shrink-0 text-[#89A4D6]" />
+            <span className="truncate">{game.estimatedDuration}</span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3 text-xs font-bold text-[#9FB7E4]">
-          <span className="inline-flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5 text-[#FF9500]" />
-            {game.playersLabel}
-          </span>
-          <span aria-hidden="true" className="text-white/30">
-            •
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Clock className="h-3.5 w-3.5 text-sky-300" />
-            {game.estimatedDuration}
-          </span>
-        </div>
-
-        <div className="flex gap-2 pt-0.5">
+        <div className="flex flex-col gap-1.5">
           <button
             type="button"
             onClick={() => openCreateSheet(game.id)}
-            className="veylo-btn-primary party-btn-3d inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-extrabold text-white transition hover:brightness-110"
+            className="veylo-btn-primary inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white transition active:scale-[0.98] hover:brightness-110"
           >
-            <Play className="h-4 w-4 fill-current" />
-            {game.soloHref ? 'Oda Kur' : 'Bu Oyunla Oda Kur'}
+            <Play className="h-3.5 w-3.5 fill-current" />
+            Oda Kur
           </button>
           {game.soloHref ? (
             <Link
               href={game.soloHref}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-2xl border border-white/20 bg-[#05143B] px-3.5 text-xs font-extrabold text-white transition hover:border-[#FF9500]/60 hover:bg-[#0B2A6F]"
+              className="inline-flex min-h-[38px] w-full items-center justify-center rounded-xl border border-white/15 bg-[#05143B] px-2.5 text-[11px] font-extrabold text-[#C2D4F4] transition hover:border-[#FF9500]/50 hover:text-white"
             >
               Tek Kişilik
             </Link>
@@ -347,209 +343,97 @@ export default function HomePage() {
       {/* SEKME 1: ANA SAYFA */}
       {activeTab === 'home' ? (
         <div className="flex flex-col gap-6">
-          {/* Hero Kartı (Veylo dalga vurgulu) */}
-          <section className="relative overflow-hidden rounded-[28px] border border-white/15 bg-gradient-to-br from-[#0E317F] via-[#0B2A6F] to-[#05143B] p-5 shadow-[0_18px_42px_-12px_rgba(1,7,26,0.9)]">
-            {/* Dekoratif turuncu dalga yayı */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 400 120"
-              fill="none"
-              className="pointer-events-none absolute -right-10 -top-6 h-32 w-64 opacity-30"
-            >
-              <path
-                d="M10 95C95 25 225 110 380 20"
-                stroke="url(#veylo-hero-arc)"
-                strokeWidth="16"
-                strokeLinecap="round"
-              />
-              <defs>
-                <linearGradient
-                  id="veylo-hero-arc"
-                  x1="10"
-                  y1="95"
-                  x2="380"
-                  y2="20"
-                  gradientUnits="userSpaceOnUse"
-                >
-                  <stop stopColor="#FF9500" />
-                  <stop offset="1" stopColor="#FF5E00" />
-                </linearGradient>
-              </defs>
-            </svg>
-
-            <div className="relative flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF9500]/45 bg-[#FF9500]/15 px-3 py-1 text-xs font-extrabold text-[#FFD28A]">
-                  <Sparkles className="h-3.5 w-3.5 text-[#FF9500]" />
-                  {HOME_FEATURED_GAMES.length} Canlı Parti Oyunu
-                </span>
-                <Image
-                  src="/brand/vopika-mark.png"
-                  alt=""
-                  width={36}
-                  height={36}
-                  aria-hidden="true"
-                  className="h-8 w-auto object-contain opacity-90"
-                />
-              </div>
-
-              <div>
-                <h1 className="font-display text-[28px] font-black leading-[1.12] tracking-tight text-white">
-                  Arkadaşlarını topla,{' '}
-                  <span className="bg-gradient-to-r from-[#FF9500] to-[#FF5E00] bg-clip-text text-transparent">
-                    oyunu başlat!
-                  </span>
-                </h1>
-                <p className="mt-2 text-sm leading-relaxed text-[#C2D4F4]">
-                  4 haneli oda kodunu paylaş, herkes telefonundan anında bağlansın. Hesap yok,
-                  bekleme yok.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => openCreateSheet()}
-                  className="veylo-btn-primary party-btn-3d inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-white transition hover:brightness-110"
-                >
-                  <PlusCircle className="h-5 w-5 shrink-0" />
-                  Oda Oluştur
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleTabChange('join')}
-                  className="party-btn-3d inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-white/20 bg-[#05143B]/90 px-4 text-sm font-extrabold text-white transition hover:border-[#FF9500]/55 hover:bg-[#081E52]"
-                >
-                  <DoorOpen className="h-5 w-5 shrink-0 text-[#FF9500]" />
-                  Odaya Katıl
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* Tek Kişilik Hızlı Başlat */}
-          <section className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-extrabold text-white">Tek Başına Oyna</h2>
-              <span className="text-xs font-bold text-[#89A4D6]">Odasız anında başla</span>
+          {/* Sade, net başlangıç kartı */}
+          <section className="veylo-card flex flex-col gap-4 p-5">
+            <div>
+              <h1 className="font-display text-2xl font-black leading-tight tracking-tight text-white">
+                Oda kur, kod paylaş, oyna
+              </h1>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#C2D4F4]">
+                Arkadaşlarınla 4 haneli oda kodunu paylaş, herkes telefonundan anında katılsın.
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              <Link
-                href="/yuksek-dusuk"
-                className="veylo-card party-card-interactive flex min-h-[92px] flex-col justify-between p-3.5"
+              <button
+                type="button"
+                onClick={() => openCreateSheet()}
+                className="veylo-btn-primary party-btn-3d inline-flex min-h-[50px] items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-white transition hover:brightness-110"
               >
-                <div className="flex items-center justify-between">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FF9500]/20 text-[#FF9500]">
-                    <ArrowUpDown className="h-5 w-5" />
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-[#89A4D6]" />
-                </div>
-                <div className="mt-2">
-                  <div className="font-display text-sm font-extrabold text-white">
-                    Yüksek mi Düşük mü?
-                  </div>
-                  <div className="text-[11px] font-semibold text-[#9FB7E4]">Rekor Modu</div>
-                </div>
-              </Link>
-
-              <Link
-                href="/bayrak-baskent"
-                className="veylo-card party-card-interactive flex min-h-[92px] flex-col justify-between p-3.5"
+                <PlusCircle className="h-5 w-5 shrink-0" />
+                Oda Oluştur
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabChange('join')}
+                className="party-btn-3d inline-flex min-h-[50px] items-center justify-center gap-2 rounded-2xl border border-white/18 bg-[#05143B] px-4 text-sm font-extrabold text-white transition hover:border-[#FF9500]/55 hover:bg-[#081E52]"
               >
-                <div className="flex items-center justify-between">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-400/20 text-sky-300">
-                    <Flag className="h-5 w-5" />
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-[#89A4D6]" />
-                </div>
-                <div className="mt-2">
-                  <div className="font-display text-sm font-extrabold text-white">
-                    Bayrak &amp; Başkent
-                  </div>
-                  <div className="text-[11px] font-semibold text-[#9FB7E4]">154 Ülke</div>
-                </div>
-              </Link>
-
-              <Link
-                href="/gokyuzu-parkuru"
-                className="veylo-card party-card-interactive flex min-h-[84px] flex-col justify-between p-3.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-400/20 text-cyan-300">
-                    <Compass className="h-5 w-5" />
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-[#89A4D6]" />
-                </div>
-                <div className="mt-2">
-                  <div className="font-display text-sm font-extrabold text-white">
-                    Gökyüzü Parkuru
-                  </div>
-                  <div className="text-[11px] font-semibold text-[#9FB7E4]">3D Arena</div>
-                </div>
-              </Link>
-
-              <Link
-                href="/backrooms"
-                className="veylo-card party-card-interactive flex min-h-[84px] flex-col justify-between p-3.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-300/20 text-amber-200">
-                    <Gamepad2 className="h-5 w-5" />
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-[#89A4D6]" />
-                </div>
-                <div className="mt-2">
-                  <div className="font-display text-sm font-extrabold text-white">
-                    Son Kat: Backrooms
-                  </div>
-                  <div className="text-[11px] font-semibold text-[#9FB7E4]">3D Kaçış</div>
-                </div>
-              </Link>
+                <DoorOpen className="h-5 w-5 shrink-0 text-[#FF9500]" />
+                Odaya Katıl
+              </button>
             </div>
           </section>
 
-          {/* Öne Çıkan Büyük Oyun Kartları */}
-          <section className="flex flex-col gap-3.5">
+          {/* Tek Başına Oyna */}
+          <section className="flex flex-col gap-2.5">
+            <h2 className="font-display text-base font-extrabold text-white">Tek Başına Oyna</h2>
+            <div className="grid grid-cols-2 gap-2.5">
+              {SOLO_SHORTCUTS.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="veylo-card party-card-interactive flex min-h-[68px] items-center justify-between gap-2 px-3.5 py-3"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-display text-sm font-extrabold text-white">
+                      {item.title}
+                    </div>
+                    <div className="text-[11px] font-semibold text-[#9FB7E4]">{item.meta}</div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[#89A4D6]" />
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          {/* Öne Çıkan Oyunlar (2'li grid) */}
+          <section className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-lg font-extrabold text-white">Öne Çıkan Oyunlar</h2>
+              <h2 className="font-display text-base font-extrabold text-white">Oyunlar</h2>
               <button
                 type="button"
                 onClick={() => handleTabChange('games')}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-xs font-extrabold text-[#FF9500] hover:underline"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-1 text-xs font-extrabold text-[#FF9500] hover:underline"
               >
                 Tümü ({HOME_FEATURED_GAMES.length})
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            <div className="flex flex-col gap-4">
-              {HOME_FEATURED_GAMES.slice(0, 6).map((game, idx) => renderGameCard(game, idx === 0))}
+            <div className="grid grid-cols-2 gap-3">
+              {HOME_FEATURED_GAMES.slice(0, 8).map((game, idx) => renderGameCard(game, idx < 2))}
             </div>
 
             <button
               type="button"
               onClick={() => handleTabChange('games')}
-              className="veylo-card inline-flex min-h-[52px] w-full items-center justify-center gap-2 text-sm font-extrabold text-white transition hover:border-[#FF9500]/55"
+              className="veylo-card inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-sm font-extrabold text-white transition hover:border-[#FF9500]/55"
             >
-              <Gamepad2 className="h-5 w-5 text-[#FF9500]" />
-              Tüm {HOME_FEATURED_GAMES.length} Oyunu Keşfet
+              <Gamepad2 className="h-4 w-4 text-[#FF9500]" />
+              Tüm Oyunları Gör ({HOME_FEATURED_GAMES.length})
             </button>
           </section>
         </div>
       ) : null}
 
-      {/* SEKME 2: OYUNLAR */}
+      {/* SEKME 2: OYUNLAR (2'li grid) */}
       {activeTab === 'games' ? (
-        <section className="flex flex-col gap-4">
-          <div>
-            <h1 className="font-display text-2xl font-black text-white">Oyunlar</h1>
-            <p className="text-xs font-medium text-[#C2D4F4]">
-              {HOME_FEATURED_GAMES.length} canlı parti oyunu — birini seç ve hemen oda kur.
-            </p>
+        <section className="flex flex-col gap-3.5">
+          <div className="flex items-baseline justify-between">
+            <h1 className="font-display text-xl font-black text-white">Oyunlar</h1>
+            <span className="text-xs font-bold text-[#89A4D6]">{filteredGames.length} oyun</span>
           </div>
 
-          {/* Yatay Kaydırılabilir Kategori Filtreleri */}
           <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
             {GAME_FILTER_TABS.map((tab) => {
               const isSelected = activeFilter === tab.id;
@@ -558,9 +442,9 @@ export default function HomePage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveFilter(tab.id)}
-                  className={`inline-flex min-h-[44px] shrink-0 items-center rounded-full border px-4 text-xs font-extrabold transition ${
+                  className={`inline-flex min-h-[40px] shrink-0 items-center rounded-full border px-3.5 text-xs font-extrabold transition ${
                     isSelected
-                      ? 'border-[#FF9500] bg-gradient-to-r from-[#FF9500] to-[#FF5E00] text-white shadow-md shadow-[#FF5E00]/30'
+                      ? 'border-[#FF9500] bg-gradient-to-r from-[#FF9500] to-[#FF5E00] text-white'
                       : 'border-white/15 bg-[#081E52] text-[#C2D4F4] hover:border-white/30 hover:text-white'
                   }`}
                 >
@@ -570,7 +454,7 @@ export default function HomePage() {
             })}
           </div>
 
-          <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3">
             {filteredGames.map((game) => renderGameCard(game))}
           </div>
         </section>
@@ -607,7 +491,7 @@ export default function HomePage() {
         </section>
       ) : null}
 
-      {/* SEKME 4: PROFİL (Yalnızca gerçek yerel ayarlar ve kayıtlı rekorlar) */}
+      {/* SEKME 4: PROFİL */}
       {activeTab === 'profile' ? (
         <section className="flex flex-col gap-4">
           <div className="veylo-card flex items-center justify-between gap-3 p-4">
@@ -639,7 +523,6 @@ export default function HomePage() {
             />
           </div>
 
-          {/* Oyun İçi Tercih (Gerçek localStorage ayarı) */}
           <div className="veylo-card flex items-center justify-between gap-3 p-4">
             <div className="min-w-0">
               <div className="font-display text-sm font-extrabold text-white">
@@ -673,7 +556,6 @@ export default function HomePage() {
             </button>
           </div>
 
-          {/* Kayıtlı Tek Kişilik Rekorlar */}
           <div className="veylo-card flex flex-col gap-3 p-4">
             <div className="flex items-center gap-2">
               <Trophy className="h-4 w-4 text-[#FF9500]" />
@@ -703,7 +585,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Uygulama Bilgisi & Bağlantılar */}
           <div className="veylo-card flex flex-col divide-y divide-white/10 overflow-hidden">
             <Link
               href="/gizlilik"

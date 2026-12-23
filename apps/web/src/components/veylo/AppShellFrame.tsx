@@ -37,6 +37,13 @@ export function AppShellFrame({ children }: AppShellFrameProps) {
     pathname.startsWith('/backrooms') ||
     pathname.startsWith('/gokyuzu-parkuru');
 
+  const handleBrandClick = () => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('vopika:go-home'));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   if (isWideGameRoute) {
     return (
       <div className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col px-3 py-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">
@@ -46,6 +53,7 @@ export function AppShellFrame({ children }: AppShellFrameProps) {
         >
           <Link
             href="/"
+            onClick={handleBrandClick}
             aria-label="Vopika Ana Sayfa"
             className="inline-flex min-h-[44px] items-center"
           >
@@ -69,6 +77,7 @@ export function AppShellFrame({ children }: AppShellFrameProps) {
       >
         <Link
           href="/"
+          onClick={handleBrandClick}
           aria-label="Vopika Ana Sayfa"
           className="inline-flex min-h-[44px] items-center"
         >
