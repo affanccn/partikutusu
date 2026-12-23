@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { PartyBackdrop } from '../components/PartyBackdrop';
 import { PwaRegister } from '../components/PwaRegister';
 import { AppShellFrame } from '../components/veylo/AppShellFrame';
+import { LayoutModeProvider } from '../components/veylo/LayoutModeContext';
 import { HOME_FEATURED_GAMES } from '../lib/gameCatalog';
 import './globals.css';
 
@@ -131,7 +132,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </a>
         <PwaRegister />
         <PartyBackdrop />
-        <AppShellFrame>{children}</AppShellFrame>
+        <LayoutModeProvider>
+          <AppShellFrame>{children}</AppShellFrame>
+        </LayoutModeProvider>
       </body>
     </html>
   );

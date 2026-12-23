@@ -2,6 +2,7 @@
 
 import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useLayoutMode } from './LayoutModeContext';
 
 interface BottomSheetProps {
   open: boolean;
@@ -12,6 +13,8 @@ interface BottomSheetProps {
 }
 
 export function BottomSheet({ open, onClose, title, subtitle, children }: BottomSheetProps) {
+  const { mode } = useLayoutMode();
+  const isDesktop = mode === 'desktop';
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -37,19 +40,25 @@ export function BottomSheet({ open, onClose, title, subtitle, children }: Bottom
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#01071A]/75 backdrop-blur-sm"
+      className={`fixed inset-0 z-50 flex justify-center bg-[#01071A]/75 backdrop-blur-sm ${
+        isDesktop ? 'items-center p-4' : 'items-end'
+      }`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="veylo-sheet-up flex max-h-[88dvh] w-full max-w-[var(--veylo-app-max-w)] flex-col overflow-hidden rounded-t-[28px] border-t border-white/15 bg-[#071B4C] shadow-[0_-18px_48px_-12px_rgba(1,7,26,0.92)]"
+        className={`veylo-sheet-up flex max-h-[88dvh] w-full flex-col overflow-hidden bg-[#071B4C] ${
+          isDesktop
+            ? 'max-w-lg rounded-3xl border border-white/15 shadow-2xl shadow-black/70'
+            : 'max-w-[var(--veylo-app-max-w)] rounded-t-[28px] border-t border-white/15 shadow-[0_-18px_48px_-12px_rgba(1,7,26,0.92)]'
+        }`}
       >
-        {/* Tutamaç çizgisi */}
-        <div className="flex justify-center pt-2.5 pb-1" aria-hidden="true">
-          <span className="h-1.5 w-11 rounded-full bg-white/25" />
-        </div>
+        {!isDesktop ? (
+          <div className="flex justify-center pt-2.5 pb-1" aria-hidden="true">
+            <span className="h-1.5 w-11 rounded-full bg-white/25" />
+          </div>
+        ) : null}
 
-        {/* Başlık */}
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3">
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
           <div className="min-w-0">
             <h2 className="truncate font-display text-lg font-extrabold text-white">{title}</h2>
             {subtitle ? (
@@ -66,8 +75,11 @@ export function BottomSheet({ open, onClose, title, subtitle, children }: Bottom
           </button>
         </div>
 
-        {/* Kaydırılabilir içerik */}
-        <div className="overflow-y-auto px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div
+          className={`overflow-y-auto px-5 pt-4 ${
+            isDesktop ? 'pb-5' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+          }`}
+        >
           {children}
         </div>
       </div>
