@@ -1,6 +1,6 @@
 # PartiKutusu — Gerçek Zamanlı Tarayıcı Parti Oyunu Platformu
 
-Türkçe konuşan arkadaş grupları için indirme gerektirmeyen, 4 haneli oda koduyla girilen, **30 oyunlu** sunucu yetkili (server-authoritative) tarayıcı parti oyunu platformu.
+Türkçe konuşan arkadaş grupları için indirme gerektirmeyen, 4 haneli oda koduyla girilen, **+30 oyunlu** sunucu yetkili (server-authoritative) tarayıcı parti oyunu platformu.
 
 ## Mimari Özeti
 
