@@ -384,7 +384,7 @@ export default function HomePage() {
                   {HOME_FEATURED_GAMES.length} Canlı Parti Oyunu
                 </span>
                 <Image
-                  src="/brand/veylo-mark.png"
+                  src="/brand/vopika-mark.png"
                   alt=""
                   width={36}
                   height={36}
@@ -728,7 +728,7 @@ export default function HomePage() {
               <ChevronRight className="h-4 w-4 text-[#89A4D6]" />
             </a>
             <div className="flex items-center justify-between px-4 py-3 text-xs text-[#89A4D6]">
-              <span className="font-bold text-white/80">Veylo</span>
+              <span className="font-bold text-white/80">Vopika</span>
               <span>v0.1.0</span>
             </div>
           </div>

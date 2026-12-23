@@ -46,12 +46,12 @@ const plusJakarta = localFont({
   variable: '--font-plus-jakarta',
 });
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://veylo.app').replace(/\/+$/, '');
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://vopika.com').replace(/\/+$/, '');
 
 const WEB_APP_JSON_LD = {
   '@context': 'https://schema.org',
   '@type': 'WebApplication',
-  name: 'Veylo',
+  name: 'Vopika',
   applicationCategory: 'GameApplication',
   operatingSystem: 'Web',
   inLanguage: 'tr',
@@ -66,7 +66,7 @@ const WEB_APP_JSON_LD = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: 'Veylo — Canlı Parti Oyunları',
+  title: 'Vopika — Canlı Parti Oyunları',
   description: `4 haneli oda koduyla arkadaşlarınla anında ${HOME_FEATURED_GAMES.length} canlı parti oyunu oyna.`,
   alternates: {
     canonical: '/',
@@ -75,7 +75,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Veylo',
+    title: 'Vopika',
   },
   icons: {
     icon: [
@@ -87,11 +87,11 @@ export const metadata: Metadata = {
     apple: '/apple-touch-icon.png',
   },
   openGraph: {
-    title: 'Veylo — Canlı Parti Oyunları',
+    title: 'Vopika — Canlı Parti Oyunları',
     description:
       'İndirme gerektirmeden, 4 haneli oda koduyla arkadaşlarınla tarayıcıdan hemen oyna.',
     url: SITE_URL,
-    siteName: 'Veylo',
+    siteName: 'Vopika',
     type: 'website',
     locale: 'tr_TR',
     images: [
@@ -99,13 +99,13 @@ export const metadata: Metadata = {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: `Veylo — ${HOME_FEATURED_GAMES.length} Canlı Türkçe Parti Oyunu`,
+        alt: `Vopika — ${HOME_FEATURED_GAMES.length} Canlı Türkçe Parti Oyunu`,
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Veylo — Canlı Parti Oyunları',
+    title: 'Vopika — Canlı Parti Oyunları',
     description: `İndirme gerektirmeden, 4 haneli oda koduyla arkadaşlarınla anında ${HOME_FEATURED_GAMES.length} parti oyunu oyna.`,
     images: ['/og-image.png'],
   },
@@ -121,7 +121,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="tr" className={`dark ${nunito.variable} ${plusJakarta.variable}`}>
-      <body className="relative min-h-dvh overflow-x-hidden bg-[#020B26] font-sans text-white">
+      <body className="relative min-h-dvh bg-[#020B26] font-sans text-white">
         <script type="application/ld+json">{JSON.stringify(WEB_APP_JSON_LD)}</script>
         <a
           href="#main-content"

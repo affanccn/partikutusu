@@ -1,11 +1,11 @@
-const CACHE_NAME = 'veylo-static-v1';
+const CACHE_NAME = 'vopika-static-v1';
 const PRECACHE_URLS = [
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
-  '/brand/veylo-logo.png',
-  '/brand/veylo-mark.png',
+  '/brand/vopika-logo.png',
+  '/brand/vopika-mark.png',
 ];
 
 self.addEventListener('install', (event) => {

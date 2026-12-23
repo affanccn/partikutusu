@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'Gizlilik ve Kullanım — Veylo',
-  description: 'Veylo gizlilik ilkeleri: hesap yok, izleme çerezi yok, veriler geçicidir.',
+  title: 'Gizlilik ve Kullanım — Vopika',
+  description: 'Vopika gizlilik ilkeleri: hesap yok, izleme çerezi yok, veriler geçicidir.',
 };
 
 export default function PrivacyPage() {
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
         <section className="flex flex-col gap-2 text-sm leading-relaxed text-slate-300">
           <h2 className="font-display text-base font-bold text-white">1. Hangi Veriler Tutulur?</h2>
           <p>
-            Veylo’da kullanıcı hesabı, şifre, e-posta veya kalıcı veritabanı bulunmaz. Odaya
+            Vopika’da kullanıcı hesabı, şifre, e-posta veya kalıcı veritabanı bulunmaz. Odaya
             katılırken girdiğin takma ad, seçtiğin renk ve oyun sırasındaki cevap/çizimlerin
             yalnızca aktif oyun odası süresince sunucunun geçici belleğinde (RAM) tutulur.
           </p>

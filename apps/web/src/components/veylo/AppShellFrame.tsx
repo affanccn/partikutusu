@@ -10,6 +10,25 @@ interface AppShellFrameProps {
   children: ReactNode;
 }
 
+function VopikaBrandMark() {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Image
+        src="/brand/vopika-mark.png"
+        alt=""
+        width={42}
+        height={32}
+        priority
+        aria-hidden="true"
+        className="h-8 w-auto object-contain"
+      />
+      <span className="font-display text-[23px] font-black leading-none tracking-tight text-white">
+        Vopika
+      </span>
+    </span>
+  );
+}
+
 export function AppShellFrame({ children }: AppShellFrameProps) {
   const pathname = usePathname() || '/';
   const isHome = pathname === '/';
@@ -27,17 +46,10 @@ export function AppShellFrame({ children }: AppShellFrameProps) {
         >
           <Link
             href="/"
-            aria-label="Veylo Ana Sayfa"
+            aria-label="Vopika Ana Sayfa"
             className="inline-flex min-h-[44px] items-center"
           >
-            <Image
-              src="/brand/veylo-logo.png"
-              alt="Veylo"
-              width={118}
-              height={34}
-              priority
-              className="h-8 w-auto object-contain"
-            />
+            <VopikaBrandMark />
           </Link>
           <ConnectionBadge />
         </header>
@@ -57,17 +69,10 @@ export function AppShellFrame({ children }: AppShellFrameProps) {
       >
         <Link
           href="/"
-          aria-label="Veylo Ana Sayfa"
+          aria-label="Vopika Ana Sayfa"
           className="inline-flex min-h-[44px] items-center"
         >
-          <Image
-            src="/brand/veylo-logo.png"
-            alt="Veylo"
-            width={124}
-            height={36}
-            priority
-            className="h-8 w-auto object-contain"
-          />
+          <VopikaBrandMark />
         </Link>
 
         <ConnectionBadge />
@@ -89,7 +94,7 @@ export function AppShellFrame({ children }: AppShellFrameProps) {
           data-site-footer
           className="mt-auto flex items-center justify-between gap-3 border-t border-white/10 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-xs text-[#89A4D6]"
         >
-          <span className="font-bold text-white/85">Veylo</span>
+          <span className="font-bold text-white/85">Vopika</span>
           <Link href="/gizlilik" className="font-semibold hover:text-[#FF9500]">
             Gizlilik &amp; Kullanım
           </Link>

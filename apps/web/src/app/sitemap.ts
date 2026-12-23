@@ -6,7 +6,7 @@ import {
 } from '@parti/shared';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://veylo.app').replace(/\/+$/, '');
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://vopika.com').replace(/\/+$/, '');
   const now = new Date();
 
   return [
