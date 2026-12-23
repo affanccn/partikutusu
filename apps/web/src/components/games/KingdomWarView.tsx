@@ -571,6 +571,7 @@ export function KingdomWarView({
     farm: number;
     warehouse: number;
     techs: number;
+    zones: number;
   } | null>(null);
   useEffect(() => {
     if (!privateState || phase !== 'PREPARATION') {
@@ -585,6 +586,7 @@ export function KingdomWarView({
       farm: privateState.farmLevel,
       warehouse: privateState.warehouseLevel,
       techs: privateState.researchedTechs.length,
+      zones: (privateState.expansionZones ?? []).filter((z) => z.unlocked).length,
     };
     const prev = prevProgressRef.current;
     prevProgressRef.current = cur;
@@ -596,7 +598,8 @@ export function KingdomWarView({
       cur.barracks > prev.barracks ||
       cur.farm > prev.farm ||
       cur.warehouse > prev.warehouse ||
-      cur.techs > prev.techs
+      cur.techs > prev.techs ||
+      cur.zones > prev.zones
     ) {
       playKingdomWarSfx('complete');
     }
@@ -1245,9 +1248,19 @@ export function KingdomWarView({
 
   const handleUnlockZone = useCallback(
     (zoneId: KingdomWarExpansionZoneId) => {
-      void onAction({ type: 'UNLOCK_RESOURCE_ZONE', zoneId });
+      const zSpec = KINGDOM_WAR_EXPANSION_ZONES[zoneId];
+      void onAction({ type: 'UNLOCK_RESOURCE_ZONE', zoneId }).then(() => {
+        setIsZonesOpen(false);
+        setIsBuildMenuOpen(false);
+        prepSceneHandleRef.current?.focusPoint(zSpec.markerX, zSpec.markerY);
+        pushLiveAlert(
+          `zone-unlock-${zoneId}-${Date.now()}`,
+          `${zSpec.name} açıldı! +%${zSpec.gatherBonusPct} toplama & +${zSpec.passivePerMin}/dk`,
+          'info',
+        );
+      });
     },
-    [onAction],
+    [onAction, pushLiveAlert],
   );
 
   const handleTrainUnit = useCallback(

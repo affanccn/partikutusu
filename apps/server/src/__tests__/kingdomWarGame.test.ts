@@ -2023,7 +2023,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     });
     expect(assignEmpty.ok).toBe(false);
 
-    // Kuzey Ormanı aç (120 altın + 80 yiyecek) -> 4 taze odun düğümü eklenir ve tekrar atanabilir
+    // Kuzey Ormanı aç (120 altın + 80 yiyecek) -> 4 taze odun düğümü, +%25 toplama ve +18/dk pasif odun eklenir
     const goldBefore = priv.resources.gold;
     const foodBefore = priv.resources.food;
     const unlock = game.handleAction(state, 'p1', {
@@ -2036,6 +2036,9 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     expect(priv.resources.gold).toBe(goldBefore - 120);
     expect(priv.resources.food).toBe(foodBefore - 80);
     expect(priv.resourceNodes.filter((n) => n.kind === 'wood' && !n.depleted)).toHaveLength(4);
+    // Boşta bekleyen 1 köylü otomatik yeni ormana atanır + %25 toplama + 18/dk pasif gelir
+    expect(priv.taskCounts.wood).toBe(1);
+    expect(priv.ratesPerMin.wood).toBeGreaterThanOrEqual(55);
     const reassign = game.handleAction(state, 'p1', {
       type: 'ADJUST_TASK',
       task: 'wood',

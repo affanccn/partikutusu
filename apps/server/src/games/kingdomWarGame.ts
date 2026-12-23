@@ -965,15 +965,48 @@ function advanceSoldier(s: KingdomWarSoldierPublic, dtMs: number): KingdomWarSol
   };
 }
 
+function getExpansionZoneBonuses(unlockedZones: readonly KingdomWarExpansionZoneId[]) {
+  let woodBonusPct = 0;
+  let goldBonusPct = 0;
+  let foodBonusPct = 0;
+  let woodPassivePerMin = 0;
+  let goldPassivePerMin = 0;
+  let foodPassivePerMin = 0;
+
+  for (const zoneId of unlockedZones) {
+    const spec = KINGDOM_WAR_EXPANSION_ZONES[zoneId];
+    if (spec.resourceKind === 'wood') {
+      woodBonusPct += spec.gatherBonusPct;
+      woodPassivePerMin += spec.passivePerMin;
+    } else if (spec.resourceKind === 'gold') {
+      goldBonusPct += spec.gatherBonusPct;
+      goldPassivePerMin += spec.passivePerMin;
+    } else {
+      foodBonusPct += spec.gatherBonusPct;
+      foodPassivePerMin += spec.passivePerMin;
+    }
+  }
+
+  return {
+    woodBonusPct,
+    goldBonusPct,
+    foodBonusPct,
+    woodPassivePerMin,
+    goldPassivePerMin,
+    foodPassivePerMin,
+  };
+}
+
 function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdomState {
   if (kingdom.isRemoved || dtMs <= 0) return kingdom;
 
   const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdom.kingdomId];
   const baseGatherBonus = getKingdomGatherBonusPct(kingdom);
   const conservationPct = getKingdomConservationPct(kingdom);
-  const woodGatherFactor = 100 + baseGatherBonus + kSpec.woodBonusPct;
-  const goldGatherFactor = 100 + baseGatherBonus;
-  const foodGatherFactor = 100 + baseGatherBonus;
+  const zoneBonuses = getExpansionZoneBonuses(kingdom.unlockedZones);
+  const woodGatherFactor = 100 + baseGatherBonus + kSpec.woodBonusPct + zoneBonuses.woodBonusPct;
+  const goldGatherFactor = 100 + baseGatherBonus + zoneBonuses.goldBonusPct;
+  const foodGatherFactor = 100 + baseGatherBonus + zoneBonuses.foodBonusPct;
 
   const nextNodes = kingdom.resourceNodes.map((n) => ({ ...n }));
   const nodeById = new Map<string, ServerResourceNode>();
@@ -1079,10 +1112,19 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
     return moved;
   });
 
-  // Çiftlik pasif yiyecek üretimi (kaynak düğümlerini tüketmez!)
+  // Çiftlik ve açık kaynak alanları pasif üretimi (kaynak düğümlerini tüketmez!)
   const passiveFoodPerMin = getFarmBonuses(kingdom.farmLevel).passiveFoodPerMin;
   if (passiveFoodPerMin > 0) {
     foodDeltaUnits += passiveFoodPerMin * 100 * dtMs;
+  }
+  if (zoneBonuses.woodPassivePerMin > 0) {
+    woodDeltaUnits += zoneBonuses.woodPassivePerMin * 100 * dtMs;
+  }
+  if (zoneBonuses.goldPassivePerMin > 0) {
+    goldDeltaUnits += zoneBonuses.goldPassivePerMin * 100 * dtMs;
+  }
+  if (zoneBonuses.foodPassivePerMin > 0) {
+    foodDeltaUnits += zoneBonuses.foodPassivePerMin * 100 * dtMs;
   }
 
   let nextSoldiers = kingdom.soldiers.map((s) => advanceSoldier(s, dtMs));
@@ -3830,7 +3872,7 @@ export function createKingdomWarGame(
           };
         }
         const addedNodes = createExpansionZoneNodes(action.zoneId, kingdom.resourceNodeMultiplier);
-        const nextKingdom: ServerKingdomState = {
+        let nextKingdom: ServerKingdomState = {
           ...kingdom,
           woodUnits: kingdom.woodUnits - zSpec.woodCost * RESOURCE_SCALE,
           goldUnits: kingdom.goldUnits - zSpec.goldCost * RESOURCE_SCALE,
@@ -3838,6 +3880,19 @@ export function createKingdomWarGame(
           unlockedZones: [...kingdom.unlockedZones, action.zoneId],
           resourceNodes: [...kingdom.resourceNodes, ...addedNodes],
         };
+        // Bu kaynak türünde çalışan köylü yoksa boşta bekleyen 1 köylüyü otomatik yeni alana yönlendir
+        const hasAssignedWorker = nextKingdom.villagers.some((v) => v.task === zSpec.resourceKind);
+        if (!hasAssignedWorker && addedNodes[0]) {
+          const idleIdx = nextKingdom.villagers.findIndex((v) => v.task === 'idle');
+          if (idleIdx >= 0) {
+            nextKingdom = assignVillagerToTask(
+              nextKingdom,
+              idleIdx,
+              zSpec.resourceKind,
+              addedNodes[0].id,
+            );
+          }
+        }
         return {
           ok: true,
           state: {
@@ -4279,9 +4334,12 @@ export function createKingdomWarGame(
       const levelSpec = KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel];
       const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdom.kingdomId];
       const totalGatherBonusPct = getKingdomGatherBonusPct(kingdom);
+      const zoneBonuses = getExpansionZoneBonuses(kingdom.unlockedZones);
       const passiveFood = getFarmBonuses(kingdom.farmLevel).passiveFoodPerMin;
-      const woodMul = (100 + totalGatherBonusPct + kSpec.woodBonusPct) / 100;
-      const baseMul = (100 + totalGatherBonusPct) / 100;
+      const woodMul =
+        (100 + totalGatherBonusPct + kSpec.woodBonusPct + zoneBonuses.woodBonusPct) / 100;
+      const goldMul = (100 + totalGatherBonusPct + zoneBonuses.goldBonusPct) / 100;
+      const foodMul = (100 + totalGatherBonusPct + zoneBonuses.foodBonusPct) / 100;
       const expansionZones: KingdomWarExpansionZoneState[] = KINGDOM_WAR_EXPANSION_ZONE_IDS.map(
         (id) => ({
           id,
@@ -4299,11 +4357,24 @@ export function createKingdomWarGame(
           food: unitsToWhole(kingdom.foodUnits),
         },
         ratesPerMin: {
-          wood: Math.round(taskCounts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * woodMul * 10) / 10,
-          gold: Math.round(taskCounts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * baseMul * 10) / 10,
+          wood:
+            Math.round(
+              (taskCounts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * woodMul +
+                zoneBonuses.woodPassivePerMin) *
+                10,
+            ) / 10,
+          gold:
+            Math.round(
+              (taskCounts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * goldMul +
+                zoneBonuses.goldPassivePerMin) *
+                10,
+            ) / 10,
           food:
             Math.round(
-              (taskCounts.food * KINGDOM_WAR_RATES_PER_MIN.food * baseMul + passiveFood) * 10,
+              (taskCounts.food * KINGDOM_WAR_RATES_PER_MIN.food * foodMul +
+                passiveFood +
+                zoneBonuses.foodPassivePerMin) *
+                10,
             ) / 10,
         },
         taskCounts,

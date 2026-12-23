@@ -57,6 +57,7 @@ export interface KingdomWarSceneHandle {
   setDebugInspectOnly: (enabled: boolean) => void;
   resizeViewport: (width: number, height: number) => void;
   centerOnCastle: () => void;
+  focusPoint: (worldX: number, worldY: number) => void;
   adjustZoom: (delta: number) => void;
 }
 
@@ -318,6 +319,7 @@ export function createKingdomWarSceneClass(
     private resourceTargets: ResourceHitTarget[] = [];
     private resourceNodeVisuals = new Map<string, ResourceNodeVisual>();
     private zoneMarkers = new Map<KingdomWarExpansionZoneId, ZoneMarkerVisual>();
+    private initialNodesRendered = false;
     private cleanupGestures: (() => void) | null = null;
     private hasUserMovedCamera = false;
     private debugInspectOnly = false;
@@ -396,6 +398,12 @@ export function createKingdomWarSceneClass(
         centerOnCastle: () => {
           this.hasUserMovedCamera = false;
           this.centerCameraSmooth();
+        },
+        focusPoint: (worldX, worldY) => {
+          const cam = this.cameras?.main;
+          if (!cam) return;
+          this.hasUserMovedCamera = true;
+          cam.pan(worldX, worldY, 450, 'Sine.easeInOut');
         },
         adjustZoom: (delta) => {
           const cam = this.cameras?.main;
@@ -854,11 +862,28 @@ export function createKingdomWarSceneClass(
 
     private syncResourceNodesAndZones(state: KingdomWarPrivateState): void {
       state.resourceNodes.forEach((node, idx) => {
-        if (!this.resourceNodeVisuals.has(node.id)) {
+        const isNewlyAdded = !this.resourceNodeVisuals.has(node.id);
+        if (isNewlyAdded) {
           this.addResourceNodeVisual(node, idx);
         }
         const visual = this.resourceNodeVisuals.get(node.id);
         if (!visual) return;
+
+        if (isNewlyAdded && this.initialNodesRendered) {
+          const targetScaleX = visual.main.scaleX;
+          const targetScaleY = visual.main.scaleY;
+          visual.main.setScale(targetScaleX * 0.2, targetScaleY * 0.2);
+          this.tweens.add({
+            targets: visual.main,
+            scaleX: targetScaleX,
+            scaleY: targetScaleY,
+            duration: 380,
+            ease: 'Back.easeOut',
+          });
+          const pulseColor =
+            visual.kind === 'wood' ? 0x86efac : visual.kind === 'gold' ? 0xfef08a : 0xfda4af;
+          this.pulseTint(visual.main, pulseColor);
+        }
 
         const targetEntry = this.resourceTargets.find((t) => t.id === node.id);
         if (targetEntry) {
@@ -898,6 +923,7 @@ export function createKingdomWarSceneClass(
         marker.unlocked = isUnlocked;
         marker.container.setVisible(!isUnlocked);
       }
+      this.initialNodesRendered = true;
     }
 
     private buildZoneMarkers(): void {

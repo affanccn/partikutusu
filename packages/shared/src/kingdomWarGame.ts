@@ -341,6 +341,8 @@ export interface KingdomWarExpansionZoneSpec {
   readonly foodCost: number;
   readonly nodeCount: number;
   readonly baseNodeAmount: number;
+  readonly gatherBonusPct: number;
+  readonly passivePerMin: number;
   readonly markerX: number;
   readonly markerY: number;
   readonly description: string;
@@ -359,9 +361,11 @@ export const KINGDOM_WAR_EXPANSION_ZONES: Record<
     foodCost: 80,
     nodeCount: 4,
     baseNodeAmount: 320,
+    gatherBonusPct: 25,
+    passivePerMin: 18,
     markerX: 1140,
     markerY: 250,
-    description: '4 zengin çam ağacı açar',
+    description: '4 zengin çam ağacı · +%25 odun toplama · +18/dk pasif odun',
   },
   east_mine: {
     id: 'east_mine',
@@ -372,9 +376,11 @@ export const KINGDOM_WAR_EXPANSION_ZONES: Record<
     foodCost: 100,
     nodeCount: 3,
     baseNodeAmount: 340,
+    gatherBonusPct: 25,
+    passivePerMin: 15,
     markerX: 1965,
     markerY: 810,
-    description: '3 zengin altın damarı açar',
+    description: '3 zengin altın damarı · +%25 altın toplama · +15/dk pasif altın',
   },
   south_pasture: {
     id: 'south_pasture',
@@ -385,9 +391,11 @@ export const KINGDOM_WAR_EXPANSION_ZONES: Record<
     foodCost: 0,
     nodeCount: 4,
     baseNodeAmount: 340,
+    gatherBonusPct: 25,
+    passivePerMin: 20,
     markerX: 1560,
     markerY: 1265,
-    description: '4 verimli sürü alanı açar',
+    description: '4 verimli sürü alanı · +%25 yiyecek toplama · +20/dk pasif yiyecek',
   },
 };
 
