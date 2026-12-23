@@ -8,9 +8,16 @@ export const KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE = 2;
 export const KINGDOM_WAR_PREP_DURATION_MS = 300_000;
 export const KINGDOM_WAR_FORMATION_DURATION_MS = 120_000;
 export const KINGDOM_WAR_LONG_FORMATION_DURATION_MS = 180_000;
-export const KINGDOM_WAR_BATTLE_DURATION_MS = 180_000;
+export const KINGDOM_WAR_BATTLE_DURATION_MS = 300_000;
 export const KINGDOM_WAR_COUNTER_MULTIPLIER = 1.5;
 export const KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER = 0.8;
+export const KINGDOM_WAR_FLANK_DAMAGE_MULTIPLIER = 1.25;
+export const KINGDOM_WAR_REAR_DAMAGE_MULTIPLIER = 1.5;
+export const KINGDOM_WAR_HILL_ARCHER_RANGE_BONUS_PCT = 25;
+export const KINGDOM_WAR_HILL_ARCHER_DAMAGE_BONUS_PCT = 20;
+export const KINGDOM_WAR_FOREST_SPEED_MULTIPLIER = 0.65;
+export const KINGDOM_WAR_FOREST_ARROW_DAMAGE_MULTIPLIER = 0.85;
+export const KINGDOM_WAR_MAX_FORMATION_GROUPS = 8;
 export const KINGDOM_WAR_MIN_PLAYERS_FOR_ALLIANCE = 3;
 
 export const KINGDOM_WAR_KINGDOM_IDS = ['merchant', 'iron', 'forest', 'guardian', 'swarm'] as const;
@@ -665,7 +672,7 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     gold: 20,
     trainMs: 15_000,
     scoreValue: 90,
-    maxHp: 120,
+    maxHp: 360,
     attackDamage: 18,
     attackCooldownMs: 1_000,
     attackRangePx: 42,
@@ -685,10 +692,10 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     gold: 0,
     trainMs: 20_000,
     scoreValue: 85,
-    maxHp: 65,
+    maxHp: 195,
     attackDamage: 22,
-    attackCooldownMs: 2_000,
-    attackRangePx: 335,
+    attackCooldownMs: 1_750,
+    attackRangePx: 410,
     moveSpeedPxPerSec: 86,
     isRanged: true,
     isHealer: false,
@@ -705,7 +712,7 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     gold: 0,
     trainMs: 18_000,
     scoreValue: 80,
-    maxHp: 110,
+    maxHp: 330,
     attackDamage: 15,
     attackCooldownMs: 1_200,
     attackRangePx: 96,
@@ -725,7 +732,7 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     gold: 35,
     trainMs: 19_000,
     scoreValue: 115,
-    maxHp: 165,
+    maxHp: 495,
     attackDamage: 13,
     attackCooldownMs: 1_250,
     attackRangePx: 44,
@@ -745,14 +752,14 @@ export const KINGDOM_WAR_UNIT_SPECS: Record<KingdomWarUnitType, KingdomWarUnitSp
     gold: 65,
     trainMs: 22_000,
     scoreValue: 120,
-    maxHp: 85,
+    maxHp: 255,
     attackDamage: 0,
     attackCooldownMs: 1_800,
     attackRangePx: 220,
     moveSpeedPxPerSec: 88,
     isRanged: false,
     isHealer: true,
-    healAmount: 24,
+    healAmount: 58,
   },
 };
 
@@ -820,6 +827,110 @@ export type KingdomWarVillagerTask = (typeof KINGDOM_WAR_VILLAGER_TASKS)[number]
 
 export const KINGDOM_WAR_FORMATION_PRESETS = ['balanced', 'defense', 'offense'] as const;
 export type KingdomWarFormationPreset = (typeof KINGDOM_WAR_FORMATION_PRESETS)[number];
+
+export const KINGDOM_WAR_FACING_DIRS = ['east', 'west', 'north', 'south'] as const;
+export type KingdomWarFacingDir = (typeof KINGDOM_WAR_FACING_DIRS)[number];
+
+export interface KingdomWarArenaTerrainRect {
+  readonly id: string;
+  readonly kind: 'hill' | 'forest';
+  readonly label: string;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minY: number;
+  readonly maxY: number;
+}
+
+/**
+ * Ortak arenada taktiksel arazi bölgeleri (tüm 2/3/4 oyunculu yerleşim bölgelerinin dışında, tamamen simetrik):
+ * - Okçu Tepeleri: Okçulara +%25 menzil ve +%20 hasar avantajı verir.
+ * - Yavaşlatan Ormanlar: Hareket hızını %35 azaltır (×0.65), ok hasarını %15 hafifletir.
+ */
+export const KINGDOM_WAR_ARENA_HILLS: readonly KingdomWarArenaTerrainRect[] = [
+  {
+    id: 'hill_west',
+    kind: 'hill',
+    label: 'Batı Tepesi (+Menzil/+Hasar)',
+    minX: 768,
+    maxX: 896,
+    minY: 320,
+    maxY: 448,
+  },
+  {
+    id: 'hill_east',
+    kind: 'hill',
+    label: 'Doğu Tepesi (+Menzil/+Hasar)',
+    minX: 1024,
+    maxX: 1152,
+    minY: 320,
+    maxY: 448,
+  },
+];
+
+export const KINGDOM_WAR_ARENA_FORESTS: readonly KingdomWarArenaTerrainRect[] = [
+  {
+    id: 'forest_west',
+    kind: 'forest',
+    label: 'Batı Ormanı (Yavaşlatır)',
+    minX: 768,
+    maxX: 896,
+    minY: 512,
+    maxY: 640,
+  },
+  {
+    id: 'forest_east',
+    kind: 'forest',
+    label: 'Doğu Ormanı (Yavaşlatır)',
+    minX: 1024,
+    maxX: 1152,
+    minY: 512,
+    maxY: 640,
+  },
+];
+
+export function isPointOnArenaHill(x: number, y: number): boolean {
+  for (const h of KINGDOM_WAR_ARENA_HILLS) {
+    if (x >= h.minX && x <= h.maxX && y >= h.minY && y <= h.maxY) return true;
+  }
+  return false;
+}
+
+export function isPointInArenaForest(x: number, y: number): boolean {
+  for (const f of KINGDOM_WAR_ARENA_FORESTS) {
+    if (x >= f.minX && x <= f.maxX && y >= f.minY && y <= f.maxY) return true;
+  }
+  return false;
+}
+
+export function facingDirToRad(dir: KingdomWarFacingDir): number {
+  if (dir === 'east') return 0;
+  if (dir === 'west') return Math.PI;
+  if (dir === 'north') return -Math.PI / 2;
+  return Math.PI / 2;
+}
+
+/**
+ * Cephe yönüne göre yandan (+%25) ve arkadan (+%50) vuruş hasar çarpanını hesaplar.
+ * Ön koni: <= 60° (×1.0), Yan: 60°..125° (×1.25), Arka: > 125° (×1.50).
+ */
+export function computeDirectionalDamageMultiplier(
+  defenderFacingRad: number,
+  defenderX: number,
+  defenderY: number,
+  attackerX: number,
+  attackerY: number,
+): { multiplier: number; zone: 'front' | 'flank' | 'rear' } {
+  const incomingAngle = Math.atan2(attackerY - defenderY, attackerX - defenderX);
+  let diff = Math.abs(incomingAngle - defenderFacingRad) % (Math.PI * 2);
+  if (diff > Math.PI) diff = Math.PI * 2 - diff;
+  if (diff > (125 * Math.PI) / 180) {
+    return { multiplier: KINGDOM_WAR_REAR_DAMAGE_MULTIPLIER, zone: 'rear' };
+  }
+  if (diff > (60 * Math.PI) / 180) {
+    return { multiplier: KINGDOM_WAR_FLANK_DAMAGE_MULTIPLIER, zone: 'flank' };
+  }
+  return { multiplier: 1, zone: 'front' };
+}
 
 export const KINGDOM_WAR_BATTLE_ORDERS = ['attack', 'defend', 'retreat'] as const;
 export type KingdomWarBattleOrder = (typeof KINGDOM_WAR_BATTLE_ORDERS)[number];
@@ -936,8 +1047,22 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('PLACE_FORMATION_GROUP'),
     unitType: z.enum(KINGDOM_WAR_UNIT_TYPES),
+    groupId: z.string().trim().min(1).max(40).optional(),
     x: z.number().finite(),
     y: z.number().finite(),
+  }),
+  z.object({
+    type: z.literal('SPLIT_FORMATION_GROUP'),
+    groupId: z.string().trim().min(1).max(40),
+  }),
+  z.object({
+    type: z.literal('MERGE_FORMATION_GROUPS'),
+    unitType: z.enum(KINGDOM_WAR_UNIT_TYPES),
+  }),
+  z.object({
+    type: z.literal('SET_GROUP_FACING'),
+    groupId: z.string().trim().min(1).max(40),
+    facing: z.enum(KINGDOM_WAR_FACING_DIRS),
   }),
   z.object({
     type: z.literal('APPLY_FORMATION_PRESET'),
@@ -950,8 +1075,16 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('SET_BATTLE_ORDER'),
     scope: z.enum(KINGDOM_WAR_COMMAND_SCOPES),
+    groupId: z.string().trim().min(1).max(40).optional(),
     order: z.enum(['attack', 'defend', 'retreat']),
     targetPlayerId: z.string().trim().min(1).max(64).nullable().optional(),
+    moveTarget: z
+      .object({
+        x: z.number().finite(),
+        y: z.number().finite(),
+      })
+      .nullable()
+      .optional(),
   }),
   z.object({
     type: z.literal('PROPOSE_ALLIANCE'),
@@ -1041,11 +1174,23 @@ export interface KingdomWarSoldierPublic {
   facingLeft: boolean;
 }
 
+export interface KingdomWarFormationGroup {
+  id: string;
+  unitType: KingdomWarUnitType;
+  label: string;
+  facing: KingdomWarFacingDir;
+  unitCount: number;
+  x: number;
+  y: number;
+}
+
 /** 3. aşama dizilim ve 4. aşama savaş için ortak arena birim modeli */
 export interface KingdomWarArenaUnit {
   id: string;
   ownerId: string;
   unitType: KingdomWarUnitType;
+  groupId: string;
+  facing: KingdomWarFacingDir;
   isElite?: boolean;
   x: number;
   y: number;
@@ -1077,10 +1222,12 @@ export interface KingdomWarBattleUnitPublic {
   ownerId: string;
   factionColor: KingdomWarFactionColor;
   unitType: KingdomWarUnitType;
+  groupId: string;
   isElite?: boolean;
   x: number;
   y: number;
   facingLeft: boolean;
+  facingRad: number;
   hp: number;
   maxHp: number;
   state: KingdomWarBattleUnitActivity;
@@ -1128,6 +1275,7 @@ export interface KingdomWarBattlePublic {
 export interface KingdomWarUnitOrderState {
   order: KingdomWarBattleOrder;
   targetPlayerId: string | null;
+  moveTarget?: { x: number; y: number } | null;
 }
 
 export type KingdomWarBattleOrdersByType = Record<KingdomWarUnitType, KingdomWarUnitOrderState>;
@@ -1314,9 +1462,11 @@ export interface KingdomWarPrivateState {
   formationReady: boolean;
   activePreset: KingdomWarFormationPreset | null;
   myZone: KingdomWarArenaZone | null;
+  formationGroups: KingdomWarFormationGroup[];
   arenaUnits: KingdomWarArenaUnit[];
-  /** 4. aşama savaş emirleri (birim tipine göre Saldır / Savun / Geri Çekil + Hedef) */
+  /** 4. aşama savaş emirleri (birim tipine ve grup kimliğine göre Saldır / Savun / Geri Çekil + Hedef) */
   battleOrders: KingdomWarBattleOrdersByType;
+  battleGroupOrders: Record<string, KingdomWarUnitOrderState>;
   /** İttifak bilgileri (3+ oyuncu) */
   alliedPlayerIds: string[];
   incomingAllianceProposals: KingdomWarAllianceProposalPublic[];

@@ -1,9 +1,12 @@
 import {
   ERROR_CODES,
+  KINGDOM_WAR_ARENA_FORESTS,
   KINGDOM_WAR_ARENA_HEIGHT,
+  KINGDOM_WAR_ARENA_HILLS,
   KINGDOM_WAR_ARENA_WIDTH,
   KINGDOM_WAR_BATTLE_DURATION_MS,
   KINGDOM_WAR_COUNTER_MULTIPLIER,
+  KINGDOM_WAR_FLANK_DAMAGE_MULTIPLIER,
   KINGDOM_WAR_FORMATION_DURATION_MS,
   KINGDOM_WAR_GAME_ID,
   KINGDOM_WAR_INITIAL_FOOD,
@@ -16,11 +19,13 @@ import {
   KINGDOM_WAR_MAX_POPULATION,
   KINGDOM_WAR_MAX_TRAIN_QUEUE,
   KINGDOM_WAR_RATES_PER_MIN,
+  KINGDOM_WAR_REAR_DAMAGE_MULTIPLIER,
   KINGDOM_WAR_TOWN_HALL_LEVELS,
   KINGDOM_WAR_UNIT_SPECS,
   KINGDOM_WAR_VILLAGER_COST_FOOD,
   KINGDOM_WAR_VILLAGER_TRAIN_MS,
   buildArenaZonesForPlayers,
+  computeDirectionalDamageMultiplier,
   getKingdomWarDamageMultiplier,
   getKingdomWarMaxAllianceSize,
   isPointInArenaZone,
@@ -1165,8 +1170,8 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     if (r2.ok) state = r2.state;
     expect(game.getPublicState(state).phase).toBe('BATTLE');
 
-    // En fazla 3 dakikalık (720 x 250ms) savaş simülasyonu kesintisiz GAME_OVER'a ulaşmalı
-    for (let bt = 0; bt < 720 && !game.isFinished(state); bt += 1) {
+    // En fazla 5 dakikalık (1200 x 250ms) savaş simülasyonu kesintisiz GAME_OVER'a ulaşmalı
+    for (let bt = 0; bt < 1_200 && !game.isFinished(state); bt += 1) {
       clock += 250;
       state = game.onTick!(state, 250);
     }
@@ -1310,19 +1315,19 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
 
   it('birim istatistikleri ve ×1.5 karşıt üçgeni (mızraklı > piyade > okçu > mızraklı) birebir eşleşir', () => {
     expect(KINGDOM_WAR_UNIT_SPECS.infantry).toMatchObject({
-      maxHp: 120,
+      maxHp: 360,
       attackDamage: 18,
       attackCooldownMs: 1_000,
       isRanged: false,
     });
     expect(KINGDOM_WAR_UNIT_SPECS.archer).toMatchObject({
-      maxHp: 65,
+      maxHp: 195,
       attackDamage: 22,
-      attackCooldownMs: 2_000,
+      attackCooldownMs: 1_750,
       isRanged: true,
     });
     expect(KINGDOM_WAR_UNIT_SPECS.lancer).toMatchObject({
-      maxHp: 110,
+      maxHp: 330,
       attackDamage: 15,
       attackCooldownMs: 1_200,
       isRanged: false,
@@ -1355,7 +1360,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         { playerId: 'p2', nickname: 'Zayıf', [weak]: 5 },
       ]);
       expect(m.game.getPublicState(m.getState()).phase).toBe('BATTLE');
-      for (let t = 0; t < 300 && !m.game.isFinished(m.getState()); t += 1) {
+      for (let t = 0; t < 1_200 && !m.game.isFinished(m.getState()); t += 1) {
         m.step(250);
       }
       const pub = m.game.getPublicState(m.getState());
@@ -1466,8 +1471,8 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       if (r.ok) m2.setState(r.state);
     }
 
-    // 180 sn ilerlet (720 x 250ms)
-    for (let t = 0; t < 720 && !m2.game.isFinished(m2.getState()); t += 1) {
+    // 300 sn (5 dk üst sınır) ilerlet (1200 x 250ms)
+    for (let t = 0; t < 1_200 && !m2.game.isFinished(m2.getState()); t += 1) {
       m2.step(250);
     }
     const pub2 = m2.game.getPublicState(m2.getState());
@@ -1750,7 +1755,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     let sawEliminationAlert = false;
     const tickDurationsMs: number[] = [];
 
-    for (let t = 0; t < 720 && !m.game.isFinished(m.getState()); t += 1) {
+    for (let t = 0; t < 1_200 && !m.game.isFinished(m.getState()); t += 1) {
       const t0 = performance.now();
       m.step(250);
       tickDurationsMs.push(performance.now() - t0);
@@ -2277,7 +2282,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     if (r.ok) state = r.state;
 
     let sawHealEvent = false;
-    for (let t = 0; t < 600 && !game.isFinished(state); t += 1) {
+    for (let t = 0; t < 1_200 && !game.isFinished(state); t += 1) {
       clock += 250;
       state = game.onTick!(state, 250);
       const b = game.getPublicState(state).battle;
@@ -2361,5 +2366,199 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     // Gizlilik: p2'nin privateState'inde veya publicState'te rapor sızmamalı
     expect(p2Priv.scoutReports).toHaveLength(0);
     expect(JSON.stringify(game.getPublicState(state))).not.toContain('scoutReports');
+  });
+
+  // ==================== DERİNLİK 6: 3x CAN, YAN/ARKA HASAR, ÇOKLU GRUP VE ARAZİ ====================
+
+  it('3x can ve 5 dk üst sınır ile yandan (+%25) ve arkadan (+%50) vuruş hasarı doğru çalışır', () => {
+    expect(KINGDOM_WAR_BATTLE_DURATION_MS).toBe(300_000);
+
+    // Saf açısal hasar doğrulaması: savunan doğuya (0 rad) bakıyor
+    expect(computeDirectionalDamageMultiplier(0, 500, 500, 600, 500)).toEqual({
+      multiplier: 1,
+      zone: 'front',
+    });
+    expect(computeDirectionalDamageMultiplier(0, 500, 500, 500, 400)).toEqual({
+      multiplier: KINGDOM_WAR_FLANK_DAMAGE_MULTIPLIER,
+      zone: 'flank',
+    });
+    expect(computeDirectionalDamageMultiplier(0, 500, 500, 400, 500)).toEqual({
+      multiplier: KINGDOM_WAR_REAR_DAMAGE_MULTIPLIER,
+      zone: 'rear',
+    });
+
+    // Canlı savaş doğrulaması: doğuya bakan piyade arkadan (batıdan) vurulunca %50 fazla (27) hasar almalı
+    const m = createBattleMatch([
+      { playerId: 'p1', nickname: 'Saldiran', infantry: 1 },
+      { playerId: 'p2', nickname: 'Hedef', infantry: 1 },
+    ]);
+    const st = m.getState();
+    const attacker = st.battleUnits.find((u) => u.ownerId === 'p1')!;
+    const defender = st.battleUnits.find((u) => u.ownerId === 'p2')!;
+    // Savunan doğuya (facingRad = 0) bakarken geri çekiliyor, saldıran tam arkasından (batıdan) vuruyor
+    defender.x = 1000;
+    defender.y = 700;
+    defender.facingRad = 0;
+    defender.attackCooldownMs = 5_000;
+    attacker.x = 965;
+    attacker.y = 700;
+    attacker.attackCooldownMs = 0;
+    // Savunanı doğuya yürütecek bir hedef ver ki dönmesin
+    const defOrder = m.game.handleAction(st, 'p2', {
+      type: 'SET_BATTLE_ORDER',
+      scope: 'all',
+      order: 'retreat',
+      moveTarget: { x: 1400, y: 700 },
+    });
+    expect(defOrder.ok).toBe(true);
+    if (defOrder.ok) m.setState(defOrder.state);
+
+    const hpBefore = m.getState().battleUnits.find((u) => u.ownerId === 'p2')!.hp;
+    m.step(250);
+    const hpAfter = m.getState().battleUnits.find((u) => u.ownerId === 'p2')!.hp;
+    // Piyade taban 18 × arkadan 1.50 = 27 hasar
+    expect(hpBefore - hpAfter).toBe(27);
+  });
+
+  it('arenada Okçu Tepesi menzil+hasar avantajı verir, Orman hareketi yavaşlatır; çoklu grup böl/birleştir/cephe ve grup emri çalışır', () => {
+    let clock = 10_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(
+      [
+        { id: 'p1', nickname: 'Taktikci', kingdomId: 'iron' },
+        { id: 'p2', nickname: 'Rakip', kingdomId: 'merchant' },
+      ],
+      { matchMode: 'fast', prepDurationSeconds: 180 },
+    );
+
+    const k1 = state.kingdomsByPlayerId['p1']!;
+    const k2 = state.kingdomsByPlayerId['p2']!;
+    k1.soldiers = Array.from({ length: 6 }, (_, i) => ({
+      id: `p1-inf-${i}`,
+      unitType: 'infantry' as const,
+      activity: 'idle' as const,
+      x: 1000,
+      y: 700,
+      targetX: 1000,
+      targetY: 700,
+      facingLeft: false,
+    }));
+    k2.soldiers = [
+      {
+        id: 'p2-inf-1',
+        unitType: 'infantry',
+        activity: 'idle',
+        x: 1000,
+        y: 700,
+        targetX: 1000,
+        targetY: 700,
+        facingLeft: true,
+      },
+    ];
+
+    clock += 180_000;
+    state = game.onTick!(state, 180_000);
+    expect(game.getPublicState(state).phase).toBe('FORMATION');
+
+    // Başta 1 piyade grubu (6 asker) -> bölerek 2 ayrı grup (3 + 3) yap
+    let priv = game.getPrivateState(state, 'p1')!;
+    expect(priv.formationGroups).toHaveLength(1);
+    const firstGroupId = priv.formationGroups[0]!.id;
+
+    let r = game.handleAction(state, 'p1', {
+      type: 'SPLIT_FORMATION_GROUP',
+      groupId: firstGroupId,
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    priv = game.getPrivateState(state, 'p1')!;
+    expect(priv.formationGroups).toHaveLength(2);
+    expect(priv.formationGroups.map((g) => g.unitCount)).toEqual([3, 3]);
+
+    // 2. grubun cephe yönünü kuzeye çevir
+    const secondGroupId = priv.formationGroups[1]!.id;
+    r = game.handleAction(state, 'p1', {
+      type: 'SET_GROUP_FACING',
+      groupId: secondGroupId,
+      facing: 'north',
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    expect(
+      game.getPrivateState(state, 'p1')!.formationGroups.find((g) => g.id === secondGroupId)!
+        .facing,
+    ).toBe('north');
+
+    // BATTLE'a geç ve iki gruba FARKLI emirler ver (1. grup Savun, 2. grup Saldır)
+    r = game.handleAction(state, 'p1', { type: 'SET_FORMATION_READY', ready: true });
+    if (r.ok) state = r.state;
+    r = game.handleAction(state, 'p2', { type: 'SET_FORMATION_READY', ready: true });
+    if (r.ok) state = r.state;
+    expect(game.getPublicState(state).phase).toBe('BATTLE');
+
+    r = game.handleAction(state, 'p1', {
+      type: 'SET_BATTLE_ORDER',
+      scope: 'infantry',
+      groupId: firstGroupId,
+      order: 'defend',
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    r = game.handleAction(state, 'p1', {
+      type: 'SET_BATTLE_ORDER',
+      scope: 'infantry',
+      groupId: secondGroupId,
+      order: 'attack',
+      moveTarget: { x: 1050, y: 500 },
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+
+    const battlePriv = game.getPrivateState(state, 'p1')!;
+    expect(battlePriv.battleGroupOrders[firstGroupId]?.order).toBe('defend');
+    expect(battlePriv.battleGroupOrders[secondGroupId]?.order).toBe('attack');
+    expect(battlePriv.battleGroupOrders[secondGroupId]?.moveTarget).toEqual({ x: 1050, y: 500 });
+
+    // Arazi etkisi: Okçu Tepesi'ndeki okçu +%20 hasar (22 -> 26), Orman içindeki asker ×0.65 hız
+    const mTerrain = createBattleMatch([
+      { playerId: 'p1', nickname: 'TepeOkcu', archer: 1, infantry: 1 },
+      { playerId: 'p2', nickname: 'Hedef', infantry: 1 },
+    ]);
+    const stT = mTerrain.getState();
+    const hill = KINGDOM_WAR_ARENA_HILLS[0]!;
+    const forest = KINGDOM_WAR_ARENA_FORESTS[0]!;
+    const hillArcher = stT.battleUnits.find((u) => u.ownerId === 'p1' && u.unitType === 'archer')!;
+    const forestInf = stT.battleUnits.find((u) => u.ownerId === 'p1' && u.unitType === 'infantry')!;
+    const enemyInf = stT.battleUnits.find((u) => u.ownerId === 'p2')!;
+
+    hillArcher.x = (hill.minX + hill.maxX) / 2;
+    hillArcher.y = (hill.minY + hill.maxY) / 2;
+    hillArcher.attackCooldownMs = 0;
+
+    forestInf.x = (forest.minX + forest.maxX) / 2;
+    forestInf.y = (forest.minY + forest.maxY) / 2;
+
+    // Düşmanı tepeden 440px uzağa koy (normal okçu menzili 395px yetmez, tepe +%25 = 494px yeter!)
+    enemyInf.x = hillArcher.x + 440;
+    enemyInf.y = hillArcher.y;
+    enemyInf.facingRad = Math.PI; // okçuya dönük (ön cephe -> yan/arka bonusu yok)
+    enemyInf.attackCooldownMs = 5_000;
+
+    const forestStartX = forestInf.x;
+    const enemyHpBefore = enemyInf.hp;
+    mTerrain.step(250);
+    const enemyAfter = mTerrain.getState().battleUnits.find((u) => u.ownerId === 'p2')!;
+    const forestInfAfter = mTerrain
+      .getState()
+      .battleUnits.find((u) => u.ownerId === 'p1' && u.unitType === 'infantry')!;
+
+    // Tepedeki okçu 380px mesafeden vurabilmiş ve +%20 hasar (22 × 1.2 = 26) vermiş olmalı!
+    expect(enemyHpBefore - enemyAfter.hp).toBe(26);
+    // Ormandaki piyade normal 94 × 0.25 = 23.5px yerine 94 × 0.65 × 0.25 ≈ 15.3px ilerlemiş olmalı!
+    const movedInForest = Math.hypot(
+      forestInfAfter.x - forestStartX,
+      forestInfAfter.y - (forest.minY + forest.maxY) / 2,
+    );
+    expect(movedInForest).toBeLessThan(18);
   });
 });

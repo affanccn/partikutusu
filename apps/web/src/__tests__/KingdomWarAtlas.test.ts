@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  KINGDOM_WAR_ARENA_FORESTS,
+  KINGDOM_WAR_ARENA_HILLS,
   KINGDOM_WAR_FACTION_COLORS,
   buildArenaZonesForPlayers,
   isPointInArenaZone,
@@ -203,6 +205,19 @@ describe('Krallıkların Savaşı — Atlas Kare, Animasyon ve Cache-Busting Do�
         campInsidePlayable,
         `Kamp (${slot} @ ${camp.x},${camp.y}) oynanabilir savaş alanına giriyor!`,
       ).toBe(false);
+    }
+
+    // Okçu Tepeleri ve Yavaşlatan Ormanlar hiçbir oyuncu bölgesine girmemeli ve oynanabilir alanda olmalı
+    for (const rect of [...KINGDOM_WAR_ARENA_HILLS, ...KINGDOM_WAR_ARENA_FORESTS]) {
+      expect(rect.minX).toBeGreaterThanOrEqual(278);
+      expect(rect.maxX).toBeLessThanOrEqual(1642);
+      expect(rect.minY).toBeGreaterThanOrEqual(264);
+      expect(rect.maxY).toBeLessThanOrEqual(1144);
+      for (const z of allZones) {
+        const overlaps =
+          rect.minX < z.maxX && rect.maxX > z.minX && rect.minY < z.maxY && rect.maxY > z.minY;
+        expect(overlaps, `Arazi (${rect.id}) ${z.slot} bölgesine giriyor!`).toBe(false);
+      }
     }
   });
 });

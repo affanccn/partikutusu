@@ -9,8 +9,10 @@ import {
   KINGDOM_WAR_ELITE_REQUIRED_TOWN_HALL,
   KINGDOM_WAR_EXPANSION_ZONES,
   KINGDOM_WAR_EXPANSION_ZONE_IDS,
+  KINGDOM_WAR_FACING_DIRS,
   KINGDOM_WAR_FORMATION_PRESETS,
   KINGDOM_WAR_KINGDOM_SPECS,
+  KINGDOM_WAR_MAX_FORMATION_GROUPS,
   KINGDOM_WAR_MAX_POPULATION,
   KINGDOM_WAR_SCOUT_COST_GOLD,
   KINGDOM_WAR_TECH_BRANCHES,
@@ -25,6 +27,7 @@ import {
   type KingdomWarCommandScope,
   type KingdomWarEconomyBuildingKind,
   type KingdomWarExpansionZoneId,
+  type KingdomWarFacingDir,
   type KingdomWarFactionColor,
   type KingdomWarFormationPreset,
   type KingdomWarPrivateState,
@@ -140,6 +143,13 @@ const PRESET_LABELS: Record<KingdomWarFormationPreset, string> = {
   balanced: 'Dengeli',
   defense: 'Savunma',
   offense: 'Hücum',
+};
+
+const FACING_META: Record<KingdomWarFacingDir, { arrow: string; label: string }> = {
+  west: { arrow: '⬅', label: 'Batı' },
+  north: { arrow: '⬆', label: 'Kuzey' },
+  south: { arrow: '⬇', label: 'Güney' },
+  east: { arrow: '➡', label: 'Doğu' },
 };
 
 const BATTLE_ORDER_META: Record<
@@ -350,8 +360,11 @@ export function KingdomWarView({
   const [sceneReady, setSceneReady] = useState(false);
   const [selectedVillagerId, setSelectedVillagerId] = useState<string | null>(null);
   const [selectedUnitType, setSelectedUnitType] = useState<KingdomWarUnitType | null>(null);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [battleScope, setBattleScope] = useState<KingdomWarCommandScope>('all');
+  const [selectedBattleGroupId, setSelectedBattleGroupId] = useState<string | null>(null);
   const battleScopeRef = useRef<KingdomWarCommandScope>('all');
+  const selectedBattleGroupIdRef = useRef<string | null>(null);
   const [isBarracksOpen, setIsBarracksOpen] = useState(false);
   const [isTownHallOpen, setIsTownHallOpen] = useState(false);
   const [isEconomyOpen, setIsEconomyOpen] = useState(false);
@@ -384,6 +397,7 @@ export function KingdomWarView({
   latestPrivateRef.current = privateState;
   onActionRef.current = onAction;
   battleScopeRef.current = battleScope;
+  selectedBattleGroupIdRef.current = selectedBattleGroupId;
 
   const phase = publicState.phase;
   const isPreparation = phase === 'PREPARATION';
@@ -483,14 +497,23 @@ export function KingdomWarView({
     setLocalZoneWarning(null);
 
     if (phase === 'FORMATION') {
-      const counts = latestPrivateRef.current?.unitCounts;
-      const firstOwned = KINGDOM_WAR_UNIT_TYPES.find((u) => (counts?.[u] ?? 0) > 0) ?? null;
-      setSelectedUnitType(firstOwned);
+      const groups = latestPrivateRef.current?.formationGroups ?? [];
+      if (groups.length > 0) {
+        setSelectedGroupId(groups[0]!.id);
+        setSelectedUnitType(groups[0]!.unitType);
+      } else {
+        const counts = latestPrivateRef.current?.unitCounts;
+        const firstOwned = KINGDOM_WAR_UNIT_TYPES.find((u) => (counts?.[u] ?? 0) > 0) ?? null;
+        setSelectedUnitType(firstOwned);
+        setSelectedGroupId(firstOwned ? `g-${firstOwned}-1` : null);
+      }
     } else {
       setSelectedUnitType(null);
+      setSelectedGroupId(null);
     }
     if (phase === 'BATTLE') {
       setBattleScope('all');
+      setSelectedBattleGroupId(null);
     }
 
     if (prevPhaseRef.current !== phase) {
@@ -766,11 +789,12 @@ export function KingdomWarView({
             debugMode,
             getInitialPublicState: () => latestPublicRef.current,
             getInitialPrivateState: () => latestPrivateRef.current,
-            onPlaceGroup: (unitType, x, y) => {
+            onPlaceGroup: (unitType, x, y, groupId) => {
               setLocalZoneWarning(null);
               void onActionRef.current({
                 type: 'PLACE_FORMATION_GROUP',
                 unitType,
+                groupId,
                 x,
                 y,
               });
@@ -781,14 +805,38 @@ export function KingdomWarView({
             onSelectBattleTarget: (targetPlayerId) => {
               const priv = latestPrivateRef.current;
               if (!priv || priv.isEliminated || priv.isSpectator) return;
+              const gid = selectedBattleGroupIdRef.current;
               const scope = battleScopeRef.current;
               const refUnit: KingdomWarUnitType = scope === 'all' ? 'infantry' : scope;
-              const currentOrder = priv.battleOrders?.[refUnit]?.order ?? 'attack';
+              const currentOrder =
+                (gid ? priv.battleGroupOrders?.[gid]?.order : undefined) ??
+                priv.battleOrders?.[refUnit]?.order ??
+                'attack';
               void onActionRef.current({
                 type: 'SET_BATTLE_ORDER',
                 scope,
+                groupId: gid ?? undefined,
                 order: currentOrder === 'retreat' ? 'attack' : currentOrder,
                 targetPlayerId,
+                moveTarget: null,
+              });
+            },
+            onMoveBattleGroup: (x, y) => {
+              const priv = latestPrivateRef.current;
+              if (!priv || priv.isEliminated || priv.isSpectator) return;
+              const gid = selectedBattleGroupIdRef.current;
+              const scope = battleScopeRef.current;
+              const refUnit: KingdomWarUnitType = scope === 'all' ? 'infantry' : scope;
+              const currentOrder =
+                (gid ? priv.battleGroupOrders?.[gid]?.order : undefined) ??
+                priv.battleOrders?.[refUnit]?.order ??
+                'attack';
+              void onActionRef.current({
+                type: 'SET_BATTLE_ORDER',
+                scope,
+                groupId: gid ?? undefined,
+                order: currentOrder,
+                moveTarget: { x, y },
               });
             },
             onDebugInspect: (snapshot) => {
@@ -943,8 +991,9 @@ export function KingdomWarView({
   useEffect(() => {
     if (isFormation && arenaSceneHandleRef.current) {
       arenaSceneHandleRef.current.setSelectedUnitType(selectedUnitType);
+      arenaSceneHandleRef.current.setSelectedGroupId(selectedGroupId);
     }
-  }, [isFormation, selectedUnitType]);
+  }, [isFormation, selectedUnitType, selectedGroupId]);
 
   const handleClearSelection = useCallback(() => {
     setSelectedVillagerId(null);
@@ -1125,19 +1174,54 @@ export function KingdomWarView({
     void onAction({ type: 'SET_FORMATION_READY', ready: nextReady });
   }, [onAction, privateState?.formationReady]);
 
+  const handleSplitFormationGroup = useCallback(
+    (groupId: string) => {
+      void onAction({ type: 'SPLIT_FORMATION_GROUP', groupId });
+    },
+    [onAction],
+  );
+
+  const handleMergeFormationGroups = useCallback(
+    (unitType: KingdomWarUnitType) => {
+      setSelectedGroupId(`g-${unitType}-1`);
+      void onAction({ type: 'MERGE_FORMATION_GROUPS', unitType });
+    },
+    [onAction],
+  );
+
+  const handleSetGroupFacing = useCallback(
+    (groupId: string, facing: KingdomWarFacingDir) => {
+      void onAction({ type: 'SET_GROUP_FACING', groupId, facing });
+    },
+    [onAction],
+  );
+
   const handleSetBattleOrder = useCallback(
     (order: KingdomWarBattleOrder) => {
       playKingdomWarSfx(order === 'attack' ? 'attack' : 'click');
       const refUnit: KingdomWarUnitType = battleScope === 'all' ? 'infantry' : battleScope;
-      const currentTarget = privateState?.battleOrders?.[refUnit]?.targetPlayerId ?? null;
+      const currentTarget =
+        (selectedBattleGroupId
+          ? privateState?.battleGroupOrders?.[selectedBattleGroupId]?.targetPlayerId
+          : undefined) ??
+        privateState?.battleOrders?.[refUnit]?.targetPlayerId ??
+        null;
       void onAction({
         type: 'SET_BATTLE_ORDER',
         scope: battleScope,
+        groupId: selectedBattleGroupId ?? undefined,
         order,
         targetPlayerId: currentTarget,
+        moveTarget: null,
       });
     },
-    [onAction, battleScope, privateState?.battleOrders],
+    [
+      onAction,
+      battleScope,
+      selectedBattleGroupId,
+      privateState?.battleGroupOrders,
+      privateState?.battleOrders,
+    ],
   );
 
   const handleToggleSfxMuted = useCallback(() => {
@@ -1154,15 +1238,28 @@ export function KingdomWarView({
   const handleSelectBattleTarget = useCallback(
     (targetPlayerId: string | null) => {
       const refUnit: KingdomWarUnitType = battleScope === 'all' ? 'infantry' : battleScope;
-      const currentOrder = privateState?.battleOrders?.[refUnit]?.order ?? 'attack';
+      const currentOrder =
+        (selectedBattleGroupId
+          ? privateState?.battleGroupOrders?.[selectedBattleGroupId]?.order
+          : undefined) ??
+        privateState?.battleOrders?.[refUnit]?.order ??
+        'attack';
       void onAction({
         type: 'SET_BATTLE_ORDER',
         scope: battleScope,
+        groupId: selectedBattleGroupId ?? undefined,
         order: currentOrder === 'retreat' && targetPlayerId ? 'attack' : currentOrder,
         targetPlayerId,
+        moveTarget: null,
       });
     },
-    [onAction, battleScope, privateState?.battleOrders],
+    [
+      onAction,
+      battleScope,
+      selectedBattleGroupId,
+      privateState?.battleGroupOrders,
+      privateState?.battleOrders,
+    ],
   );
 
   const handleProposeAlliance = useCallback(
@@ -1318,10 +1415,12 @@ export function KingdomWarView({
     shieldbearer: 0,
     monk: 0,
   };
+  const myAliveByGroupId = new Map<string, number>();
   if (isBattle && publicState.battle) {
     for (const u of publicState.battle.units) {
       if (u.ownerId === currentPlayerId) {
         myAliveBattleCounts[u.unitType] += 1;
+        myAliveByGroupId.set(u.groupId, (myAliveByGroupId.get(u.groupId) ?? 0) + 1);
       }
     }
   }
@@ -1332,11 +1431,21 @@ export function KingdomWarView({
     myAliveBattleCounts.shieldbearer +
     myAliveBattleCounts.monk;
 
+  const formationGroups = privateState?.formationGroups ?? [];
+  const activeFormationGroup =
+    formationGroups.find((g) => g.id === selectedGroupId) ?? formationGroups[0] ?? null;
+  const activeFormationTypeGroupCount = activeFormationGroup
+    ? formationGroups.filter((g) => g.unitType === activeFormationGroup.unitType).length
+    : 0;
+
   const activeBattleRefUnit: KingdomWarUnitType = battleScope === 'all' ? 'infantry' : battleScope;
-  const activeBattleOrderState = privateState?.battleOrders?.[activeBattleRefUnit] ?? {
-    order: 'attack' as KingdomWarBattleOrder,
-    targetPlayerId: null,
-  };
+  const activeBattleOrderState = (selectedBattleGroupId
+    ? privateState?.battleGroupOrders?.[selectedBattleGroupId]
+    : undefined) ??
+    privateState?.battleOrders?.[activeBattleRefUnit] ?? {
+      order: 'attack' as KingdomWarBattleOrder,
+      targetPlayerId: null,
+    };
   const alliedPlayerIds = privateState?.alliedPlayerIds ?? [];
   const alliedSet = new Set(alliedPlayerIds);
   const incomingAllianceProposals = privateState?.incomingAllianceProposals ?? [];
@@ -3536,41 +3645,101 @@ export function KingdomWarView({
                 ) : (
                   /* BATTLE SAVAŞ EMİR ÇUBUĞU: Kapsam + Saldır/Savun/Geri Çekil + Hedef */
                   <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto [@media(max-height:480px)]:gap-1">
-                    {/* Kapsam: Tümü / Piyade / Okçu / Mızraklı */}
+                    {/* Kapsam: Tümü + Grup bazlı seçim (Piyade 1, Piyade 2, Okçu, Kalkanlı, Keşiş...) */}
                     <div className="flex shrink-0 items-center gap-1">
-                      {KINGDOM_WAR_COMMAND_SCOPES.map((scope) => {
-                        const count =
-                          scope === 'all' ? myTotalAliveBattleUnits : myAliveBattleCounts[scope];
-                        const isSelected = battleScope === scope;
-                        return (
-                          <button
-                            key={scope}
-                            type="button"
-                            disabled={scope !== 'all' && count <= 0}
-                            aria-pressed={isSelected}
-                            onClick={() => setBattleScope(scope)}
-                            className={`inline-flex min-h-10 items-center gap-1 rounded-xl border px-2 text-[11px] font-black transition active:scale-95 disabled:opacity-35 [@media(max-height:480px)]:min-h-8 [@media(max-height:480px)]:px-1.5 ${
-                              isSelected
-                                ? 'border-amber-200 bg-amber-400 text-slate-950 shadow'
-                                : 'border-white/20 bg-white/10 text-white hover:bg-white/15'
-                            }`}
-                          >
-                            {scope !== 'all' ? (
-                              <UnitIcon unitType={scope} className="h-3 w-3" />
-                            ) : null}
-                            <span>{COMMAND_SCOPE_LABELS[scope]}</span>
-                            <span
-                              className={`rounded px-1 text-[10px] font-black ${
-                                isSelected
-                                  ? 'bg-slate-950/20 text-slate-950'
-                                  : 'bg-slate-950/60 text-amber-200'
-                              }`}
-                            >
-                              {count}
-                            </span>
-                          </button>
-                        );
-                      })}
+                      <button
+                        type="button"
+                        aria-pressed={selectedBattleGroupId === null && battleScope === 'all'}
+                        onClick={() => {
+                          setSelectedBattleGroupId(null);
+                          setBattleScope('all');
+                        }}
+                        className={`inline-flex min-h-10 items-center gap-1 rounded-xl border px-2 text-[11px] font-black transition active:scale-95 [@media(max-height:480px)]:min-h-8 [@media(max-height:480px)]:px-1.5 ${
+                          selectedBattleGroupId === null && battleScope === 'all'
+                            ? 'border-amber-200 bg-amber-400 text-slate-950 shadow'
+                            : 'border-white/20 bg-white/10 text-white hover:bg-white/15'
+                        }`}
+                      >
+                        <span>{COMMAND_SCOPE_LABELS.all}</span>
+                        <span
+                          className={`rounded px-1 text-[10px] font-black ${
+                            selectedBattleGroupId === null && battleScope === 'all'
+                              ? 'bg-slate-950/20 text-slate-950'
+                              : 'bg-slate-950/60 text-amber-200'
+                          }`}
+                        >
+                          {myTotalAliveBattleUnits}
+                        </span>
+                      </button>
+
+                      {formationGroups.length > 0
+                        ? formationGroups.map((grp) => {
+                            const count = myAliveByGroupId.get(grp.id) ?? 0;
+                            const isSelected = selectedBattleGroupId === grp.id;
+                            return (
+                              <button
+                                key={grp.id}
+                                type="button"
+                                disabled={count <= 0}
+                                aria-pressed={isSelected}
+                                onClick={() => {
+                                  setSelectedBattleGroupId(grp.id);
+                                  setBattleScope(grp.unitType);
+                                }}
+                                className={`inline-flex min-h-10 items-center gap-1 rounded-xl border px-2 text-[11px] font-black transition active:scale-95 disabled:opacity-35 [@media(max-height:480px)]:min-h-8 [@media(max-height:480px)]:px-1.5 ${
+                                  isSelected
+                                    ? 'border-amber-200 bg-amber-400 text-slate-950 shadow'
+                                    : 'border-white/20 bg-white/10 text-white hover:bg-white/15'
+                                }`}
+                              >
+                                <UnitIcon unitType={grp.unitType} className="h-3 w-3" />
+                                <span>{grp.label}</span>
+                                <span
+                                  className={`rounded px-1 text-[10px] font-black ${
+                                    isSelected
+                                      ? 'bg-slate-950/20 text-slate-950'
+                                      : 'bg-slate-950/60 text-amber-200'
+                                  }`}
+                                >
+                                  {count}
+                                </span>
+                              </button>
+                            );
+                          })
+                        : KINGDOM_WAR_COMMAND_SCOPES.filter((s) => s !== 'all').map((scope) => {
+                            const count = myAliveBattleCounts[scope];
+                            const isSelected =
+                              selectedBattleGroupId === null && battleScope === scope;
+                            return (
+                              <button
+                                key={scope}
+                                type="button"
+                                disabled={count <= 0}
+                                aria-pressed={isSelected}
+                                onClick={() => {
+                                  setSelectedBattleGroupId(null);
+                                  setBattleScope(scope);
+                                }}
+                                className={`inline-flex min-h-10 items-center gap-1 rounded-xl border px-2 text-[11px] font-black transition active:scale-95 disabled:opacity-35 [@media(max-height:480px)]:min-h-8 [@media(max-height:480px)]:px-1.5 ${
+                                  isSelected
+                                    ? 'border-amber-200 bg-amber-400 text-slate-950 shadow'
+                                    : 'border-white/20 bg-white/10 text-white hover:bg-white/15'
+                                }`}
+                              >
+                                <UnitIcon unitType={scope} className="h-3 w-3" />
+                                <span>{COMMAND_SCOPE_LABELS[scope]}</span>
+                                <span
+                                  className={`rounded px-1 text-[10px] font-black ${
+                                    isSelected
+                                      ? 'bg-slate-950/20 text-slate-950'
+                                      : 'bg-slate-950/60 text-amber-200'
+                                  }`}
+                                >
+                                  {count}
+                                </span>
+                              </button>
+                            );
+                          })}
                     </div>
 
                     {/* Emirler: Saldır / Savun / Geri Çekil */}
@@ -3677,44 +3846,98 @@ export function KingdomWarView({
                   </button>
                 </div>
               ) : (
-                /* FORMATION ORDU DİZİLİM ÇUBUĞU */
+                /* FORMATION ORDU DİZİLİM ÇUBUĞU: Çoklu Grup + Böl/Birleştir + Cephe Yönü + Hazır Dizilim */
                 <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto [@media(max-height:480px)]:gap-1">
-                  {/* 3 Birim Grubu Seçicisi */}
-                  <div className="flex shrink-0 items-center gap-1.5 [@media(max-height:480px)]:gap-1">
-                    {KINGDOM_WAR_UNIT_TYPES.map((unitType) => {
-                      const spec = KINGDOM_WAR_UNIT_SPECS[unitType];
-                      const count = unitCounts[unitType];
-                      const isSelected = selectedUnitType === unitType && count > 0;
+                  {/* Grup Seçicisi (aynı tipten bölünmüş gruplar dahil) */}
+                  <div className="flex shrink-0 items-center gap-1 [@media(max-height:480px)]:gap-1">
+                    {formationGroups.map((grp) => {
+                      const isSelected = activeFormationGroup?.id === grp.id;
                       return (
                         <button
-                          key={unitType}
+                          key={grp.id}
                           type="button"
-                          disabled={count <= 0}
                           aria-pressed={isSelected}
-                          onClick={() =>
-                            setSelectedUnitType((prev) => (prev === unitType ? null : unitType))
-                          }
-                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-black transition active:scale-95 disabled:opacity-35 [@media(max-height:480px)]:min-h-9 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:text-[11px] ${
+                          onClick={() => {
+                            setSelectedGroupId(grp.id);
+                            setSelectedUnitType(grp.unitType);
+                          }}
+                          className={`inline-flex min-h-11 items-center gap-1 rounded-xl border px-2 text-xs font-black transition active:scale-95 [@media(max-height:480px)]:min-h-9 [@media(max-height:480px)]:px-1.5 [@media(max-height:480px)]:text-[11px] ${
                             isSelected
                               ? 'scale-[1.02] border-amber-200 bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/35 ring-2 ring-amber-200'
                               : 'border-white/20 bg-white/10 text-white hover:bg-white/15'
                           }`}
                         >
-                          <UnitIcon unitType={unitType} className="h-3.5 w-3.5" />
-                          <span>{spec.name}</span>
+                          <UnitIcon unitType={grp.unitType} className="h-3.5 w-3.5" />
+                          <span>{grp.label}</span>
                           <span
-                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                            className={`rounded-md px-1 py-0.5 text-[10px] font-black ${
                               isSelected
                                 ? 'bg-slate-950/20 text-slate-950'
                                 : 'bg-slate-950/60 text-amber-200'
                             }`}
                           >
-                            {count}
+                            {grp.unitCount}
                           </span>
                         </button>
                       );
                     })}
                   </div>
+
+                  {/* Seçili Grup İşlemleri: Böl / Birleştir / Cephe Yönü */}
+                  {activeFormationGroup ? (
+                    <div className="flex shrink-0 items-center gap-1 border-l border-white/15 pl-1.5">
+                      <button
+                        type="button"
+                        disabled={
+                          isActionPending ||
+                          activeFormationGroup.unitCount < 2 ||
+                          formationGroups.length >= KINGDOM_WAR_MAX_FORMATION_GROUPS
+                        }
+                        title="Seçili grubu iki ayrı kanat grubuna böl"
+                        onClick={() => handleSplitFormationGroup(activeFormationGroup.id)}
+                        className="inline-flex min-h-10 items-center rounded-xl border border-sky-400/40 bg-sky-500/15 px-2 text-[11px] font-extrabold text-sky-100 disabled:opacity-35 [@media(max-height:480px)]:min-h-8"
+                      >
+                        Böl
+                      </button>
+                      {activeFormationTypeGroupCount > 1 ? (
+                        <button
+                          type="button"
+                          disabled={isActionPending}
+                          title="Bu birim tipinin tüm gruplarını birleştir"
+                          onClick={() => handleMergeFormationGroups(activeFormationGroup.unitType)}
+                          className="inline-flex min-h-10 items-center rounded-xl border border-violet-400/40 bg-violet-500/15 px-2 text-[11px] font-extrabold text-violet-100 disabled:opacity-35 [@media(max-height:480px)]:min-h-8"
+                        >
+                          Birleştir
+                        </button>
+                      ) : null}
+                      <div
+                        className="flex items-center gap-0.5 rounded-xl border border-white/15 bg-slate-900/80 p-0.5"
+                        role="group"
+                        aria-label="Cephe yönü seç"
+                      >
+                        {KINGDOM_WAR_FACING_DIRS.map((dir) => {
+                          const active = activeFormationGroup.facing === dir;
+                          return (
+                            <button
+                              key={dir}
+                              type="button"
+                              disabled={isActionPending}
+                              aria-label={`Cephe: ${FACING_META[dir].label}`}
+                              title={`Cephe: ${FACING_META[dir].label}`}
+                              onClick={() => handleSetGroupFacing(activeFormationGroup.id, dir)}
+                              className={`inline-flex h-8 w-7 items-center justify-center rounded-lg text-xs font-black transition [@media(max-height:480px)]:h-7 [@media(max-height:480px)]:w-6 ${
+                                active
+                                  ? 'bg-amber-400 text-slate-950'
+                                  : 'text-slate-300 hover:bg-white/10'
+                              }`}
+                            >
+                              {FACING_META[dir].arrow}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
 
                   {/* Hazır Dizilimler */}
                   <div className="flex flex-1 items-center justify-center gap-1 border-x border-white/10 px-1.5">

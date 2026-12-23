@@ -1,9 +1,12 @@
 import {
+  KINGDOM_WAR_ARENA_FORESTS,
   KINGDOM_WAR_ARENA_HEIGHT,
+  KINGDOM_WAR_ARENA_HILLS,
   KINGDOM_WAR_ARENA_WIDTH,
   KINGDOM_WAR_FACTION_COLORS,
   KINGDOM_WAR_TILE_SIZE,
   computeFormationGroupPositions,
+  facingDirToRad,
   isPointInArenaZone,
   type KingdomWarArenaUnit,
   type KingdomWarArenaZone,
@@ -31,9 +34,10 @@ export interface KingdomWarArenaSceneCallbacks {
   debugMode?: boolean;
   getInitialPublicState: () => KingdomWarPublicState | null;
   getInitialPrivateState: () => KingdomWarPrivateState | null;
-  onPlaceGroup: (unitType: KingdomWarUnitType, x: number, y: number) => void;
+  onPlaceGroup: (unitType: KingdomWarUnitType, x: number, y: number, groupId?: string) => void;
   onOutOfZoneTap: () => void;
   onSelectBattleTarget?: (playerId: string) => void;
+  onMoveBattleGroup?: (x: number, y: number) => void;
   onDebugInspect?: (snapshot: DebugSceneSnapshot) => void;
   onReady: () => void;
 }
@@ -41,6 +45,7 @@ export interface KingdomWarArenaSceneCallbacks {
 export interface KingdomWarArenaSceneHandle {
   syncState: (pub: KingdomWarPublicState, priv: KingdomWarPrivateState | null) => void;
   setSelectedUnitType: (unitType: KingdomWarUnitType | null) => void;
+  setSelectedGroupId: (groupId: string | null) => void;
   setDebugInspectOnly: (enabled: boolean) => void;
   resizeViewport: (width: number, height: number) => void;
   centerOnMyZone: () => void;
@@ -53,6 +58,7 @@ interface ArenaUnitVisual {
   factionColor: KingdomWarFactionColor;
   factionKey: string;
   unitType: KingdomWarUnitType;
+  groupId: string;
   isElite: boolean;
   sprite: PhaserType.GameObjects.Sprite;
   shadow: PhaserType.GameObjects.Image;
@@ -276,8 +282,10 @@ export function createKingdomWarArenaSceneClass(
     private seenDeathIds = new Set<string>();
     private seenHealIds = new Set<string>();
     private zoneGraphics: PhaserType.GameObjects.Graphics | null = null;
+    private facingGraphics: PhaserType.GameObjects.Graphics | null = null;
     private ownZonePulseGraphics: PhaserType.GameObjects.Graphics | null = null;
     private zoneLabels: ZoneLabelEntry[] = [];
+    private terrainLabels: PhaserType.GameObjects.Container[] = [];
     private ghostPool: PhaserType.GameObjects.Image[] = [];
     private ghostFadeTween: PhaserType.Tweens.Tween | null = null;
 
@@ -286,6 +294,7 @@ export function createKingdomWarArenaSceneClass(
     private latestPublic: KingdomWarPublicState | null = null;
     private latestPrivate: KingdomWarPrivateState | null = null;
     private selectedUnitType: KingdomWarUnitType | null = null;
+    private selectedGroupId: string | null = null;
     private cleanupGestures: (() => void) | null = null;
     private hasUserMovedCamera = false;
     private debugInspectOnly = false;
@@ -325,6 +334,7 @@ export function createKingdomWarArenaSceneClass(
       this.createAnimations();
       this.buildArenaTerrain();
       this.zoneGraphics = this.add.graphics().setDepth(20);
+      this.facingGraphics = this.add.graphics().setDepth(24);
       this.ownZonePulseGraphics = this.add.graphics().setDepth(22).setAlpha(0);
       this.hpBarGraphics = this.add.graphics().setDepth(3950);
       this.buildGhostPool();
@@ -362,6 +372,12 @@ export function createKingdomWarArenaSceneClass(
           this.selectedUnitType = unitType;
           this.hideGhosts();
           this.refreshSelectedTint();
+        },
+        setSelectedGroupId: (groupId) => {
+          this.selectedGroupId = groupId;
+          this.hideGhosts();
+          this.refreshSelectedTint();
+          this.drawGroupFacings(this.latestPublic, this.latestPrivate);
         },
         setDebugInspectOnly: (enabled) => {
           this.debugInspectOnly = enabled;
@@ -584,6 +600,122 @@ export function createKingdomWarArenaSceneClass(
 
       // Ortada sıcak toprak savaş meydanı (Tiny Swords Tilemap_color4 9-slice, toprak tonlaması)
       paintDirtStrip(DIRT_COL_MIN, DIRT_COL_MAX, DIRT_ROW_MIN, DIRT_ROW_MAX, 7, 0xd9b88c);
+
+      // Taktiksel Arazi 1: Okçu Tepeleri (Tiny Swords yükseltilmiş kaya/çim plato karoları)
+      for (const hill of KINGDOM_WAR_ARENA_HILLS) {
+        const cMin = Math.floor(hill.minX / KINGDOM_WAR_TILE_SIZE);
+        const cMax = Math.floor((hill.maxX - 1) / KINGDOM_WAR_TILE_SIZE);
+        const rMin = Math.floor(hill.minY / KINGDOM_WAR_TILE_SIZE);
+        const rMax = Math.floor((hill.maxY - 1) / KINGDOM_WAR_TILE_SIZE);
+        for (let r = rMin; r <= rMax; r += 1) {
+          for (let c = cMin; c <= cMax; c += 1) {
+            const tc = c === cMin ? 5 : c === cMax ? 7 : 6;
+            const tr = r === rMin ? 0 : r === rMax ? 2 : 1;
+            const x = c * KINGDOM_WAR_TILE_SIZE;
+            const y = r * KINGDOM_WAR_TILE_SIZE;
+            const tile = this.add
+              .image(x, y, 'world', `tile_c${tc}_r${tr}`)
+              .setOrigin(0, 0)
+              .setDepth(10);
+            this.cullables.push({
+              x: x + KINGDOM_WAR_TILE_SIZE / 2,
+              y: y + KINGDOM_WAR_TILE_SIZE / 2,
+              objects: [tile],
+            });
+          }
+        }
+        // Tepe etiketi
+        const hCx = (hill.minX + hill.maxX) / 2;
+        const hCy = hill.minY - 8;
+        const hBadge = this.add.container(hCx, hCy).setDepth(3980);
+        const hTxt = this.add
+          .text(0, 0, '⛰️ Okçu Tepesi +Menzil', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: '#fef08a',
+            stroke: '#020617',
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5, 0.5)
+          .setResolution(2);
+        const hBg = this.add.graphics();
+        hBg.fillStyle(0x090d1a, 0.78);
+        hBg.lineStyle(1.2, 0xfbbf24, 0.85);
+        hBg.fillRoundedRect(-76, -11, 152, 22, 8);
+        hBg.strokeRoundedRect(-76, -11, 152, 22, 8);
+        hBadge.add([hBg, hTxt]);
+        this.terrainLabels.push(hBadge);
+      }
+
+      // Taktiksel Arazi 2: Yavaşlatan Ormanlar (Tiny Swords koyu orman zemini + geçilebilir çalı kenarları)
+      for (const forest of KINGDOM_WAR_ARENA_FORESTS) {
+        const cMin = Math.floor(forest.minX / KINGDOM_WAR_TILE_SIZE);
+        const cMax = Math.floor((forest.maxX - 1) / KINGDOM_WAR_TILE_SIZE);
+        const rMin = Math.floor(forest.minY / KINGDOM_WAR_TILE_SIZE);
+        const rMax = Math.floor((forest.maxY - 1) / KINGDOM_WAR_TILE_SIZE);
+        for (let r = rMin; r <= rMax; r += 1) {
+          for (let c = cMin; c <= cMax; c += 1) {
+            const tc = c === cMin ? 0 : c === cMax ? 2 : 1;
+            const tr = r === rMin ? 0 : r === rMax ? 2 : 1;
+            const frame = `forest_floor_c${tc}_r${tr}`;
+            if (!this.hasAtlasFrame('world', frame)) continue;
+            const x = c * KINGDOM_WAR_TILE_SIZE;
+            const y = r * KINGDOM_WAR_TILE_SIZE;
+            const tile = this.add
+              .image(x, y, 'world', frame)
+              .setOrigin(0, 0)
+              .setTint(0x74a662)
+              .setDepth(10);
+            this.cullables.push({
+              x: x + KINGDOM_WAR_TILE_SIZE / 2,
+              y: y + KINGDOM_WAR_TILE_SIZE / 2,
+              objects: [tile],
+            });
+          }
+        }
+        // Yürüyüşü engellemeyen yarı saydam orman çalı vurguları (4 köşede)
+        const cornerOffsets = [
+          { x: forest.minX + 20, y: forest.minY + 24 },
+          { x: forest.maxX - 20, y: forest.minY + 24 },
+          { x: forest.minX + 22, y: forest.maxY - 18 },
+          { x: forest.maxX - 22, y: forest.maxY - 18 },
+        ];
+        cornerOffsets.forEach((pt, idx) => {
+          const bush = this.add
+            .sprite(pt.x, pt.y, 'world', 'bush1_0')
+            .setOrigin(0.5, 0.72)
+            .setScale(0.76)
+            .setAlpha(0.68)
+            .setDepth(14);
+          if (this.anims.exists('kw_bush1')) {
+            bush.play({ key: 'kw_bush1', startFrame: (idx * 2) % 8 });
+          }
+          this.cullables.push({ x: pt.x, y: pt.y, objects: [bush] });
+        });
+        // Orman etiketi
+        const fCx = (forest.minX + forest.maxX) / 2;
+        const fCy = forest.maxY + 10;
+        const fBadge = this.add.container(fCx, fCy).setDepth(3980);
+        const fTxt = this.add
+          .text(0, 0, '🌲 Orman (Yavaşlatır)', {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: '#86efac',
+            stroke: '#020617',
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5, 0.5)
+          .setResolution(2);
+        const fBg = this.add.graphics();
+        fBg.fillStyle(0x090d1a, 0.78);
+        fBg.lineStyle(1.2, 0x34d399, 0.85);
+        fBg.fillRoundedRect(-72, -11, 144, 22, 8);
+        fBg.strokeRoundedRect(-72, -11, 144, 22, 8);
+        fBadge.add([fBg, fTxt]);
+        this.terrainLabels.push(fBadge);
+      }
 
       // Savaş alanı üzerinde yüksekte yavaşça süzülen Tiny Swords bulutları (saf atmosfer)
       const cloudSpots: ReadonlyArray<{
@@ -960,11 +1092,52 @@ export function createKingdomWarArenaSceneClass(
       }
     }
 
+    private drawGroupFacings(
+      pub: KingdomWarPublicState | null,
+      priv: KingdomWarPrivateState | null,
+    ): void {
+      const g = this.facingGraphics;
+      if (!g) return;
+      g.clear();
+      if (!pub || pub.phase !== 'FORMATION' || !priv || priv.isSpectator) return;
+
+      for (const grp of priv.formationGroups ?? []) {
+        const isSel =
+          this.selectedGroupId !== null
+            ? grp.id === this.selectedGroupId
+            : this.selectedUnitType === grp.unitType;
+        const rad = facingDirToRad(grp.facing);
+        const ux = Math.cos(rad);
+        const uy = Math.sin(rad);
+        const px = -uy;
+        const py = ux;
+        const tipX = grp.x + ux * 46;
+        const tipY = grp.y + uy * 46;
+        const baseX = grp.x + ux * 28;
+        const baseY = grp.y + uy * 28;
+        const color = isSel ? 0xfef08a : 0x38bdf8;
+
+        g.lineStyle(isSel ? 3 : 2, color, isSel ? 0.95 : 0.65);
+        g.beginPath();
+        g.moveTo(grp.x + ux * 16, grp.y + uy * 16);
+        g.lineTo(tipX, tipY);
+        g.strokePath();
+
+        g.fillStyle(color, isSel ? 0.95 : 0.65);
+        g.fillTriangle(tipX, tipY, baseX + px * 8, baseY + py * 8, baseX - px * 8, baseY - py * 8);
+      }
+    }
+
     private refreshSelectedTint(): void {
       const isBattlePhase = this.latestPublic?.phase === 'BATTLE';
       for (const visual of this.unitVisuals.values()) {
-        if (!isBattlePhase && this.selectedUnitType && visual.unitType === this.selectedUnitType) {
+        const isMatched = this.selectedGroupId
+          ? visual.groupId === this.selectedGroupId
+          : Boolean(this.selectedUnitType && visual.unitType === this.selectedUnitType);
+        if (!isBattlePhase && isMatched) {
           visual.sprite.setTint(0xfef9c3);
+        } else if (visual.isElite) {
+          visual.sprite.setTint(0xfef08a);
         } else {
           visual.sprite.clearTint();
         }
@@ -1003,6 +1176,7 @@ export function createKingdomWarArenaSceneClass(
             factionColor: callbacks.factionColor,
             factionKey,
             unitType: u.unitType,
+            groupId: u.groupId,
             isElite,
             sprite,
             shadow,
@@ -1018,6 +1192,7 @@ export function createKingdomWarArenaSceneClass(
           };
           this.unitVisuals.set(u.id, visual);
         } else {
+          visual.groupId = u.groupId;
           visual.targetX = u.x;
           visual.targetY = u.y;
           visual.facingLeft = u.facingLeft;
@@ -1153,6 +1328,7 @@ export function createKingdomWarArenaSceneClass(
             factionColor: u.factionColor,
             factionKey: uFactionKey,
             unitType: u.unitType,
+            groupId: u.groupId,
             isElite,
             sprite,
             shadow,
@@ -1232,11 +1408,13 @@ export function createKingdomWarArenaSceneClass(
       const enteringBattle = pub.phase === 'BATTLE' && this.lastSyncedPhase !== 'BATTLE';
       this.lastSyncedPhase = pub.phase;
       this.drawZones(pub, priv);
+      this.drawGroupFacings(pub, priv);
 
       if (pub.phase === 'BATTLE' && pub.battle) {
         if (enteringBattle) {
           this.hideGhosts();
           this.selectedUnitType = null;
+          this.selectedGroupId = null;
           if (!this.hasUserMovedCamera) {
             this.centerCameraSmooth();
           }
@@ -1404,15 +1582,27 @@ export function createKingdomWarArenaSceneClass(
               }
               if (closestEnemyId) {
                 callbacks.onSelectBattleTarget(closestEnemyId);
+              } else if (
+                callbacks.onMoveBattleGroup &&
+                worldPt.x >= 278 &&
+                worldPt.x <= 1642 &&
+                worldPt.y >= 264 &&
+                worldPt.y <= 1144
+              ) {
+                callbacks.onMoveBattleGroup(Math.round(worldPt.x), Math.round(worldPt.y));
               }
               return;
             }
 
             const priv = this.latestPrivate;
-            if (!priv || priv.isSpectator || !priv.myZone || !this.selectedUnitType) {
+            const activeGroup = this.selectedGroupId
+              ? priv?.formationGroups?.find((g) => g.id === this.selectedGroupId)
+              : undefined;
+            const activeUnitType = activeGroup?.unitType ?? this.selectedUnitType;
+            if (!priv || priv.isSpectator || !priv.myZone || !activeUnitType) {
               return;
             }
-            if ((priv.unitCounts[this.selectedUnitType] ?? 0) <= 0) {
+            if ((priv.unitCounts[activeUnitType] ?? 0) <= 0) {
               return;
             }
 
@@ -1424,11 +1614,12 @@ export function createKingdomWarArenaSceneClass(
             }
 
             // Kısa hayalet önizleme göster ve sunucuya grup yerleşim komutu gönder
-            this.showGhostPreview(this.selectedUnitType, priv.myZone, worldPt.x, worldPt.y, true);
+            this.showGhostPreview(activeUnitType, priv.myZone, worldPt.x, worldPt.y, true);
             callbacks.onPlaceGroup(
-              this.selectedUnitType,
+              activeUnitType,
               Math.round(worldPt.x),
               Math.round(worldPt.y),
+              activeGroup?.id,
             );
           },
         });
@@ -1520,6 +1711,9 @@ export function createKingdomWarArenaSceneClass(
       const uiScale = Phaser.Math.Clamp(1 / Math.sqrt(cam.zoom), 0.9, 1.38);
       for (const entry of this.zoneLabels) {
         entry.container.setScale(uiScale);
+      }
+      for (const tLabel of this.terrainLabels) {
+        tLabel.setScale(uiScale);
       }
 
       const view = cam.worldView;
