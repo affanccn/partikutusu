@@ -72,6 +72,10 @@ export function createAppServer(
     res.end(JSON.stringify({ error: 'Not Found' }));
   });
 
+  // Render / ters vekil (proxy) 60sn keep-alive havuzuyla uyum: erken ECONNRESET / 502 kopmalarını önler
+  httpServer.keepAliveTimeout = 65_000;
+  httpServer.headersTimeout = 66_000;
+
   const io = new SocketIOServer(httpServer, {
     transports: ['websocket', 'polling'],
     pingInterval: config.socketPingIntervalMs,

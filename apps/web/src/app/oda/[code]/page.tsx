@@ -213,6 +213,27 @@ export default function RoomPage() {
           </div>
         </div>
 
+        {status !== 'connected' ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-[#FF9500]/50 bg-[#081E52]/95 px-4 py-2.5 text-xs font-bold text-[#FFD28A]"
+          >
+            <span>
+              {isWakingUp
+                ? 'Sunucu uyanıyor, bağlantı yeniden kuruluyor…'
+                : 'Bağlantı kesildi, yeniden bağlanılıyor…'}
+            </span>
+            <button
+              type="button"
+              onClick={retryNow}
+              className="min-h-[36px] shrink-0 rounded-xl border border-[#FF9500]/50 bg-[#FF9500]/20 px-3 text-xs font-extrabold text-white transition hover:bg-[#FF9500]/30"
+            >
+              Tekrar Dene
+            </button>
+          </div>
+        ) : null}
+
         {noticeMessage ? (
           <div
             role="status"

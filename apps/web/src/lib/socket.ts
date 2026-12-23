@@ -33,10 +33,13 @@ export function getSocket(): Socket | null {
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: Infinity,
-      reconnectionDelay: 1_000,
-      reconnectionDelayMax: 10_000,
+      reconnectionDelay: 600,
+      reconnectionDelayMax: 5_000,
       randomizationFactor: 0.3,
+      timeout: 20_000,
       transports: ['websocket', 'polling'],
+      tryAllTransports: true,
+      upgrade: true,
     });
   }
   return socketInstance;
@@ -102,7 +105,7 @@ export async function emitWithAck<T = undefined>(
     };
   }
 
-  const connected = await ensureConnected(socket, Math.min(timeoutMs, 5_000));
+  const connected = await ensureConnected(socket, Math.min(timeoutMs, 10_000));
   if (!connected) {
     return {
       ok: false,

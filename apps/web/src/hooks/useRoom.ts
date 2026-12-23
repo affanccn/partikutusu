@@ -43,6 +43,13 @@ export interface ConnectionState {
 
 const COLD_START_WAKE_NOTICE_MS = 4_000;
 const COLD_START_TIMEOUT_MS = 65_000;
+const TERMINAL_RECONNECT_ERRORS = new Set<string>([
+  ERROR_CODES.ROOM_NOT_FOUND,
+  ERROR_CODES.KICKED_FROM_ROOM,
+  ERROR_CODES.PLAYER_NOT_FOUND,
+  ERROR_CODES.INVALID_SESSION,
+  ERROR_CODES.UNAUTHORIZED,
+]);
 
 export function useConnectionState(): ConnectionState {
   const resolution = getServerUrlResolution();
@@ -242,6 +249,7 @@ export function useRoom(roomCode: string): UseRoomResult {
   const [kickedReason, setKickedReason] = useState<string | null>(null);
   const [randomPick, setRandomPick] = useState<LobbyRandomPickPayload | null>(null);
   const isReconnectingRef = useRef(false);
+  const reconnectRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearError = useCallback(() => setErrorMessage(null), []);
   const clearNotice = useCallback(() => setNoticeMessage(null), []);
@@ -272,14 +280,37 @@ export function useRoom(roomCode: string): UseRoomResult {
       return;
     }
 
+    const socket = getSocket();
+    if (!socket) {
+      setSession(saved);
+      setErrorMessage('Sunucu bağlantısı oluşturulamadı.');
+      setIsRestoring(false);
+      return;
+    }
+
+    // Soket henüz bağlı değilse oturumu SİLME; 'connect' olayı geldiğinde otomatik bağlanılacak
+    if (!socket.connected) {
+      setSession(saved);
+      return;
+    }
+
+    if (reconnectRetryTimerRef.current) {
+      clearTimeout(reconnectRetryTimerRef.current);
+      reconnectRetryTimerRef.current = null;
+    }
+
     isReconnectingRef.current = true;
     try {
       setSession(saved);
-      const res = await emitWithAck<ReconnectRoomAckData>(CLIENT_EVENTS.ROOM_RECONNECT, {
-        roomCode: saved.roomCode,
-        playerId: saved.playerId,
-        sessionToken: saved.sessionToken,
-      });
+      const res = await emitWithAck<ReconnectRoomAckData>(
+        CLIENT_EVENTS.ROOM_RECONNECT,
+        {
+          roomCode: saved.roomCode,
+          playerId: saved.playerId,
+          sessionToken: saved.sessionToken,
+        },
+        15_000,
+      );
 
       if (res.ok) {
         setRoom(res.data.room);
@@ -287,7 +318,10 @@ export function useRoom(roomCode: string): UseRoomResult {
         setGamePrivate(res.data.gamePrivate ?? null);
         setGameStreamSnapshot(res.data.gameStreamSnapshot ?? null);
         setErrorMessage(null);
-      } else {
+        setNoticeMessage((prev) =>
+          prev === 'Bağlantı yenileniyor, lütfen bekle...' ? null : prev,
+        );
+      } else if (TERMINAL_RECONNECT_ERRORS.has(res.error.code)) {
         clearRoomSession(roomCode);
         setSession(null);
         setRoom(null);
@@ -302,6 +336,15 @@ export function useRoom(roomCode: string): UseRoomResult {
         } else {
           setErrorMessage(res.error.message);
         }
+      } else {
+        // Geçici ağ/zaman aşımı hatasında oturumu silme; tekrar dene
+        setNoticeMessage('Bağlantı yenileniyor, lütfen bekle...');
+        reconnectRetryTimerRef.current = setTimeout(() => {
+          reconnectRetryTimerRef.current = null;
+          if (getSocket()?.connected) {
+            void attemptReconnect();
+          }
+        }, 2_000);
       }
     } finally {
       isReconnectingRef.current = false;
@@ -416,6 +459,10 @@ export function useRoom(roomCode: string): UseRoomResult {
     void attemptReconnect();
 
     return () => {
+      if (reconnectRetryTimerRef.current) {
+        clearTimeout(reconnectRetryTimerRef.current);
+        reconnectRetryTimerRef.current = null;
+      }
       socket.off(SERVER_EVENTS.ROOM_STATE, onRoomState);
       socket.off(SERVER_EVENTS.GAME_PUBLIC_STATE, onGamePublicState);
       socket.off(SERVER_EVENTS.GAME_PRIVATE_STATE, onGamePrivateState);
