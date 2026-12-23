@@ -1351,7 +1351,7 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     });
     expect(KINGDOM_WAR_UNIT_SPECS.lancer).toMatchObject({
       maxHp: 330,
-      attackDamage: 5,
+      attackDamage: 6,
       attackCooldownMs: 1_400,
       isRanged: false,
     });
@@ -2774,6 +2774,9 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
         targetY: 600,
         facingLeft: false,
         assignedNodeId: null,
+        workTimerMs: 0,
+        activity: 'idle',
+        carrying: null,
       });
     }
     for (const v of k2.villagers) v.task = 'wood';

@@ -512,14 +512,14 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
   [KINGDOM_WAR_GAME_ID]: {
     id: KINGDOM_WAR_GAME_ID,
     summary:
-      '5 krallıktan birini ve maç modunu (Hızlı 5 dk / Normal 10 dk / Uzun 20 dk) seç; ekonomini ve ordunu geliştir, ortak arenada gruplarını diz ve taktiksel savaşta zafere ulaş!',
+      '5 krallıktan birini ve maç modunu (Normal 10 dk / Uzun 20 dk / Destansı 30 dk) seç; ekonomini ve ordunu geliştir, ortak arenada gruplarını diz ve taktiksel savaşta zafere ulaş!',
     steps: [
-      'Krallık & Hazırlık: Tüccar, Demir, Orman, Muhafız veya Kalabalık bonusundan yararlan. Tükenen ağaç/altın/sürü yerine yeni alanlar aç; Yönetim Binasını Sv.1-4 (+%15 hız/seviye), Çiftlik, Depo ve sınırlı Demirci teknolojilerini yönet; Gözcü Kulesinden rakibin ordusunu keşfet.',
-      'Birlikler & Dizilim (2 dk · Uzun 3 dk): Piyade, Okçu, Mızraklı, Sv.2 Kalkanlı (oklara %55 dayanıklı), Sv.3 Keşiş (iyileştirir) ve Sv.3 Elit birimler yetiştir. Arenada aynı tipten çoklu grup böl, cephe yönü seç veya hazır dizilim uygula; 3+ oyuncuda ittifak kurabilirsin.',
+      'Krallık & Hazırlık: Alt çubuktaki "İnşa / Araştır" menüsünden veya haritadaki binalardan Yönetim Binasını (Sv.1-4), Kışlayı (Sv.1-3), Çiftlik, Depo ve Demirci teknolojilerini yönet; yükseltme hazır olunca binada ⬆ oku belirir. Tükenen kaynaklar için yeni alanlar aç, Gözcü Kulesiyle rakibin ordusunu keşfet.',
+      'Birlikler & Dizilim (2 dk · Uzun/Destansı 3 dk): Kışla Sv.1’de Piyade, Okçu, Mızraklı; Sv.2’de Kalkanlı (oklara %55 dayanıklı); Sv.3’te Keşiş (iyileştirir) ve Elit birimler açılır. Arenada aynı tipten çoklu grup böl, cephe yönü seç veya hazır dizilim uygula; 3+ oyuncuda ittifak kurabilirsin.',
       'Savaş (maks. 5 dk): Mızraklı > Piyade > Okçu > Mızraklı (×1.5 hasar). Yandan +%25, arkadan +%50 hasar; Okçu Tepesi (+menzil/+hasar) ve yavaşlatan Orman arazisiyle grup bazlı saldırı/savunma/konum emirleri ver!',
     ],
     winTip:
-      'Gözcü Kulesiyle rakibin ordusunu erkenden öğrenip karşıt birlik ve Demirci teknolojilerini seç; savaşta okçularını tepeye çıkarıp süvarisiz kanattan yan/arka darbe indir!',
+      'Yönetim Binası ve Kışlayı erkenden Sv.2-3’e çıkararak Kalkanlı, Keşiş ve Elit birlikleri aç; savaşta okçularını tepeye çıkarıp yan/arka darbe indir!',
     animationKind: 'kingdom-scene',
   },
 };

@@ -1600,11 +1600,11 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       // 3) Köylü eğitimi (stratejiye göre hedef köylü sayısı)
       const targetVillagers =
         strategy === 'rush_army'
-          ? 10
+          ? 12
           : strategy === 'eco_boom'
             ? 14
             : strategy === 'tech_elite'
-              ? 11
+              ? 12
               : 11;
       if (
         priv.villagers.length + priv.trainingQueue.length < targetVillagers &&
@@ -1648,7 +1648,7 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       }
 
       // 4b) Kışlayı yükselt (Sv.2 -> Sv.3; hız + Kalkanlı/Keşiş/Elit açar)
-      const targetBarracks = strategy === 'rush_army' ? 2 : KINGDOM_WAR_BARRACKS_MAX_LEVEL;
+      const targetBarracks = KINGDOM_WAR_BARRACKS_MAX_LEVEL;
       if (
         priv.barracksLevel < Math.min(targetBarracks, KINGDOM_WAR_BARRACKS_MAX_LEVEL) &&
         priv.barracksUpgrade === null
@@ -1669,7 +1669,7 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       // 5) Çiftlik ve Depo inşaat/yükseltme
       if (priv.economyBuild === null) {
         const desiredFarm = strategy === 'eco_boom' ? 2 : 1;
-        const desiredWh = strategy === 'eco_boom' ? 2 : strategy === 'rush_army' ? 0 : 1;
+        const desiredWh = strategy === 'eco_boom' ? 2 : 1;
         const candidates: Array<'farm' | 'warehouse'> = [];
         if (priv.farmLevel < Math.min(desiredFarm, KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL)) {
           candidates.push('farm');

@@ -3,9 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildKingdomWarPhaserConfig } from '../components/games/KingdomWarView';
 import {
   __resetKingdomWarAudioForTests,
+  isKingdomWarMusicMuted,
   isKingdomWarMuted,
+  isKingdomWarSfxMuted,
   playKingdomWarSfx,
+  setKingdomWarMusicMuted,
+  setKingdomWarMusicTrack,
   setKingdomWarMuted,
+  setKingdomWarSfxMuted,
+  stopKingdomWarMusic,
 } from '../components/games/kingdomWar/kingdomWarAudio';
 import {
   __resetFeedbackAudioForTests,
@@ -111,7 +117,59 @@ describe('iOS / Web Audio Güvenliği ve Phaser Ses Yapılandırması', () => {
     expect(ctorSpy).toHaveBeenCalledTimes(1);
     await Promise.resolve();
     await Promise.resolve();
-    expect(() => playKingdomWarSfx('victory')).not.toThrow();
+    expect(() => playKingdomWarSfx('battle_horn')).not.toThrow();
     expect(ctorSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('müzik ve efekt tercihleri ayrı saklanır; ilk dokunuş öncesi müzik çalmaz ve Audio.play reddi oyunu durdurmaz', async () => {
+    const originalAudio = window.Audio;
+    const playMock = vi.fn(() =>
+      Promise.reject(new DOMException('Not allowed on iOS', 'NotAllowedError')),
+    );
+    const pauseMock = vi.fn();
+    const audioCtorSpy = vi.fn(() => ({
+      loop: false,
+      preload: 'none',
+      volume: 0,
+      paused: true,
+      currentTime: 0,
+      play: playMock,
+      pause: pauseMock,
+    }));
+    window.Audio = audioCtorSpy as unknown as typeof Audio;
+
+    try {
+      // Müzik ve efekt ayrı ayrı kapatılıp hatırlanır
+      expect(isKingdomWarMusicMuted()).toBe(false);
+      expect(isKingdomWarSfxMuted()).toBe(false);
+      setKingdomWarMusicMuted(true);
+      expect(isKingdomWarMusicMuted()).toBe(true);
+      expect(isKingdomWarSfxMuted()).toBe(false);
+      setKingdomWarSfxMuted(true);
+      expect(isKingdomWarSfxMuted()).toBe(true);
+
+      // İlk dokunuş öncesi setKingdomWarMusicTrack Audio oluşturmaz
+      setKingdomWarMusicMuted(false);
+      setKingdomWarSfxMuted(false);
+      setKingdomWarMusicTrack('prep');
+      expect(audioCtorSpy).not.toHaveBeenCalled();
+
+      // İlk dokunuş gelince prep müziği başlar, play() reddi sessizce yakalanır
+      window.dispatchEvent(new Event('touchstart'));
+      expect(audioCtorSpy).toHaveBeenCalledWith('/audio/games/kingdom-war/music-prep.mp3');
+      expect(playMock).toHaveBeenCalledTimes(1);
+      await Promise.resolve();
+
+      // Savaş müziğine geçiş ve kılıç/ok/tamamlandı/zafer/yenilgi SFX çağrıları hata atmaz
+      expect(() => setKingdomWarMusicTrack('battle')).not.toThrow();
+      expect(() => playKingdomWarSfx('sword')).not.toThrow();
+      expect(() => playKingdomWarSfx('arrow')).not.toThrow();
+      expect(() => playKingdomWarSfx('complete')).not.toThrow();
+      expect(() => playKingdomWarSfx('victory')).not.toThrow();
+      expect(() => playKingdomWarSfx('defeat')).not.toThrow();
+      expect(() => stopKingdomWarMusic()).not.toThrow();
+    } finally {
+      window.Audio = originalAudio;
+    }
   });
 });

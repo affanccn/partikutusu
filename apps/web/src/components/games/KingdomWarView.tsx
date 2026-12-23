@@ -63,6 +63,7 @@ import {
   Maximize2,
   Minimize2,
   Minus,
+  Music,
   Play,
   Plus,
   RotateCcw,
@@ -98,9 +99,13 @@ import {
   type DebugSceneSnapshot,
 } from './kingdomWar/debugTypes';
 import {
-  isKingdomWarMuted,
+  isKingdomWarMusicMuted,
+  isKingdomWarSfxMuted,
   playKingdomWarSfx,
-  setKingdomWarMuted,
+  setKingdomWarMusicMuted,
+  setKingdomWarMusicTrack,
+  setKingdomWarSfxMuted,
+  stopKingdomWarMusic,
 } from './kingdomWar/kingdomWarAudio';
 
 interface KingdomWarViewProps {
@@ -386,6 +391,7 @@ export function KingdomWarView({
   const [showQuickHelp, setShowQuickHelp] = useState(false);
   const [isBottomBarCollapsed, setIsBottomBarCollapsed] = useState(false);
   const [sfxMuted, setSfxMuted] = useState(false);
+  const [musicMuted, setMusicMuted] = useState(false);
   const [liveAlerts, setLiveAlerts] = useState<
     Array<{ id: string; message: string; tone: string }>
   >([]);
@@ -416,7 +422,8 @@ export function KingdomWarView({
   // İlk açılışta ?debug=1 kontrolü, ses tercihi, mobilde sahte tam ekran ve iPhone tek seferlik A2HS ipucu
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    setSfxMuted(isKingdomWarMuted());
+    setSfxMuted(isKingdomWarSfxMuted());
+    setMusicMuted(isKingdomWarMusicMuted());
     if (isKingdomWarDebugEnabled()) {
       setDebugMode(true);
     }
@@ -526,11 +533,97 @@ export function KingdomWarView({
       if (phase === 'BATTLE') {
         playKingdomWarSfx('battle_horn');
       } else if (phase === 'GAME_OVER') {
-        playKingdomWarSfx('victory');
+        const isWinner = publicState.winnerIds.includes(currentPlayerId);
+        playKingdomWarSfx(isWinner ? 'victory' : 'defeat');
       }
       prevPhaseRef.current = phase;
     }
+  }, [phase, publicState.winnerIds, currentPlayerId]);
+
+  // Fon müziği faz senkronizasyonu (Hazırlık/Dizilim = sakin, Savaş = savaş müziği, yumuşak geçiş)
+  useEffect(() => {
+    if (phase === 'PREPARATION' || phase === 'FORMATION') {
+      setKingdomWarMusicTrack('prep');
+    } else if (phase === 'BATTLE') {
+      setKingdomWarMusicTrack('battle');
+    } else {
+      setKingdomWarMusicTrack('none');
+    }
   }, [phase]);
+
+  useEffect(() => {
+    return () => {
+      stopKingdomWarMusic();
+    };
+  }, []);
+
+  // Üretim / yükseltme / araştırma tamamlandı ses efekti (PREPARATION)
+  const prevProgressRef = useRef<{
+    villagers: number;
+    soldiers: number;
+    townHall: number;
+    barracks: number;
+    farm: number;
+    warehouse: number;
+    techs: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!privateState || phase !== 'PREPARATION') {
+      prevProgressRef.current = null;
+      return;
+    }
+    const cur = {
+      villagers: privateState.villagers.length,
+      soldiers: privateState.soldiers.length,
+      townHall: privateState.townHallLevel,
+      barracks: privateState.barracksLevel,
+      farm: privateState.farmLevel,
+      warehouse: privateState.warehouseLevel,
+      techs: privateState.researchedTechs.length,
+    };
+    const prev = prevProgressRef.current;
+    prevProgressRef.current = cur;
+    if (!prev) return;
+    if (
+      cur.villagers > prev.villagers ||
+      cur.soldiers > prev.soldiers ||
+      cur.townHall > prev.townHall ||
+      cur.barracks > prev.barracks ||
+      cur.farm > prev.farm ||
+      cur.warehouse > prev.warehouse ||
+      cur.techs > prev.techs
+    ) {
+      playKingdomWarSfx('complete');
+    }
+  }, [phase, privateState]);
+
+  // Savaş kılıç ve ok ses efektleri (kısa throttle ile)
+  const seenProjectileIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (phase !== 'BATTLE' || !publicState.battle) {
+      seenProjectileIdsRef.current.clear();
+      return;
+    }
+    let firedArrow = false;
+    for (const proj of publicState.battle.projectiles) {
+      if (!seenProjectileIdsRef.current.has(proj.id)) {
+        seenProjectileIdsRef.current.add(proj.id);
+        firedArrow = true;
+      }
+    }
+    if (seenProjectileIdsRef.current.size > 400) {
+      seenProjectileIdsRef.current.clear();
+    }
+    if (firedArrow) {
+      playKingdomWarSfx('arrow');
+    }
+    const hasMeleeAttack = publicState.battle.units.some(
+      (u) => u.state === 'attacking' && u.unitType !== 'archer' && u.unitType !== 'monk',
+    );
+    if (hasMeleeAttack) {
+      playKingdomWarSfx('sword');
+    }
+  }, [phase, publicState.battle]);
 
   // Kısa canlı bildirimler ("Saldırı altındasın!", "Krallık elendi!", ittifak duyuruları)
   const pushLiveAlert = useCallback((id: string, message: string, tone: 'danger' | 'info') => {
@@ -1241,10 +1334,18 @@ export function KingdomWarView({
   const handleToggleSfxMuted = useCallback(() => {
     setSfxMuted((prev) => {
       const next = !prev;
-      setKingdomWarMuted(next);
+      setKingdomWarSfxMuted(next);
       if (!next) {
         playKingdomWarSfx('click');
       }
+      return next;
+    });
+  }, []);
+
+  const handleToggleMusicMuted = useCallback(() => {
+    setMusicMuted((prev) => {
+      const next = !prev;
+      setKingdomWarMusicMuted(next);
       return next;
     });
   }, []);
@@ -1549,19 +1650,34 @@ export function KingdomWarView({
   const winnerSet = new Set(publicState.winnerIds);
 
   const sfxToggleButton = (
-    <button
-      type="button"
-      onClick={handleToggleSfxMuted}
-      aria-label={sfxMuted ? 'Oyun seslerini aç' : 'Oyun seslerini kapat'}
-      title={sfxMuted ? 'Ses Kapalı' : 'Ses Açık'}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
-        sfxMuted
-          ? 'border-white/15 bg-white/5 text-slate-400 hover:bg-white/15'
-          : 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-      }`}
-    >
-      {sfxMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-    </button>
+    <div className="inline-flex items-center gap-1">
+      <button
+        type="button"
+        onClick={handleToggleMusicMuted}
+        aria-label={musicMuted ? 'Fon müziğini aç' : 'Fon müziğini kapat'}
+        title={musicMuted ? 'Müzik Kapalı' : 'Müzik Açık'}
+        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+          musicMuted
+            ? 'border-white/15 bg-white/5 text-slate-400 hover:bg-white/15'
+            : 'border-sky-400/45 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
+        }`}
+      >
+        <Music className={`h-4 w-4 ${musicMuted ? 'opacity-45' : ''}`} />
+      </button>
+      <button
+        type="button"
+        onClick={handleToggleSfxMuted}
+        aria-label={sfxMuted ? 'Ses efektlerini aç' : 'Ses efektlerini kapat'}
+        title={sfxMuted ? 'Efektler Kapalı' : 'Efektler Açık'}
+        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+          sfxMuted
+            ? 'border-white/15 bg-white/5 text-slate-400 hover:bg-white/15'
+            : 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+        }`}
+      >
+        {sfxMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+      </button>
+    </div>
   );
 
   const fullscreenToggleButton = (

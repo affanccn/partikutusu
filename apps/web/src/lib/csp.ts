@@ -43,6 +43,7 @@ export function buildContentSecurityPolicy(
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
     "font-src 'self' data:",
     `connect-src ${Array.from(connectSources).join(' ')}`,
     "frame-ancestors 'none'",
