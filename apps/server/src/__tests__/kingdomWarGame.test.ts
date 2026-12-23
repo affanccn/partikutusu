@@ -1259,6 +1259,8 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       infantry?: number;
       archer?: number;
       lancer?: number;
+      shieldbearer?: number;
+      monk?: number;
     }>,
     startClock = 100_000,
   ) {
@@ -1272,7 +1274,10 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       const k = state.kingdomsByPlayerId[a.playerId]!;
       k.soldiers = [];
       let seq = 0;
-      const addType = (unitType: 'infantry' | 'archer' | 'lancer', count: number) => {
+      const addType = (
+        unitType: 'infantry' | 'archer' | 'lancer' | 'shieldbearer' | 'monk',
+        count: number,
+      ) => {
         for (let i = 0; i < count; i += 1) {
           seq += 1;
           k.soldiers.push({
@@ -1290,6 +1295,8 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       addType('infantry', a.infantry ?? 0);
       addType('archer', a.archer ?? 0);
       addType('lancer', a.lancer ?? 0);
+      addType('shieldbearer', a.shieldbearer ?? 0);
+      addType('monk', a.monk ?? 0);
     }
 
     // Hazırlığı bitir -> FORMATION
@@ -1298,7 +1305,12 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
 
     // Tüm ordusu olanları hazırla -> BATTLE
     for (const a of armies) {
-      const total = (a.infantry ?? 0) + (a.archer ?? 0) + (a.lancer ?? 0);
+      const total =
+        (a.infantry ?? 0) +
+        (a.archer ?? 0) +
+        (a.lancer ?? 0) +
+        (a.shieldbearer ?? 0) +
+        (a.monk ?? 0);
       if (total > 0) {
         const r = game.handleAction(state, a.playerId, {
           type: 'SET_FORMATION_READY',
@@ -1326,20 +1338,20 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
   it('birim istatistikleri ve ×1.5 karşıt üçgeni (mızraklı > piyade > okçu > mızraklı) birebir eşleşir', () => {
     expect(KINGDOM_WAR_UNIT_SPECS.infantry).toMatchObject({
       maxHp: 360,
-      attackDamage: 18,
-      attackCooldownMs: 8_200,
+      attackDamage: 6,
+      attackCooldownMs: 1_500,
       isRanged: false,
     });
     expect(KINGDOM_WAR_UNIT_SPECS.archer).toMatchObject({
       maxHp: 195,
-      attackDamage: 22,
-      attackCooldownMs: 5_600,
+      attackDamage: 10,
+      attackCooldownMs: 2_000,
       isRanged: true,
     });
     expect(KINGDOM_WAR_UNIT_SPECS.lancer).toMatchObject({
       maxHp: 330,
-      attackDamage: 15,
-      attackCooldownMs: 5_800,
+      attackDamage: 5,
+      attackCooldownMs: 1_400,
       isRanged: false,
     });
 
@@ -2440,8 +2452,8 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     const hpBefore = m.getState().battleUnits.find((u) => u.ownerId === 'p2')!.hp;
     m.step(250);
     const hpAfter = m.getState().battleUnits.find((u) => u.ownerId === 'p2')!.hp;
-    // Piyade taban 18 × arkadan 1.50 = 27 hasar
-    expect(hpBefore - hpAfter).toBe(27);
+    // Piyade taban 6 × arkadan 1.50 = 9 hasar
+    expect(hpBefore - hpAfter).toBe(9);
   });
 
   it('arenada Okçu Tepesi menzil+hasar avantajı verir, Orman hareketi yavaşlatır; çoklu grup böl/birleştir/cephe ve grup emri çalışır', () => {
@@ -2576,13 +2588,74 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       .getState()
       .battleUnits.find((u) => u.ownerId === 'p1' && u.unitType === 'infantry')!;
 
-    // Tepedeki okçu 380px mesafeden vurabilmiş ve +%20 hasar (22 × 1.2 = 26) vermiş olmalı!
-    expect(enemyHpBefore - enemyAfter.hp).toBe(26);
+    // Tepedeki okçu 440px mesafeden vurabilmiş ve +%20 hasar (10 × 1.2 = 12) vermiş olmalı!
+    expect(enemyHpBefore - enemyAfter.hp).toBe(12);
     // Ormandaki piyade normal 94 × 0.25 = 23.5px yerine 94 × 0.65 × 0.25 ≈ 15.3px ilerlemiş olmalı!
     const movedInForest = Math.hypot(
       forestInfAfter.x - forestStartX,
       forestInfAfter.y - (forest.minY + forest.maxY) / 2,
     );
     expect(movedInForest).toBeLessThan(18);
+  });
+
+  it('savaşta tüm saldırı aralıkları 1.2-2.5 sn arasındadır ve düşman varken hiçbir asker (Savun hariç) 1 sn den uzun hareketsiz kalmaz', () => {
+    for (const uType of ['infantry', 'archer', 'lancer', 'shieldbearer', 'monk'] as const) {
+      const cd = KINGDOM_WAR_UNIT_SPECS[uType].attackCooldownMs;
+      expect(cd, `${uType} attackCooldownMs`).toBeGreaterThanOrEqual(1_200);
+      expect(cd, `${uType} attackCooldownMs`).toBeLessThanOrEqual(2_500);
+    }
+
+    // Kalabalık 24 vs 24 karma ordu: yol tıkanıklığı ve hedef ölümlerinde bile hiçbir asker >1 sn hareketsiz kalmamalı
+    const m = createBattleMatch([
+      {
+        playerId: 'p1',
+        nickname: 'Kuzey',
+        infantry: 10,
+        lancer: 6,
+        archer: 5,
+        shieldbearer: 2,
+        monk: 1,
+      },
+      {
+        playerId: 'p2',
+        nickname: 'Guney',
+        infantry: 10,
+        lancer: 6,
+        archer: 5,
+        shieldbearer: 2,
+        monk: 1,
+      },
+    ]);
+
+    const prevPos = new Map<string, { x: number; y: number }>();
+    const inactiveMsByUnit = new Map<string, number>();
+
+    for (const u of m.getState().battleUnits) {
+      prevPos.set(u.id, { x: u.x, y: u.y });
+      inactiveMsByUnit.set(u.id, 0);
+    }
+
+    for (let tick = 0; tick < 160 && m.getState().phase === 'BATTLE'; tick += 1) {
+      m.step(250);
+      const st = m.getState();
+      if (st.phase !== 'BATTLE') break;
+
+      const aliveOwners = new Set(st.battleUnits.map((u) => u.ownerId));
+      if (aliveOwners.size < 2) break;
+
+      for (const u of st.battleUnits) {
+        const prev = prevPos.get(u.id) ?? { x: u.x, y: u.y };
+        const moved = Math.hypot(u.x - prev.x, u.y - prev.y);
+        prevPos.set(u.id, { x: u.x, y: u.y });
+
+        const isActive = u.state === 'attacking' || moved >= 3.5;
+        const nextInactive = isActive ? 0 : (inactiveMsByUnit.get(u.id) ?? 0) + 250;
+        inactiveMsByUnit.set(u.id, nextInactive);
+        expect(
+          nextInactive,
+          `Birim ${u.id} (${u.unitType}) tick=${tick} düşman varken ${nextInactive}ms hareketsiz kaldı!`,
+        ).toBeLessThanOrEqual(1_000);
+      }
+    }
   });
 });

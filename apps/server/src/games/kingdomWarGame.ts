@@ -138,6 +138,10 @@ export interface ServerBattleUnit {
   attackCooldownMs: number;
   state: KingdomWarBattleUnitActivity;
   lastAttackSeq: number;
+  stuckMs: number;
+  lastX: number;
+  lastY: number;
+  waypointReached: boolean;
 }
 
 export interface ServerKingdomState {
@@ -1654,6 +1658,8 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
           groupOrders[groupId] = { order: 'attack', targetPlayerId: null, moveTarget: null };
         }
         const initialFacingRad = facingDirToRad(u.facing ?? (u.facingLeft ? 'west' : 'east'));
+        const initialX = Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, u.x));
+        const initialY = Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, u.y));
         battleUnits.push({
           id: `${pid}:${u.id}`,
           ownerId: pid,
@@ -1661,8 +1667,8 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
           unitType: u.unitType,
           groupId,
           isElite: u.isElite ? true : undefined,
-          x: Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, u.x)),
-          y: Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, u.y)),
+          x: initialX,
+          y: initialY,
           homeX: u.x,
           homeY: u.y,
           facingLeft: Math.cos(initialFacingRad) < 0,
@@ -1672,6 +1678,10 @@ function enterBattlePhase(state: KingdomWarGameState, currentClock: number): Kin
           attackCooldownMs: 0,
           state: 'idle',
           lastAttackSeq: 0,
+          stuckMs: 0,
+          lastX: initialX,
+          lastY: initialY,
+          waypointReached: false,
         });
       }
       nextKingdoms[pid] = {
@@ -1761,6 +1771,8 @@ function advanceBattle(
   const dtSec = dtMs / 1000;
   const units = state.battleUnits.map((u) => ({
     ...u,
+    lastX: u.x,
+    lastY: u.y,
     attackCooldownMs: u.attackCooldownMs > 0 ? u.attackCooldownMs - dtMs : 0,
   }));
 
@@ -1818,10 +1830,24 @@ function advanceBattle(
         u.state = 'idle';
         return;
       }
-      const move = Math.min(dist, step);
-      u.x += (dx / dist) * move;
-      u.y += (dy / dist) * move;
-      u.facingRad = Math.atan2(dy, dx);
+      // Yolu tıkanan asker (stuckMs >= 250ms) takım arkadaşının arkasında durmak yerine kanattan dolanır
+      let dirX = dx / dist;
+      let dirY = dy / dist;
+      let move = Math.min(dist, step);
+      if (u.stuckMs >= 250 && dist > 18) {
+        const flankSign = (i + Math.floor(u.stuckMs / 500)) % 2 === 0 ? 1 : -1;
+        const flankAngle = flankSign * (Math.PI * 0.42);
+        const cosA = Math.cos(flankAngle);
+        const sinA = Math.sin(flankAngle);
+        const rx = dirX * cosA - dirY * sinA;
+        const ry = dirX * sinA + dirY * cosA;
+        dirX = rx;
+        dirY = ry;
+        move = step * 1.12;
+      }
+      u.x = Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, u.x + dirX * move));
+      u.y = Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, u.y + dirY * move));
+      u.facingRad = Math.atan2(dirY, dirX);
       u.facingLeft = Math.cos(u.facingRad) < 0;
       u.state = 'moving';
     };
@@ -1903,11 +1929,51 @@ function advanceBattle(
       } else if (nearestWoundedIdx >= 0) {
         const target = units[nearestWoundedIdx]!;
         moveToward(target.x, target.y, 1);
-      } else if (nearestFriendlyFighterIdx >= 0 && nearestFriendlyFighterDistSq > 110 * 110) {
+      } else if (nearestFriendlyFighterIdx >= 0) {
         const ally = units[nearestFriendlyFighterIdx]!;
-        moveToward(ally.x, ally.y, 0.92);
+        if (nearestFriendlyFighterDistSq > 72 * 72) {
+          moveToward(ally.x, ally.y, 0.96);
+        } else {
+          // Dost savaşçının yanında hafifçe pozisyon al (düşman varken hareketsiz kalma)
+          const orbitAngle = (nextClock / 700 + i * 1.3) % (Math.PI * 2);
+          moveToward(ally.x + Math.cos(orbitAngle) * 52, ally.y + Math.sin(orbitAngle) * 42, 0.72);
+        }
       } else {
-        u.state = 'idle';
+        // Savaşçı dost kalmadıysa yakın düşmana öz-savunma asası vurur (keşiş-keşiş kilitlenmesini önler)
+        let nearestEnemyIdx = -1;
+        let nearestEnemyDistSq = Infinity;
+        for (let j = 0; j < unitCount; j += 1) {
+          const other = units[j]!;
+          if (other.hp <= 0 || arePlayersAllied(state, u.ownerId, other.ownerId)) continue;
+          const dSq = (other.x - u.x) ** 2 + (other.y - u.y) ** 2;
+          if (dSq < nearestEnemyDistSq) {
+            nearestEnemyDistSq = dSq;
+            nearestEnemyIdx = j;
+          }
+        }
+        if (nearestEnemyIdx >= 0) {
+          const enemy = units[nearestEnemyIdx]!;
+          if (nearestEnemyDistSq <= 54 * 54) {
+            u.facingRad = Math.atan2(enemy.y - u.y, enemy.x - u.x);
+            u.facingLeft = Math.cos(u.facingRad) < 0;
+            u.state = 'attacking';
+            if (u.attackCooldownMs <= 0) {
+              u.attackCooldownMs = Math.max(0, u.attackCooldownMs + spec.attackCooldownMs);
+              u.lastAttackSeq += 1;
+              pendingDamage[nearestEnemyIdx] = (pendingDamage[nearestEnemyIdx] ?? 0) + 3;
+              pendingHits.push({
+                attackerIdx: i,
+                targetIdx: nearestEnemyIdx,
+                damage: 3,
+                isRanged: false,
+              });
+            }
+          } else {
+            moveToward(enemy.x, enemy.y, 0.95);
+          }
+        } else {
+          u.state = 'idle';
+        }
       }
       continue;
     }
@@ -1915,13 +1981,16 @@ function advanceBattle(
     // Hedef düşman birimini seç:
     // 1) Öncelikli hedef oyuncu varsa onun birimleri tercih edilir.
     // 2) Menzil içinde zaten bu tick'te ölmeye mahkum olmayan (overkill önleyen) en yakın düşman tercih edilir.
+    // 3) Yakın dövüşte tek düşmana yığılmayı önlemek için kalabalık hedefe mesafe cezası uygulanır.
     let prefAliveInRangeIdx = -1;
     let prefAliveInRangeDistSq = Infinity;
     let anyAliveInRangeIdx = -1;
     let anyAliveInRangeDistSq = Infinity;
     let preferredIdx = -1;
+    let preferredScore = Infinity;
     let preferredDistSq = Infinity;
     let nearestIdx = -1;
+    let nearestScore = Infinity;
     let nearestDistSq = Infinity;
 
     for (let j = 0; j < unitCount; j += 1) {
@@ -1935,14 +2004,6 @@ function advanceBattle(
       const isPreferred =
         orderState.targetPlayerId !== null && other.ownerId === orderState.targetPlayerId;
 
-      if (dSq < nearestDistSq) {
-        nearestDistSq = dSq;
-        nearestIdx = j;
-      }
-      if (isPreferred && dSq < preferredDistSq) {
-        preferredDistSq = dSq;
-        preferredIdx = j;
-      }
       if (dSq <= rangeSq && notDoomed) {
         if (dSq < anyAliveInRangeDistSq) {
           anyAliveInRangeDistSq = dSq;
@@ -1952,6 +2013,34 @@ function advanceBattle(
           prefAliveInRangeDistSq = dSq;
           prefAliveInRangeIdx = j;
         }
+      }
+
+      // Menzil dışı kovalamacada takılı kalan yakın dövüşçüler kalabalık hedefler yerine boş düşmana yayılır
+      let crowdPenalty = 0;
+      if (!spec.isRanged && u.stuckMs >= 250 && dSq > rangeSq) {
+        for (let k = 0; k < unitCount; k += 1) {
+          if (k === i || k === j) continue;
+          const mate = units[k]!;
+          if (mate.hp <= 0 || mate.ownerId !== u.ownerId) continue;
+          const mdx = mate.x - other.x;
+          const mdy = mate.y - other.y;
+          if (mdx * mdx + mdy * mdy < 52 * 52) {
+            crowdPenalty += 22;
+          }
+        }
+      }
+      const dist = Math.sqrt(dSq);
+      const score = dist + crowdPenalty + (notDoomed ? 0 : 180);
+
+      if (score < nearestScore) {
+        nearestScore = score;
+        nearestDistSq = dSq;
+        nearestIdx = j;
+      }
+      if (isPreferred && score < preferredScore) {
+        preferredScore = score;
+        preferredDistSq = dSq;
+        preferredIdx = j;
       }
     }
 
@@ -2009,18 +2098,15 @@ function advanceBattle(
           ownerTechs,
           Boolean(u.isElite),
         );
-        const damage = Math.max(
-          1,
-          Math.round(
-            baseDmg *
-              mult *
-              defendMul *
-              armorMul *
-              directional.multiplier *
-              hillDmgMul *
-              forestCoverMul,
-          ),
-        );
+        const rawDamage =
+          baseDmg *
+          mult *
+          defendMul *
+          armorMul *
+          directional.multiplier *
+          hillDmgMul *
+          forestCoverMul;
+        const damage = Math.max(0.5, Number(rawDamage.toFixed(2)));
         u.attackCooldownMs = Math.max(0, u.attackCooldownMs + spec.attackCooldownMs);
         u.lastAttackSeq += 1;
         pendingDamage[tIdx] = (pendingDamage[tIdx] ?? 0) + damage;
@@ -2062,9 +2148,15 @@ function advanceBattle(
         u.state = 'idle';
       }
     } else {
-      // 'attack' (isteğe bağlı kanat/tepe hareket hedefi destekli)
-      if (waypoint && Math.hypot(waypoint.x - u.x, waypoint.y - u.y) > 48) {
+      // 'attack' (isteğe bağlı kanat/tepe hareket hedefi destekli; hedefe ulaşınca düşman takibine geçer)
+      if (waypoint && !u.waypointReached) {
+        if (Math.hypot(waypoint.x - u.x, waypoint.y - u.y) <= 56) {
+          u.waypointReached = true;
+        }
+      }
+      if (waypoint && !u.waypointReached) {
         if (targetIdx >= 0 && targetDist <= Math.min(effectiveRangePx, 120)) {
+          u.waypointReached = true;
           attackUnit(targetIdx);
         } else {
           moveToward(waypoint.x, waypoint.y, 1);
@@ -2083,7 +2175,7 @@ function advanceBattle(
   }
 
   // Yumuşak birim ayrıştırma (askerler üst üste tek piksele yığılmasın)
-  const sepMinDist = 20;
+  const sepMinDist = 18;
   const sepMinSq = sepMinDist * sepMinDist;
   for (let i = 0; i < unitCount; i += 1) {
     const a = units[i]!;
@@ -2098,7 +2190,7 @@ function advanceBattle(
       const dSq = dx * dx + dy * dy;
       if (dSq > 0.01 && dSq < sepMinSq) {
         const d = Math.sqrt(dSq);
-        const force = (sepMinDist - d) * 0.25;
+        const force = (sepMinDist - d) * 0.22;
         const nx = (dx / d) * force;
         const ny = (dy / d) * force;
         pushX += nx;
@@ -2109,6 +2201,18 @@ function advanceBattle(
     }
     a.x = Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, a.x + pushX));
     a.y = Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, a.y + pushY));
+  }
+
+  // Ayrıştırma sonrası gerçek yer değiştirmeyi ölç: yolu tıkanan asker sonraki tick'te kanattan dolansın
+  for (let i = 0; i < unitCount; i += 1) {
+    const u = units[i]!;
+    if (u.hp <= 0) continue;
+    if (u.state === 'moving') {
+      const moved = Math.hypot(u.x - u.lastX, u.y - u.lastY);
+      u.stuckMs = moved < 3.5 ? u.stuckMs + dtMs : 0;
+    } else {
+      u.stuckMs = 0;
+    }
   }
 
   // Eşzamanlı hasar uygulama, iyileştirmeler, oklar ve ölüm olayları
@@ -2842,10 +2946,22 @@ export function createKingdomWarGame(
           }
         }
 
+        const nextBattleUnits =
+          clampedMoveTarget !== undefined
+            ? state.battleUnits.map((u) => {
+                if (u.ownerId !== playerId) return u;
+                const matches = action.groupId
+                  ? u.groupId === action.groupId
+                  : action.scope === 'all' || u.unitType === action.scope;
+                return matches ? { ...u, waypointReached: false, stuckMs: 0 } : u;
+              })
+            : state.battleUnits;
+
         return {
           ok: true,
           state: {
             ...state,
+            battleUnits: nextBattleUnits,
             kingdomsByPlayerId: {
               ...state.kingdomsByPlayerId,
               [playerId]: {
@@ -3987,7 +4103,7 @@ export function createKingdomWarGame(
                   y: Math.round(u.y),
                   facingLeft: u.facingLeft,
                   facingRad: Math.round(u.facingRad * 100) / 100,
-                  hp: u.hp,
+                  hp: u.hp <= 0 ? 0 : Math.max(1, Math.round(u.hp)),
                   maxHp: u.maxHp,
                   state: u.state,
                   lastAttackSeq: u.lastAttackSeq,

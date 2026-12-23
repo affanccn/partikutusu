@@ -1335,7 +1335,7 @@ export function createKingdomWarArenaSceneClass(
             const atkKey = getUnitAttackAnimKey(u.unitType, visual.factionKey, visual.isElite);
             visual.currentAnimKey = atkKey;
             visual.attackAnimUntilMs =
-              nowMs + (u.unitType === 'monk' ? 760 : u.unitType === 'archer' ? 660 : 420);
+              nowMs + (u.unitType === 'monk' ? 780 : u.unitType === 'archer' ? 680 : 480);
             this.safePlay(visual.sprite, atkKey, false);
           }
         }
