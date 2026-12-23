@@ -409,6 +409,17 @@ const worldItems = [];
 addTilemapFrames(worldItems, 'Terrain/Tileset/Tilemap_color1.png', 64);
 // Savaş arenası merkez toprak/bozkır meydanı (Tilemap_color4 düz 9-slice)
 addTilemapRegionFrames(worldItems, 'dirt', 'Terrain/Tileset/Tilemap_color4.png', 0, 2, 0, 2, 64);
+// Savaş arenası yavaşlatan sık orman zemini (Tilemap_color3 koyu orman 9-slice)
+addTilemapRegionFrames(
+  worldItems,
+  'forest_floor',
+  'Terrain/Tileset/Tilemap_color3.png',
+  0,
+  2,
+  0,
+  2,
+  64,
+);
 addStripFrames(worldItems, 'water_bg', 'Terrain/Tileset/Water Background color.png', 64, 64, false);
 addStripFrames(worldItems, 'shadow', 'Terrain/Tileset/Shadow.png', 192, 192, true);
 addStripFrames(worldItems, 'water_foam', 'Terrain/Tileset/Water Foam.png', 192, 192, true);
@@ -584,6 +595,47 @@ for (const faction of FACTIONS) {
     256,
     true,
   );
+  // Ekonomi ve keşif binaları: Çiftlik (House1), Depo (House2), Demirci (House3), Gözcü Kulesi (Tower), Manastır (Monastery)
+  addStripFrames(
+    fItems,
+    'house_farm',
+    `Buildings/${faction.folder} Buildings/House1.png`,
+    128,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'house_warehouse',
+    `Buildings/${faction.folder} Buildings/House2.png`,
+    128,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'house_blacksmith',
+    `Buildings/${faction.folder} Buildings/House3.png`,
+    128,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'watchtower',
+    `Buildings/${faction.folder} Buildings/Tower.png`,
+    128,
+    256,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'monastery',
+    `Buildings/${faction.folder} Buildings/Monastery.png`,
+    192,
+    320,
+    true,
+  );
   addStripFrames(
     fItems,
     'pawn_idle',
@@ -726,6 +778,49 @@ for (const faction of FACTIONS) {
     fItems,
     'warrior_attack',
     `Units/${faction.folder} Units/Warrior/Warrior_Attack1.png`,
+    192,
+    192,
+    true,
+  );
+  // Kalkanlı (Warrior_Guard + Attack2) ve Elit Piyade saldırı animasyonları
+  addStripFrames(
+    fItems,
+    'warrior_guard',
+    `Units/${faction.folder} Units/Warrior/Warrior_Guard.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'warrior_attack2',
+    `Units/${faction.folder} Units/Warrior/Warrior_Attack2.png`,
+    192,
+    192,
+    true,
+  );
+  // Keşiş (Monk) animasyonları ve iyileştirme efekti
+  addStripFrames(
+    fItems,
+    'monk_idle',
+    `Units/${faction.folder} Units/Monk/Idle.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(fItems, 'monk_run', `Units/${faction.folder} Units/Monk/Run.png`, 192, 192, true);
+  addStripFrames(
+    fItems,
+    'monk_heal',
+    `Units/${faction.folder} Units/Monk/Heal.png`,
+    192,
+    192,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'monk_heal_fx',
+    `Units/${faction.folder} Units/Monk/Heal_Effect.png`,
     192,
     192,
     true,

@@ -57,6 +57,15 @@ export const REQUIRED_WORLD_STATIC_FRAMES: readonly string[] = [
   'dirt_c0_r2',
   'dirt_c1_r2',
   'dirt_c2_r2',
+  'forest_floor_c0_r0',
+  'forest_floor_c1_r0',
+  'forest_floor_c2_r0',
+  'forest_floor_c0_r1',
+  'forest_floor_c1_r1',
+  'forest_floor_c2_r1',
+  'forest_floor_c0_r2',
+  'forest_floor_c1_r2',
+  'forest_floor_c2_r2',
   'gold_stone_1',
   'gold_stone_2',
   'gold_stone_3',
@@ -92,6 +101,11 @@ export const REQUIRED_WORLD_STATIC_FRAMES: readonly string[] = [
 export const REQUIRED_FACTION_STATIC_FRAMES: readonly string[] = [
   'castle',
   'barracks',
+  'house_farm',
+  'house_warehouse',
+  'house_blacksmith',
+  'watchtower',
+  'monastery',
   'faction_flag',
   'faction_sword',
 ];
@@ -109,16 +123,22 @@ export const REQUIRED_FACTION_ANIMS: readonly AtlasAnimSpec[] = [
   { prefix: 'pawn_chop', count: 6, frameRate: 10 },
   { prefix: 'pawn_mine', count: 6, frameRate: 10 },
   { prefix: 'pawn_harvest', count: 4, frameRate: 8 },
-  // Askerler (Piyade, Okçu, Mızraklı + talim animasyonları)
+  // Askerler (Piyade, Okçu, Mızraklı, Kalkanlı, Keşiş + talim/savaş animasyonları)
   { prefix: 'warrior_idle', count: 8, frameRate: 8 },
   { prefix: 'warrior_run', count: 6, frameRate: 10 },
   { prefix: 'warrior_attack', count: 4, frameRate: 9, repeat: 0 },
+  { prefix: 'warrior_guard', count: 6, frameRate: 7 },
+  { prefix: 'warrior_attack2', count: 4, frameRate: 9, repeat: 0 },
   { prefix: 'archer_idle', count: 6, frameRate: 8 },
   { prefix: 'archer_run', count: 4, frameRate: 10 },
   { prefix: 'archer_shoot', count: 8, frameRate: 10, repeat: 0 },
   { prefix: 'lancer_idle', count: 12, frameRate: 9 },
   { prefix: 'lancer_run', count: 6, frameRate: 10 },
   { prefix: 'lancer_attack', count: 3, frameRate: 8, repeat: 0 },
+  { prefix: 'monk_idle', count: 6, frameRate: 8 },
+  { prefix: 'monk_run', count: 4, frameRate: 10 },
+  { prefix: 'monk_heal', count: 11, frameRate: 11, repeat: 0 },
+  { prefix: 'monk_heal_fx', count: 11, frameRate: 12, repeat: 0 },
 ];
 
 const ATLAS_BASE = '/images/games/kingdom-war/atlas';

@@ -68,7 +68,13 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       gold: KINGDOM_WAR_INITIAL_GOLD,
       food: KINGDOM_WAR_INITIAL_FOOD,
     });
-    expect(p1.buildings.map((b) => b.kind)).toEqual(['town_hall', 'barracks']);
+    expect(p1.buildings.map((b) => b.kind)).toEqual([
+      'town_hall',
+      'barracks',
+      'farm',
+      'warehouse',
+      'blacksmith',
+    ]);
     expect(p1.villagers).toHaveLength(KINGDOM_WAR_INITIAL_VILLAGERS);
     expect(p1.soldiers).toHaveLength(0);
     expect(p1.taskCounts).toEqual({ idle: 5, wood: 0, gold: 0, food: 0 });
@@ -948,7 +954,21 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     }
     expect(game.getPrivateState(state, 'p1')!.resources.wood).toBe(woodBeforeLv3 + 36);
 
-    // Sv.3 üstüne yükseltme reddedilmeli
+    // Sv.3 -> Sv.4 yükseltmesi (550 odun + 450 altın, 40 sn) -> nüfus +30 (80), toplama +%30, hız +%45
+    state.kingdomsByPlayerId['p1']!.woodUnits = 600 * 6_000_000;
+    state.kingdomsByPlayerId['p1']!.goldUnits = 500 * 6_000_000;
+    const up4 = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    expect(up4.ok).toBe(true);
+    if (up4.ok) state = up4.state;
+    clock += 40_000;
+    state = game.onTick!(state, 40_000);
+    p1 = game.getPrivateState(state, 'p1')!;
+    expect(p1.townHallLevel).toBe(4);
+    expect(p1.population.max).toBe(80);
+    expect(p1.gatherBonusPct).toBe(30);
+    expect(p1.trainSpeedBonusPct).toBe(45);
+
+    // Sv.4 üstüne yükseltme reddedilmeli
     const overMax = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
     expect(overMax.ok).toBe(false);
 
@@ -956,6 +976,8 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
     const pubJson = JSON.stringify(game.getPublicState(state));
     expect(pubJson).not.toContain('townHallUpgrade');
     expect(pubJson).not.toContain('gatherBonusPct');
+    expect(pubJson).not.toContain('researchedTechs');
+    expect(pubJson).not.toContain('farmLevel');
   });
 
   it('botlar yeterli kaynağı olunca Yönetim Binasını yükseltme komutu (UPGRADE_TOWN_HALL) üretir', () => {
@@ -1806,5 +1828,217 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
       expect(game.getPrivateState(st, 'p1')!.population.max).toBe(spec.basePopulation + 10);
       expect(game.getPrivateState(st, 'p2')!.population.max).toBe(spec.basePopulation);
     }
+  });
+
+  // ==================== DERİNLİK 3: EKONOMİ KARARLARI ====================
+
+  it('Yönetim Binası Sv.1-4 her seviyede köylü ve asker üretimini %15 hızlandırır', () => {
+    let clock = 10_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(
+      [
+        { id: 'p1', nickname: 'Demir', kingdomId: 'iron' },
+        { id: 'p2', nickname: 'Tüccar', kingdomId: 'merchant' },
+      ],
+      { matchMode: 'normal' },
+    );
+
+    const k1 = state.kingdomsByPlayerId['p1']!;
+    k1.woodUnits = 5_000 * 6_000_000;
+    k1.goldUnits = 5_000 * 6_000_000;
+    k1.foodUnits = 5_000 * 6_000_000;
+
+    // Sv.1: köylü 10.000ms, piyade 15.000ms
+    expect(game.getPrivateState(state, 'p1')!.villagerTrainMs).toBe(10_000);
+    let r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    expect(game.getPrivateState(state, 'p1')!.barracksQueue[0]!.totalMs).toBe(15_000);
+    r = game.handleAction(state, 'p1', { type: 'CANCEL_UNIT_TRAIN' });
+    if (r.ok) state = r.state;
+
+    // Sv.2 (%15 hızlı): köylü 8.500ms, piyade 12.750ms
+    r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    if (r.ok) state = r.state;
+    clock += 20_000;
+    state = game.onTick!(state, 20_000);
+    expect(game.getPrivateState(state, 'p1')!.villagerTrainMs).toBe(8_500);
+    r = game.handleAction(state, 'p1', { type: 'TRAIN_VILLAGER' });
+    if (r.ok) state = r.state;
+    expect(game.getPrivateState(state, 'p1')!.trainingQueue[0]!.totalMs).toBe(8_500);
+    r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
+    if (r.ok) state = r.state;
+    expect(game.getPrivateState(state, 'p1')!.barracksQueue[0]!.totalMs).toBe(12_750);
+
+    // Sv.3 (%30 hızlı) -> Sv.4 (%45 hızlı): köylü 5.500ms, piyade 8.250ms
+    r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    if (r.ok) state = r.state;
+    clock += 30_000;
+    state = game.onTick!(state, 30_000);
+    expect(game.getPrivateState(state, 'p1')!.villagerTrainMs).toBe(7_000);
+
+    r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    if (r.ok) state = r.state;
+    clock += 40_000;
+    state = game.onTick!(state, 40_000);
+    expect(game.getPrivateState(state, 'p1')!.villagerTrainMs).toBe(5_500);
+    r = game.handleAction(state, 'p1', { type: 'TRAIN_UNIT', unitType: 'infantry' });
+    if (r.ok) state = r.state;
+    const queue = game.getPrivateState(state, 'p1')!.barracksQueue;
+    expect(queue[queue.length - 1]!.totalMs).toBe(8_250);
+  });
+
+  it('kaynak düğümleri tükenir, köylü boş düğüme geçer ve yeni alan açmak kaynak tüketip yeni düğüm ekler', () => {
+    let clock = 10_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(
+      [
+        { id: 'p1', nickname: 'Demir', kingdomId: 'iron' },
+        { id: 'p2', nickname: 'Tüccar', kingdomId: 'merchant' },
+      ],
+      { matchMode: 'fast', prepDurationSeconds: 600 },
+    );
+
+    // İlk odun düğümünü hızla tükenme sınırına getir (10 odun kalsın), diğer 5 odun düğümünü de 5 oduna çek
+    const k1 = state.kingdomsByPlayerId['p1']!;
+    for (const n of k1.resourceNodes) {
+      if (n.kind === 'wood') {
+        n.remainingUnits = 10 * 6_000_000;
+      }
+    }
+    const a1 = game.handleAction(state, 'p1', { type: 'ADJUST_TASK', task: 'wood', delta: 1 });
+    expect(a1.ok).toBe(true);
+    if (a1.ok) state = a1.state;
+
+    const firstNodeId = game.getPrivateState(state, 'p1')!.villagers[0]!.assignedNodeId;
+    // 25 saniyede 12.5 odun toplar -> ilk ağaç tükenip ikinci ağaca geçmeli
+    clock += 25_000;
+    state = game.onTick!(state, 25_000);
+    let priv = game.getPrivateState(state, 'p1')!;
+    expect(priv.resourceNodes.find((n) => n.id === firstNodeId)!.depleted).toBe(true);
+    expect(priv.villagers[0]!.assignedNodeId).not.toBe(firstNodeId);
+    expect(priv.villagers[0]!.task).toBe('wood');
+
+    // Tüm 6 çekirdek odun düğümünü tüketecek kadar ilerlet (60 odun -> 140 sn)
+    for (let i = 0; i < 28; i += 1) {
+      clock += 5_000;
+      state = game.onTick!(state, 5_000);
+    }
+    priv = game.getPrivateState(state, 'p1')!;
+    expect(priv.resourceNodes.filter((n) => n.kind === 'wood').every((n) => n.depleted)).toBe(true);
+    // Tümü tükenince köylü otomatik boşa çıkmalı ve yeni odun ataması reddedilmeli
+    expect(priv.taskCounts.wood).toBe(0);
+    const assignEmpty = game.handleAction(state, 'p1', {
+      type: 'ADJUST_TASK',
+      task: 'wood',
+      delta: 1,
+    });
+    expect(assignEmpty.ok).toBe(false);
+
+    // Kuzey Ormanı aç (120 altın + 80 yiyecek) -> 4 taze odun düğümü eklenir ve tekrar atanabilir
+    const goldBefore = priv.resources.gold;
+    const foodBefore = priv.resources.food;
+    const unlock = game.handleAction(state, 'p1', {
+      type: 'UNLOCK_RESOURCE_ZONE',
+      zoneId: 'north_forest',
+    });
+    expect(unlock.ok).toBe(true);
+    if (unlock.ok) state = unlock.state;
+    priv = game.getPrivateState(state, 'p1')!;
+    expect(priv.resources.gold).toBe(goldBefore - 120);
+    expect(priv.resources.food).toBe(foodBefore - 80);
+    expect(priv.resourceNodes.filter((n) => n.kind === 'wood' && !n.depleted)).toHaveLength(4);
+    const reassign = game.handleAction(state, 'p1', {
+      type: 'ADJUST_TASK',
+      task: 'wood',
+      delta: 1,
+    });
+    expect(reassign.ok).toBe(true);
+  });
+
+  it('Çiftlik pasif yiyecek + nüfus, Depo toplama bonusu verir; Demirci maç teknoloji sınırını uygular ve savaş hasarını artırır', () => {
+    let clock = 10_000;
+    const game = createKingdomWarGame({ now: () => clock });
+    let state = game.createInitialState(
+      [
+        { id: 'p1', nickname: 'Demir', kingdomId: 'iron' },
+        { id: 'p2', nickname: 'Tüccar', kingdomId: 'merchant' },
+      ],
+      { matchMode: 'fast', prepDurationSeconds: 600 },
+    );
+
+    const k1 = state.kingdomsByPlayerId['p1']!;
+    k1.woodUnits = 4_000 * 6_000_000;
+    k1.goldUnits = 4_000 * 6_000_000;
+    k1.foodUnits = 2_000 * 6_000_000;
+
+    // Çiftlik Sv.1 inşa et + iptal iade testi + tekrar inşa et
+    let r = game.handleAction(state, 'p1', { type: 'BUILD_ECONOMY_BUILDING', kind: 'farm' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    expect(game.getPrivateState(state, 'p1')!.resources.wood).toBe(4_000 - 130);
+    r = game.handleAction(state, 'p1', { type: 'CANCEL_ECONOMY_BUILDING' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    expect(game.getPrivateState(state, 'p1')!.resources.wood).toBe(4_000);
+
+    r = game.handleAction(state, 'p1', { type: 'BUILD_ECONOMY_BUILDING', kind: 'farm' });
+    if (r.ok) state = r.state;
+    clock += 12_000;
+    state = game.onTick!(state, 12_000);
+    let priv = game.getPrivateState(state, 'p1')!;
+    expect(priv.farmLevel).toBe(1);
+    expect(priv.population.max).toBe(55); // 50 + 5
+    expect(priv.ratesPerMin.food).toBe(45); // 0 köylü + 45 pasif çiftlik
+
+    // 1 dakikada hiç köylü atamadan pasif +45 yiyecek gelmeli
+    const foodBeforeFarmTick = priv.resources.food;
+    clock += 60_000;
+    state = game.onTick!(state, 60_000);
+    expect(game.getPrivateState(state, 'p1')!.resources.food).toBe(foodBeforeFarmTick + 45);
+
+    // Depo Sv.1 inşa et -> +%12 toplama bonusu
+    r = game.handleAction(state, 'p1', { type: 'BUILD_ECONOMY_BUILDING', kind: 'warehouse' });
+    expect(r.ok).toBe(true);
+    if (r.ok) state = r.state;
+    clock += 12_000;
+    state = game.onTick!(state, 12_000);
+    expect(game.getPrivateState(state, 'p1')!.warehouseLevel).toBe(1);
+    expect(game.getPrivateState(state, 'p1')!.gatherBonusPct).toBe(12);
+
+    // Demirci: Hızlı modda maxTechPicks = 3 -> 4. teknoloji RED edilmeli
+    // Sv.2 ve Sv.3'e çık ki tüm kademeler açılsın
+    r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    if (r.ok) state = r.state;
+    clock += 20_000;
+    state = game.onTick!(state, 20_000);
+    r = game.handleAction(state, 'p1', { type: 'UPGRADE_TOWN_HALL' });
+    if (r.ok) state = r.state;
+    clock += 30_000;
+    state = game.onTick!(state, 30_000);
+
+    // Ön koşul olmadan attack_2 reddedilmeli
+    const noPrereq = game.handleAction(state, 'p1', { type: 'RESEARCH_TECH', techId: 'attack_2' });
+    expect(noPrereq.ok).toBe(false);
+
+    // 3 teknoloji araştır: attack_1, attack_2, armor_1
+    for (const [techId, ms] of [
+      ['attack_1', 15_000],
+      ['attack_2', 22_000],
+      ['armor_1', 15_000],
+    ] as const) {
+      const tr = game.handleAction(state, 'p1', { type: 'RESEARCH_TECH', techId });
+      expect(tr.ok).toBe(true);
+      if (tr.ok) state = tr.state;
+      clock += ms;
+      state = game.onTick!(state, ms);
+    }
+
+    priv = game.getPrivateState(state, 'p1')!;
+    expect(priv.researchedTechs).toEqual(['attack_1', 'attack_2', 'armor_1']);
+
+    // 4. teknoloji (range_1) maç sınırı (3) nedeniyle reddedilmeli!
+    const fourthTech = game.handleAction(state, 'p1', { type: 'RESEARCH_TECH', techId: 'range_1' });
+    expect(fourthTech.ok).toBe(false);
   });
 });

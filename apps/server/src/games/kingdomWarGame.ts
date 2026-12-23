@@ -4,6 +4,10 @@ import {
   KINGDOM_WAR_ARENA_WIDTH,
   KINGDOM_WAR_BATTLE_DURATION_MS,
   KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER,
+  KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL,
+  KINGDOM_WAR_ECONOMY_BUILDING_SPECS,
+  KINGDOM_WAR_EXPANSION_ZONES,
+  KINGDOM_WAR_EXPANSION_ZONE_IDS,
   KINGDOM_WAR_FACTION_COLORS,
   KINGDOM_WAR_GAME_ID,
   KINGDOM_WAR_INITIAL_FOOD,
@@ -19,6 +23,7 @@ import {
   KINGDOM_WAR_MIN_PLAYERS_FOR_ALLIANCE,
   KINGDOM_WAR_MIN_PLAYERS_TO_CONTINUE,
   KINGDOM_WAR_RATES_PER_MIN,
+  KINGDOM_WAR_TECH_SPECS,
   KINGDOM_WAR_TOWN_HALL_LEVELS,
   KINGDOM_WAR_TOWN_HALL_MAX_LEVEL,
   KINGDOM_WAR_UNIT_SPECS,
@@ -51,6 +56,9 @@ import {
   type KingdomWarBattleProjectilePublic,
   type KingdomWarBattleUnitActivity,
   type KingdomWarBuilding,
+  type KingdomWarEconomyBuildState,
+  type KingdomWarExpansionZoneId,
+  type KingdomWarExpansionZoneState,
   type KingdomWarFactionColor,
   type KingdomWarFinalSummary,
   type KingdomWarFormationPreset,
@@ -62,8 +70,11 @@ import {
   type KingdomWarPublicState,
   type KingdomWarResourceKind,
   type KingdomWarResourceNode,
+  type KingdomWarResourceZoneId,
   type KingdomWarSettings,
   type KingdomWarSoldierPublic,
+  type KingdomWarTechId,
+  type KingdomWarTechResearchState,
   type KingdomWarTownHallLevel,
   type KingdomWarTownHallUpgradeState,
   type KingdomWarTrainQueueItem,
@@ -75,6 +86,17 @@ import { resolveNow, type PartyPackDeps } from './partyPackHelpers';
 
 interface ServerVillager extends KingdomWarVillagerPublic {
   workTimerMs: number;
+}
+
+interface ServerResourceNode {
+  id: string;
+  kind: KingdomWarResourceKind;
+  variant: number;
+  x: number;
+  y: number;
+  remainingUnits: number;
+  maxAmount: number;
+  zoneId: KingdomWarResourceZoneId;
 }
 
 export interface ServerBattleUnit {
@@ -111,8 +133,16 @@ export interface ServerKingdomState {
   totalFoodUnits: number;
   townHallLevel: KingdomWarTownHallLevel;
   townHallUpgrade: KingdomWarTownHallUpgradeState | null;
+  farmLevel: 0 | 1 | 2 | 3;
+  warehouseLevel: 0 | 1 | 2 | 3;
+  economyBuild: KingdomWarEconomyBuildState | null;
+  unlockedZones: KingdomWarExpansionZoneId[];
+  resourceNodeMultiplier: number;
+  researchedTechs: KingdomWarTechId[];
+  maxTechPicks: number;
+  activeTechResearch: KingdomWarTechResearchState | null;
   buildings: KingdomWarBuilding[];
-  resourceNodes: KingdomWarResourceNode[];
+  resourceNodes: ServerResourceNode[];
   villagers: ServerVillager[];
   soldiers: KingdomWarSoldierPublic[];
   trainingQueue: KingdomWarTrainQueueItem[];
@@ -192,6 +222,9 @@ function createDefaultBattleOrders(): KingdomWarBattleOrdersByType {
 
 const CASTLE_POS = { x: 960, y: 680 };
 const BARRACKS_POS = { x: 1520, y: 660 };
+const FARM_POS = { x: 680, y: 920 };
+const WAREHOUSE_POS = { x: 760, y: 520 };
+const BLACKSMITH_POS = { x: 1240, y: 500 };
 const DROP_OFF_POS = { x: 960, y: 785 };
 const BARRACKS_SPAWN_POS = { x: 1520, y: 742 };
 
@@ -235,30 +268,105 @@ function createIslandBuildings(): KingdomWarBuilding[] {
       y: CASTLE_POS.y,
     },
     { id: 'b-barracks', kind: 'barracks', name: 'Kışla', x: BARRACKS_POS.x, y: BARRACKS_POS.y },
+    { id: 'b-farm', kind: 'farm', name: 'Çiftlik', x: FARM_POS.x, y: FARM_POS.y },
+    { id: 'b-warehouse', kind: 'warehouse', name: 'Depo', x: WAREHOUSE_POS.x, y: WAREHOUSE_POS.y },
+    {
+      id: 'b-blacksmith',
+      kind: 'blacksmith',
+      name: 'Demirci',
+      x: BLACKSMITH_POS.x,
+      y: BLACKSMITH_POS.y,
+    },
   ];
 }
 
-function createIslandResourceNodes(): KingdomWarResourceNode[] {
+function makeServerNode(
+  id: string,
+  kind: KingdomWarResourceKind,
+  variant: number,
+  x: number,
+  y: number,
+  baseAmount: number,
+  multiplier: number,
+  zoneId: KingdomWarResourceZoneId,
+): ServerResourceNode {
+  const maxAmount = Math.max(80, Math.round(baseAmount * multiplier));
+  return {
+    id,
+    kind,
+    variant,
+    x,
+    y,
+    remainingUnits: maxAmount * RESOURCE_SCALE,
+    maxAmount,
+    zoneId,
+  };
+}
+
+function createIslandResourceNodes(multiplier: number): ServerResourceNode[] {
   return [
-    // Batı & Kuzeybatı Ormanı (Odun — binalardan uzak, geniş ormanlık alan)
-    { id: 'wood-1', kind: 'wood', variant: 0, x: 360, y: 340 },
-    { id: 'wood-2', kind: 'wood', variant: 1, x: 520, y: 280 },
-    { id: 'wood-3', kind: 'wood', variant: 0, x: 330, y: 520 },
-    { id: 'wood-4', kind: 'wood', variant: 1, x: 500, y: 480 },
-    { id: 'wood-5', kind: 'wood', variant: 0, x: 360, y: 720 },
-    { id: 'wood-6', kind: 'wood', variant: 1, x: 520, y: 690 },
-    // Kuzeydoğu Altın Kayalıkları Platosu (Altın — yüksek kaya platosu, Kışladan uzak)
-    { id: 'gold-1', kind: 'gold', variant: 0, x: 1696, y: 300 },
-    { id: 'gold-2', kind: 'gold', variant: 1, x: 1860, y: 290 },
-    { id: 'gold-3', kind: 'gold', variant: 2, x: 1760, y: 424 },
-    { id: 'gold-4', kind: 'gold', variant: 0, x: 1940, y: 432 },
-    // Güneybatı Çayırı — Koyunlar (Yiyecek — meydandan ve talim saflarından ayrı)
-    { id: 'food-1', kind: 'food', variant: 0, x: 470, y: 1140 },
-    { id: 'food-2', kind: 'food', variant: 1, x: 630, y: 1220 },
-    { id: 'food-3', kind: 'food', variant: 0, x: 790, y: 1145 },
-    { id: 'food-4', kind: 'food', variant: 1, x: 950, y: 1225 },
-    { id: 'food-5', kind: 'food', variant: 0, x: 1090, y: 1155 },
+    // Batı & Kuzeybatı Ormanı (Odun — her ağaç 220 x çarpan; binalardan uzak)
+    makeServerNode('wood-1', 'wood', 0, 360, 340, 220, multiplier, 'core'),
+    makeServerNode('wood-2', 'wood', 1, 520, 280, 220, multiplier, 'core'),
+    makeServerNode('wood-3', 'wood', 0, 330, 520, 220, multiplier, 'core'),
+    makeServerNode('wood-4', 'wood', 1, 500, 480, 220, multiplier, 'core'),
+    makeServerNode('wood-5', 'wood', 0, 360, 720, 220, multiplier, 'core'),
+    makeServerNode('wood-6', 'wood', 1, 520, 690, 220, multiplier, 'core'),
+    // Kuzeydoğu Altın Kayalıkları Platosu (Altın — her damar 240 x çarpan)
+    makeServerNode('gold-1', 'gold', 0, 1696, 300, 240, multiplier, 'core'),
+    makeServerNode('gold-2', 'gold', 1, 1860, 290, 240, multiplier, 'core'),
+    makeServerNode('gold-3', 'gold', 2, 1760, 424, 240, multiplier, 'core'),
+    makeServerNode('gold-4', 'gold', 0, 1940, 432, 240, multiplier, 'core'),
+    // Güneybatı Çayırı — Koyunlar (Yiyecek — her sürü 260 x çarpan)
+    makeServerNode('food-1', 'food', 0, 470, 1140, 260, multiplier, 'core'),
+    makeServerNode('food-2', 'food', 1, 630, 1220, 260, multiplier, 'core'),
+    makeServerNode('food-3', 'food', 0, 790, 1145, 260, multiplier, 'core'),
+    makeServerNode('food-4', 'food', 1, 950, 1225, 260, multiplier, 'core'),
+    makeServerNode('food-5', 'food', 0, 1090, 1155, 260, multiplier, 'core'),
   ];
+}
+
+function createExpansionZoneNodes(
+  zoneId: KingdomWarExpansionZoneId,
+  multiplier: number,
+): ServerResourceNode[] {
+  const spec = KINGDOM_WAR_EXPANSION_ZONES[zoneId];
+  if (zoneId === 'north_forest') {
+    return [
+      makeServerNode('wood-x1', 'wood', 0, 900, 265, spec.baseNodeAmount, multiplier, zoneId),
+      makeServerNode('wood-x2', 'wood', 1, 1060, 235, spec.baseNodeAmount, multiplier, zoneId),
+      makeServerNode('wood-x3', 'wood', 0, 1220, 260, spec.baseNodeAmount, multiplier, zoneId),
+      makeServerNode('wood-x4', 'wood', 1, 1390, 240, spec.baseNodeAmount, multiplier, zoneId),
+    ];
+  }
+  if (zoneId === 'east_mine') {
+    return [
+      makeServerNode('gold-x1', 'gold', 0, 1960, 660, spec.baseNodeAmount, multiplier, zoneId),
+      makeServerNode('gold-x2', 'gold', 1, 2005, 810, spec.baseNodeAmount, multiplier, zoneId),
+      makeServerNode('gold-x3', 'gold', 2, 1965, 960, spec.baseNodeAmount, multiplier, zoneId),
+    ];
+  }
+  return [
+    makeServerNode('food-x1', 'food', 0, 1280, 1255, spec.baseNodeAmount, multiplier, zoneId),
+    makeServerNode('food-x2', 'food', 1, 1460, 1275, spec.baseNodeAmount, multiplier, zoneId),
+    makeServerNode('food-x3', 'food', 0, 1650, 1265, spec.baseNodeAmount, multiplier, zoneId),
+    makeServerNode('food-x4', 'food', 1, 1840, 1250, spec.baseNodeAmount, multiplier, zoneId),
+  ];
+}
+
+function toPublicResourceNode(node: ServerResourceNode): KingdomWarResourceNode {
+  const remaining = Math.max(0, Math.ceil(node.remainingUnits / RESOURCE_SCALE));
+  return {
+    id: node.id,
+    kind: node.kind,
+    variant: node.variant,
+    x: node.x,
+    y: node.y,
+    remaining,
+    maxAmount: node.maxAmount,
+    depleted: node.remainingUnits <= 0,
+    zoneId: node.zoneId,
+  };
 }
 
 function getIdleSpot(index: number): { x: number; y: number } {
@@ -294,6 +402,8 @@ function createInitialKingdom(
   factionColor: KingdomWarFactionColor,
   kingdomId: KingdomWarKingdomId,
   basePopulation: number,
+  resourceNodeMultiplier: number,
+  maxTechPicks: number,
 ): ServerKingdomState {
   const villagers: ServerVillager[] = [];
   for (let i = 0; i < KINGDOM_WAR_INITIAL_VILLAGERS; i += 1) {
@@ -329,8 +439,16 @@ function createInitialKingdom(
     totalFoodUnits: 0,
     townHallLevel: 1,
     townHallUpgrade: null,
+    farmLevel: 0,
+    warehouseLevel: 0,
+    economyBuild: null,
+    unlockedZones: [],
+    resourceNodeMultiplier,
+    researchedTechs: [],
+    maxTechPicks,
+    activeTechResearch: null,
     buildings: createIslandBuildings(),
-    resourceNodes: createIslandResourceNodes(),
+    resourceNodes: createIslandResourceNodes(resourceNodeMultiplier),
     villagers,
     soldiers: [],
     trainingQueue: [],
@@ -349,6 +467,67 @@ function createInitialKingdom(
     losses: 0,
     lastDamagedAt: null,
   };
+}
+
+function getTechBonuses(researchedTechs: readonly KingdomWarTechId[]): {
+  attackBonusPct: number;
+  armorReductionPct: number;
+  rangeBonusPct: number;
+  gatherBonusPct: number;
+  conservationPct: number;
+} {
+  let attackBonusPct = 0;
+  let armorReductionPct = 0;
+  let rangeBonusPct = 0;
+  let gatherBonusPct = 0;
+  let conservationPct = 0;
+  for (const techId of researchedTechs) {
+    const spec = KINGDOM_WAR_TECH_SPECS[techId];
+    if (!spec) continue;
+    attackBonusPct += spec.attackBonusPct;
+    armorReductionPct += spec.armorReductionPct;
+    rangeBonusPct += spec.rangeBonusPct;
+    gatherBonusPct += spec.gatherBonusPct;
+    conservationPct += spec.conservationPct;
+  }
+  return { attackBonusPct, armorReductionPct, rangeBonusPct, gatherBonusPct, conservationPct };
+}
+
+function getWarehouseBonuses(warehouseLevel: 0 | 1 | 2 | 3): {
+  gatherBonusPct: number;
+  conservationPct: number;
+} {
+  if (warehouseLevel === 0) return { gatherBonusPct: 0, conservationPct: 0 };
+  const spec = KINGDOM_WAR_ECONOMY_BUILDING_SPECS.warehouse.levels[warehouseLevel];
+  return { gatherBonusPct: spec.gatherBonusPct, conservationPct: spec.conservationPct };
+}
+
+function getFarmBonuses(farmLevel: 0 | 1 | 2 | 3): {
+  passiveFoodPerMin: number;
+  populationBonus: number;
+} {
+  if (farmLevel === 0) return { passiveFoodPerMin: 0, populationBonus: 0 };
+  const spec = KINGDOM_WAR_ECONOMY_BUILDING_SPECS.farm.levels[farmLevel];
+  return { passiveFoodPerMin: spec.passiveFoodPerMin, populationBonus: spec.populationBonus };
+}
+
+function getKingdomGatherBonusPct(kingdom: ServerKingdomState): number {
+  const thBonus = KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel].gatherBonusPct;
+  const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdom.kingdomId];
+  const whBonus = getWarehouseBonuses(kingdom.warehouseLevel).gatherBonusPct;
+  const techBonus = getTechBonuses(kingdom.researchedTechs).gatherBonusPct;
+  return thBonus + kSpec.gatherBonusPct + whBonus + techBonus;
+}
+
+function getKingdomConservationPct(kingdom: ServerKingdomState): number {
+  const whCons = getWarehouseBonuses(kingdom.warehouseLevel).conservationPct;
+  const techCons = getTechBonuses(kingdom.researchedTechs).conservationPct;
+  return whCons + techCons;
+}
+
+function getEffectiveVillagerTrainMs(townHallLevel: KingdomWarTownHallLevel): number {
+  const thBonusPct = KINGDOM_WAR_TOWN_HALL_LEVELS[townHallLevel].trainSpeedBonusPct;
+  return Math.max(2_500, Math.round((KINGDOM_WAR_VILLAGER_TRAIN_MS * (100 - thBonusPct)) / 100));
 }
 
 function computeTaskCounts(
@@ -395,11 +574,19 @@ function getEffectiveUnitMaxHp(
 function getEffectiveUnitAttackRange(
   unitType: KingdomWarUnitType,
   kingdomId: KingdomWarKingdomId,
+  researchedTechs: readonly KingdomWarTechId[] = [],
 ): number {
   const base = KINGDOM_WAR_UNIT_SPECS[unitType].attackRangePx;
   const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
-  if (unitType === 'archer' && kSpec.archerRangeBonusPct > 0) {
-    return Math.round((base * (100 + kSpec.archerRangeBonusPct)) / 100);
+  const techRangePct = getTechBonuses(researchedTechs).rangeBonusPct;
+  let totalPct = 0;
+  if (unitType === 'archer') {
+    totalPct += kSpec.archerRangeBonusPct + techRangePct;
+  } else if (unitType === 'lancer') {
+    totalPct += techRangePct;
+  }
+  if (totalPct > 0) {
+    return Math.round((base * (100 + totalPct)) / 100);
   }
   return base;
 }
@@ -407,25 +594,35 @@ function getEffectiveUnitAttackRange(
 function getEffectiveUnitAttackDamage(
   unitType: KingdomWarUnitType,
   kingdomId: KingdomWarKingdomId,
+  researchedTechs: readonly KingdomWarTechId[] = [],
 ): number {
   const base = KINGDOM_WAR_UNIT_SPECS[unitType].attackDamage;
   const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
-  if (unitType === 'lancer' && kSpec.lancerDamageBonusPct > 0) {
-    return (base * (100 + kSpec.lancerDamageBonusPct)) / 100;
+  const techAtkPct = getTechBonuses(researchedTechs).attackBonusPct;
+  const kingdomBonus = unitType === 'lancer' ? kSpec.lancerDamageBonusPct : 0;
+  const totalPct = kingdomBonus + techAtkPct;
+  if (totalPct > 0) {
+    return (base * (100 + totalPct)) / 100;
   }
   return base;
+}
+
+function getEffectiveArmorMultiplier(researchedTechs: readonly KingdomWarTechId[] = []): number {
+  const armorPct = getTechBonuses(researchedTechs).armorReductionPct;
+  return Math.max(0.5, (100 - armorPct) / 100);
 }
 
 function getEffectiveUnitTrainMs(
   unitType: KingdomWarUnitType,
   kingdomId: KingdomWarKingdomId,
+  townHallLevel: KingdomWarTownHallLevel = 1,
 ): number {
   const base = KINGDOM_WAR_UNIT_SPECS[unitType].trainMs;
+  const thBonusPct = KINGDOM_WAR_TOWN_HALL_LEVELS[townHallLevel].trainSpeedBonusPct;
   const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdomId];
-  if (kSpec.unitTrainSpeedBonusPct > 0) {
-    return Math.round((base * (100 - kSpec.unitTrainSpeedBonusPct)) / 100);
-  }
-  return base;
+  const thFactor = (100 - thBonusPct) / 100;
+  const kFactor = (100 - kSpec.unitTrainSpeedBonusPct) / 100;
+  return Math.max(3_000, Math.round(base * thFactor * kFactor));
 }
 
 function computePopulation(kingdom: ServerKingdomState): KingdomWarPopulation {
@@ -434,7 +631,8 @@ function computePopulation(kingdom: ServerKingdomState): KingdomWarPopulation {
   const queued = kingdom.trainingQueue.length + kingdom.barracksQueue.length;
   const levelBonus = KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel].populationBonus;
   const kingdomBonus = KINGDOM_WAR_KINGDOM_SPECS[kingdom.kingdomId].populationBonus;
-  const maxPop = kingdom.basePopulation + levelBonus + kingdomBonus;
+  const farmBonus = getFarmBonuses(kingdom.farmLevel).populationBonus;
+  const maxPop = kingdom.basePopulation + levelBonus + kingdomBonus + farmBonus;
   return {
     used: villagers + soldiers + queued,
     max: maxPop,
@@ -453,8 +651,19 @@ function computeKingdomScore(k: ServerKingdomState): number {
     soldierScore += KINGDOM_WAR_UNIT_SPECS[s.unitType].scoreValue;
   }
   const townHallBonus = (k.townHallLevel - 1) * 200;
+  const ecoBuildingsBonus = (k.farmLevel + k.warehouseLevel) * 90;
+  const techBonus = k.researchedTechs.length * 140;
+  const zoneBonus = k.unlockedZones.length * 80;
   return Math.floor(
-    wood + gold * 1.25 + food + k.villagers.length * 40 + soldierScore + townHallBonus,
+    wood +
+      gold * 1.25 +
+      food +
+      k.villagers.length * 40 +
+      soldierScore +
+      townHallBonus +
+      ecoBuildingsBonus +
+      techBonus +
+      zoneBonus,
   );
 }
 
@@ -462,15 +671,16 @@ function pickNodeForTask(
   kingdom: ServerKingdomState,
   kind: KingdomWarResourceKind,
   preferredNodeId?: string,
-): KingdomWarResourceNode {
-  const nodesOfKind = kingdom.resourceNodes.filter((n) => n.kind === kind);
+): ServerResourceNode | null {
+  const available = kingdom.resourceNodes.filter((n) => n.kind === kind && n.remainingUnits > 0);
+  if (available.length === 0) return null;
   if (preferredNodeId) {
-    const matched = nodesOfKind.find((n) => n.id === preferredNodeId);
+    const matched = available.find((n) => n.id === preferredNodeId);
     if (matched) return matched;
   }
-  let best = nodesOfKind[0]!;
+  let best = available[0]!;
   let bestCount = Infinity;
-  for (const node of nodesOfKind) {
+  for (const node of available) {
     const assigned = kingdom.villagers.filter((v) => v.assignedNodeId === node.id).length;
     if (assigned < bestCount) {
       bestCount = assigned;
@@ -504,20 +714,35 @@ function assignVillagerToTask(
     };
   } else {
     const node = pickNodeForTask(kingdom, task, preferredNodeId);
-    const offsetAngle = (villagerIndex % 6) * (Math.PI / 3);
-    const tx = Math.round(node.x + Math.cos(offsetAngle) * 34);
-    const ty = Math.round(node.y + Math.sin(offsetAngle) * 20 + 14);
-    updated = {
-      ...current,
-      task,
-      activity: 'moving_to_node',
-      targetX: tx,
-      targetY: ty,
-      facingLeft: tx < current.x,
-      carrying: null,
-      assignedNodeId: node.id,
-      workTimerMs: 0,
-    };
+    if (!node) {
+      const spot = getIdleSpot(villagerIndex);
+      updated = {
+        ...current,
+        task: 'idle',
+        activity: 'idle',
+        targetX: spot.x,
+        targetY: spot.y,
+        facingLeft: spot.x < current.x,
+        carrying: null,
+        assignedNodeId: null,
+        workTimerMs: 0,
+      };
+    } else {
+      const offsetAngle = (villagerIndex % 6) * (Math.PI / 3);
+      const tx = Math.round(node.x + Math.cos(offsetAngle) * 34);
+      const ty = Math.round(node.y + Math.sin(offsetAngle) * 20 + 14);
+      updated = {
+        ...current,
+        task,
+        activity: 'moving_to_node',
+        targetX: tx,
+        targetY: ty,
+        facingLeft: tx < current.x,
+        carrying: null,
+        assignedNodeId: node.id,
+        workTimerMs: 0,
+      };
+    }
   }
 
   const nextVillagers = kingdom.villagers.slice();
@@ -592,17 +817,32 @@ function advanceVillager(
   const dist = Math.hypot(dx, dy);
   if (dist <= moveStep || dist < 8) {
     const node =
-      kingdom.resourceNodes.find((n) => n.id === v.assignedNodeId) ??
-      kingdom.resourceNodes.find((n) => n.kind === v.task);
+      kingdom.resourceNodes.find((n) => n.id === v.assignedNodeId && n.remainingUnits > 0) ??
+      kingdom.resourceNodes.find((n) => n.kind === v.task && n.remainingUnits > 0);
+    if (!node) {
+      const spot = getIdleSpot(villagerIndex);
+      return {
+        ...v,
+        task: 'idle',
+        activity: 'idle',
+        carrying: null,
+        assignedNodeId: null,
+        targetX: spot.x,
+        targetY: spot.y,
+        facingLeft: spot.x < v.x,
+        workTimerMs: 0,
+      };
+    }
     const offsetAngle = (villagerIndex % 6) * (Math.PI / 3);
-    const nextTargetX = node ? Math.round(node.x + Math.cos(offsetAngle) * 34) : v.x;
-    const nextTargetY = node ? Math.round(node.y + Math.sin(offsetAngle) * 20 + 14) : v.y;
+    const nextTargetX = Math.round(node.x + Math.cos(offsetAngle) * 34);
+    const nextTargetY = Math.round(node.y + Math.sin(offsetAngle) * 20 + 14);
     return {
       ...v,
       x: v.targetX,
       y: v.targetY,
       activity: 'moving_to_node',
       carrying: null,
+      assignedNodeId: node.id,
       targetX: nextTargetX,
       targetY: nextTargetY,
       facingLeft: nextTargetX < v.targetX,
@@ -643,18 +883,123 @@ function advanceSoldier(s: KingdomWarSoldierPublic, dtMs: number): KingdomWarSol
 function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdomState {
   if (kingdom.isRemoved || dtMs <= 0) return kingdom;
 
-  const counts = computeTaskCounts(kingdom.villagers);
   const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdom.kingdomId];
-  const baseGatherBonus =
-    KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel].gatherBonusPct + kSpec.gatherBonusPct;
+  const baseGatherBonus = getKingdomGatherBonusPct(kingdom);
+  const conservationPct = getKingdomConservationPct(kingdom);
   const woodGatherFactor = 100 + baseGatherBonus + kSpec.woodBonusPct;
   const goldGatherFactor = 100 + baseGatherBonus;
   const foodGatherFactor = 100 + baseGatherBonus;
-  const woodDeltaUnits = counts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * woodGatherFactor * dtMs;
-  const goldDeltaUnits = counts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * goldGatherFactor * dtMs;
-  const foodDeltaUnits = counts.food * KINGDOM_WAR_RATES_PER_MIN.food * foodGatherFactor * dtMs;
 
-  let nextVillagers = kingdom.villagers.map((v, idx) => advanceVillager(v, idx, kingdom, dtMs));
+  const nextNodes = kingdom.resourceNodes.map((n) => ({ ...n }));
+  const nodeById = new Map<string, ServerResourceNode>();
+  for (const n of nextNodes) {
+    nodeById.set(n.id, n);
+  }
+
+  let woodDeltaUnits = 0;
+  let goldDeltaUnits = 0;
+  let foodDeltaUnits = 0;
+
+  let nextVillagers = kingdom.villagers.map((v, idx) => {
+    const moved = advanceVillager(v, idx, kingdom, dtMs);
+    if (moved.task === 'idle') return moved;
+
+    const kind = moved.task;
+    const factor =
+      kind === 'wood' ? woodGatherFactor : kind === 'gold' ? goldGatherFactor : foodGatherFactor;
+    const desiredUnits = KINGDOM_WAR_RATES_PER_MIN[kind] * factor * dtMs;
+    const desiredDrain =
+      conservationPct > 0
+        ? Math.max(1, Math.round((desiredUnits * 100) / (100 + conservationPct)))
+        : desiredUnits;
+
+    let targetNode = moved.assignedNodeId ? nodeById.get(moved.assignedNodeId) : undefined;
+    if (!targetNode || targetNode.remainingUnits <= 0) {
+      targetNode = nextNodes.find((n) => n.kind === kind && n.remainingUnits > 0);
+    }
+
+    if (!targetNode) {
+      // Tüm kaynak düğümleri tükendi -> köylüyü boşa çek
+      const spot = getIdleSpot(idx);
+      return {
+        ...moved,
+        task: 'idle' as const,
+        activity: 'idle' as const,
+        carrying: null,
+        assignedNodeId: null,
+        targetX: spot.x,
+        targetY: spot.y,
+        facingLeft: spot.x < moved.x,
+        workTimerMs: 0,
+      };
+    }
+
+    const actualDrain = Math.min(targetNode.remainingUnits, desiredDrain);
+    targetNode.remainingUnits -= actualDrain;
+    const gainedUnits =
+      actualDrain >= desiredDrain
+        ? desiredUnits
+        : Math.round((desiredUnits * actualDrain) / Math.max(1, desiredDrain));
+
+    if (kind === 'wood') woodDeltaUnits += gainedUnits;
+    else if (kind === 'gold') goldDeltaUnits += gainedUnits;
+    else foodDeltaUnits += gainedUnits;
+
+    // Düğüm az önce tükendiyse sıradaki taze düğüme geç, kalmadıysa boşa çık
+    if (targetNode.remainingUnits <= 0) {
+      const fresh = nextNodes.find((n) => n.kind === kind && n.remainingUnits > 0);
+      if (fresh) {
+        const offsetAngle = (idx % 6) * (Math.PI / 3);
+        const tx = Math.round(fresh.x + Math.cos(offsetAngle) * 34);
+        const ty = Math.round(fresh.y + Math.sin(offsetAngle) * 20 + 14);
+        return {
+          ...moved,
+          assignedNodeId: fresh.id,
+          activity: 'moving_to_node' as const,
+          targetX: tx,
+          targetY: ty,
+          facingLeft: tx < moved.x,
+          workTimerMs: 0,
+        };
+      }
+      const spot = getIdleSpot(idx);
+      return {
+        ...moved,
+        task: 'idle' as const,
+        activity: 'idle' as const,
+        carrying: null,
+        assignedNodeId: null,
+        targetX: spot.x,
+        targetY: spot.y,
+        facingLeft: spot.x < moved.x,
+        workTimerMs: 0,
+      };
+    }
+
+    if (moved.assignedNodeId !== targetNode.id) {
+      const offsetAngle = (idx % 6) * (Math.PI / 3);
+      const tx = Math.round(targetNode.x + Math.cos(offsetAngle) * 34);
+      const ty = Math.round(targetNode.y + Math.sin(offsetAngle) * 20 + 14);
+      return {
+        ...moved,
+        assignedNodeId: targetNode.id,
+        activity: 'moving_to_node' as const,
+        targetX: tx,
+        targetY: ty,
+        facingLeft: tx < moved.x,
+        workTimerMs: 0,
+      };
+    }
+
+    return moved;
+  });
+
+  // Çiftlik pasif yiyecek üretimi (kaynak düğümlerini tüketmez!)
+  const passiveFoodPerMin = getFarmBonuses(kingdom.farmLevel).passiveFoodPerMin;
+  if (passiveFoodPerMin > 0) {
+    foodDeltaUnits += passiveFoodPerMin * 100 * dtMs;
+  }
+
   let nextSoldiers = kingdom.soldiers.map((s) => advanceSoldier(s, dtMs));
   let nextQueue = kingdom.trainingQueue;
   let nextBarracksQueue = kingdom.barracksQueue;
@@ -662,6 +1007,11 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
   let nextSoldierSeq = kingdom.soldierSeq;
   let nextTownHallLevel = kingdom.townHallLevel;
   let nextTownHallUpgrade = kingdom.townHallUpgrade;
+  let nextFarmLevel = kingdom.farmLevel;
+  let nextWarehouseLevel = kingdom.warehouseLevel;
+  let nextEconomyBuild = kingdom.economyBuild;
+  let nextResearchedTechs = kingdom.researchedTechs;
+  let nextActiveTech = kingdom.activeTechResearch;
 
   // Yönetim Binası seviye yükseltmesi
   if (nextTownHallUpgrade) {
@@ -672,6 +1022,38 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
       nextTownHallUpgrade = {
         ...nextTownHallUpgrade,
         remainingMs: nextTownHallUpgrade.remainingMs - dtMs,
+      };
+    }
+  }
+
+  // Çiftlik / Depo inşaat veya yükseltme
+  if (nextEconomyBuild) {
+    if (dtMs >= nextEconomyBuild.remainingMs) {
+      if (nextEconomyBuild.kind === 'farm') {
+        nextFarmLevel = nextEconomyBuild.targetLevel;
+      } else {
+        nextWarehouseLevel = nextEconomyBuild.targetLevel;
+      }
+      nextEconomyBuild = null;
+    } else {
+      nextEconomyBuild = {
+        ...nextEconomyBuild,
+        remainingMs: nextEconomyBuild.remainingMs - dtMs,
+      };
+    }
+  }
+
+  // Demirci teknoloji araştırması
+  if (nextActiveTech) {
+    if (dtMs >= nextActiveTech.remainingMs) {
+      if (!nextResearchedTechs.includes(nextActiveTech.techId)) {
+        nextResearchedTechs = [...nextResearchedTechs, nextActiveTech.techId];
+      }
+      nextActiveTech = null;
+    } else {
+      nextActiveTech = {
+        ...nextActiveTech,
+        remainingMs: nextActiveTech.remainingMs - dtMs,
       };
     }
   }
@@ -751,6 +1133,12 @@ function advanceKingdom(kingdom: ServerKingdomState, dtMs: number): ServerKingdo
     totalFoodUnits: kingdom.totalFoodUnits + foodDeltaUnits,
     townHallLevel: nextTownHallLevel,
     townHallUpgrade: nextTownHallUpgrade,
+    farmLevel: nextFarmLevel,
+    warehouseLevel: nextWarehouseLevel,
+    economyBuild: nextEconomyBuild,
+    researchedTechs: nextResearchedTechs,
+    activeTechResearch: nextActiveTech,
+    resourceNodes: nextNodes,
     villagers: nextVillagers,
     soldiers: nextSoldiers,
     trainingQueue: nextQueue,
@@ -1237,9 +1625,10 @@ function advanceBattle(
 
     const owner = state.kingdomsByPlayerId[u.ownerId];
     const ownerKingdomId = owner?.kingdomId ?? 'merchant';
+    const ownerTechs = owner?.researchedTechs ?? [];
     const orderState = owner?.battleOrders[u.unitType] ?? { order: 'attack', targetPlayerId: null };
     const spec = KINGDOM_WAR_UNIT_SPECS[u.unitType];
-    const effectiveRangePx = getEffectiveUnitAttackRange(u.unitType, ownerKingdomId);
+    const effectiveRangePx = getEffectiveUnitAttackRange(u.unitType, ownerKingdomId, ownerTechs);
     const rangeSq = effectiveRangePx * effectiveRangePx;
 
     // Hedef düşman birimini seç:
@@ -1311,8 +1700,9 @@ function advanceBattle(
         const targetOwner = state.kingdomsByPlayerId[target.ownerId];
         const targetOrder = targetOwner?.battleOrders[target.unitType]?.order;
         const defendMul = targetOrder === 'defend' ? KINGDOM_WAR_DEFEND_DAMAGE_MULTIPLIER : 1;
-        const baseDmg = getEffectiveUnitAttackDamage(u.unitType, ownerKingdomId);
-        const damage = Math.max(1, Math.round(baseDmg * mult * defendMul));
+        const armorMul = getEffectiveArmorMultiplier(targetOwner?.researchedTechs ?? []);
+        const baseDmg = getEffectiveUnitAttackDamage(u.unitType, ownerKingdomId, ownerTechs);
+        const damage = Math.max(1, Math.round(baseDmg * mult * defendMul * armorMul));
         u.attackCooldownMs = Math.max(0, u.attackCooldownMs + spec.attackCooldownMs);
         u.lastAttackSeq += 1;
         pendingDamage[tIdx] = (pendingDamage[tIdx] ?? 0) + damage;
@@ -1605,6 +1995,8 @@ function enterFormationPhase(
         trainingQueue: [],
         barracksQueue: [],
         townHallUpgrade: null,
+        economyBuild: null,
+        activeTechResearch: null,
         isSpectator: true,
         formationReady: true,
         activePreset: null,
@@ -1617,6 +2009,8 @@ function enterFormationPhase(
         trainingQueue: [],
         barracksQueue: [],
         townHallUpgrade: null,
+        economyBuild: null,
+        activeTechResearch: null,
         isSpectator: false,
         formationReady: false,
         activePreset: 'balanced',
@@ -1695,6 +2089,8 @@ export function createKingdomWarGame(
           factionColor,
           kingdomId,
           matchCfg.basePopulation,
+          matchCfg.resourceNodeMultiplier,
+          matchCfg.maxTechPicks,
         );
         playerOrder.push(p.id);
       });
@@ -2117,6 +2513,15 @@ export function createKingdomWarGame(
             message: 'Seçilen köylü bulunamadı.',
           };
         }
+        if (action.task !== 'idle' && !pickNodeForTask(kingdom, action.task, action.nodeId)) {
+          const resLabel =
+            action.task === 'wood' ? 'odun' : action.task === 'gold' ? 'altın' : 'yiyecek';
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Tüm ${resLabel} kaynakları tükendi! Yeni kaynak alanı açabilirsin.`,
+          };
+        }
         const nextKingdom = assignVillagerToTask(kingdom, idx, action.task, action.nodeId);
         return {
           ok: true,
@@ -2138,6 +2543,15 @@ export function createKingdomWarGame(
               ok: false,
               code: ERROR_CODES.INVALID_ACTION,
               message: 'Boşta köylü yok. Başka görevden köylü azalt veya yeni köylü eğit.',
+            };
+          }
+          if (!pickNodeForTask(kingdom, action.task)) {
+            const resLabel =
+              action.task === 'wood' ? 'odun' : action.task === 'gold' ? 'altın' : 'yiyecek';
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: `Tüm ${resLabel} kaynakları tükendi! Yeni kaynak alanı açabilirsin.`,
             };
           }
           const nextKingdom = assignVillagerToTask(kingdom, idleIdx, action.task);
@@ -2205,6 +2619,7 @@ export function createKingdomWarGame(
         }
 
         const nextSeq = kingdom.trainSeq + 1;
+        const effectiveVillagerMs = getEffectiveVillagerTrainMs(kingdom.townHallLevel);
         const nextKingdom: ServerKingdomState = {
           ...kingdom,
           foodUnits: kingdom.foodUnits - KINGDOM_WAR_VILLAGER_COST_FOOD * RESOURCE_SCALE,
@@ -2213,8 +2628,8 @@ export function createKingdomWarGame(
             ...kingdom.trainingQueue,
             {
               id: `train-${nextSeq}`,
-              remainingMs: KINGDOM_WAR_VILLAGER_TRAIN_MS,
-              totalMs: KINGDOM_WAR_VILLAGER_TRAIN_MS,
+              remainingMs: effectiveVillagerMs,
+              totalMs: effectiveVillagerMs,
             },
           ],
         };
@@ -2283,7 +2698,7 @@ export function createKingdomWarGame(
           };
         }
 
-        const targetLevel = (kingdom.townHallLevel + 1) as 2 | 3;
+        const targetLevel = (kingdom.townHallLevel + 1) as 2 | 3 | 4;
         const spec = KINGDOM_WAR_TOWN_HALL_LEVELS[targetLevel];
         const missing: string[] = [];
         if (unitsToWhole(kingdom.woodUnits) < spec.upgradeWoodCost) {
@@ -2388,7 +2803,11 @@ export function createKingdomWarGame(
         }
 
         const nextSeq = kingdom.barracksTrainSeq + 1;
-        const effectiveTrainMs = getEffectiveUnitTrainMs(spec.id, kingdom.kingdomId);
+        const effectiveTrainMs = getEffectiveUnitTrainMs(
+          spec.id,
+          kingdom.kingdomId,
+          kingdom.townHallLevel,
+        );
         const nextKingdom: ServerKingdomState = {
           ...kingdom,
           foodUnits: kingdom.foodUnits - spec.food * RESOURCE_SCALE,
@@ -2447,6 +2866,255 @@ export function createKingdomWarGame(
           woodUnits: kingdom.woodUnits + spec.wood * RESOURCE_SCALE,
           goldUnits: kingdom.goldUnits + spec.gold * RESOURCE_SCALE,
           barracksQueue: nextBarracksQueue,
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'UNLOCK_RESOURCE_ZONE') {
+        if (kingdom.unlockedZones.includes(action.zoneId)) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Bu kaynak alanı zaten açılmış.',
+          };
+        }
+        const zSpec = KINGDOM_WAR_EXPANSION_ZONES[action.zoneId];
+        const missing: string[] = [];
+        if (unitsToWhole(kingdom.woodUnits) < zSpec.woodCost) {
+          missing.push(`${zSpec.woodCost} odun`);
+        }
+        if (unitsToWhole(kingdom.goldUnits) < zSpec.goldCost) {
+          missing.push(`${zSpec.goldCost} altın`);
+        }
+        if (unitsToWhole(kingdom.foodUnits) < zSpec.foodCost) {
+          missing.push(`${zSpec.foodCost} yiyecek`);
+        }
+        if (missing.length > 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `${zSpec.name} açmak için yetersiz kaynak (${missing.join(' + ')} gerekli).`,
+          };
+        }
+        const addedNodes = createExpansionZoneNodes(action.zoneId, kingdom.resourceNodeMultiplier);
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          woodUnits: kingdom.woodUnits - zSpec.woodCost * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits - zSpec.goldCost * RESOURCE_SCALE,
+          foodUnits: kingdom.foodUnits - zSpec.foodCost * RESOURCE_SCALE,
+          unlockedZones: [...kingdom.unlockedZones, action.zoneId],
+          resourceNodes: [...kingdom.resourceNodes, ...addedNodes],
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'BUILD_ECONOMY_BUILDING') {
+        if (kingdom.economyBuild !== null) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Şu an zaten bir ekonomi binası inşa ediliyor.',
+          };
+        }
+        const currentLevel = action.kind === 'farm' ? kingdom.farmLevel : kingdom.warehouseLevel;
+        if (currentLevel >= KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL) {
+          const bName = KINGDOM_WAR_ECONOMY_BUILDING_SPECS[action.kind].name;
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `${bName} zaten maksimum seviyede (Sv.${KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL}).`,
+          };
+        }
+        const targetLevel = (currentLevel + 1) as 1 | 2 | 3;
+        const bMeta = KINGDOM_WAR_ECONOMY_BUILDING_SPECS[action.kind];
+        const bSpec = bMeta.levels[targetLevel];
+        if (kingdom.townHallLevel < bSpec.requiredTownHall) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `${bMeta.name} Sv.${targetLevel} için Yönetim Binası Sv.${bSpec.requiredTownHall} gerekli.`,
+          };
+        }
+        const missing: string[] = [];
+        if (unitsToWhole(kingdom.woodUnits) < bSpec.woodCost) {
+          missing.push(`${bSpec.woodCost} odun`);
+        }
+        if (unitsToWhole(kingdom.goldUnits) < bSpec.goldCost) {
+          missing.push(`${bSpec.goldCost} altın`);
+        }
+        if (missing.length > 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `${bMeta.name} Sv.${targetLevel} için yetersiz kaynak (${missing.join(' + ')} gerekli).`,
+          };
+        }
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          woodUnits: kingdom.woodUnits - bSpec.woodCost * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits - bSpec.goldCost * RESOURCE_SCALE,
+          economyBuild: {
+            kind: action.kind,
+            targetLevel,
+            remainingMs: bSpec.buildMs,
+            totalMs: bSpec.buildMs,
+            woodCost: bSpec.woodCost,
+            goldCost: bSpec.goldCost,
+          },
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'CANCEL_ECONOMY_BUILDING') {
+        if (!kingdom.economyBuild) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'İptal edilecek ekonomi binası inşaatı yok.',
+          };
+        }
+        const { woodCost, goldCost } = kingdom.economyBuild;
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          woodUnits: kingdom.woodUnits + woodCost * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits + goldCost * RESOURCE_SCALE,
+          economyBuild: null,
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'RESEARCH_TECH') {
+        if (kingdom.activeTechResearch !== null) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Demircide zaten bir teknoloji araştırılıyor.',
+          };
+        }
+        if (kingdom.researchedTechs.includes(action.techId)) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Bu teknoloji zaten araştırıldı.',
+          };
+        }
+        if (kingdom.researchedTechs.length >= kingdom.maxTechPicks) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Bu maç modunda en fazla ${kingdom.maxTechPicks} teknoloji seçebilirsin.`,
+          };
+        }
+        const tSpec = KINGDOM_WAR_TECH_SPECS[action.techId];
+        if (kingdom.townHallLevel < tSpec.requiredTownHall) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `${tSpec.name} için Yönetim Binası Sv.${tSpec.requiredTownHall} gerekli.`,
+          };
+        }
+        if (tSpec.prerequisite && !kingdom.researchedTechs.includes(tSpec.prerequisite)) {
+          const prevName = KINGDOM_WAR_TECH_SPECS[tSpec.prerequisite].name;
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `Önce ${prevName} teknolojisini araştırmalısın.`,
+          };
+        }
+        const missing: string[] = [];
+        if (unitsToWhole(kingdom.woodUnits) < tSpec.woodCost) {
+          missing.push(`${tSpec.woodCost} odun`);
+        }
+        if (unitsToWhole(kingdom.goldUnits) < tSpec.goldCost) {
+          missing.push(`${tSpec.goldCost} altın`);
+        }
+        if (unitsToWhole(kingdom.foodUnits) < tSpec.foodCost) {
+          missing.push(`${tSpec.foodCost} yiyecek`);
+        }
+        if (missing.length > 0) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: `${tSpec.name} için yetersiz kaynak (${missing.join(' + ')} gerekli).`,
+          };
+        }
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          woodUnits: kingdom.woodUnits - tSpec.woodCost * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits - tSpec.goldCost * RESOURCE_SCALE,
+          foodUnits: kingdom.foodUnits - tSpec.foodCost * RESOURCE_SCALE,
+          activeTechResearch: {
+            techId: action.techId,
+            remainingMs: tSpec.researchMs,
+            totalMs: tSpec.researchMs,
+            woodCost: tSpec.woodCost,
+            goldCost: tSpec.goldCost,
+            foodCost: tSpec.foodCost,
+          },
+        };
+        return {
+          ok: true,
+          state: {
+            ...state,
+            kingdomsByPlayerId: {
+              ...state.kingdomsByPlayerId,
+              [playerId]: nextKingdom,
+            },
+          },
+        };
+      }
+
+      if (action.type === 'CANCEL_TECH_RESEARCH') {
+        if (!kingdom.activeTechResearch) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'İptal edilecek teknoloji araştırması yok.',
+          };
+        }
+        const { woodCost, goldCost, foodCost } = kingdom.activeTechResearch;
+        const nextKingdom: ServerKingdomState = {
+          ...kingdom,
+          woodUnits: kingdom.woodUnits + woodCost * RESOURCE_SCALE,
+          goldUnits: kingdom.goldUnits + goldCost * RESOURCE_SCALE,
+          foodUnits: kingdom.foodUnits + foodCost * RESOURCE_SCALE,
+          activeTechResearch: null,
         };
         return {
           ok: true,
@@ -2682,9 +3350,16 @@ export function createKingdomWarGame(
       const population = computePopulation(kingdom);
       const levelSpec = KINGDOM_WAR_TOWN_HALL_LEVELS[kingdom.townHallLevel];
       const kSpec = KINGDOM_WAR_KINGDOM_SPECS[kingdom.kingdomId];
-      const totalGatherBonusPct = levelSpec.gatherBonusPct + kSpec.gatherBonusPct;
+      const totalGatherBonusPct = getKingdomGatherBonusPct(kingdom);
+      const passiveFood = getFarmBonuses(kingdom.farmLevel).passiveFoodPerMin;
       const woodMul = (100 + totalGatherBonusPct + kSpec.woodBonusPct) / 100;
       const baseMul = (100 + totalGatherBonusPct) / 100;
+      const expansionZones: KingdomWarExpansionZoneState[] = KINGDOM_WAR_EXPANSION_ZONE_IDS.map(
+        (id) => ({
+          id,
+          unlocked: kingdom.unlockedZones.includes(id),
+        }),
+      );
 
       return {
         playerId: kingdom.playerId,
@@ -2698,21 +3373,42 @@ export function createKingdomWarGame(
         ratesPerMin: {
           wood: Math.round(taskCounts.wood * KINGDOM_WAR_RATES_PER_MIN.wood * woodMul * 10) / 10,
           gold: Math.round(taskCounts.gold * KINGDOM_WAR_RATES_PER_MIN.gold * baseMul * 10) / 10,
-          food: Math.round(taskCounts.food * KINGDOM_WAR_RATES_PER_MIN.food * baseMul * 10) / 10,
+          food:
+            Math.round(
+              (taskCounts.food * KINGDOM_WAR_RATES_PER_MIN.food * baseMul + passiveFood) * 10,
+            ) / 10,
         },
         taskCounts,
         unitCounts,
         townHallLevel: kingdom.townHallLevel,
         gatherBonusPct: totalGatherBonusPct,
+        trainSpeedBonusPct: levelSpec.trainSpeedBonusPct,
         townHallUpgrade: kingdom.townHallUpgrade
           ? {
               ...kingdom.townHallUpgrade,
               remainingMs: Math.ceil(kingdom.townHallUpgrade.remainingMs),
             }
           : null,
+        farmLevel: kingdom.farmLevel,
+        warehouseLevel: kingdom.warehouseLevel,
+        economyBuild: kingdom.economyBuild
+          ? {
+              ...kingdom.economyBuild,
+              remainingMs: Math.ceil(kingdom.economyBuild.remainingMs),
+            }
+          : null,
+        expansionZones,
+        researchedTechs: [...kingdom.researchedTechs],
+        maxTechPicks: kingdom.maxTechPicks,
+        activeTechResearch: kingdom.activeTechResearch
+          ? {
+              ...kingdom.activeTechResearch,
+              remainingMs: Math.ceil(kingdom.activeTechResearch.remainingMs),
+            }
+          : null,
         population,
         buildings: kingdom.buildings,
-        resourceNodes: kingdom.resourceNodes,
+        resourceNodes: kingdom.resourceNodes.map(toPublicResourceNode),
         villagers: kingdom.villagers.map((v) => ({
           id: v.id,
           task: v.task,
@@ -2750,7 +3446,7 @@ export function createKingdomWarGame(
         maxTrainQueue: KINGDOM_WAR_MAX_TRAIN_QUEUE,
         maxBarracksQueue: KINGDOM_WAR_MAX_BARRACKS_QUEUE,
         villagerCostFood: KINGDOM_WAR_VILLAGER_COST_FOOD,
-        villagerTrainMs: KINGDOM_WAR_VILLAGER_TRAIN_MS,
+        villagerTrainMs: getEffectiveVillagerTrainMs(kingdom.townHallLevel),
         totalGathered: {
           wood: unitsToWhole(kingdom.totalWoodUnits),
           gold: unitsToWhole(kingdom.totalGoldUnits),

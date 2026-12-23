@@ -1,10 +1,16 @@
 import {
+  KINGDOM_WAR_EXPANSION_ZONES,
+  KINGDOM_WAR_EXPANSION_ZONE_IDS,
   KINGDOM_WAR_MAP_HEIGHT,
   KINGDOM_WAR_MAP_WIDTH,
+  KINGDOM_WAR_TECH_SPECS,
   KINGDOM_WAR_TILE_SIZE,
+  type KingdomWarBuildingKind,
+  type KingdomWarExpansionZoneId,
   type KingdomWarFactionColor,
   type KingdomWarPrivateState,
   type KingdomWarResourceKind,
+  type KingdomWarResourceNode,
   type KingdomWarSoldierPublic,
   type KingdomWarUnitType,
   type KingdomWarVillagerPublic,
@@ -30,6 +36,9 @@ export interface KingdomWarSceneCallbacks {
   onAssignVillager: (villagerId: string, task: KingdomWarVillagerTask, nodeId?: string) => void;
   onOpenBarracks: () => void;
   onOpenTownHall: () => void;
+  onOpenEconomy: (focus?: 'farm' | 'warehouse') => void;
+  onOpenBlacksmith: () => void;
+  onOpenZones: (focus?: KingdomWarExpansionZoneId) => void;
   onDebugInspect?: (snapshot: DebugSceneSnapshot) => void;
   onReady: () => void;
 }
@@ -91,6 +100,24 @@ interface ResourceHitTarget {
   radius: number;
   target: PhaserType.GameObjects.Image | PhaserType.GameObjects.Sprite;
   tint: number;
+  depleted: boolean;
+}
+
+interface ResourceNodeVisual {
+  id: string;
+  kind: KingdomWarResourceKind;
+  main: PhaserType.GameObjects.Image | PhaserType.GameObjects.Sprite;
+  shadow: PhaserType.GameObjects.Image;
+  sparkle?: PhaserType.GameObjects.Sprite;
+  depletedApplied: boolean;
+}
+
+interface ZoneMarkerVisual {
+  id: KingdomWarExpansionZoneId;
+  x: number;
+  y: number;
+  container: PhaserType.GameObjects.Container;
+  unlocked: boolean;
 }
 
 interface CloudEntry {
@@ -225,21 +252,38 @@ export function createKingdomWarSceneClass(
     private selectionAura: PhaserType.GameObjects.Sprite | null = null;
     private townHallSprite: PhaserType.GameObjects.Image | null = null;
     private barracksSprite: PhaserType.GameObjects.Image | null = null;
+    private farmSprite: PhaserType.GameObjects.Image | null = null;
+    private warehouseSprite: PhaserType.GameObjects.Image | null = null;
+    private blacksmithSprite: PhaserType.GameObjects.Image | null = null;
     private barracksActiveGlow: PhaserType.GameObjects.Sprite | null = null;
     private barracksFlag: PhaserType.GameObjects.Image | null = null;
     private townHallLabelContainer: PhaserType.GameObjects.Container | null = null;
     private townHallLabelText: PhaserType.GameObjects.Text | null = null;
     private barracksLabelContainer: PhaserType.GameObjects.Container | null = null;
+    private farmLabelContainer: PhaserType.GameObjects.Container | null = null;
+    private farmLabelText: PhaserType.GameObjects.Text | null = null;
+    private warehouseLabelContainer: PhaserType.GameObjects.Container | null = null;
+    private warehouseLabelText: PhaserType.GameObjects.Text | null = null;
+    private blacksmithLabelContainer: PhaserType.GameObjects.Container | null = null;
+    private blacksmithLabelText: PhaserType.GameObjects.Text | null = null;
     private townHallProgress: BuildingProgressOverlay | null = null;
     private barracksProgress: BuildingProgressOverlay | null = null;
+    private farmProgress: BuildingProgressOverlay | null = null;
+    private warehouseProgress: BuildingProgressOverlay | null = null;
+    private blacksmithProgress: BuildingProgressOverlay | null = null;
     private selectedVillagerId: string | null = null;
     private pendingState: KingdomWarPrivateState | null = null;
     private worldBuilt = false;
     private townHallPos = { x: 960, y: 680 };
     private barracksPos = { x: 1520, y: 660 };
+    private farmPos = { x: 680, y: 920 };
+    private warehousePos = { x: 760, y: 520 };
+    private blacksmithPos = { x: 1240, y: 500 };
     private dropOffPos = { x: 960, y: 668 };
     private floatIconPool: PhaserType.GameObjects.Image[] = [];
     private resourceTargets: ResourceHitTarget[] = [];
+    private resourceNodeVisuals = new Map<string, ResourceNodeVisual>();
+    private zoneMarkers = new Map<KingdomWarExpansionZoneId, ZoneMarkerVisual>();
     private cleanupGestures: (() => void) | null = null;
     private hasUserMovedCamera = false;
     private debugInspectOnly = false;
@@ -666,24 +710,237 @@ export function createKingdomWarSceneClass(
       }
     }
 
+    private addResourceNodeVisual(node: KingdomWarResourceNode, idx: number): void {
+      if (this.resourceNodeVisuals.has(node.id)) return;
+      const depth = Math.round(node.y);
+      if (node.kind === 'wood') {
+        const isTall = node.variant % 2 === 0;
+        const shadow = this.add
+          .image(node.x, node.y + 4, 'world', 'shadow')
+          .setScale(isTall ? 1.3 : 1.05, 0.58)
+          .setAlpha(0.34)
+          .setDepth(depth - 1);
+
+        const tree = this.add
+          .sprite(node.x, node.y, 'world', isTall ? 'tree1_0' : 'tree3_0')
+          .setOrigin(0.5, 0.87)
+          .setDepth(depth);
+        tree.play({
+          key: isTall ? 'kw_tree1' : 'kw_tree3',
+          startFrame: (idx * 3) % 8,
+        });
+
+        this.resourceTargets.push({
+          id: node.id,
+          task: 'wood',
+          x: node.x,
+          y: node.y - 44,
+          radius: 74,
+          target: tree,
+          tint: 0x86efac,
+          depleted: node.depleted,
+        });
+        this.resourceNodeVisuals.set(node.id, {
+          id: node.id,
+          kind: 'wood',
+          main: tree,
+          shadow,
+          depletedApplied: false,
+        });
+        this.cullables.push({ x: node.x, y: node.y, objects: [shadow, tree] });
+      } else if (node.kind === 'gold') {
+        const stoneFrame = `gold_stone_${(node.variant % 3) + 1}`;
+        const shadow = this.add
+          .image(node.x, node.y + 6, 'world', 'shadow')
+          .setScale(1.05, 0.5)
+          .setAlpha(0.32)
+          .setDepth(depth - 1);
+
+        const stone = this.add
+          .image(node.x, node.y, 'world', stoneFrame)
+          .setOrigin(0.5, 0.65)
+          .setScale(1.35)
+          .setDepth(depth);
+
+        const sparkle = this.add
+          .sprite(node.x, node.y - 2, 'world', 'gold_hl_0')
+          .setOrigin(0.5, 0.65)
+          .setScale(1.2)
+          .setAlpha(0.75)
+          .setDepth(depth + 1);
+        sparkle.play({ key: 'kw_gold_hl', startFrame: (idx * 2) % 6 });
+
+        this.resourceTargets.push({
+          id: node.id,
+          task: 'gold',
+          x: node.x,
+          y: node.y - 10,
+          radius: 64,
+          target: stone,
+          tint: 0xfef08a,
+          depleted: node.depleted,
+        });
+        this.resourceNodeVisuals.set(node.id, {
+          id: node.id,
+          kind: 'gold',
+          main: stone,
+          shadow,
+          sparkle,
+          depletedApplied: false,
+        });
+        this.cullables.push({ x: node.x, y: node.y, objects: [shadow, stone, sparkle] });
+      } else {
+        const shadow = this.add
+          .image(node.x, node.y + 4, 'world', 'shadow')
+          .setScale(0.78, 0.4)
+          .setAlpha(0.3)
+          .setDepth(depth - 1);
+
+        const sheep = this.add
+          .sprite(node.x, node.y, 'world', 'sheep_grass_0')
+          .setOrigin(0.5, 0.66)
+          .setScale(1.15)
+          .setFlipX(idx % 2 === 1)
+          .setDepth(depth);
+        sheep.play({
+          key: idx % 2 === 0 ? 'kw_sheep_grass' : 'kw_sheep_idle',
+          startFrame: (idx * 3) % 6,
+        });
+
+        this.resourceTargets.push({
+          id: node.id,
+          task: 'food',
+          x: node.x,
+          y: node.y - 6,
+          radius: 58,
+          target: sheep,
+          tint: 0xfda4af,
+          depleted: node.depleted,
+        });
+        this.resourceNodeVisuals.set(node.id, {
+          id: node.id,
+          kind: 'food',
+          main: sheep,
+          shadow,
+          depletedApplied: false,
+        });
+        this.cullables.push({ x: node.x, y: node.y, objects: [shadow, sheep] });
+      }
+    }
+
+    private syncResourceNodesAndZones(state: KingdomWarPrivateState): void {
+      state.resourceNodes.forEach((node, idx) => {
+        if (!this.resourceNodeVisuals.has(node.id)) {
+          this.addResourceNodeVisual(node, idx);
+        }
+        const visual = this.resourceNodeVisuals.get(node.id);
+        if (!visual) return;
+
+        const targetEntry = this.resourceTargets.find((t) => t.id === node.id);
+        if (targetEntry) {
+          targetEntry.depleted = node.depleted;
+        }
+
+        if (node.depleted && !visual.depletedApplied) {
+          visual.depletedApplied = true;
+          if (visual.kind === 'wood') {
+            if (visual.main instanceof Phaser.GameObjects.Sprite) {
+              visual.main.anims.stop();
+            }
+            visual.main.setTexture('world', 'stump_1').setOrigin(0.5, 0.86).setAlpha(0.8);
+            visual.shadow.setScale(0.6, 0.32).setAlpha(0.24);
+          } else if (visual.kind === 'gold') {
+            visual.main.setAlpha(0.32).setTint(0x64748b);
+            visual.shadow.setAlpha(0.16);
+            if (visual.sparkle) {
+              visual.sparkle.anims.stop();
+              visual.sparkle.setAlpha(0);
+            }
+          } else {
+            if (visual.main instanceof Phaser.GameObjects.Sprite) {
+              visual.main.anims.stop();
+            }
+            visual.main.setAlpha(0.18).setTint(0x94a3b8);
+            visual.shadow.setAlpha(0.12);
+          }
+        }
+      });
+
+      const unlockedSet = new Set(
+        (state.expansionZones ?? []).filter((z) => z.unlocked).map((z) => z.id),
+      );
+      for (const marker of this.zoneMarkers.values()) {
+        const isUnlocked = unlockedSet.has(marker.id);
+        marker.unlocked = isUnlocked;
+        marker.container.setVisible(!isUnlocked);
+      }
+    }
+
+    private buildZoneMarkers(): void {
+      for (const zoneId of KINGDOM_WAR_EXPANSION_ZONE_IDS) {
+        const spec = KINGDOM_WAR_EXPANSION_ZONES[zoneId];
+        const border =
+          spec.resourceKind === 'wood'
+            ? 0x34d399
+            : spec.resourceKind === 'gold'
+              ? 0xfbbf24
+              : 0xfb7185;
+        const { container } = this.createBuildingLabel(
+          spec.markerX,
+          spec.markerY,
+          `🔒 ${spec.name}`,
+          border,
+          false,
+        );
+        container.setDepth(4150).setData('debugTag', `zone:${zoneId}`);
+        this.zoneMarkers.set(zoneId, {
+          id: zoneId,
+          x: spec.markerX,
+          y: spec.markerY,
+          container,
+          unlocked: false,
+        });
+      }
+    }
+
     private buildWorldEntities(state: KingdomWarPrivateState): void {
       if (this.worldBuilt) return;
       this.worldBuilt = true;
 
       for (const b of state.buildings) {
         const isCastle = b.kind === 'town_hall';
-        const frame = isCastle ? 'castle' : 'barracks';
-        const footY = isCastle ? b.y + 52 : b.y + 42;
-        if (isCastle) {
+        const isBarracks = b.kind === 'barracks';
+        const frame =
+          b.kind === 'town_hall'
+            ? 'castle'
+            : b.kind === 'barracks'
+              ? 'barracks'
+              : b.kind === 'farm'
+                ? 'house_farm'
+                : b.kind === 'warehouse'
+                  ? 'house_warehouse'
+                  : 'house_blacksmith';
+        const footY = isCastle ? b.y + 52 : isBarracks ? b.y + 42 : b.y + 34;
+
+        if (b.kind === 'town_hall') {
           this.townHallPos = { x: b.x, y: b.y };
           this.dropOffPos = { x: b.x, y: b.y - 12 };
-        } else {
+        } else if (b.kind === 'barracks') {
           this.barracksPos = { x: b.x, y: b.y };
+        } else if (b.kind === 'farm') {
+          this.farmPos = { x: b.x, y: b.y };
+        } else if (b.kind === 'warehouse') {
+          this.warehousePos = { x: b.x, y: b.y };
+        } else if (b.kind === 'blacksmith') {
+          this.blacksmithPos = { x: b.x, y: b.y };
         }
 
         const shadow = this.add
           .image(b.x, footY + 6, 'world', 'shadow')
-          .setScale(isCastle ? 3.5 : 2.1, isCastle ? 1.25 : 0.95)
+          .setScale(
+            isCastle ? 3.5 : isBarracks ? 2.1 : 1.5,
+            isCastle ? 1.25 : isBarracks ? 0.95 : 0.72,
+          )
           .setAlpha(0.36)
           .setDepth(Math.round(footY) - 1);
 
@@ -712,7 +969,7 @@ export function createKingdomWarSceneClass(
             0x34d399,
             'town_hall',
           );
-        } else {
+        } else if (isBarracks) {
           this.barracksSprite = building;
 
           const glow = this.add
@@ -743,105 +1000,68 @@ export function createKingdomWarSceneClass(
           );
 
           this.buildBarracksTrainingYard(b.x, b.y);
+        } else if (b.kind === 'farm') {
+          this.farmSprite = building;
+          const { container, textObj } = this.createBuildingLabel(
+            b.x,
+            footY - 138,
+            state.farmLevel > 0 ? `🌾 Çiftlik · Sv.${state.farmLevel}` : '🌾 Çiftlik (İnşa Et)',
+            0x4ade80,
+            false,
+          );
+          container.setData('debugTag', 'label:farm');
+          this.farmLabelContainer = container;
+          this.farmLabelText = textObj;
+          this.farmProgress = this.createBuildingProgressOverlay(
+            b.x,
+            footY - 104,
+            0x4ade80,
+            'farm',
+          );
+        } else if (b.kind === 'warehouse') {
+          this.warehouseSprite = building;
+          const { container, textObj } = this.createBuildingLabel(
+            b.x,
+            footY - 138,
+            state.warehouseLevel > 0 ? `📦 Depo · Sv.${state.warehouseLevel}` : '📦 Depo (İnşa Et)',
+            0x38bdf8,
+            false,
+          );
+          container.setData('debugTag', 'label:warehouse');
+          this.warehouseLabelContainer = container;
+          this.warehouseLabelText = textObj;
+          this.warehouseProgress = this.createBuildingProgressOverlay(
+            b.x,
+            footY - 104,
+            0x38bdf8,
+            'warehouse',
+          );
+        } else if (b.kind === 'blacksmith') {
+          this.blacksmithSprite = building;
+          const { container, textObj } = this.createBuildingLabel(
+            b.x,
+            footY - 138,
+            `⚒️ Demirci · ${state.researchedTechs.length}/${state.maxTechPicks}`,
+            0xf97316,
+            false,
+          );
+          container.setData('debugTag', 'label:blacksmith');
+          this.blacksmithLabelContainer = container;
+          this.blacksmithLabelText = textObj;
+          this.blacksmithProgress = this.createBuildingProgressOverlay(
+            b.x,
+            footY - 104,
+            0xf97316,
+            'blacksmith',
+          );
         }
 
         this.cullables.push({ x: b.x, y: footY, objects: [shadow, building] });
       }
 
-      state.resourceNodes.forEach((node, idx) => {
-        const depth = Math.round(node.y);
-        if (node.kind === 'wood') {
-          const isTall = node.variant % 2 === 0;
-          const shadow = this.add
-            .image(node.x, node.y + 4, 'world', 'shadow')
-            .setScale(isTall ? 1.3 : 1.05, 0.58)
-            .setAlpha(0.34)
-            .setDepth(depth - 1);
+      this.buildZoneMarkers();
+      this.syncResourceNodesAndZones(state);
 
-          const tree = this.add
-            .sprite(node.x, node.y, 'world', isTall ? 'tree1_0' : 'tree3_0')
-            .setOrigin(0.5, 0.87)
-            .setDepth(depth);
-          tree.play({
-            key: isTall ? 'kw_tree1' : 'kw_tree3',
-            startFrame: (idx * 3) % 8,
-          });
-
-          this.resourceTargets.push({
-            id: node.id,
-            task: 'wood',
-            x: node.x,
-            y: node.y - 44,
-            radius: 74,
-            target: tree,
-            tint: 0x86efac,
-          });
-
-          this.cullables.push({ x: node.x, y: node.y, objects: [shadow, tree] });
-        } else if (node.kind === 'gold') {
-          const stoneFrame = `gold_stone_${(node.variant % 3) + 1}`;
-          const shadow = this.add
-            .image(node.x, node.y + 6, 'world', 'shadow')
-            .setScale(1.05, 0.5)
-            .setAlpha(0.32)
-            .setDepth(depth - 1);
-
-          const stone = this.add
-            .image(node.x, node.y, 'world', stoneFrame)
-            .setOrigin(0.5, 0.65)
-            .setScale(1.35)
-            .setDepth(depth);
-
-          const sparkle = this.add
-            .sprite(node.x, node.y - 2, 'world', 'gold_hl_0')
-            .setOrigin(0.5, 0.65)
-            .setScale(1.2)
-            .setAlpha(0.75)
-            .setDepth(depth + 1);
-          sparkle.play({ key: 'kw_gold_hl', startFrame: (idx * 2) % 6 });
-
-          this.resourceTargets.push({
-            id: node.id,
-            task: 'gold',
-            x: node.x,
-            y: node.y - 10,
-            radius: 64,
-            target: stone,
-            tint: 0xfef08a,
-          });
-
-          this.cullables.push({ x: node.x, y: node.y, objects: [shadow, stone, sparkle] });
-        } else {
-          const shadow = this.add
-            .image(node.x, node.y + 4, 'world', 'shadow')
-            .setScale(0.78, 0.4)
-            .setAlpha(0.3)
-            .setDepth(depth - 1);
-
-          const sheep = this.add
-            .sprite(node.x, node.y, 'world', 'sheep_grass_0')
-            .setOrigin(0.5, 0.66)
-            .setScale(1.15)
-            .setFlipX(idx % 2 === 1)
-            .setDepth(depth);
-          sheep.play({
-            key: idx % 2 === 0 ? 'kw_sheep_grass' : 'kw_sheep_idle',
-            startFrame: (idx * 3) % 6,
-          });
-
-          this.resourceTargets.push({
-            id: node.id,
-            task: 'food',
-            x: node.x,
-            y: node.y - 6,
-            radius: 58,
-            target: sheep,
-            tint: 0xfda4af,
-          });
-
-          this.cullables.push({ x: node.x, y: node.y, objects: [shadow, sheep] });
-        }
-      });
       // İlk harita varlıkları sunucu koordinatlarıyla kurulunca kamera kullanıcı kaydırmadıysa tekrar ortalanır
       if (!this.hasUserMovedCamera) {
         this.centerCameraImmediate();
@@ -926,6 +1146,78 @@ export function createKingdomWarSceneClass(
         this.townHallLabelText.setText(`👑 Yönetim Binası · Sv.${state.townHallLevel}`);
       }
 
+      if (this.farmSprite) {
+        this.farmSprite.setAlpha(state.farmLevel > 0 ? 1 : 0.48);
+      }
+      if (this.farmLabelText) {
+        this.farmLabelText.setText(
+          state.farmLevel > 0 ? `🌾 Çiftlik · Sv.${state.farmLevel}` : '🌾 Çiftlik (İnşa Et)',
+        );
+      }
+
+      if (this.warehouseSprite) {
+        this.warehouseSprite.setAlpha(state.warehouseLevel > 0 ? 1 : 0.48);
+      }
+      if (this.warehouseLabelText) {
+        this.warehouseLabelText.setText(
+          state.warehouseLevel > 0 ? `📦 Depo · Sv.${state.warehouseLevel}` : '📦 Depo (İnşa Et)',
+        );
+      }
+
+      if (this.blacksmithLabelText) {
+        this.blacksmithLabelText.setText(
+          `⚒️ Demirci · ${state.researchedTechs.length}/${state.maxTechPicks}`,
+        );
+      }
+
+      // Çiftlik & Depo inşaat ilerleme çubuğu
+      if (this.farmProgress) {
+        if (state.economyBuild && state.economyBuild.kind === 'farm') {
+          const eb = state.economyBuild;
+          const ratio = Phaser.Math.Clamp((eb.totalMs - eb.remainingMs) / eb.totalMs, 0.04, 1);
+          const sec = Math.ceil(eb.remainingMs / 1000);
+          this.farmProgress.icon.setTexture(factionKey, 'house_farm').setDisplaySize(22, 26);
+          this.farmProgress.fillBar.width = Math.max(4, Math.round(BAR_FILL_MAX_W * ratio));
+          this.farmProgress.label.setText(`Sv.${eb.targetLevel} · ${sec}s`);
+          this.farmProgress.container.setVisible(true);
+        } else {
+          this.farmProgress.container.setVisible(false);
+        }
+      }
+
+      if (this.warehouseProgress) {
+        if (state.economyBuild && state.economyBuild.kind === 'warehouse') {
+          const eb = state.economyBuild;
+          const ratio = Phaser.Math.Clamp((eb.totalMs - eb.remainingMs) / eb.totalMs, 0.04, 1);
+          const sec = Math.ceil(eb.remainingMs / 1000);
+          this.warehouseProgress.icon
+            .setTexture(factionKey, 'house_warehouse')
+            .setDisplaySize(22, 26);
+          this.warehouseProgress.fillBar.width = Math.max(4, Math.round(BAR_FILL_MAX_W * ratio));
+          this.warehouseProgress.label.setText(`Sv.${eb.targetLevel} · ${sec}s`);
+          this.warehouseProgress.container.setVisible(true);
+        } else {
+          this.warehouseProgress.container.setVisible(false);
+        }
+      }
+
+      if (this.blacksmithProgress) {
+        if (state.activeTechResearch) {
+          const tr = state.activeTechResearch;
+          const ratio = Phaser.Math.Clamp((tr.totalMs - tr.remainingMs) / tr.totalMs, 0.04, 1);
+          const sec = Math.ceil(tr.remainingMs / 1000);
+          const shortName = KINGDOM_WAR_TECH_SPECS[tr.techId].name.split(' ')[0] ?? 'Ar-Ge';
+          this.blacksmithProgress.icon
+            .setTexture(factionKey, 'house_blacksmith')
+            .setDisplaySize(22, 26);
+          this.blacksmithProgress.fillBar.width = Math.max(4, Math.round(BAR_FILL_MAX_W * ratio));
+          this.blacksmithProgress.label.setText(`${shortName} · ${sec}s`);
+          this.blacksmithProgress.container.setVisible(true);
+        } else {
+          this.blacksmithProgress.container.setVisible(false);
+        }
+      }
+
       if (this.barracksActiveGlow) {
         this.barracksActiveGlow.setVisible(state.barracksQueue.length > 0);
       }
@@ -992,6 +1284,7 @@ export function createKingdomWarSceneClass(
 
     private applyState(state: KingdomWarPrivateState): void {
       this.buildWorldEntities(state);
+      this.syncResourceNodesAndZones(state);
       this.updateBuildingOverlays(state);
 
       // Köylüler
@@ -1138,24 +1431,89 @@ export function createKingdomWarSceneClass(
       }
     }
 
-    private hitTestBuildingAtWorld(
+    private hitTestBuildingAtWorld(worldX: number, worldY: number): KingdomWarBuildingKind | null {
+      // Bina gövdesi + üst etiketi geniş parmak dokunma alanı (köylüler altında kalsa da açılır)
+      const candidates: Array<{
+        kind: KingdomWarBuildingKind;
+        cx: number;
+        cy: number;
+        hit: boolean;
+      }> = [
+        {
+          kind: 'town_hall',
+          cx: this.townHallPos.x,
+          cy: this.townHallPos.y - 45,
+          hit:
+            worldX >= this.townHallPos.x - 175 &&
+            worldX <= this.townHallPos.x + 175 &&
+            worldY >= this.townHallPos.y - 210 &&
+            worldY <= this.townHallPos.y + 72,
+        },
+        {
+          kind: 'barracks',
+          cx: this.barracksPos.x,
+          cy: this.barracksPos.y - 45,
+          hit:
+            worldX >= this.barracksPos.x - 120 &&
+            worldX <= this.barracksPos.x + 120 &&
+            worldY >= this.barracksPos.y - 195 &&
+            worldY <= this.barracksPos.y + 62,
+        },
+        {
+          kind: 'farm',
+          cx: this.farmPos.x,
+          cy: this.farmPos.y - 36,
+          hit:
+            worldX >= this.farmPos.x - 90 &&
+            worldX <= this.farmPos.x + 90 &&
+            worldY >= this.farmPos.y - 145 &&
+            worldY <= this.farmPos.y + 52,
+        },
+        {
+          kind: 'warehouse',
+          cx: this.warehousePos.x,
+          cy: this.warehousePos.y - 36,
+          hit:
+            worldX >= this.warehousePos.x - 90 &&
+            worldX <= this.warehousePos.x + 90 &&
+            worldY >= this.warehousePos.y - 145 &&
+            worldY <= this.warehousePos.y + 52,
+        },
+        {
+          kind: 'blacksmith',
+          cx: this.blacksmithPos.x,
+          cy: this.blacksmithPos.y - 36,
+          hit:
+            worldX >= this.blacksmithPos.x - 95 &&
+            worldX <= this.blacksmithPos.x + 95 &&
+            worldY >= this.blacksmithPos.y - 145 &&
+            worldY <= this.blacksmithPos.y + 52,
+        },
+      ];
+
+      let best: KingdomWarBuildingKind | null = null;
+      let bestDist = Infinity;
+      for (const c of candidates) {
+        if (!c.hit) continue;
+        const d = Math.hypot(worldX - c.cx, worldY - c.cy);
+        if (d < bestDist) {
+          bestDist = d;
+          best = c.kind;
+        }
+      }
+      return best;
+    }
+
+    private hitTestLockedZoneAtWorld(
       worldX: number,
       worldY: number,
-    ): 'town_hall' | 'barracks' | null {
-      // Bina gövdesi + üst etiketi geniş parmak dokunma alanı (köylüler altında kalsa da açılır)
-      const th = this.townHallPos;
-      const inTownHall =
-        worldX >= th.x - 175 && worldX <= th.x + 175 && worldY >= th.y - 210 && worldY <= th.y + 72;
-      const bk = this.barracksPos;
-      const inBarracks =
-        worldX >= bk.x - 120 && worldX <= bk.x + 120 && worldY >= bk.y - 195 && worldY <= bk.y + 62;
-      if (inTownHall && inBarracks) {
-        const dTh = Math.hypot(worldX - th.x, worldY - (th.y - 45));
-        const dBk = Math.hypot(worldX - bk.x, worldY - (bk.y - 45));
-        return dTh <= dBk ? 'town_hall' : 'barracks';
+    ): KingdomWarExpansionZoneId | null {
+      for (const marker of this.zoneMarkers.values()) {
+        if (marker.unlocked) continue;
+        if (Math.abs(worldX - marker.x) <= 95 && Math.abs(worldY - marker.y) <= 44) {
+          return marker.id;
+        }
       }
-      if (inTownHall) return 'town_hall';
-      if (inBarracks) return 'barracks';
       return null;
     }
 
@@ -1175,11 +1533,12 @@ export function createKingdomWarSceneClass(
         }
       }
 
-      // 1) Seçili köylü varsa önce dokunulan kaynağa ata
+      // 1) Seçili köylü varsa önce dokunulan aktif (tükenmemiş) kaynağa ata
       if (this.selectedVillagerId) {
         let bestRes: ResourceHitTarget | null = null;
         let bestDist = Infinity;
         for (const res of this.resourceTargets) {
+          if (res.depleted) continue;
           const d = Math.hypot(worldX - res.x, worldY - res.y);
           if (d <= res.radius && d < bestDist) {
             bestDist = d;
@@ -1193,7 +1552,16 @@ export function createKingdomWarSceneClass(
         }
       }
 
-      // 2) Yönetim Binası veya Kışla (köylüler önünde birikse bile öncelikli açılır)
+      // 2) Kilitli genişleme alanı etiketi
+      const zoneHit = this.hitTestLockedZoneAtWorld(worldX, worldY);
+      if (zoneHit) {
+        this.selectedVillagerId = null;
+        callbacks.onSelectVillager(null);
+        callbacks.onOpenZones(zoneHit);
+        return;
+      }
+
+      // 3) Binalar (Yönetim Binası, Kışla, Çiftlik, Depo, Demirci)
       const buildingHit = this.hitTestBuildingAtWorld(worldX, worldY);
       if (buildingHit) {
         this.selectedVillagerId = null;
@@ -1201,9 +1569,18 @@ export function createKingdomWarSceneClass(
         if (buildingHit === 'barracks') {
           if (this.barracksSprite) this.pulseTint(this.barracksSprite, 0xfde68a);
           callbacks.onOpenBarracks();
-        } else {
+        } else if (buildingHit === 'town_hall') {
           if (this.townHallSprite) this.pulseTint(this.townHallSprite, 0xfde68a);
           callbacks.onOpenTownHall();
+        } else if (buildingHit === 'farm') {
+          if (this.farmSprite) this.pulseTint(this.farmSprite, 0x86efac);
+          callbacks.onOpenEconomy('farm');
+        } else if (buildingHit === 'warehouse') {
+          if (this.warehouseSprite) this.pulseTint(this.warehouseSprite, 0x7dd3fc);
+          callbacks.onOpenEconomy('warehouse');
+        } else {
+          if (this.blacksmithSprite) this.pulseTint(this.blacksmithSprite, 0xfdba74);
+          callbacks.onOpenBlacksmith();
         }
         return;
       }
@@ -1380,8 +1757,19 @@ export function createKingdomWarSceneClass(
       const uiScale = Phaser.Math.Clamp(1 / Math.sqrt(cam.zoom), 0.9, 1.38);
       if (this.townHallLabelContainer) this.townHallLabelContainer.setScale(uiScale);
       if (this.barracksLabelContainer) this.barracksLabelContainer.setScale(uiScale);
+      if (this.farmLabelContainer) this.farmLabelContainer.setScale(uiScale);
+      if (this.warehouseLabelContainer) this.warehouseLabelContainer.setScale(uiScale);
+      if (this.blacksmithLabelContainer) this.blacksmithLabelContainer.setScale(uiScale);
       if (this.townHallProgress) this.townHallProgress.container.setScale(uiScale);
       if (this.barracksProgress) this.barracksProgress.container.setScale(uiScale);
+      if (this.farmProgress) this.farmProgress.container.setScale(uiScale);
+      if (this.warehouseProgress) this.warehouseProgress.container.setScale(uiScale);
+      if (this.blacksmithProgress) this.blacksmithProgress.container.setScale(uiScale);
+      for (const marker of this.zoneMarkers.values()) {
+        if (!marker.unlocked) {
+          marker.container.setScale(uiScale);
+        }
+      }
 
       for (const cloud of this.clouds) {
         cloud.sprite.x += cloud.speed * dtSec;

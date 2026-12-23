@@ -172,8 +172,8 @@ export const KINGDOM_WAR_MAX_BARRACKS_QUEUE = 5;
 /** Başlangıç baz nüfus sınırı (Hızlı mod Sv.1): seviye ve krallık bonusları buna eklenir */
 export const KINGDOM_WAR_MAX_POPULATION = 50;
 
-export const KINGDOM_WAR_TOWN_HALL_MAX_LEVEL = 3;
-export type KingdomWarTownHallLevel = 1 | 2 | 3;
+export const KINGDOM_WAR_TOWN_HALL_MAX_LEVEL = 4;
+export type KingdomWarTownHallLevel = 1 | 2 | 3 | 4;
 
 export interface KingdomWarTownHallLevelSpec {
   readonly level: KingdomWarTownHallLevel;
@@ -182,9 +182,12 @@ export interface KingdomWarTownHallLevelSpec {
   /** Hızlı mod (baz 50) için referans nüfus sınırı */
   readonly maxPopulation: number;
   readonly gatherBonusPct: number;
+  /** Köylü ve asker üretim süresi hızlandırma yüzdesi (her seviye +%15) */
+  readonly trainSpeedBonusPct: number;
   readonly upgradeWoodCost: number;
   readonly upgradeGoldCost: number;
   readonly upgradeMs: number;
+  readonly unlocksSummary: string;
 }
 
 export const KINGDOM_WAR_TOWN_HALL_LEVELS: Record<
@@ -196,27 +199,415 @@ export const KINGDOM_WAR_TOWN_HALL_LEVELS: Record<
     populationBonus: 0,
     maxPopulation: 50,
     gatherBonusPct: 0,
+    trainSpeedBonusPct: 0,
     upgradeWoodCost: 0,
     upgradeGoldCost: 0,
     upgradeMs: 0,
+    unlocksSummary: 'Temel birimler, Çiftlik/Depo Sv.1, Toplama I',
   },
   2: {
     level: 2,
     populationBonus: 10,
     maxPopulation: 60,
     gatherBonusPct: 10,
+    trainSpeedBonusPct: 15,
     upgradeWoodCost: 200,
     upgradeGoldCost: 150,
     upgradeMs: 20_000,
+    unlocksSummary: 'Üretim %15 hızlı, Kalkanlı, Demirci Sv.1, Çiftlik/Depo Sv.2',
   },
   3: {
     level: 3,
     populationBonus: 20,
     maxPopulation: 70,
     gatherBonusPct: 20,
+    trainSpeedBonusPct: 30,
     upgradeWoodCost: 350,
     upgradeGoldCost: 300,
     upgradeMs: 30_000,
+    unlocksSummary: 'Üretim %30 hızlı, Elit Birimler, Keşiş, Demirci Sv.2, Çiftlik/Depo Sv.3',
+  },
+  4: {
+    level: 4,
+    populationBonus: 30,
+    maxPopulation: 80,
+    gatherBonusPct: 30,
+    trainSpeedBonusPct: 45,
+    upgradeWoodCost: 550,
+    upgradeGoldCost: 450,
+    upgradeMs: 40_000,
+    unlocksSummary: 'Üretim %45 hızlı, Maks. Nüfus +30 ve +%30 kaynak toplama',
+  },
+};
+
+export const KINGDOM_WAR_EXPANSION_ZONE_IDS = [
+  'north_forest',
+  'east_mine',
+  'south_pasture',
+] as const;
+export type KingdomWarExpansionZoneId = (typeof KINGDOM_WAR_EXPANSION_ZONE_IDS)[number];
+export type KingdomWarResourceZoneId = 'core' | KingdomWarExpansionZoneId;
+
+export interface KingdomWarExpansionZoneSpec {
+  readonly id: KingdomWarExpansionZoneId;
+  readonly name: string;
+  readonly resourceKind: KingdomWarResourceKind;
+  readonly woodCost: number;
+  readonly goldCost: number;
+  readonly foodCost: number;
+  readonly nodeCount: number;
+  readonly baseNodeAmount: number;
+  readonly markerX: number;
+  readonly markerY: number;
+  readonly description: string;
+}
+
+export const KINGDOM_WAR_EXPANSION_ZONES: Record<
+  KingdomWarExpansionZoneId,
+  KingdomWarExpansionZoneSpec
+> = {
+  north_forest: {
+    id: 'north_forest',
+    name: 'Kuzey Ormanı',
+    resourceKind: 'wood',
+    woodCost: 0,
+    goldCost: 120,
+    foodCost: 80,
+    nodeCount: 4,
+    baseNodeAmount: 320,
+    markerX: 1140,
+    markerY: 250,
+    description: '4 zengin çam ağacı açar',
+  },
+  east_mine: {
+    id: 'east_mine',
+    name: 'Doğu Madeni',
+    resourceKind: 'gold',
+    woodCost: 160,
+    goldCost: 0,
+    foodCost: 100,
+    nodeCount: 3,
+    baseNodeAmount: 340,
+    markerX: 1965,
+    markerY: 810,
+    description: '3 zengin altın damarı açar',
+  },
+  south_pasture: {
+    id: 'south_pasture',
+    name: 'Güney Ovası',
+    resourceKind: 'food',
+    woodCost: 140,
+    goldCost: 100,
+    foodCost: 0,
+    nodeCount: 4,
+    baseNodeAmount: 340,
+    markerX: 1560,
+    markerY: 1265,
+    description: '4 verimli sürü alanı açar',
+  },
+};
+
+export const KINGDOM_WAR_ECONOMY_BUILDING_KINDS = ['farm', 'warehouse'] as const;
+export type KingdomWarEconomyBuildingKind = (typeof KINGDOM_WAR_ECONOMY_BUILDING_KINDS)[number];
+export const KINGDOM_WAR_ECONOMY_BUILDING_MAX_LEVEL = 3;
+
+export interface KingdomWarEconomyBuildingLevelSpec {
+  readonly level: 1 | 2 | 3;
+  readonly requiredTownHall: KingdomWarTownHallLevel;
+  readonly woodCost: number;
+  readonly goldCost: number;
+  readonly buildMs: number;
+  /** Çiftlik: pasif yiyecek/dk */
+  readonly passiveFoodPerMin: number;
+  /** Çiftlik: ek nüfus kapasitesi */
+  readonly populationBonus: number;
+  /** Depo: tüm kaynak toplama bonusu (%) */
+  readonly gatherBonusPct: number;
+  /** Depo: kaynak düğümü ömrü koruma yüzdesi (tükenmeyi yavaşlatır) */
+  readonly conservationPct: number;
+  readonly summary: string;
+}
+
+export const KINGDOM_WAR_ECONOMY_BUILDING_SPECS: Record<
+  KingdomWarEconomyBuildingKind,
+  {
+    readonly id: KingdomWarEconomyBuildingKind;
+    readonly name: string;
+    readonly emoji: string;
+    readonly levels: Record<1 | 2 | 3, KingdomWarEconomyBuildingLevelSpec>;
+  }
+> = {
+  farm: {
+    id: 'farm',
+    name: 'Çiftlik',
+    emoji: '🌾',
+    levels: {
+      1: {
+        level: 1,
+        requiredTownHall: 1,
+        woodCost: 130,
+        goldCost: 60,
+        buildMs: 12_000,
+        passiveFoodPerMin: 45,
+        populationBonus: 5,
+        gatherBonusPct: 0,
+        conservationPct: 0,
+        summary: '+45 yiyecek/dk · +5 nüfus',
+      },
+      2: {
+        level: 2,
+        requiredTownHall: 2,
+        woodCost: 210,
+        goldCost: 110,
+        buildMs: 16_000,
+        passiveFoodPerMin: 95,
+        populationBonus: 10,
+        gatherBonusPct: 0,
+        conservationPct: 0,
+        summary: '+95 yiyecek/dk · +10 nüfus',
+      },
+      3: {
+        level: 3,
+        requiredTownHall: 3,
+        woodCost: 310,
+        goldCost: 170,
+        buildMs: 20_000,
+        passiveFoodPerMin: 150,
+        populationBonus: 15,
+        gatherBonusPct: 0,
+        conservationPct: 0,
+        summary: '+150 yiyecek/dk · +15 nüfus',
+      },
+    },
+  },
+  warehouse: {
+    id: 'warehouse',
+    name: 'Depo',
+    emoji: '📦',
+    levels: {
+      1: {
+        level: 1,
+        requiredTownHall: 1,
+        woodCost: 140,
+        goldCost: 75,
+        buildMs: 12_000,
+        passiveFoodPerMin: 0,
+        populationBonus: 0,
+        gatherBonusPct: 12,
+        conservationPct: 10,
+        summary: 'Toplama +%12 · Kaynak ömrü +%10',
+      },
+      2: {
+        level: 2,
+        requiredTownHall: 2,
+        woodCost: 220,
+        goldCost: 130,
+        buildMs: 16_000,
+        passiveFoodPerMin: 0,
+        populationBonus: 0,
+        gatherBonusPct: 24,
+        conservationPct: 20,
+        summary: 'Toplama +%24 · Kaynak ömrü +%20',
+      },
+      3: {
+        level: 3,
+        requiredTownHall: 3,
+        woodCost: 320,
+        goldCost: 200,
+        buildMs: 20_000,
+        passiveFoodPerMin: 0,
+        populationBonus: 0,
+        gatherBonusPct: 36,
+        conservationPct: 30,
+        summary: 'Toplama +%36 · Kaynak ömrü +%30',
+      },
+    },
+  },
+};
+
+export const KINGDOM_WAR_TECH_BRANCHES = ['attack', 'armor', 'range', 'gather'] as const;
+export type KingdomWarTechBranch = (typeof KINGDOM_WAR_TECH_BRANCHES)[number];
+
+export const KINGDOM_WAR_TECH_IDS = [
+  'attack_1',
+  'attack_2',
+  'armor_1',
+  'armor_2',
+  'range_1',
+  'range_2',
+  'gather_1',
+  'gather_2',
+] as const;
+export type KingdomWarTechId = (typeof KINGDOM_WAR_TECH_IDS)[number];
+
+export interface KingdomWarTechSpec {
+  readonly id: KingdomWarTechId;
+  readonly branch: KingdomWarTechBranch;
+  readonly tier: 1 | 2;
+  readonly name: string;
+  readonly description: string;
+  readonly requiredTownHall: KingdomWarTownHallLevel;
+  readonly prerequisite: KingdomWarTechId | null;
+  readonly woodCost: number;
+  readonly goldCost: number;
+  readonly foodCost: number;
+  readonly researchMs: number;
+  /** Tüm birim hasarı artışı (%) — kümülatif */
+  readonly attackBonusPct: number;
+  /** Alınan hasar azaltması (%) — kümülatif */
+  readonly armorReductionPct: number;
+  /** Okçu & mızrak menzil artışı (%) — kümülatif */
+  readonly rangeBonusPct: number;
+  /** Kaynak toplama artışı (%) — kümülatif */
+  readonly gatherBonusPct: number;
+  /** Kaynak tükenmesini yavaşlatma (%) — kümülatif */
+  readonly conservationPct: number;
+}
+
+export const KINGDOM_WAR_TECH_SPECS: Record<KingdomWarTechId, KingdomWarTechSpec> = {
+  attack_1: {
+    id: 'attack_1',
+    branch: 'attack',
+    tier: 1,
+    name: 'Çelik Kılıçlar I',
+    description: 'Tüm askerlerin saldırı hasarı +%12',
+    requiredTownHall: 2,
+    prerequisite: null,
+    woodCost: 140,
+    goldCost: 130,
+    foodCost: 0,
+    researchMs: 15_000,
+    attackBonusPct: 12,
+    armorReductionPct: 0,
+    rangeBonusPct: 0,
+    gatherBonusPct: 0,
+    conservationPct: 0,
+  },
+  attack_2: {
+    id: 'attack_2',
+    branch: 'attack',
+    tier: 2,
+    name: 'Usta Dövme Silahlar II',
+    description: 'Tüm askerlerin saldırı hasarı ek +%13 (toplam +%25)',
+    requiredTownHall: 3,
+    prerequisite: 'attack_1',
+    woodCost: 220,
+    goldCost: 240,
+    foodCost: 0,
+    researchMs: 22_000,
+    attackBonusPct: 13,
+    armorReductionPct: 0,
+    rangeBonusPct: 0,
+    gatherBonusPct: 0,
+    conservationPct: 0,
+  },
+  armor_1: {
+    id: 'armor_1',
+    branch: 'armor',
+    tier: 1,
+    name: 'Demir Plaka I',
+    description: 'Askerlerin aldığı hasar -%10 azalır',
+    requiredTownHall: 2,
+    prerequisite: null,
+    woodCost: 120,
+    goldCost: 140,
+    foodCost: 60,
+    researchMs: 15_000,
+    attackBonusPct: 0,
+    armorReductionPct: 10,
+    rangeBonusPct: 0,
+    gatherBonusPct: 0,
+    conservationPct: 0,
+  },
+  armor_2: {
+    id: 'armor_2',
+    branch: 'armor',
+    tier: 2,
+    name: 'Kraliyet Zırhı II',
+    description: 'Askerlerin aldığı hasar ek -%10 azalır (toplam -%20)',
+    requiredTownHall: 3,
+    prerequisite: 'armor_1',
+    woodCost: 200,
+    goldCost: 250,
+    foodCost: 100,
+    researchMs: 22_000,
+    attackBonusPct: 0,
+    armorReductionPct: 10,
+    rangeBonusPct: 0,
+    gatherBonusPct: 0,
+    conservationPct: 0,
+  },
+  range_1: {
+    id: 'range_1',
+    branch: 'range',
+    tier: 1,
+    name: 'Gergin Yaylar I',
+    description: 'Okçu ve mızraklı saldırı menzili +%12',
+    requiredTownHall: 2,
+    prerequisite: null,
+    woodCost: 170,
+    goldCost: 110,
+    foodCost: 0,
+    researchMs: 15_000,
+    attackBonusPct: 0,
+    armorReductionPct: 0,
+    rangeBonusPct: 12,
+    gatherBonusPct: 0,
+    conservationPct: 0,
+  },
+  range_2: {
+    id: 'range_2',
+    branch: 'range',
+    tier: 2,
+    name: 'Uzun Yay Ustalığı II',
+    description: 'Okçu ve mızraklı saldırı menzili ek +%13 (toplam +%25)',
+    requiredTownHall: 3,
+    prerequisite: 'range_1',
+    woodCost: 260,
+    goldCost: 210,
+    foodCost: 0,
+    researchMs: 22_000,
+    attackBonusPct: 0,
+    armorReductionPct: 0,
+    rangeBonusPct: 13,
+    gatherBonusPct: 0,
+    conservationPct: 0,
+  },
+  gather_1: {
+    id: 'gather_1',
+    branch: 'gather',
+    tier: 1,
+    name: 'Keskin Aletler I',
+    description: 'Tüm kaynak toplama +%15',
+    requiredTownHall: 1,
+    prerequisite: null,
+    woodCost: 110,
+    goldCost: 90,
+    foodCost: 0,
+    researchMs: 12_000,
+    attackBonusPct: 0,
+    armorReductionPct: 0,
+    rangeBonusPct: 0,
+    gatherBonusPct: 15,
+    conservationPct: 0,
+  },
+  gather_2: {
+    id: 'gather_2',
+    branch: 'gather',
+    tier: 2,
+    name: 'Usta Ekipman II',
+    description: 'Toplama ek +%15 (toplam +%30) · Kaynak ömrü +%20',
+    requiredTownHall: 2,
+    prerequisite: 'gather_1',
+    woodCost: 190,
+    goldCost: 170,
+    foodCost: 0,
+    researchMs: 18_000,
+    attackBonusPct: 0,
+    armorReductionPct: 0,
+    rangeBonusPct: 0,
+    gatherBonusPct: 15,
+    conservationPct: 20,
   },
 };
 
@@ -411,6 +802,24 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
     type: z.literal('CANCEL_TOWN_HALL_UPGRADE'),
   }),
   z.object({
+    type: z.literal('UNLOCK_RESOURCE_ZONE'),
+    zoneId: z.enum(KINGDOM_WAR_EXPANSION_ZONE_IDS),
+  }),
+  z.object({
+    type: z.literal('BUILD_ECONOMY_BUILDING'),
+    kind: z.enum(KINGDOM_WAR_ECONOMY_BUILDING_KINDS),
+  }),
+  z.object({
+    type: z.literal('CANCEL_ECONOMY_BUILDING'),
+  }),
+  z.object({
+    type: z.literal('RESEARCH_TECH'),
+    techId: z.enum(KINGDOM_WAR_TECH_IDS),
+  }),
+  z.object({
+    type: z.literal('CANCEL_TECH_RESEARCH'),
+  }),
+  z.object({
     type: z.literal('PLACE_FORMATION_GROUP'),
     unitType: z.enum(['infantry', 'archer', 'lancer']),
     x: z.number().finite(),
@@ -447,9 +856,11 @@ export const kingdomWarActionSchema = z.discriminatedUnion('type', [
 
 export type KingdomWarAction = z.infer<typeof kingdomWarActionSchema>;
 
+export type KingdomWarBuildingKind = 'town_hall' | 'barracks' | 'farm' | 'warehouse' | 'blacksmith';
+
 export interface KingdomWarBuilding {
   id: string;
-  kind: 'town_hall' | 'barracks';
+  kind: KingdomWarBuildingKind;
   name: string;
   x: number;
   y: number;
@@ -461,6 +872,33 @@ export interface KingdomWarResourceNode {
   variant: number;
   x: number;
   y: number;
+  remaining: number;
+  maxAmount: number;
+  depleted: boolean;
+  zoneId: KingdomWarResourceZoneId;
+}
+
+export interface KingdomWarExpansionZoneState {
+  id: KingdomWarExpansionZoneId;
+  unlocked: boolean;
+}
+
+export interface KingdomWarEconomyBuildState {
+  kind: KingdomWarEconomyBuildingKind;
+  targetLevel: 1 | 2 | 3;
+  remainingMs: number;
+  totalMs: number;
+  woodCost: number;
+  goldCost: number;
+}
+
+export interface KingdomWarTechResearchState {
+  techId: KingdomWarTechId;
+  remainingMs: number;
+  totalMs: number;
+  woodCost: number;
+  goldCost: number;
+  foodCost: number;
 }
 
 export interface KingdomWarVillagerPublic {
@@ -594,7 +1032,7 @@ export interface KingdomWarBarracksQueueItem {
 }
 
 export interface KingdomWarTownHallUpgradeState {
-  targetLevel: 2 | 3;
+  targetLevel: 2 | 3 | 4;
   remainingMs: number;
   totalMs: number;
   woodCost: number;
@@ -696,7 +1134,15 @@ export interface KingdomWarPrivateState {
   unitCounts: Record<KingdomWarUnitType, number>;
   townHallLevel: KingdomWarTownHallLevel;
   gatherBonusPct: number;
+  trainSpeedBonusPct: number;
   townHallUpgrade: KingdomWarTownHallUpgradeState | null;
+  farmLevel: 0 | 1 | 2 | 3;
+  warehouseLevel: 0 | 1 | 2 | 3;
+  economyBuild: KingdomWarEconomyBuildState | null;
+  expansionZones: KingdomWarExpansionZoneState[];
+  researchedTechs: KingdomWarTechId[];
+  maxTechPicks: number;
+  activeTechResearch: KingdomWarTechResearchState | null;
   population: KingdomWarPopulation;
   buildings: KingdomWarBuilding[];
   resourceNodes: KingdomWarResourceNode[];

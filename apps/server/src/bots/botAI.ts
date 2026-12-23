@@ -1474,30 +1474,27 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
 
       if (pub.phase !== 'PREPARATION') return null;
 
-      // Boşta köylü varsa dengeli şekilde kaynaklara ata (yiyecek → odun → altın)
+      // Boşta köylü varsa tükenmemiş kaynaklara dengeli şekilde ata (yiyecek → odun → altın)
       if (priv.taskCounts.idle > 0) {
-        if (
-          !isReadyForKey(
-            ctx,
-            `kw:assign:${priv.villagers.length}:${priv.taskCounts.idle}`,
-            700,
-            1_800,
-          )
-        ) {
-          return null;
+        const availableKinds = (['food', 'wood', 'gold'] as const).filter((kind) =>
+          priv.resourceNodes.some((n) => n.kind === kind && !n.depleted),
+        );
+        if (availableKinds.length > 0) {
+          if (
+            !isReadyForKey(
+              ctx,
+              `kw:assign:${priv.villagers.length}:${priv.taskCounts.idle}`,
+              700,
+              1_800,
+            )
+          ) {
+            return null;
+          }
+          const nextTask = [...availableKinds].sort(
+            (a, b) => priv.taskCounts[a] - priv.taskCounts[b],
+          )[0]!;
+          return { kind: 'action', action: { type: 'ADJUST_TASK', task: nextTask, delta: 1 } };
         }
-        const foodCount = priv.taskCounts.food;
-        const woodCount = priv.taskCounts.wood;
-        const goldCount = priv.taskCounts.gold;
-        let nextTask: 'food' | 'wood' | 'gold' = 'food';
-        if (foodCount <= woodCount && foodCount <= goldCount) {
-          nextTask = 'food';
-        } else if (woodCount <= goldCount) {
-          nextTask = 'wood';
-        } else {
-          nextTask = 'gold';
-        }
-        return { kind: 'action', action: { type: 'ADJUST_TASK', task: nextTask, delta: 1 } };
       }
 
       // Yiyecek yeterliyse ve nüfus uygunsa yeni köylü eğit (en fazla 10 köylüye kadar)
@@ -1520,9 +1517,9 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         return { kind: 'action', action: { type: 'TRAIN_VILLAGER' } };
       }
 
-      // Kaynak yeterliyse Yönetim Binasını yükselt (Sv.2 -> Sv.3)
+      // Kaynak yeterliyse Yönetim Binasını yükselt (Sv.2 -> Sv.4)
       if (priv.townHallLevel < KINGDOM_WAR_TOWN_HALL_MAX_LEVEL && priv.townHallUpgrade === null) {
-        const nextLevel = (priv.townHallLevel + 1) as 2 | 3;
+        const nextLevel = (priv.townHallLevel + 1) as 2 | 3 | 4;
         const nextSpec = KINGDOM_WAR_TOWN_HALL_LEVELS[nextLevel];
         if (
           priv.resources.wood >= nextSpec.upgradeWoodCost &&

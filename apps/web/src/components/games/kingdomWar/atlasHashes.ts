@@ -1,9 +1,9 @@
 // Otomatik üretildi: scripts/packKingdomWarAtlas.mjs
 // Cache-Control: immutable nedeniyle atlas değiştiğinde URL sürümü otomatik yenilenir.
 export const KINGDOM_WAR_ATLAS_HASHES = {
-  world: '7c4d82d132ff',
-  blue: '908dc0f756b1',
-  red: 'eb1625fc4d09',
-  yellow: '6c8f17ffb7c4',
-  purple: '686007919c9c',
+  world: '6635390e8491',
+  blue: '2ce1777ad566',
+  red: 'e9df2e2662d0',
+  yellow: '10f772a8398c',
+  purple: 'd6f4ae64049d',
 } as const;
