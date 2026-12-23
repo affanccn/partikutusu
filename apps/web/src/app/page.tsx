@@ -363,7 +363,14 @@ export default function HomePage() {
                 strokeLinecap="round"
               />
               <defs>
-                <linearGradient id="veylo-hero-arc" x1="10" y1="95" x2="380" y2="20" gradientUnits="userSpaceOnUse">
+                <linearGradient
+                  id="veylo-hero-arc"
+                  x1="10"
+                  y1="95"
+                  x2="380"
+                  y2="20"
+                  gradientUnits="userSpaceOnUse"
+                >
                   <stop stopColor="#FF9500" />
                   <stop offset="1" stopColor="#FF5E00" />
                 </linearGradient>

@@ -47,7 +47,8 @@
   --veylo-safe-right: env(safe-area-inset-right, 0px);
 
   /* Elevation Shadows */
-  --veylo-shadow-card: 0 14px 34px -12px rgba(1, 7, 26, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --veylo-shadow-card:
+    0 14px 34px -12px rgba(1, 7, 26, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   --veylo-shadow-accent: 0 12px 28px -8px rgba(255, 102, 0, 0.5);
   --veylo-shadow-sheet: 0 -18px 48px -12px rgba(1, 7, 26, 0.9);
 }

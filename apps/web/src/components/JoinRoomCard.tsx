@@ -165,9 +165,7 @@ export function JoinRoomCard({
                 onChange={(e) => handleDigitChange(index, e.target.value)}
                 placeholder="•"
                 className={`h-16 w-full rounded-2xl border-2 bg-[#05143B] text-center font-display text-3xl font-black text-white placeholder:text-[#4F6CA8] focus:border-[#FF9500] focus:outline-none focus:ring-2 focus:ring-[#FF9500]/35 ${
-                  digit
-                    ? 'border-[#FF9500]/80 shadow-inner shadow-[#FF9500]/20'
-                    : 'border-white/15'
+                  digit ? 'border-[#FF9500]/80 shadow-inner shadow-[#FF9500]/20' : 'border-white/15'
                 } read-only:opacity-80`}
               />
             ))}

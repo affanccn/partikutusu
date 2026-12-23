@@ -18,7 +18,14 @@ export function PartyBackdrop() {
           fill="url(#veylo-top-wave)"
         />
         <defs>
-          <linearGradient id="veylo-top-wave" x1="0" y1="0" x2="430" y2="180" gradientUnits="userSpaceOnUse">
+          <linearGradient
+            id="veylo-top-wave"
+            x1="0"
+            y1="0"
+            x2="430"
+            y2="180"
+            gradientUnits="userSpaceOnUse"
+          >
             <stop stopColor="#0B2A6F" stopOpacity="0.9" />
             <stop offset="1" stopColor="#020B26" stopOpacity="0" />
           </linearGradient>
