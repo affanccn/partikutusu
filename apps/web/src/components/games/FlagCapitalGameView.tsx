@@ -76,7 +76,7 @@ export function FlagCapitalGameView({
   return (
     <div className="flex flex-col gap-4 pb-8">
       {/* Üst Tur ve Süre Çubuğu */}
-      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-400/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-400/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-extrabold text-sky-200">
             Soru {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -98,7 +98,7 @@ export function FlagCapitalGameView({
       </section>
 
       {/* Soru Alanı */}
-      <section className="flex flex-col items-center gap-4 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-5 text-center shadow-xl">
+      <section className="flex flex-col items-center gap-4 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5 text-center shadow-xl">
         {publicState.flagIsoCode ? (
           <div className="rounded-2xl border border-white/15 bg-black/35 p-3.5">
             <FlagImage
@@ -174,7 +174,7 @@ export function FlagCapitalGameView({
 
       {/* REVEAL Özeti */}
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-emerald-400/35 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-emerald-400/35 bg-[#081E52]/95 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3.5 py-2.5">
             <div className="flex items-center gap-2.5">
               <FlagImage
@@ -201,7 +201,7 @@ export function FlagCapitalGameView({
             {publicState.reveal.answers.map((row) => (
               <li
                 key={row.playerId}
-                className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0b0820]/85 px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#05143B]/85 px-3 py-2 text-xs"
               >
                 <PlayerBadge
                   playerId={row.playerId}

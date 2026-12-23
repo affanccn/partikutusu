@@ -112,8 +112,8 @@ export function TournamentStageView({
           ))}
         </div>
 
-        <section className="party-card relative flex flex-col items-center gap-4 border-amber-300/50 bg-gradient-to-b from-amber-500/20 via-[#171232] to-[#110d24] p-6 text-center shadow-2xl">
-          <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-amber-300 to-orange-500 text-slate-950 shadow-lg">
+        <section className="party-card relative flex flex-col items-center gap-4 border-[#FF9500]/50 bg-gradient-to-b from-[#FF9500]/20 via-[#0B2A6F] to-[#05143B] p-6 text-center shadow-2xl">
+          <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-[#FF9500] to-[#FF5E00] text-white shadow-lg">
             <Trophy className="h-8 w-8" aria-hidden="true" />
           </div>
           <div>
@@ -166,8 +166,8 @@ export function TournamentStageView({
                   key={p.playerId}
                   className={`flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 ${
                     isWinner
-                      ? 'border-amber-300/60 bg-amber-400/15'
-                      : 'border-white/10 bg-[#0d0a1f]/85'
+                      ? 'border-[#FF9500]/65 bg-[#FF9500]/15'
+                      : 'border-white/10 bg-[#05143B]/85'
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -203,7 +203,7 @@ export function TournamentStageView({
               type="button"
               disabled={isActionPending}
               onClick={() => void onRematch()}
-              className="inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-6 text-base font-black text-slate-950 shadow-lg transition hover:brightness-105 disabled:opacity-50"
+              className="veylo-btn-primary inline-flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl px-6 text-base font-black text-white shadow-lg transition hover:brightness-110 disabled:opacity-50"
             >
               <Sparkles className="h-5 w-5" aria-hidden="true" />
               Rövanş (Aynı Oyunlar)
@@ -299,7 +299,7 @@ export function TournamentStageView({
             return (
               <li
                 key={p.playerId}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0d0a1f]/85 px-3.5 py-2.5"
+                className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#05143B]/85 px-3.5 py-2.5"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-xs font-black text-amber-200">
@@ -374,7 +374,7 @@ export function TournamentStageView({
           aria-labelledby="end-tournament-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
         >
-          <div className="party-card flex w-full max-w-sm flex-col gap-4 border-rose-400/40 bg-[#14102b] p-5">
+          <div className="party-card flex w-full max-w-sm flex-col gap-4 border-rose-400/40 bg-[#071B4C] p-5">
             <h2 id="end-tournament-title" className="font-display text-lg font-black text-white">
               Turnuvayı erken bitirmek istiyor musun?
             </h2>

@@ -66,7 +66,7 @@ export function TwoTruthsGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-fuchsia-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-fuchsia-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           {publicState.phase === 'WRITING' ? (
             <span className="rounded-lg bg-fuchsia-500/20 px-2.5 py-1 text-xs font-bold text-fuchsia-300">
@@ -99,7 +99,7 @@ export function TwoTruthsGameView({
         ) : (
           <form
             onSubmit={handleSubmitTrio}
-            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4"
+            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4"
           >
             <p className="text-xs font-semibold text-indigo-200/85">
               Kendin hakkında 3 ifade yaz ve hangisinin YALAN olduğunu işaretle:
@@ -112,7 +112,7 @@ export function TwoTruthsGameView({
                   className={`flex flex-col gap-2 rounded-xl border p-3 ${
                     isLie
                       ? 'border-rose-400/60 bg-rose-500/10'
-                      : 'border-indigo-400/20 bg-[#0b0820]/80'
+                      : 'border-indigo-400/20 bg-[#05143B]/80'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -163,7 +163,7 @@ export function TwoTruthsGameView({
       ) : null}
 
       {publicState.phase === 'VOTING' ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-5">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5">
           <div className="text-center">
             <span className="text-xs font-bold uppercase tracking-wider text-fuchsia-300">
               {publicState.currentAuthorNickname} hakkında
@@ -191,7 +191,7 @@ export function TwoTruthsGameView({
                     className={`flex min-h-[58px] w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left text-sm font-bold transition active:scale-[0.99] disabled:opacity-60 ${
                       isSelected
                         ? 'border-rose-400 bg-rose-500/20 text-white'
-                        : 'border-indigo-400/20 bg-[#0b0820]/90 text-slate-100 hover:border-rose-400/50'
+                        : 'border-indigo-400/20 bg-[#05143B]/90 text-slate-100 hover:border-rose-400/50'
                     }`}
                   >
                     <span>{st.text}</span>
@@ -205,7 +205,7 @@ export function TwoTruthsGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="text-center">
             <h2 className="text-base font-extrabold text-white">
               {publicState.reveal.authorNickname}

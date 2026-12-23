@@ -77,7 +77,7 @@ export function WhoMostGameView({
         />
 
         {publicState.awards.length > 0 ? (
-          <section className="flex flex-col gap-2.5 rounded-2xl border border-indigo-400/20 bg-[#120e2e]/95 p-4">
+          <section className="flex flex-col gap-2.5 rounded-2xl border border-indigo-400/20 bg-[#081E52]/95 p-4">
             <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
               <Award className="h-4 w-4" />
               Kazanılan Unvanlar
@@ -86,7 +86,7 @@ export function WhoMostGameView({
               {publicState.awards.map((award) => (
                 <li
                   key={award.roundIndex}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-[#0b0820]/85 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl bg-[#05143B]/85 px-3 py-2 text-xs"
                 >
                   <span className="font-bold text-indigo-100">{award.title}</span>
                   <span className="rounded-md bg-amber-400/20 px-2 py-0.5 font-extrabold text-amber-200">
@@ -105,7 +105,7 @@ export function WhoMostGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-purple-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-purple-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-purple-500/20 px-2.5 py-1 text-xs font-bold text-purple-200">
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -123,7 +123,7 @@ export function WhoMostGameView({
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-5 text-center shadow-xl">
+      <section className="rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5 text-center shadow-xl">
         <p className="text-xl font-extrabold text-white">{publicState.question}</p>
         {publicState.phase === 'VOTING' ? (
           <p className="mt-1.5 text-xs text-indigo-200/75">
@@ -133,7 +133,7 @@ export function WhoMostGameView({
       </section>
 
       {publicState.phase === 'VOTING' ? (
-        <section className="flex flex-col gap-4 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-4 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="flex flex-col gap-2">
             <span className="text-xs font-bold text-purple-200">1. Kimi seçiyorsun? (Gizli)</span>
             <div className="grid grid-cols-2 gap-2">
@@ -146,7 +146,7 @@ export function WhoMostGameView({
                   className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-sm font-bold transition ${
                     voteTargetId === p.id
                       ? 'border-purple-400 bg-purple-500/25 text-white'
-                      : 'border-indigo-400/20 bg-[#0b0820] text-indigo-100 hover:border-purple-400/50'
+                      : 'border-indigo-400/20 bg-[#05143B] text-indigo-100 hover:border-purple-400/50'
                   }`}
                 >
                   <PlayerBadge
@@ -174,7 +174,7 @@ export function WhoMostGameView({
                   className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-sm font-bold transition ${
                     predictedWinnerId === p.id
                       ? 'border-amber-400 bg-amber-500/25 text-white'
-                      : 'border-indigo-400/20 bg-[#0b0820] text-indigo-100 hover:border-amber-400/50'
+                      : 'border-indigo-400/20 bg-[#05143B] text-indigo-100 hover:border-amber-400/50'
                   }`}
                 >
                   <PlayerBadge
@@ -201,7 +201,7 @@ export function WhoMostGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="rounded-xl border border-amber-400/45 bg-amber-500/15 p-3 text-center">
             <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-200">
               <Crown className="h-4 w-4" />
@@ -216,7 +216,7 @@ export function WhoMostGameView({
             {publicState.reveal.voteCounts.map((vc) => (
               <li
                 key={vc.playerId}
-                className="flex items-center justify-between rounded-xl bg-[#0b0820]/80 px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-xl bg-[#05143B]/80 px-3 py-2 text-xs"
               >
                 <span className="font-bold text-white">{vc.nickname}</span>
                 <span className="rounded-md bg-purple-500/20 px-2.5 py-0.5 font-extrabold text-purple-200">

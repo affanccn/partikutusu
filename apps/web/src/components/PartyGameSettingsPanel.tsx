@@ -1032,7 +1032,7 @@ export function PartyGameSettingsPanel({
             return (
               <div
                 key={field.key}
-                className="rounded-xl border border-indigo-400/15 bg-[#0b0820]/80 p-3 text-center"
+                className="rounded-xl border border-indigo-400/15 bg-[#05143B]/80 p-3 text-center"
               >
                 <div className="text-[11px] text-indigo-200/70">{field.label}</div>
                 <div className="mt-0.5 text-sm font-bold text-white">

@@ -80,7 +80,7 @@ export function WhoSaidGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-pink-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-pink-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-pink-500/20 px-2.5 py-1 text-xs font-bold text-pink-300">
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -102,7 +102,7 @@ export function WhoSaidGameView({
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-5 shadow-xl">
+      <section className="rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5 shadow-xl">
         <p className="text-lg font-extrabold leading-snug text-white">{publicState.prompt}</p>
       </section>
 
@@ -118,7 +118,7 @@ export function WhoSaidGameView({
         ) : (
           <form
             onSubmit={handleSubmitAnswer}
-            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4"
+            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4"
           >
             <input
               type="text"
@@ -152,7 +152,7 @@ export function WhoSaidGameView({
             {publicState.totalActiveCount} kişi tamamladı)
           </p>
 
-          <div className="flex flex-col gap-2 rounded-2xl border border-indigo-400/20 bg-[#120e2e]/85 p-3">
+          <div className="flex flex-col gap-2 rounded-2xl border border-indigo-400/20 bg-[#081E52]/85 p-3">
             <span className="text-xs font-bold text-indigo-200">
               Dokun-seç-yerleştir: Bir yazarı seç, ardından cevaba ata
             </span>
@@ -171,7 +171,7 @@ export function WhoSaidGameView({
                     className={`min-h-[44px] min-w-[44px] rounded-xl border px-3.5 text-xs font-extrabold transition ${
                       isActiveAuthor
                         ? 'border-pink-400 bg-pink-500 text-white shadow-sm'
-                        : 'border-indigo-400/25 bg-[#0b0820] text-indigo-100 hover:border-pink-400/50'
+                        : 'border-indigo-400/25 bg-[#05143B] text-indigo-100 hover:border-pink-400/50'
                     }`}
                   >
                     {author.nickname}
@@ -187,7 +187,7 @@ export function WhoSaidGameView({
             return (
               <div
                 key={ans.id}
-                className="flex flex-col gap-2.5 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4"
+                className="flex flex-col gap-2.5 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-extrabold text-white">“{ans.text}”</p>
@@ -229,7 +229,7 @@ export function WhoSaidGameView({
                         className={`min-h-[44px] min-w-[44px] rounded-xl border px-3 text-xs font-bold transition ${
                           isPicked
                             ? 'border-pink-400 bg-pink-500/25 text-white'
-                            : 'border-indigo-400/20 bg-[#0b0820] text-indigo-100 hover:border-pink-400/50'
+                            : 'border-indigo-400/20 bg-[#05143B] text-indigo-100 hover:border-pink-400/50'
                         }`}
                       >
                         {author.nickname}
@@ -256,7 +256,7 @@ export function WhoSaidGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           {publicState.statusMessage ? (
             <p className="text-center text-sm font-bold text-pink-300">
               {publicState.statusMessage}
@@ -267,7 +267,7 @@ export function WhoSaidGameView({
             {publicState.reveal.answers.map((ans) => (
               <div
                 key={ans.id}
-                className="flex flex-col gap-1.5 rounded-xl border border-indigo-400/20 bg-[#0b0820]/90 p-3"
+                className="flex flex-col gap-1.5 rounded-xl border border-indigo-400/20 bg-[#05143B]/90 p-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-sm font-bold text-white">“{ans.text}”</p>

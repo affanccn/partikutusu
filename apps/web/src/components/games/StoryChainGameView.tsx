@@ -89,7 +89,7 @@ export function StoryChainGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           {publicState.phase === 'WRITING' ? (
             <span className="rounded-lg bg-indigo-500/25 px-2.5 py-1 text-xs font-bold text-indigo-200">
@@ -126,7 +126,7 @@ export function StoryChainGameView({
         ) : (
           <form
             onSubmit={handleSubmitSegment}
-            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4"
+            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4"
           >
             {privateState?.isOpeningStep ? (
               <p className="text-sm font-extrabold text-white">
@@ -179,7 +179,7 @@ export function StoryChainGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.currentRevealStory ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-extrabold text-amber-300">
               <BookOpen className="h-4 w-4" />
@@ -237,7 +237,7 @@ export function StoryChainGameView({
             {publicState.currentRevealStory.segments.map((seg) => (
               <div
                 key={seg.stepIndex}
-                className="flex flex-col gap-1 rounded-xl border border-indigo-400/15 bg-[#0b0820]/90 p-3"
+                className="flex flex-col gap-1 rounded-xl border border-indigo-400/15 bg-[#05143B]/90 p-3"
               >
                 <span className="text-[11px] font-bold text-pink-300">{seg.authorNickname}</span>
                 <p className="text-sm font-semibold text-white">{seg.text}</p>
@@ -277,7 +277,7 @@ export function StoryChainGameView({
                 className={`flex flex-col gap-2 rounded-2xl border p-4 ${
                   isSelected
                     ? 'border-rose-400 bg-rose-500/15'
-                    : 'border-indigo-400/20 bg-[#120e2e]/95'
+                    : 'border-indigo-400/20 bg-[#081E52]/95'
                 }`}
               >
                 <div className="flex items-center justify-between">

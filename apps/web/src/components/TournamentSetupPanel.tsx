@@ -288,7 +288,7 @@ export function TournamentSetupPanel({
                     isAdded
                       ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-100'
                       : reason
-                        ? 'cursor-not-allowed border-white/10 bg-[#0b081b]/60 opacity-50'
+                        ? 'cursor-not-allowed border-white/10 bg-[#05143B]/60 opacity-50'
                         : 'border-white/15 bg-[#120e28] text-white hover:border-amber-300/60 hover:bg-[#191438]'
                   }`}
                 >
@@ -328,7 +328,7 @@ export function TournamentSetupPanel({
             type="button"
             disabled={!canStart || isActionPending}
             onClick={() => void onStartTournament(selectedIds)}
-            className="party-btn-3d inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-orange-400 to-pink-500 px-6 text-base font-black text-slate-950 shadow-lg transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+            className="party-btn-3d inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#FF9500] to-[#FF5E00] px-6 text-base font-black text-slate-950 shadow-lg transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Trophy className="h-5 w-5" aria-hidden="true" />
             Turnuvayı Başlat ({selectedGames.length} Oyun)

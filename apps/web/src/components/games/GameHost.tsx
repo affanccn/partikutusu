@@ -132,8 +132,8 @@ import { GameHowToPlayCard } from '../GameHowToPlayCard';
 function GameLoadingSkeleton() {
   return (
     <div className="party-card flex min-h-[260px] flex-col items-center justify-center gap-3 p-6 text-center">
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-400 border-t-transparent" />
-      <p className="text-sm font-semibold text-slate-300">Oyun arayüzü yükleniyor…</p>
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#FF9500] border-t-transparent" />
+      <p className="text-sm font-semibold text-[#C2D4F4]">Oyun arayüzü yükleniyor…</p>
     </div>
   );
 }
@@ -958,23 +958,21 @@ export function GameHost({
       </div>
       <div
         data-game-chrome
-        className="flex items-center gap-3 overflow-hidden rounded-2xl border border-indigo-400/20 bg-[#130f32]/95 p-2.5 shadow-lg"
+        className="flex items-center gap-3 overflow-hidden rounded-2xl border border-white/12 bg-[#081E52]/95 p-2.5 shadow-lg backdrop-blur-md"
       >
-        <div className="relative aspect-[4/3] w-14 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#0d0a24]">
+        <div className="relative aspect-[4/3] w-14 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#05143B]">
           <GameCoverImage src={visual.coverImage} alt={`${visual.name} oyun kapağı`} sizes="56px" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-2">
-            <span className="truncate font-display text-base font-bold text-white">
+            <span className="truncate font-display text-base font-extrabold text-white">
               {visual.name}
             </span>
-            <span
-              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${visual.badgeClass}`}
-            >
+            <span className="rounded-full border border-[#FF9500]/40 bg-[#FF9500]/15 px-2 py-0.5 text-[10px] font-bold text-[#FFD28A]">
               {visual.category}
             </span>
           </div>
-          <span className="truncate text-[11px] text-indigo-200/70">{visual.tagline}</span>
+          <span className="truncate text-[11px] text-[#C2D4F4]">{visual.tagline}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <button
@@ -985,7 +983,7 @@ export function GameHost({
             className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border text-xs transition ${
               feedbackOn
                 ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
-                : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                : 'border-white/15 bg-[#05143B] text-[#C2D4F4] hover:bg-[#0B2A6F]'
             }`}
           >
             {feedbackOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
@@ -998,11 +996,11 @@ export function GameHost({
             title="Nasıl Oynanır?"
             className={`inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
               showGuide
-                ? 'border-amber-400/60 bg-amber-400/20 text-amber-200'
-                : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+                ? 'border-[#FF9500]/70 bg-[#FF9500]/20 text-white'
+                : 'border-white/15 bg-[#05143B] text-white hover:bg-[#0B2A6F]'
             }`}
           >
-            <HelpCircle className="h-4 w-4 text-amber-300" />
+            <HelpCircle className="h-4 w-4 text-[#FF9500]" />
             <span className="hidden sm:inline">Nasıl Oynanır?</span>
           </button>
         </div>

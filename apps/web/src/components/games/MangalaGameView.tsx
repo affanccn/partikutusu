@@ -125,7 +125,7 @@ export function MangalaGameView({
   return (
     <div className="flex flex-col gap-4 pb-8">
       {/* Üst Bilgi Çubuğu */}
-      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`rounded-lg px-2.5 py-1 text-xs font-extrabold ${

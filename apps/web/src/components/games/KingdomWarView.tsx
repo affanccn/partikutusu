@@ -382,6 +382,11 @@ export function KingdomWarView({
   const [isBuildMenuOpen, setIsBuildMenuOpen] = useState(false);
   const [buildMenuTab, setBuildMenuTab] = useState<'buildings' | 'tech' | 'zones'>('buildings');
   const [isAllianceOpen, setIsAllianceOpen] = useState(false);
+  const lastModalOpenAtRef = useRef(0);
+  const markModalOpened = () => {
+    lastModalOpenAtRef.current = Date.now();
+  };
+  const canCloseModalFromBackdrop = () => Date.now() - lastModalOpenAtRef.current >= 350;
   const [hasOpenedBuildingOnce, setHasOpenedBuildingOnce] = useState(false);
   const [localZoneWarning, setLocalZoneWarning] = useState<string | null>(null);
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
@@ -798,6 +803,7 @@ export function KingdomWarView({
               });
             },
             onOpenBarracks: () => {
+              markModalOpened();
               setSelectedVillagerId(null);
               setShowQuickHelp(false);
               setIsTownHallOpen(false);
@@ -809,6 +815,7 @@ export function KingdomWarView({
               setHasOpenedBuildingOnce(true);
             },
             onOpenTownHall: () => {
+              markModalOpened();
               setSelectedVillagerId(null);
               setShowQuickHelp(false);
               setIsBarracksOpen(false);
@@ -820,6 +827,7 @@ export function KingdomWarView({
               setHasOpenedBuildingOnce(true);
             },
             onOpenEconomy: () => {
+              markModalOpened();
               setSelectedVillagerId(null);
               setShowQuickHelp(false);
               setIsBarracksOpen(false);
@@ -831,6 +839,7 @@ export function KingdomWarView({
               setHasOpenedBuildingOnce(true);
             },
             onOpenBlacksmith: () => {
+              markModalOpened();
               setSelectedVillagerId(null);
               setShowQuickHelp(false);
               setIsBarracksOpen(false);
@@ -842,6 +851,7 @@ export function KingdomWarView({
               setHasOpenedBuildingOnce(true);
             },
             onOpenZones: () => {
+              markModalOpened();
               setSelectedVillagerId(null);
               setShowQuickHelp(false);
               setIsBarracksOpen(false);
@@ -853,6 +863,7 @@ export function KingdomWarView({
               setHasOpenedBuildingOnce(true);
             },
             onOpenScout: () => {
+              markModalOpened();
               setSelectedVillagerId(null);
               setShowQuickHelp(false);
               setIsBarracksOpen(false);
@@ -2477,7 +2488,14 @@ export function KingdomWarView({
                 <button
                   type="button"
                   aria-label="İttifak panelini kapat"
-                  onClick={() => setIsAllianceOpen(false)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsAllianceOpen(false);
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsAllianceOpen(false);
+                  }}
                   className="absolute inset-0 cursor-default"
                 />
                 <section
@@ -2660,7 +2678,14 @@ export function KingdomWarView({
                 <button
                   type="button"
                   aria-label="Yönetim Binası panelini kapat"
-                  onClick={() => setIsTownHallOpen(false)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsTownHallOpen(false);
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsTownHallOpen(false);
+                  }}
                   className="absolute inset-0 cursor-default"
                 />
                 <section
@@ -2881,7 +2906,14 @@ export function KingdomWarView({
                 <button
                   type="button"
                   aria-label="Ekonomi binaları panelini kapat"
-                  onClick={() => setIsEconomyOpen(false)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsEconomyOpen(false);
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsEconomyOpen(false);
+                  }}
                   className="absolute inset-0 cursor-default"
                 />
                 <section
@@ -3033,7 +3065,14 @@ export function KingdomWarView({
                 <button
                   type="button"
                   aria-label="Demirci panelini kapat"
-                  onClick={() => setIsBlacksmithOpen(false)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsBlacksmithOpen(false);
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsBlacksmithOpen(false);
+                  }}
                   className="absolute inset-0 cursor-default"
                 />
                 <section
@@ -3173,7 +3212,14 @@ export function KingdomWarView({
                 <button
                   type="button"
                   aria-label="Yeni kaynak alanları panelini kapat"
-                  onClick={() => setIsZonesOpen(false)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsZonesOpen(false);
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsZonesOpen(false);
+                  }}
                   className="absolute inset-0 cursor-default"
                 />
                 <section
@@ -3289,7 +3335,14 @@ export function KingdomWarView({
                 <button
                   type="button"
                   aria-label="Keşif panelini kapat"
-                  onClick={() => setIsScoutOpen(false)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsScoutOpen(false);
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsScoutOpen(false);
+                  }}
                   className="absolute inset-0 cursor-default"
                 />
                 <section
@@ -3411,7 +3464,14 @@ export function KingdomWarView({
                 <button
                   type="button"
                   aria-label="İnşa ve Araştır menüsünü kapat"
-                  onClick={() => setIsBuildMenuOpen(false)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsBuildMenuOpen(false);
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsBuildMenuOpen(false);
+                  }}
                   className="absolute inset-0 cursor-default"
                 />
                 <section
@@ -3886,7 +3946,14 @@ export function KingdomWarView({
                 <button
                   type="button"
                   aria-label="Kışla panelini kapat"
-                  onClick={() => setIsBarracksOpen(false)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsBarracksOpen(false);
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canCloseModalFromBackdrop()) setIsBarracksOpen(false);
+                  }}
                   className="absolute inset-0 cursor-default"
                 />
                 <section

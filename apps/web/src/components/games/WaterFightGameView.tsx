@@ -84,7 +84,7 @@ export function WaterFightGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-cyan-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-cyan-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-cyan-500/20 px-2.5 py-1 text-xs font-bold text-cyan-300">
             Tur {publicState.turnNumber}
@@ -105,7 +105,7 @@ export function WaterFightGameView({
       </section>
 
       {/* 5x5 Bahçe Izgarası */}
-      <section className="flex flex-col items-center gap-3 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-4 shadow-xl">
+      <section className="flex flex-col items-center gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4 shadow-xl">
         <div className="grid grid-cols-5 gap-1.5">
           {Array.from({ length: WATER_FIGHT_GRID_SIZE * WATER_FIGHT_GRID_SIZE }).map((_, idx) => {
             const x = idx % WATER_FIGHT_GRID_SIZE;
@@ -151,7 +151,7 @@ export function WaterFightGameView({
               className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs ${
                 !p.isAlive
                   ? 'border-rose-500/25 bg-zinc-950/60 opacity-50'
-                  : 'border-indigo-400/20 bg-[#0b0820]'
+                  : 'border-indigo-400/20 bg-[#05143B]'
               }`}
             >
               <PlayerBadge
@@ -172,7 +172,7 @@ export function WaterFightGameView({
 
       {publicState.phase === 'PLANNING' ? (
         isAlive ? (
-          <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+          <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col items-center gap-2">
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-300">
@@ -188,7 +188,7 @@ export function WaterFightGameView({
                     className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
                       selectedMove === 'UP'
                         ? 'border-emerald-400 bg-emerald-500/25 text-white'
-                        : 'border-indigo-400/20 bg-[#0b0820] text-indigo-200'
+                        : 'border-indigo-400/20 bg-[#05143B] text-indigo-200'
                     }`}
                   >
                     <ArrowUp className="h-4 w-4" />
@@ -201,7 +201,7 @@ export function WaterFightGameView({
                     className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
                       selectedMove === 'LEFT'
                         ? 'border-emerald-400 bg-emerald-500/25 text-white'
-                        : 'border-indigo-400/20 bg-[#0b0820] text-indigo-200'
+                        : 'border-indigo-400/20 bg-[#05143B] text-indigo-200'
                     }`}
                   >
                     <ArrowLeft className="h-4 w-4" />
@@ -213,7 +213,7 @@ export function WaterFightGameView({
                     className={`flex h-11 w-11 items-center justify-center rounded-xl border text-[11px] font-bold ${
                       selectedMove === 'STAY'
                         ? 'border-emerald-400 bg-emerald-500/25 text-white'
-                        : 'border-indigo-400/20 bg-[#0b0820] text-indigo-200'
+                        : 'border-indigo-400/20 bg-[#05143B] text-indigo-200'
                     }`}
                   >
                     Kal
@@ -225,7 +225,7 @@ export function WaterFightGameView({
                     className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
                       selectedMove === 'RIGHT'
                         ? 'border-emerald-400 bg-emerald-500/25 text-white'
-                        : 'border-indigo-400/20 bg-[#0b0820] text-indigo-200'
+                        : 'border-indigo-400/20 bg-[#05143B] text-indigo-200'
                     }`}
                   >
                     <ArrowRight className="h-4 w-4" />
@@ -238,7 +238,7 @@ export function WaterFightGameView({
                     className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
                       selectedMove === 'DOWN'
                         ? 'border-emerald-400 bg-emerald-500/25 text-white'
-                        : 'border-indigo-400/20 bg-[#0b0820] text-indigo-200'
+                        : 'border-indigo-400/20 bg-[#05143B] text-indigo-200'
                     }`}
                   >
                     <ArrowDown className="h-4 w-4" />
@@ -261,7 +261,7 @@ export function WaterFightGameView({
                       className={`h-11 rounded-xl border text-xs font-bold transition ${
                         selectedDir === dir
                           ? 'border-sky-400 bg-sky-500/25 text-white'
-                          : 'border-indigo-400/20 bg-[#0b0820] text-indigo-200'
+                          : 'border-indigo-400/20 bg-[#05143B] text-indigo-200'
                       }`}
                     >
                       {DIR_LABELS[dir]}
@@ -296,7 +296,7 @@ export function WaterFightGameView({
       ) : null}
 
       {publicState.phase === 'TURN_RESULT' && publicState.turnSummary ? (
-        <section className="flex flex-col gap-2.5 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-2.5 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           {publicState.statusMessage ? (
             <p className="text-center text-sm font-extrabold text-cyan-300">
               {publicState.statusMessage}
@@ -313,7 +313,7 @@ export function WaterFightGameView({
             {publicState.turnSummary.shots.map((shot) => (
               <li
                 key={shot.shooterId}
-                className="flex items-center justify-between rounded-xl bg-[#0b0820]/85 px-3 py-2"
+                className="flex items-center justify-between rounded-xl bg-[#05143B]/85 px-3 py-2"
               >
                 <span className="font-bold text-white">
                   {shot.shooterNickname} ({DIR_LABELS[shot.dir]})

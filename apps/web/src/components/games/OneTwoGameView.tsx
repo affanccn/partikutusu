@@ -47,7 +47,7 @@ export function OneTwoGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-rose-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-rose-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-rose-500/20 px-2.5 py-1 text-xs font-bold text-rose-300">
             El {publicState.handIndex + 1}/{publicState.totalHands}
@@ -66,7 +66,7 @@ export function OneTwoGameView({
       </section>
 
       {publicState.phase === 'COUNTDOWN' ? (
-        <section className="flex flex-col items-center gap-3 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-8 text-center shadow-xl">
+        <section className="flex flex-col items-center gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-8 text-center shadow-xl">
           <span className="text-xs font-bold uppercase tracking-wider text-rose-300">
             300 ms Yakın Basarsan Çakışırsın!
           </span>
@@ -75,7 +75,7 @@ export function OneTwoGameView({
       ) : null}
 
       {publicState.phase === 'ACTIVE' ? (
-        <section className="flex flex-col items-center gap-4 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-6 text-center shadow-xl">
+        <section className="flex flex-col items-center gap-4 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-6 text-center shadow-xl">
           <p className="text-xs font-semibold text-indigo-200/80">
             {publicState.pressedCount}/{publicState.aliveCount} kişi bastı
           </p>
@@ -106,7 +106,7 @@ export function OneTwoGameView({
 
       {(publicState.phase === 'WAVE_RESULT' || publicState.phase === 'HAND_RESULT') &&
       publicState.lastSummary ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           {publicState.statusMessage ? (
             <p className="text-center text-sm font-extrabold text-amber-300">
               {publicState.statusMessage}
@@ -120,7 +120,7 @@ export function OneTwoGameView({
                 className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs ${
                   rec.eliminatedThisWave
                     ? 'border border-rose-500/40 bg-rose-500/15'
-                    : 'bg-[#0b0820]/85'
+                    : 'bg-[#05143B]/85'
                 }`}
               >
                 <PlayerBadge
@@ -162,7 +162,7 @@ export function OneTwoGameView({
             className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs ${
               p.isEliminatedInHand
                 ? 'border-rose-500/25 bg-zinc-950/60 opacity-55'
-                : 'border-indigo-400/20 bg-[#0b0820]/80'
+                : 'border-indigo-400/20 bg-[#05143B]/80'
             }`}
           >
             <span className="font-bold text-white">{p.nickname}</span>

@@ -111,7 +111,7 @@ export function SortGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-cyan-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-cyan-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-cyan-500/20 px-2.5 py-1 text-xs font-bold text-cyan-300">
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -129,7 +129,7 @@ export function SortGameView({
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-4 shadow-xl">
+      <section className="rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4 shadow-xl">
         <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
           Sıralama Ölçütü
         </span>
@@ -175,7 +175,7 @@ export function SortGameView({
                     ? 'scale-[0.99] border-cyan-400 bg-cyan-500/15 opacity-80'
                     : isSwapSelected
                       ? 'border-amber-400 bg-amber-500/15 ring-2 ring-amber-400/50'
-                      : 'border-indigo-400/25 bg-[#120e2e]/95'
+                      : 'border-indigo-400/25 bg-[#081E52]/95'
                 }`}
               >
                 <button
@@ -200,7 +200,7 @@ export function SortGameView({
                       moveItem(idx, idx - 1);
                     }}
                     aria-label="Yukarı taşı"
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-indigo-400/25 bg-[#0b0820] text-indigo-200 transition hover:border-cyan-400 disabled:opacity-30"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-indigo-400/25 bg-[#05143B] text-indigo-200 transition hover:border-cyan-400 disabled:opacity-30"
                   >
                     <ArrowUp className="h-4 w-4" />
                   </button>
@@ -212,7 +212,7 @@ export function SortGameView({
                       moveItem(idx, idx + 1);
                     }}
                     aria-label="Aşağı taşı"
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-indigo-400/25 bg-[#0b0820] text-indigo-200 transition hover:border-cyan-400 disabled:opacity-30"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-indigo-400/25 bg-[#05143B] text-indigo-200 transition hover:border-cyan-400 disabled:opacity-30"
                   >
                     <ArrowDown className="h-4 w-4" />
                   </button>
@@ -241,7 +241,7 @@ export function SortGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="flex flex-col gap-2">
             {publicState.reveal.correctItems.map((item, idx) => (
               <div
@@ -265,7 +265,7 @@ export function SortGameView({
             {publicState.reveal.playerResults.map((res) => (
               <li
                 key={res.playerId}
-                className="flex items-center justify-between rounded-xl bg-[#0b0820]/80 px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-xl bg-[#05143B]/80 px-3 py-2 text-xs"
               >
                 <div className="flex flex-col">
                   <span className="font-bold text-white">{res.nickname}</span>

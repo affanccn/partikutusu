@@ -81,7 +81,7 @@ export function RandomGameWheelModal({
       aria-labelledby="random-pick-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
     >
-      <div className="party-card relative flex w-full max-w-md flex-col gap-4 border-amber-400/40 bg-[#14102b] p-5 shadow-2xl">
+      <div className="party-card relative flex w-full max-w-md flex-col gap-4 border-[#FF9500]/45 bg-[#071B4C] p-5 shadow-2xl">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300">
@@ -112,11 +112,11 @@ export function RandomGameWheelModal({
         <div
           className={`overflow-hidden rounded-2xl border-2 transition-all duration-200 ${
             isSpinning
-              ? 'border-violet-400/60 bg-[#0d0a1f]'
-              : 'border-amber-300 bg-gradient-to-b from-amber-500/15 to-[#0d0a1f] shadow-lg shadow-amber-500/20'
+              ? 'border-sky-400/60 bg-[#05143B]'
+              : 'border-[#FF9500] bg-gradient-to-b from-[#FF9500]/18 to-[#05143B] shadow-lg shadow-[#FF5E00]/20'
           }`}
         >
-          <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0b081b]">
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#05143B]">
             <GameCoverImage
               src={visual.coverImage}
               alt={`${visual.name} kapağı`}

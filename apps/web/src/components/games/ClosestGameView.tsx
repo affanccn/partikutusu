@@ -58,7 +58,7 @@ export function ClosestGameView({
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-amber-500/20 px-2.5 py-1 text-xs font-bold text-amber-300">
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -80,7 +80,7 @@ export function ClosestGameView({
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-5 shadow-xl">
+      <section className="rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-5 shadow-xl">
         <p className="text-lg font-extrabold leading-snug text-white">{publicState.question}</p>
         <p className="mt-1 text-xs font-semibold text-amber-300/85">Birim: {publicState.unit}</p>
       </section>
@@ -99,7 +99,7 @@ export function ClosestGameView({
         ) : (
           <form
             onSubmit={handleSubmitGuess}
-            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4"
+            className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4"
           >
             <div className="flex items-center gap-2">
               <input
@@ -112,7 +112,7 @@ export function ClosestGameView({
                 placeholder="Sayı gir..."
                 className="h-12 min-w-0 flex-1 rounded-xl border border-indigo-400/30 bg-[#09071a] px-4 font-mono text-lg font-bold text-white outline-none focus:border-amber-400"
               />
-              <span className="rounded-xl border border-indigo-400/20 bg-[#0b0820] px-3 py-3 text-xs font-bold text-amber-200">
+              <span className="rounded-xl border border-indigo-400/20 bg-[#05143B] px-3 py-3 text-xs font-bold text-amber-200">
                 {publicState.unit}
               </span>
             </div>
@@ -147,7 +147,7 @@ export function ClosestGameView({
                 className={`flex min-h-[58px] w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition active:scale-[0.99] disabled:opacity-60 ${
                   isSelected
                     ? 'border-amber-400 bg-amber-500/20 text-white'
-                    : 'border-indigo-400/20 bg-[#120e2e]/90 text-slate-100 hover:border-amber-400/50'
+                    : 'border-indigo-400/20 bg-[#081E52]/90 text-slate-100 hover:border-amber-400/50'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -167,7 +167,7 @@ export function ClosestGameView({
       ) : null}
 
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 p-3 text-center">
             <span className="text-xs font-bold text-emerald-200">Gerçek Cevap</span>
             <p className="font-mono text-3xl font-black text-white">
@@ -182,7 +182,7 @@ export function ClosestGameView({
                 className={`flex flex-col gap-1 rounded-xl border p-3 ${
                   slot.isClosest
                     ? 'border-amber-400/70 bg-amber-500/15'
-                    : 'border-indigo-400/15 bg-[#0b0820]/80'
+                    : 'border-indigo-400/15 bg-[#05143B]/80'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">

@@ -82,7 +82,7 @@ export default function RoomPage() {
         <p className="text-sm text-indigo-200/75">Oda kodları 4 haneli sayılardan oluşur.</p>
         <Link
           href="/"
-          className="party-glow-orange inline-flex h-12 items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 px-4 font-extrabold text-slate-950"
+          className="veylo-btn-primary inline-flex min-h-[48px] items-center justify-center rounded-2xl px-4 font-extrabold text-white"
         >
           Ana Ekrana Dön
         </Link>
@@ -150,7 +150,7 @@ export default function RoomPage() {
         />
         <Link
           href="/"
-          className="inline-flex h-12 items-center justify-center rounded-2xl border border-indigo-400/20 bg-[#120e2e] text-sm font-bold text-indigo-200 transition hover:bg-[#191440]"
+          className="inline-flex min-h-[48px] items-center justify-center rounded-2xl border border-white/15 bg-[#081E52] text-sm font-bold text-[#C2D4F4] transition hover:bg-[#0B2A6F]"
         >
           Ana Ekrana Dön
         </Link>
@@ -173,15 +173,15 @@ export default function RoomPage() {
         {/* Oda Üst Çubuğu: Oda Kodu, Turnuva Durumu ve İzole Emoji Tepki Çubuğu */}
         <div
           data-room-chrome
-          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#14102b]/95 px-3.5 py-2 shadow-md"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/12 bg-[#081E52]/95 px-3.5 py-2 shadow-md backdrop-blur-md"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-xl border border-white/15 bg-black/30 px-2.5 py-1 font-mono text-xs font-black tracking-wider text-amber-300">
+            <span className="rounded-xl border border-[#FF9500]/40 bg-[#05143B] px-2.5 py-1 font-mono text-xs font-black tracking-wider text-[#FF9500]">
               Oda #{room.code}
             </span>
 
             {tournament ? (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/45 bg-amber-400/15 px-2.5 py-1 text-xs font-extrabold text-amber-200">
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF9500]/45 bg-[#FF9500]/15 px-2.5 py-1 text-xs font-extrabold text-[#FFD28A]">
                 <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
                 Turnuva {Math.min(tournament.currentGameIndex + 1, tournament.totalGames)}/
                 {tournament.totalGames}
@@ -189,7 +189,7 @@ export default function RoomPage() {
             ) : null}
 
             {isTournamentPlayingGame && tournament.activeSubMatch ? (
-              <span className="rounded-xl border border-violet-400/40 bg-violet-500/15 px-2.5 py-1 text-xs font-bold text-violet-200">
+              <span className="rounded-xl border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-xs font-bold text-sky-200">
                 Maç {tournament.activeSubMatch.index + 1}/{tournament.activeSubMatch.totalMatches}
               </span>
             ) : null}
@@ -350,7 +350,7 @@ export default function RoomPage() {
             aria-labelledby="topbar-end-tournament-title"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
           >
-            <div className="party-card flex w-full max-w-sm flex-col gap-4 border-rose-400/40 bg-[#14102b] p-5">
+            <div className="party-card flex w-full max-w-sm flex-col gap-4 border-rose-400/40 bg-[#071B4C] p-5">
               <h2
                 id="topbar-end-tournament-title"
                 className="font-display text-lg font-black text-white"

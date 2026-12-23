@@ -276,7 +276,7 @@ export function WhereIsGameView({
   return (
     <div className="flex flex-col gap-4 pb-8">
       {/* Üst Bilgi */}
-      <section className="flex items-center justify-between gap-2 rounded-2xl border border-cyan-400/25 bg-[#120e2e]/95 p-3.5 shadow-lg">
+      <section className="flex items-center justify-between gap-2 rounded-2xl border border-cyan-400/25 bg-[#081E52]/95 p-3.5 shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-lg bg-cyan-500/20 px-2.5 py-1 text-xs font-bold text-cyan-200">
             Tur {publicState.roundIndex + 1}/{publicState.totalRounds}
@@ -295,7 +295,7 @@ export function WhereIsGameView({
       </section>
 
       {/* Hedef Yer Kartı */}
-      <section className="flex flex-col items-center gap-1 rounded-2xl border border-indigo-400/25 bg-[#130f32]/95 p-4 text-center shadow-xl">
+      <section className="flex flex-col items-center gap-1 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4 text-center shadow-xl">
         <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
           <Compass className="h-3.5 w-3.5" />
           Haritada Burayı İşaretle
@@ -314,7 +314,7 @@ export function WhereIsGameView({
 
       {/* Etkileşimli Türkiye Haritası */}
       <section className="relative overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#0d2a42] shadow-2xl">
-        <div className="absolute right-2.5 top-2.5 z-10 flex items-center gap-1 rounded-xl border border-white/15 bg-[#0b0917]/85 p-1">
+        <div className="absolute right-2.5 top-2.5 z-10 flex items-center gap-1 rounded-xl border border-white/15 bg-[#020B26]/85 p-1">
           <button
             type="button"
             onClick={() => applyZoom(zoom - 0.5)}
@@ -633,7 +633,7 @@ export function WhereIsGameView({
 
       {/* REVEAL Sonuç Listesi */}
       {publicState.phase === 'REVEAL' && publicState.reveal ? (
-        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#120e2e]/95 p-4">
+        <section className="flex flex-col gap-3 rounded-2xl border border-indigo-400/25 bg-[#081E52]/95 p-4">
           <div className="flex items-center justify-between text-xs font-bold text-amber-300">
             <span className="inline-flex items-center gap-1">
               <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
@@ -649,7 +649,7 @@ export function WhereIsGameView({
                 className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm ${
                   guess.isClosest
                     ? 'border-amber-400/60 bg-amber-500/15'
-                    : 'border-indigo-400/15 bg-[#0b0820]/80'
+                    : 'border-indigo-400/15 bg-[#05143B]/80'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
