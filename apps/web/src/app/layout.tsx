@@ -118,7 +118,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`dark ${plusJakarta.variable}`}
       style={{ '--font-veylo-sans': 'var(--font-plus-jakarta)' } as React.CSSProperties}
     >
-      <body className="relative min-h-dvh bg-[#020B26] font-sans text-white">
+      <body className="relative min-h-dvh bg-transparent font-sans text-white">
         <script type="application/ld+json">{JSON.stringify(WEB_APP_JSON_LD)}</script>
         <a
           href="#main-content"
@@ -128,9 +128,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </a>
         <PwaRegister />
         <PartyBackdrop />
-        <LayoutModeProvider>
-          <AppShellFrame>{children}</AppShellFrame>
-        </LayoutModeProvider>
+        <div className="relative z-10">
+          <LayoutModeProvider>
+            <AppShellFrame>{children}</AppShellFrame>
+          </LayoutModeProvider>
+        </div>
       </body>
     </html>
   );
