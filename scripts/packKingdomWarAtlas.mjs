@@ -420,6 +420,19 @@ addTilemapRegionFrames(
   2,
   64,
 );
+// Savaş arenası taş engebe / yükseltilmiş kayalık plato (Tilemap_color5 cols 5..7, rows 0..3)
+addTilemapRegionFrames(worldItems, 'cliff', 'Terrain/Tileset/Tilemap_color5.png', 5, 7, 0, 3, 64);
+// Savaş arenası yüksek çayır / sonbahar yamacı (Tilemap_color2 cols 0..2, rows 0..2)
+addTilemapRegionFrames(
+  worldItems,
+  'highland',
+  'Terrain/Tileset/Tilemap_color2.png',
+  0,
+  2,
+  0,
+  2,
+  64,
+);
 addStripFrames(worldItems, 'water_bg', 'Terrain/Tileset/Water Background color.png', 64, 64, false);
 addStripFrames(worldItems, 'shadow', 'Terrain/Tileset/Shadow.png', 192, 192, true);
 addStripFrames(worldItems, 'water_foam', 'Terrain/Tileset/Water Foam.png', 192, 192, true);
@@ -429,6 +442,30 @@ addStripFrames(
   'Terrain/Decorations/Rocks in the Water/Water Rocks_01.png',
   64,
   64,
+  true,
+);
+addStripFrames(
+  worldItems,
+  'water_rock2',
+  'Terrain/Decorations/Rocks in the Water/Water Rocks_02.png',
+  64,
+  64,
+  true,
+);
+addStripFrames(
+  worldItems,
+  'water_rock3',
+  'Terrain/Decorations/Rocks in the Water/Water Rocks_03.png',
+  64,
+  64,
+  true,
+);
+addStripFrames(
+  worldItems,
+  'rubber_duck',
+  'Terrain/Decorations/Rubber Duck/Rubber duck.png',
+  32,
+  32,
   true,
 );
 addStripFrames(worldItems, 'tree1', 'Terrain/Resources/Wood/Trees/Tree1.png', 192, 256, true);
@@ -441,17 +478,41 @@ addStripFrames(worldItems, 'stump_3', 'Terrain/Resources/Wood/Trees/Stump 3.png'
 addStripFrames(worldItems, 'stump_4', 'Terrain/Resources/Wood/Trees/Stump 4.png', 192, 256, true);
 addStripFrames(worldItems, 'bush1', 'Terrain/Decorations/Bushes/Bushe1.png', 128, 128, true);
 addStripFrames(worldItems, 'bush2', 'Terrain/Decorations/Bushes/Bushe2.png', 128, 128, true);
+addStripFrames(worldItems, 'bush3', 'Terrain/Decorations/Bushes/Bushe3.png', 128, 128, true);
+addStripFrames(worldItems, 'bush4', 'Terrain/Decorations/Bushes/Bushe4.png', 128, 128, true);
 addStripFrames(worldItems, 'rock_1', 'Terrain/Decorations/Rocks/Rock1.png', 64, 64, true);
 addStripFrames(worldItems, 'rock_2', 'Terrain/Decorations/Rocks/Rock2.png', 64, 64, true);
 addStripFrames(worldItems, 'rock_3', 'Terrain/Decorations/Rocks/Rock3.png', 64, 64, true);
 addStripFrames(worldItems, 'rock_4', 'Terrain/Decorations/Rocks/Rock4.png', 64, 64, true);
 addStripFrames(worldItems, 'cloud_1', 'Terrain/Decorations/Clouds/Clouds_01.png', 576, 256, true);
 addStripFrames(worldItems, 'cloud_2', 'Terrain/Decorations/Clouds/Clouds_02.png', 576, 256, true);
+addStripFrames(worldItems, 'cloud_3', 'Terrain/Decorations/Clouds/Clouds_03.png', 576, 256, true);
+addStripFrames(worldItems, 'cloud_4', 'Terrain/Decorations/Clouds/Clouds_04.png', 576, 256, true);
 addStripFrames(worldItems, 'fire', 'Particle FX/Fire_01.png', 64, 64, true);
+addStripFrames(worldItems, 'fire2', 'Particle FX/Fire_02.png', 64, 64, true);
 // Yıkık/eski savaş alanı kalıntı yapıları (Black Buildings)
+addStripFrames(worldItems, 'ruin_castle', 'Buildings/Black Buildings/Castle.png', 320, 256, true);
+addStripFrames(
+  worldItems,
+  'ruin_barracks',
+  'Buildings/Black Buildings/Barracks.png',
+  192,
+  256,
+  true,
+);
+addStripFrames(worldItems, 'ruin_archery', 'Buildings/Black Buildings/Archery.png', 192, 256, true);
+addStripFrames(
+  worldItems,
+  'ruin_monastery',
+  'Buildings/Black Buildings/Monastery.png',
+  192,
+  320,
+  true,
+);
 addStripFrames(worldItems, 'ruin_tower', 'Buildings/Black Buildings/Tower.png', 128, 256, true);
 addStripFrames(worldItems, 'ruin_house_1', 'Buildings/Black Buildings/House1.png', 128, 192, true);
 addStripFrames(worldItems, 'ruin_house_2', 'Buildings/Black Buildings/House2.png', 128, 192, true);
+addStripFrames(worldItems, 'ruin_house_3', 'Buildings/Black Buildings/House3.png', 128, 192, true);
 // Ortak arenadaki tüm takımların renkli kamp yapıları ve bayrakları
 for (const tc of [
   { id: 'blue', folder: 'Blue' },
@@ -587,6 +648,14 @@ for (const faction of FACTIONS) {
     fItems,
     'barracks',
     `Buildings/${faction.folder} Buildings/Barracks.png`,
+    192,
+    256,
+    true,
+  );
+  addStripFrames(
+    fItems,
+    'archery',
+    `Buildings/${faction.folder} Buildings/Archery.png`,
     192,
     256,
     true,
