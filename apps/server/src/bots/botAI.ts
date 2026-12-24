@@ -45,11 +45,16 @@ import {
   ONE_TWO_GAME_ID,
   PIRATE_BUILDING_IDS,
   PIRATE_EXPEDITION_SPECS,
+  PIRATE_HULL_IDS,
   PIRATE_ISLANDS_DURATION_SPECS,
   PIRATE_ISLANDS_GAME_ID,
+  PIRATE_MODULE_IDS,
   PISTI_GAME_ID,
   getPirateBuildingUpgradeCost,
+  getPirateHullCost,
   getPirateMaxWorkersForTavern,
+  getPirateModuleCost,
+  getPirateSpyCostGold,
   getPirateWorkerRecruitCostGold,
   SECRET_COUNTER_GAME_ID,
   SKY_DROP_FALL_OUT_Y,
@@ -1836,7 +1841,16 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       const priv = ctx.privateState as PirateIslandsPrivateState | null;
       if (!pub || !priv || pub.phase === 'FINISHED') return null;
 
+      const mePub = pub.players.find((p) => p.id === ctx.botId);
+      const connectedHumans = pub.players.filter((p) => !p.id.startsWith('bot-') && p.isConnected);
+      const allHumansReady =
+        connectedHumans.length > 0 && connectedHumans.every((p) => p.isReady);
+
       if (pub.phase === 'ISLAND') {
+        if (allHumansReady && mePub && !mePub.isReady) {
+          return { kind: 'action', action: { type: 'TOGGLE_READY' } };
+        }
+
         const modeSpec = PIRATE_ISLANDS_DURATION_SPECS[pub.durationMode];
         const maxWorkers = getPirateMaxWorkersForTavern(priv.buildings.tavern, pub.durationMode);
         const recruitCost = getPirateWorkerRecruitCostGold(priv.workers.total, pub.durationMode);
@@ -1875,6 +1889,54 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
             if (!isReadyForKey(ctx, `pi:exp:${priv.expeditionsCompleted}`, 1000, 2200)) return null;
             return { kind: 'action', action: { type: 'START_EXPEDITION', tier: 'coastal' } };
           }
+        }
+      }
+
+      if (pub.phase === 'SHIPYARD') {
+        const hullChoiceKey = `pi:hullDone:${ctx.botId}`;
+        if (!ctx.memory.get(hullChoiceKey)) {
+          ctx.memory.set(hullChoiceKey, true);
+          const preferredHull =
+            PIRATE_HULL_IDS[Math.floor(ctx.rng() * PIRATE_HULL_IDS.length)] ?? 'balanced';
+          if (preferredHull !== priv.hullId) {
+            const hCost = getPirateHullCost(preferredHull, pub.durationMode);
+            if (
+              priv.resources.gold >= hCost.gold &&
+              priv.resources.wood >= hCost.wood &&
+              priv.resources.iron >= hCost.iron
+            ) {
+              if (!isReadyForKey(ctx, `pi:hull:${preferredHull}`, 600, 1400)) return null;
+              return { kind: 'action', action: { type: 'SELECT_HULL', hullId: preferredHull } };
+            }
+          }
+        }
+
+        if (priv.modules.length < priv.shipStats.maxSlots) {
+          const candidates = shuffle(PIRATE_MODULE_IDS, ctx.rng);
+          for (const modId of candidates) {
+            const mCost = getPirateModuleCost(modId, pub.durationMode, priv.buildings.shipyard);
+            if (
+              priv.resources.gold >= mCost.gold &&
+              priv.resources.wood >= mCost.wood &&
+              priv.resources.iron >= mCost.iron
+            ) {
+              if (!isReadyForKey(ctx, `pi:mod:${priv.modules.length}`, 600, 1400)) return null;
+              return { kind: 'action', action: { type: 'EQUIP_MODULE', moduleId: modId } };
+            }
+          }
+        }
+
+        const spyCost = getPirateSpyCostGold(pub.durationMode);
+        const unscouted = pub.players.find(
+          (p) => p.id !== ctx.botId && !priv.spyReports[p.id],
+        );
+        if (unscouted && priv.resources.gold >= spyCost + 120) {
+          if (!isReadyForKey(ctx, `pi:spy:${unscouted.id}`, 800, 1800)) return null;
+          return { kind: 'action', action: { type: 'SPY_OPPONENT', targetPlayerId: unscouted.id } };
+        }
+
+        if (allHumansReady && mePub && !mePub.isReady) {
+          return { kind: 'action', action: { type: 'TOGGLE_READY' } };
         }
       }
 

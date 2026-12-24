@@ -5,8 +5,15 @@ import {
   PIRATE_BUILDING_SPECS,
   PIRATE_EXPEDITION_SPECS,
   PIRATE_EXPEDITION_TIERS,
+  PIRATE_HULL_IDS,
+  PIRATE_HULL_SPECS,
   PIRATE_ISLANDS_DURATION_SPECS,
+  PIRATE_MODULE_IDS,
+  PIRATE_MODULE_SPECS,
   getPirateBuildingUpgradeCost,
+  getPirateHullCost,
+  getPirateModuleCost,
+  getPirateSpyCostGold,
   getPirateWorkerRecruitCostGold,
   type PirateBuildingId,
   type PirateIslandsPrivateState,
@@ -20,6 +27,7 @@ import {
   Clock,
   Coins,
   Compass,
+  Eye,
   Hammer,
   RotateCw,
   Shield,
@@ -27,6 +35,7 @@ import {
   Smartphone,
   Trees,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PirateIslandsCanvas } from './pirateIslands/PirateIslandsCanvas';
@@ -46,6 +55,7 @@ interface PirateIslandsViewProps {
 }
 
 type IslandTab = 'buildings' | 'workers' | 'expeditions';
+type ShipyardTab = 'hull' | 'modules' | 'spy';
 
 const PHASE_LABELS: Record<PirateIslandsPublicState['phase'], string> = {
   ISLAND: 'Ada Gelişimi',
@@ -67,6 +77,7 @@ export function PirateIslandsView({
   onPlayAgain,
 }: PirateIslandsViewProps) {
   const [islandTab, setIslandTab] = useState<IslandTab>('buildings');
+  const [shipyardTab, setShipyardTab] = useState<ShipyardTab>('hull');
   const [tradeGive, setTradeGive] = useState<PirateResourceKind>('wood');
   const [tradeReceive, setTradeReceive] = useState<PirateResourceKind>('gold');
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
@@ -414,11 +425,221 @@ export function PirateIslandsView({
           </aside>
         ) : null}
 
-        {publicState.phase === 'SHIPYARD' ? (
-          <aside className="col-span-5 flex min-h-0 flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#0A2239]/95 p-4 text-center">
-            <Ship className="h-8 w-8 text-amber-300" />
-            <p className="text-sm font-extrabold">Tersane Fazı</p>
-            <p className="text-xs text-sky-200/80">Gövde, donanım ve gözetleme Aşama 2’de eklenecek.</p>
+        {publicState.phase === 'SHIPYARD' && privateState ? (
+          <aside className="col-span-5 flex min-h-0 flex-col gap-2 rounded-2xl border border-white/10 bg-[#0A2239]/95 p-2.5">
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShipyardTab('hull')}
+                className={`h-9 rounded-xl text-xs font-extrabold transition ${
+                  shipyardTab === 'hull' ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-sky-100'
+                }`}
+              >
+                <Ship className="mr-1 inline h-3.5 w-3.5" />
+                Gövde
+              </button>
+              <button
+                type="button"
+                onClick={() => setShipyardTab('modules')}
+                className={`h-9 rounded-xl text-xs font-extrabold transition ${
+                  shipyardTab === 'modules' ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-sky-100'
+                }`}
+              >
+                <Wrench className="mr-1 inline h-3.5 w-3.5" />
+                Yuva ({privateState.modules.length}/{privateState.shipStats.maxSlots})
+              </button>
+              <button
+                type="button"
+                onClick={() => setShipyardTab('spy')}
+                className={`h-9 rounded-xl text-xs font-extrabold transition ${
+                  shipyardTab === 'spy' ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-sky-100'
+                }`}
+              >
+                <Eye className="mr-1 inline h-3.5 w-3.5" />
+                Gözetle
+              </button>
+            </div>
+
+            {/* Canlı Gemi İstatistik Özeti */}
+            <div className="grid grid-cols-4 gap-1 rounded-xl border border-sky-400/20 bg-sky-500/10 px-2 py-1.5 text-center text-[10px] font-bold">
+              <div>
+                <div className="text-sky-200/70">Can</div>
+                <div className="text-emerald-300">{privateState.shipStats.maxHp}</div>
+              </div>
+              <div>
+                <div className="text-sky-200/70">Hız</div>
+                <div className="text-sky-200">{privateState.shipStats.speed}</div>
+              </div>
+              <div>
+                <div className="text-sky-200/70">Yan Top</div>
+                <div className="text-amber-300">{privateState.shipStats.cannonDamage}</div>
+              </div>
+              <div>
+                <div className="text-sky-200/70">Havan</div>
+                <div className="text-rose-300">
+                  {privateState.shipStats.hasMortar ? privateState.shipStats.mortarDamage : '—'}
+                </div>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+              {shipyardTab === 'hull' ? (
+                <div className="flex flex-col gap-1.5">
+                  {PIRATE_HULL_IDS.map((hullId) => {
+                    const spec = PIRATE_HULL_SPECS[hullId];
+                    const cost = getPirateHullCost(hullId, publicState.durationMode);
+                    const isSelected = privateState.hullId === hullId;
+                    return (
+                      <div
+                        key={hullId}
+                        className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 ${
+                          isSelected
+                            ? 'border-amber-300 bg-amber-400/15'
+                            : 'border-white/10 bg-white/5'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold text-white">
+                            {spec.name}{' '}
+                            {spec.bonusSlots > 0 ? (
+                              <span className="rounded bg-emerald-400/20 px-1.5 py-0.5 text-[10px] text-emerald-200">
+                                +{spec.bonusSlots} Yuva
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="text-[10px] text-sky-200/80">
+                            Can {spec.baseHp} · Hız {spec.baseSpeed} · Zırh %{spec.baseArmorPct}
+                          </div>
+                          <div className="text-[10px] font-bold text-amber-200/90">
+                            {cost.gold === 0 && cost.wood === 0
+                              ? 'Ücretsiz'
+                              : `${cost.gold}A · ${cost.wood}K · ${cost.iron}D`}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isActionPending || isSelected}
+                          onClick={() => send({ type: 'SELECT_HULL', hullId })}
+                          className="h-9 shrink-0 rounded-lg bg-amber-400 px-3 text-[11px] font-black text-slate-950 disabled:bg-white/10 disabled:text-white/50"
+                        >
+                          {isSelected ? 'Seçili' : 'Seç'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {shipyardTab === 'modules' ? (
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {Array.from({ length: privateState.shipStats.maxSlots }, (_, idx) => {
+                      const equipped = privateState.modules[idx];
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={isActionPending || !equipped}
+                          onClick={() => send({ type: 'UNEQUIP_MODULE', slotIndex: idx })}
+                          className={`h-9 min-w-[68px] flex-1 rounded-lg border px-2 text-[11px] font-extrabold transition ${
+                            equipped
+                              ? 'border-amber-300/60 bg-amber-400/20 text-amber-100 hover:bg-rose-500/25'
+                              : 'border-dashed border-white/20 bg-white/5 text-white/40'
+                          }`}
+                          title={equipped ? 'Çıkarmak için dokun (%100 iade)' : 'Boş yuva'}
+                        >
+                          {equipped ? `${PIRATE_MODULE_SPECS[equipped].name} ✕` : `Yuva ${idx + 1}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid gap-1.5">
+                    {PIRATE_MODULE_IDS.map((modId) => {
+                      const spec = PIRATE_MODULE_SPECS[modId];
+                      const cost = getPirateModuleCost(
+                        modId,
+                        publicState.durationMode,
+                        privateState.buildings.shipyard,
+                      );
+                      const full = privateState.modules.length >= privateState.shipStats.maxSlots;
+                      const canPay =
+                        privateState.resources.gold >= cost.gold &&
+                        privateState.resources.wood >= cost.wood &&
+                        privateState.resources.iron >= cost.iron;
+                      return (
+                        <div
+                          key={modId}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold">{spec.name}</div>
+                            <div className="truncate text-[10px] text-sky-200/80">{spec.summary}</div>
+                            <div className="text-[10px] font-bold text-amber-200/90">
+                              {cost.gold}A · {cost.wood}K · {cost.iron}D
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isActionPending || full || !canPay}
+                            onClick={() => send({ type: 'EQUIP_MODULE', moduleId: modId })}
+                            className="h-9 shrink-0 rounded-lg bg-emerald-400 px-3 text-[11px] font-black text-slate-950 disabled:bg-white/10 disabled:text-white/40"
+                          >
+                            Tak
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {shipyardTab === 'spy' ? (
+                <div className="flex flex-col gap-2">
+                  {publicState.players
+                    .filter((p) => p.id !== currentPlayerId)
+                    .map((enemy) => {
+                      const report = privateState.spyReports[enemy.id];
+                      const spyCost = getPirateSpyCostGold(publicState.durationMode);
+                      return (
+                        <div
+                          key={enemy.id}
+                          className="flex flex-col gap-1.5 rounded-xl border border-white/10 bg-white/5 p-2.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-white">{enemy.nickname}</span>
+                            <button
+                              type="button"
+                              disabled={isActionPending || privateState.resources.gold < spyCost}
+                              onClick={() => send({ type: 'SPY_OPPONENT', targetPlayerId: enemy.id })}
+                              className="h-8 rounded-lg bg-sky-400 px-2.5 text-[11px] font-black text-slate-950 disabled:bg-white/10 disabled:text-white/40"
+                            >
+                              {report ? `Yenile (${spyCost}A)` : `Gözetle (${spyCost}A)`}
+                            </button>
+                          </div>
+                          {report ? (
+                            <div className="rounded-lg bg-[#061829] p-2 text-[10px] text-sky-100">
+                              <div className="font-extrabold text-amber-300">
+                                {PIRATE_HULL_SPECS[report.hullId].name} · Can {report.stats.maxHp} · Top{' '}
+                                {report.stats.cannonDamage}
+                                {report.stats.hasMortar ? ` · Havan ${report.stats.mortarDamage}` : ''}
+                              </div>
+                              <div className="mt-0.5 text-sky-200/80">
+                                Donanım:{' '}
+                                {report.modules.length > 0
+                                  ? report.modules.map((m) => PIRATE_MODULE_SPECS[m].name).join(', ')
+                                  : 'Yok'}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="text-[10px] text-sky-200/60">Henüz gözetlenmedi.</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              ) : null}
+            </div>
           </aside>
         ) : null}
       </div>

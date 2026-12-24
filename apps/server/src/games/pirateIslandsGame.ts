@@ -17,7 +17,11 @@ import {
   computePirateShipStats,
   getPirateBuildingUpgradeCost,
   getPirateBuildingUpgradeDurationMs,
+  getPirateHullCost,
   getPirateMaxWorkersForTavern,
+  getPirateModuleCost,
+  getPirateShipSlotCount,
+  getPirateSpyCostGold,
   getPirateWorkerRecruitCostGold,
   pirateIslandsActionSchema,
   pirateIslandsSettingsSchema,
@@ -693,6 +697,173 @@ export function createPirateIslandsGame(
         }
       }
 
+      if (state.phase === 'SHIPYARD') {
+        switch (action.type) {
+          case 'SELECT_HULL': {
+            if (player.hullId === action.hullId) {
+              return { ok: true, state };
+            }
+            const refundHull = getPirateHullCost(player.hullId, state.durationMode);
+            let pool = addResources(player.resources, refundHull);
+            const newHullCost = getPirateHullCost(action.hullId, state.durationMode);
+            if (!canAfford(pool, newHullCost)) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Bu gemi gövdesini seçmek için yeterli kaynağın yok.',
+              };
+            }
+            pool = spendResources(pool, newHullCost);
+
+            const nextSlots = getPirateShipSlotCount(
+              action.hullId,
+              player.buildings.shipyard,
+              state.durationMode,
+            );
+            const keptModules = player.modules.slice(0, nextSlots);
+            const droppedModules = player.modules.slice(nextSlots);
+            for (const dropped of droppedModules) {
+              pool = addResources(
+                pool,
+                getPirateModuleCost(dropped, state.durationMode, player.buildings.shipyard),
+              );
+            }
+
+            const nextPlayers = state.players.map((p, i) =>
+              i === playerIdx
+                ? { ...p, resources: pool, hullId: action.hullId, modules: keptModules }
+                : p,
+            );
+            return { ok: true, state: { ...state, players: nextPlayers } };
+          }
+
+          case 'EQUIP_MODULE': {
+            const maxSlots = getPirateShipSlotCount(
+              player.hullId,
+              player.buildings.shipyard,
+              state.durationMode,
+            );
+            if (player.modules.length >= maxSlots) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: `Tüm donanım yuvaların (${maxSlots}) dolu. Önce bir modül çıkar.`,
+              };
+            }
+            const cost = getPirateModuleCost(
+              action.moduleId,
+              state.durationMode,
+              player.buildings.shipyard,
+            );
+            if (!canAfford(player.resources, cost)) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Bu donanımı takmak için yeterli kaynağın yok.',
+              };
+            }
+            const nextPlayers = state.players.map((p, i) =>
+              i === playerIdx
+                ? {
+                    ...p,
+                    resources: spendResources(p.resources, cost),
+                    modules: [...p.modules, action.moduleId],
+                  }
+                : p,
+            );
+            return { ok: true, state: { ...state, players: nextPlayers } };
+          }
+
+          case 'UNEQUIP_MODULE': {
+            if (action.slotIndex < 0 || action.slotIndex >= player.modules.length) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Geçersiz donanım yuvası.',
+              };
+            }
+            const removed = player.modules[action.slotIndex]!;
+            const refund = getPirateModuleCost(
+              removed,
+              state.durationMode,
+              player.buildings.shipyard,
+            );
+            const nextModules = player.modules.filter((_, idx) => idx !== action.slotIndex);
+            const nextPlayers = state.players.map((p, i) =>
+              i === playerIdx
+                ? {
+                    ...p,
+                    resources: addResources(p.resources, refund),
+                    modules: nextModules,
+                  }
+                : p,
+            );
+            return { ok: true, state: { ...state, players: nextPlayers } };
+          }
+
+          case 'SPY_OPPONENT': {
+            if (action.targetPlayerId === playerId) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Kendi gemini gözetleyemezsin.',
+              };
+            }
+            const target = state.players.find((p) => p.id === action.targetPlayerId);
+            if (!target) {
+              return {
+                ok: false,
+                code: ERROR_CODES.PLAYER_NOT_FOUND,
+                message: 'Gözetlenecek rakip bulunamadı.',
+              };
+            }
+            const spyCost = getPirateSpyCostGold(state.durationMode);
+            if (player.resources.gold < spyCost) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: `Gözetleme için ${spyCost} altın gerekiyor.`,
+              };
+            }
+            const targetStats = computePirateShipStats({
+              hullId: target.hullId,
+              modules: target.modules,
+              shipyardLevel: target.buildings.shipyard,
+              forgeLevel: target.buildings.forge,
+              tavernLevel: target.buildings.tavern,
+              expeditionBonusPct: target.expeditionBonusPct,
+              mode: state.durationMode,
+            });
+            const report: PirateSpyReportPublic = {
+              targetPlayerId: target.id,
+              targetNickname: target.nickname,
+              hullId: target.hullId,
+              maxSlots: targetStats.maxSlots,
+              modules: [...target.modules],
+              stats: targetStats,
+              scoutedAtMs: nowFn(),
+            };
+            const nextPlayers = state.players.map((p, i) =>
+              i === playerIdx
+                ? {
+                    ...p,
+                    resources: { ...p.resources, gold: p.resources.gold - spyCost },
+                    spyReports: { ...p.spyReports, [target.id]: report },
+                  }
+                : p,
+            );
+            return { ok: true, state: { ...state, players: nextPlayers } };
+          }
+
+          default:
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Bu hamle Tersane aşamasında kullanılamaz.',
+            };
+        }
+      }
+
       return {
         ok: false,
         code: ERROR_CODES.INVALID_ACTION,
@@ -942,7 +1113,7 @@ export function createPirateIslandsGame(
           hp: Math.round(p.ship.hp),
           maxHp: p.ship.maxHp,
           hpRatio: p.ship.maxHp > 0 ? Number((p.ship.hp / p.ship.maxHp).toFixed(3)) : 0,
-          hullId: p.hullId,
+          hullId: state.phase === 'BATTLE' || state.phase === 'FINISHED' ? p.hullId : 'fast',
         })),
         obstacles: PIRATE_ISLANDS_OBSTACLES,
         ships,

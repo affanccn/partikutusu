@@ -129,4 +129,77 @@ describe('Korsan Adaları — Aşama 1 (Ada Ekonomisi, Süre Ölçekleme, Env Gi
     const hiddenReg = createDefaultGameRegistry({ enablePirateIslands: false });
     expect(hiddenReg.get(PIRATE_ISLANDS_GAME_ID)).toBeUndefined();
   });
+
+  it('Tersane fazında gövde seçimi, modül tak/çıkar, yuva sınırı ve altınla gözetleme gizliliği çalışır', () => {
+    let clock = 20_000;
+    const game = createPirateIslandsGame({ now: () => clock });
+    let state = game.createInitialState(makePlayers(2), { durationMode: 'dev2m' });
+
+    // Ada fazında 60 sn kaynak biriktir, ardından Tersane fazına geç
+    for (let i = 0; i < 60; i += 1) {
+      clock += 1000;
+      state = game.onTick!(state, 1000);
+    }
+
+    const r1 = game.handleAction(state, 'p1', { type: 'TOGGLE_READY' });
+    expect(r1.ok).toBe(true);
+    if (!r1.ok) return;
+    state = r1.state;
+    const r2 = game.handleAction(state, 'p2', { type: 'TOGGLE_READY' });
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    state = r2.state;
+    expect(game.getPublicState(state).phase).toBe('SHIPYARD');
+
+    // Kaynak birikmiş gibi test etmek için Ağır Kalyon seç (+1 yuva: 3 -> 4)
+    const heavyRes = game.handleAction(state, 'p1', { type: 'SELECT_HULL', hullId: 'heavy' });
+    expect(heavyRes.ok).toBe(true);
+    if (!heavyRes.ok) return;
+    state = heavyRes.state;
+    expect(game.getPrivateState(state, 'p1')?.hullId).toBe('heavy');
+    expect(game.getPrivateState(state, 'p1')?.shipStats.maxSlots).toBe(4);
+
+    // Gözetleme öncesi publicState p1'in heavy gövdesini sızdırmamalı
+    const pubBeforeSpy = game.getPublicState(state);
+    expect(pubBeforeSpy.players.find((p) => p.id === 'p1')?.hullId).toBe('fast');
+
+    // 4 modül tak (4 yuva dolsun)
+    for (const mod of ['cannon', 'mortar', 'armor', 'sail'] as const) {
+      const mRes = game.handleAction(state, 'p1', { type: 'EQUIP_MODULE', moduleId: mod });
+      expect(mRes.ok).toBe(true);
+      if (!mRes.ok) return;
+      state = mRes.state;
+    }
+    expect(game.getPrivateState(state, 'p1')?.modules).toHaveLength(4);
+
+    // 5. modül yuva sınırından dolayı reddedilmeli
+    const overRes = game.handleAction(state, 'p1', { type: 'EQUIP_MODULE', moduleId: 'crew' });
+    expect(overRes.ok).toBe(false);
+
+    // Tekrar Hızlı Sloop seçince 4. modül otomatik çıkarılıp iade edilmeli (3 yuva)
+    const fastRes = game.handleAction(state, 'p1', { type: 'SELECT_HULL', hullId: 'fast' });
+    expect(fastRes.ok).toBe(true);
+    if (!fastRes.ok) return;
+    state = fastRes.state;
+    expect(game.getPrivateState(state, 'p1')?.modules).toHaveLength(3);
+
+    // Sökme iadesi
+    const unequipRes = game.handleAction(state, 'p1', { type: 'UNEQUIP_MODULE', slotIndex: 0 });
+    expect(unequipRes.ok).toBe(true);
+    if (!unequipRes.ok) return;
+    state = unequipRes.state;
+    expect(game.getPrivateState(state, 'p1')?.modules).toHaveLength(2);
+
+    // p2, p1'i gözetler -> yalnızca p2'nin privateState'inde görünür
+    const spyRes = game.handleAction(state, 'p2', { type: 'SPY_OPPONENT', targetPlayerId: 'p1' });
+    expect(spyRes.ok).toBe(true);
+    if (!spyRes.ok) return;
+    state = spyRes.state;
+
+    const p2Priv = game.getPrivateState(state, 'p2')!;
+    expect(p2Priv.spyReports.p1).toBeDefined();
+    expect(p2Priv.spyReports.p1?.modules).toEqual(['mortar', 'armor']);
+    expect(game.getPrivateState(state, 'p1')?.spyReports.p1).toBeUndefined();
+    void clock;
+  });
 });
