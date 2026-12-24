@@ -4,7 +4,9 @@ import {
   PIRATE_BUILDING_IDS,
   PIRATE_EXPEDITION_SPECS,
   PIRATE_INITIAL_RESOURCES,
-  PIRATE_INITIAL_WORKERS,
+  PIRATE_INITIAL_WORKER_COUNT,
+  PIRATE_ISLAND_EVENT_KINDS,
+  PIRATE_ISLAND_PLOT_COUNT,
   PIRATE_ISLANDS_ARENA_HEIGHT,
   PIRATE_ISLANDS_ARENA_WIDTH,
   PIRATE_ISLANDS_DURATION_SPECS,
@@ -13,13 +15,23 @@ import {
   PIRATE_ISLANDS_MIN_PLAYERS,
   PIRATE_ISLANDS_MIN_PLAYERS_TO_CONTINUE,
   PIRATE_ISLANDS_OBSTACLES,
+  PIRATE_MARKET_BASE_PRICES,
+  PIRATE_MARKET_MAX_PRICE,
+  PIRATE_MARKET_MIN_PRICE,
   PIRATE_MAX_EXPEDITION_BONUS_PCT,
   PIRATE_MORTAR_AOE_RADIUS,
   PIRATE_MORTAR_FLIGHT_MS,
   PIRATE_MORTAR_MAX_RANGE,
   PIRATE_MORTAR_MIN_RANGE,
   PIRATE_REAR_HIT_MULTIPLIER,
+  PIRATE_SAFE_ZONE_CENTER_X,
+  PIRATE_SAFE_ZONE_CENTER_Y,
+  PIRATE_SAFE_ZONE_DAMAGE_PER_SEC,
+  PIRATE_SAFE_ZONE_MAX_RADIUS,
+  PIRATE_SAFE_ZONE_MIN_RADIUS,
+  PIRATE_SAFE_ZONE_SHRINK_DELAY_MS,
   computePirateShipStats,
+  getPirateBuildingBuildCost,
   getPirateBuildingUpgradeCost,
   getPirateBuildingUpgradeDurationMs,
   getPirateHullCost,
@@ -39,7 +51,10 @@ import {
   type PirateBattleShipPublic,
   type PirateBuildingId,
   type PirateCombatEventPublic,
+  type PirateExpeditionOutcomePublic,
   type PirateHullId,
+  type PirateIslandEventKind,
+  type PirateIslandEventPublic,
   type PirateIslandsAction,
   type PirateIslandsDurationMode,
   type PirateIslandsPhase,
@@ -47,13 +62,16 @@ import {
   type PirateIslandsPublicState,
   type PirateIslandsSettings,
   type PirateIslandsStandingPublic,
+  type PirateMarketPrices,
   type PirateModuleId,
+  type PiratePlotBuildingId,
   type PirateProjectilePublic,
   type PirateResourceBundle,
+  type PirateSafeZonePublic,
   type PirateSpyReportPublic,
   type PlayerColorId,
 } from '@parti/shared';
-import { resolveNow, type PartyPackDeps } from './partyPackHelpers';
+import { resolveNextInt, resolveNow, type PartyPackDeps } from './partyPackHelpers';
 
 interface ServerPiratePlayer {
   id: string;
@@ -62,17 +80,20 @@ interface ServerPiratePlayer {
   isConnected: boolean;
   isReady: boolean;
   resources: PirateResourceBundle;
+  plots: Array<PiratePlotBuildingId | null>;
   buildings: Record<PirateBuildingId, number>;
   activeUpgrade: PirateActiveUpgradePublic | null;
   workers: {
     total: number;
-    wood: number;
-    iron: number;
-    gold: number;
+    lumber: number;
+    forge: number;
+    market: number;
   };
   activeExpedition: PirateActiveExpeditionPublic | null;
+  lastExpeditionOutcome: PirateExpeditionOutcomePublic | null;
   expeditionsCompleted: number;
   expeditionBonusPct: number;
+  claimedEventId: number | null;
   hullId: PirateHullId;
   modules: PirateModuleId[];
   spyReports: Record<string, PirateSpyReportPublic>;
@@ -122,6 +143,11 @@ export interface PirateIslandsGameState {
   phaseRemainingMs: number;
   phaseTotalMs: number;
   lastTickMs: number;
+  marketPrices: PirateMarketPrices;
+  activeEvent: PirateIslandEventPublic | null;
+  nextEventInMs: number;
+  eventSeq: number;
+  safeZone: PirateSafeZonePublic;
   players: ServerPiratePlayer[];
   projectiles: ServerPirateProjectile[];
   combatEvents: PirateCombatEventPublic[];
@@ -140,6 +166,27 @@ const DEFAULT_PLAYER_COLORS: readonly PlayerColorId[] = [
   'violet',
   'orange',
 ];
+
+const EVENT_META: Record<
+  PirateIslandEventKind,
+  { title: string; description: string; durationMs: number }
+> = {
+  storm: {
+    title: 'Kasırga Fırtınası',
+    description: 'Fırtına adayı vurdu! Üretim -%20, riskli sefer daha tehlikeli.',
+    durationMs: 36_000,
+  },
+  merchant_ship: {
+    title: 'Tüccar Gemisi',
+    description: 'Kıyıya tüccar yanaştı: 90 Altına +140 Kereste ve +140 Demir al!',
+    durationMs: 42_000,
+  },
+  treasure_map: {
+    title: 'Hazine Haritası',
+    description: 'Kumsalda sandık belirdi! Dokun ve +160 Altın +60 Demir kap!',
+    durationMs: 42_000,
+  },
+};
 
 function cloneResources(r: PirateResourceBundle): PirateResourceBundle {
   return { gold: r.gold, wood: r.wood, iron: r.iron };
@@ -238,23 +285,36 @@ function resolveShipPosition(x: number, y: number, radius: number): { x: number;
 export function computePlayerRatesPerSec(
   player: ServerPiratePlayer,
   mode: PirateIslandsDurationMode,
+  activeEventKind: PirateIslandEventKind | null = null,
 ): PirateResourceBundle {
   const gatherScale = PIRATE_ISLANDS_DURATION_SPECS[mode].gatherScale;
-  const lumberFactor = 1 + Math.max(0, player.buildings.lumber - 1) * 0.3;
-  const forgeFactor = 1 + Math.max(0, player.buildings.forge - 1) * 0.3;
-  const marketFactor = 1 + Math.max(0, player.buildings.market - 1) * 0.3;
-  const governorPassive = 0.8 + (player.buildings.governor - 1) * 0.45;
+  const stormPenalty = activeEventKind === 'storm' ? 0.8 : 1.0;
+  const unassigned = Math.max(
+    0,
+    player.workers.total - player.workers.lumber - player.workers.forge - player.workers.market,
+  );
+  const lumberFactor = player.buildings.lumber > 0 ? 1 + (player.buildings.lumber - 1) * 0.32 : 0;
+  const forgeFactor = player.buildings.forge > 0 ? 1 + (player.buildings.forge - 1) * 0.32 : 0;
+  const marketFactor = player.buildings.market > 0 ? 1 + (player.buildings.market - 1) * 0.32 : 0;
+  const governorBase = 1.2 + (player.buildings.governor - 1) * 0.55;
+
+  const goldRate =
+    (governorBase + unassigned * 0.45 + player.workers.market * 2.6 * marketFactor) *
+    gatherScale *
+    stormPenalty;
+  const woodRate =
+    (governorBase * 0.95 + unassigned * 0.5 + player.workers.lumber * 2.8 * lumberFactor) *
+    gatherScale *
+    stormPenalty;
+  const ironRate =
+    (governorBase * 0.6 + unassigned * 0.3 + player.workers.forge * 1.95 * forgeFactor) *
+    gatherScale *
+    stormPenalty;
 
   return {
-    gold: Number(
-      ((governorPassive + player.workers.gold * 2.2 * marketFactor) * gatherScale).toFixed(2),
-    ),
-    wood: Number(
-      ((governorPassive * 0.9 + player.workers.wood * 2.4 * lumberFactor) * gatherScale).toFixed(2),
-    ),
-    iron: Number(
-      ((governorPassive * 0.55 + player.workers.iron * 1.6 * forgeFactor) * gatherScale).toFixed(2),
-    ),
+    gold: Number(goldRate.toFixed(2)),
+    wood: Number(woodRate.toFixed(2)),
+    iron: Number(ironRate.toFixed(2)),
   };
 }
 
@@ -271,11 +331,11 @@ function computeProsperityScore(player: ServerPiratePlayer): number {
 function createSpawnPoints(count: number): Array<{ x: number; y: number; headingRad: number }> {
   const cx = PIRATE_ISLANDS_ARENA_WIDTH / 2;
   const cy = PIRATE_ISLANDS_ARENA_HEIGHT / 2;
-  const rx = 930;
-  const ry = 540;
+  const rx = 910;
+  const ry = 530;
   const points: Array<{ x: number; y: number; headingRad: number }> = [];
   for (let i = 0; i < count; i += 1) {
-    const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
+    const angle = (i / count) * Math.PI * 2 - Math.PI / 3;
     const x = Math.round(cx + Math.cos(angle) * rx);
     const y = Math.round(cy + Math.sin(angle) * ry);
     const headingRad = Math.atan2(cy - y, cx - x);
@@ -336,14 +396,18 @@ function transitionToShipyard(state: PirateIslandsGameState): PirateIslandsGameS
   const players = state.players.map((p) => {
     let nextResources = cloneResources(p.resources);
     const nextBuildings = { ...p.buildings };
+    const nextPlots = [...p.plots];
     if (p.activeUpgrade) {
       nextBuildings[p.activeUpgrade.buildingId] = p.activeUpgrade.targetLevel;
+      if (p.activeUpgrade.plotIndex !== null && p.activeUpgrade.buildingId !== 'governor') {
+        nextPlots[p.activeUpgrade.plotIndex] = p.activeUpgrade.buildingId;
+      }
     }
     let expCompleted = p.expeditionsCompleted;
     let expBonus = p.expeditionBonusPct;
     if (p.activeExpedition) {
-      const expSpec = PIRATE_EXPEDITION_SPECS[p.activeExpedition.tier];
-      nextResources = addResources(nextResources, expSpec.rewardMin);
+      const expSpec = PIRATE_EXPEDITION_SPECS[p.activeExpedition.mode];
+      nextResources = addResources(nextResources, expSpec.rewardSuccess);
       expCompleted += 1;
       expBonus = Math.min(PIRATE_MAX_EXPEDITION_BONUS_PCT, expBonus + expSpec.bonusPct);
     }
@@ -351,6 +415,7 @@ function transitionToShipyard(state: PirateIslandsGameState): PirateIslandsGameS
       ...p,
       isReady: false,
       resources: nextResources,
+      plots: nextPlots,
       buildings: nextBuildings,
       activeUpgrade: null,
       activeExpedition: null,
@@ -364,6 +429,7 @@ function transitionToShipyard(state: PirateIslandsGameState): PirateIslandsGameS
     phase: 'SHIPYARD',
     phaseRemainingMs: shipyardMs,
     phaseTotalMs: shipyardMs,
+    activeEvent: null,
     players,
   };
 }
@@ -410,6 +476,13 @@ function transitionToBattle(state: PirateIslandsGameState): PirateIslandsGameSta
     phase: 'BATTLE',
     phaseRemainingMs: battleMs,
     phaseTotalMs: battleMs,
+    safeZone: {
+      x: PIRATE_SAFE_ZONE_CENTER_X,
+      y: PIRATE_SAFE_ZONE_CENTER_Y,
+      radius: PIRATE_SAFE_ZONE_MAX_RADIUS,
+      maxRadius: PIRATE_SAFE_ZONE_MAX_RADIUS,
+      minRadius: PIRATE_SAFE_ZONE_MIN_RADIUS,
+    },
     players,
     projectiles: [],
     combatEvents: [],
@@ -432,12 +505,13 @@ export function createPirateIslandsGame(
   PirateIslandsSettings
 > {
   const nowFn = resolveNow(deps);
+  const nextInt = resolveNextInt(deps);
 
   return {
     id: PIRATE_ISLANDS_GAME_ID,
     name: 'Korsan Adaları',
     description:
-      'Adanı büyüt, tersanede gemi gövdeni ve toplarını donat, rakiplerini gözetle ve deniz savaşında son kalan korsan ol!',
+      'Boş arsalara binalarını kur, küçük teknenle sefer gönder, tersanede gemini donat ve daralan fırtına alanında son korsan ol!',
     minPlayers: PIRATE_ISLANDS_MIN_PLAYERS,
     maxPlayers: PIRATE_ISLANDS_MAX_PLAYERS,
     minPlayersToContinue: PIRATE_ISLANDS_MIN_PLAYERS_TO_CONTINUE,
@@ -475,27 +549,27 @@ export function createPirateIslandsGame(
           isConnected: true,
           isReady: false,
           resources: cloneResources(PIRATE_INITIAL_RESOURCES),
+          plots: Array.from({ length: PIRATE_ISLAND_PLOT_COUNT }, () => null),
           buildings: {
             governor: 1,
-            lumber: 1,
-            forge: 1,
-            market: 1,
-            tavern: 1,
-            shipyard: 1,
+            lumber: 0,
+            forge: 0,
+            market: 0,
+            tavern: 0,
+            shipyard: 0,
           },
           activeUpgrade: null,
           workers: {
-            total:
-              PIRATE_INITIAL_WORKERS.wood +
-              PIRATE_INITIAL_WORKERS.iron +
-              PIRATE_INITIAL_WORKERS.gold,
-            wood: PIRATE_INITIAL_WORKERS.wood,
-            iron: PIRATE_INITIAL_WORKERS.iron,
-            gold: PIRATE_INITIAL_WORKERS.gold,
+            total: PIRATE_INITIAL_WORKER_COUNT,
+            lumber: 0,
+            forge: 0,
+            market: 0,
           },
           activeExpedition: null,
+          lastExpeditionOutcome: null,
           expeditionsCompleted: 0,
           expeditionBonusPct: 0,
+          claimedEventId: null,
           hullId: 'fast',
           modules: [],
           spyReports: {},
@@ -528,6 +602,20 @@ export function createPirateIslandsGame(
         phaseRemainingMs: islandMs,
         phaseTotalMs: islandMs,
         lastTickMs: nowFn(),
+        marketPrices: {
+          wood: PIRATE_MARKET_BASE_PRICES.wood,
+          iron: PIRATE_MARKET_BASE_PRICES.iron,
+        },
+        activeEvent: null,
+        nextEventInMs: modeSpec.eventIntervalMs,
+        eventSeq: 1,
+        safeZone: {
+          x: PIRATE_SAFE_ZONE_CENTER_X,
+          y: PIRATE_SAFE_ZONE_CENTER_Y,
+          radius: PIRATE_SAFE_ZONE_MAX_RADIUS,
+          maxRadius: PIRATE_SAFE_ZONE_MAX_RADIUS,
+          minRadius: PIRATE_SAFE_ZONE_MIN_RADIUS,
+        },
         players: serverPlayers,
         projectiles: [],
         combatEvents: [],
@@ -579,44 +667,161 @@ export function createPirateIslandsGame(
         return { ok: true, state: nextState };
       }
 
-      if (action.type === 'TRADE_RESOURCE') {
+      if (action.type === 'MARKET_TRADE') {
         if (state.phase !== 'ISLAND' && state.phase !== 'SHIPYARD') {
           return {
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
-            message: 'Takas yalnızca Ada veya Tersane aşamasında yapılabilir.',
+            message: 'Pazar yalnızca Ada veya Tersane aşamasında kullanılabilir.',
           };
         }
-        if (action.give === action.receive) {
+        if (state.phase === 'ISLAND' && player.buildings.market < 1) {
           return {
             ok: false,
             code: ERROR_CODES.INVALID_ACTION,
-            message: 'Aynı kaynak birbiriyle takas edilemez.',
+            message: 'Pazar takası için önce boş bir arsaya Ticaret İskelesi kurmalısın.',
           };
         }
-        if (player.resources[action.give] < action.amount) {
-          return {
-            ok: false,
-            code: ERROR_CODES.INVALID_ACTION,
-            message: 'Takas için yeterli kaynağın yok.',
-          };
+        const unitPrice = state.marketPrices[action.resource];
+        const goldDelta = Math.max(10, Math.round((unitPrice * action.amount) / 50));
+        const nextResources = cloneResources(player.resources);
+        const nextPrices = { ...state.marketPrices };
+
+        if (action.side === 'buy') {
+          if (nextResources.gold < goldDelta) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: `Alım için ${goldDelta} altın gerekiyor.`,
+            };
+          }
+          nextResources.gold -= goldDelta;
+          nextResources[action.resource] += action.amount;
+          const bump = Math.max(4, Math.round(unitPrice * 0.08));
+          nextPrices[action.resource] = Math.min(PIRATE_MARKET_MAX_PRICE, unitPrice + bump);
+        } else {
+          if (nextResources[action.resource] < action.amount) {
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: `Satmak için en az ${action.amount} kaynak gerekiyor.`,
+            };
+          }
+          const sellGold = Math.max(8, Math.round(goldDelta * 0.88));
+          nextResources[action.resource] -= action.amount;
+          nextResources.gold += sellGold;
+          const drop = Math.max(4, Math.round(unitPrice * 0.08));
+          nextPrices[action.resource] = Math.max(PIRATE_MARKET_MIN_PRICE, unitPrice - drop);
         }
-        const marketLevel = player.buildings.market;
-        const rate = Math.min(0.85, 0.55 + (marketLevel - 1) * 0.08);
-        const received = Math.max(10, Math.round(action.amount * rate));
-        const nextResources = {
-          ...player.resources,
-          [action.give]: player.resources[action.give] - action.amount,
-          [action.receive]: player.resources[action.receive] + received,
-        };
+
         const nextPlayers = state.players.map((p, i) =>
           i === playerIdx ? { ...p, resources: nextResources } : p,
         );
-        return { ok: true, state: { ...state, players: nextPlayers } };
+        return { ok: true, state: { ...state, marketPrices: nextPrices, players: nextPlayers } };
       }
 
       if (state.phase === 'ISLAND') {
         switch (action.type) {
+          case 'BUILD_ON_PLOT': {
+            if (player.activeUpgrade) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Zaten devam eden bir inşaatın var.',
+              };
+            }
+            if (player.plots[action.plotIndex] !== null) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Bu arsa zaten dolu.',
+              };
+            }
+            if (player.buildings[action.buildingId] > 0) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Bu bina adanda zaten kurulu.',
+              };
+            }
+            const cost = getPirateBuildingBuildCost(action.buildingId, state.durationMode);
+            if (!canAfford(player.resources, cost)) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Bu binayı kurmak için yeterli kaynağın yok.',
+              };
+            }
+            const durationMs = getPirateBuildingUpgradeDurationMs(
+              action.buildingId,
+              1,
+              state.durationMode,
+            );
+            const nextPlots = [...player.plots];
+            nextPlots[action.plotIndex] = action.buildingId;
+            const nextPlayers = state.players.map((p, i) =>
+              i === playerIdx
+                ? {
+                    ...p,
+                    resources: spendResources(p.resources, cost),
+                    plots: nextPlots,
+                    activeUpgrade: {
+                      buildingId: action.buildingId,
+                      plotIndex: action.plotIndex,
+                      targetLevel: 1,
+                      remainingMs: durationMs,
+                      totalMs: durationMs,
+                    },
+                  }
+                : p,
+            );
+            return { ok: true, state: { ...state, players: nextPlayers } };
+          }
+
+          case 'DEMOLISH_PLOT': {
+            const bId = player.plots[action.plotIndex];
+            if (!bId) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Bu arsa zaten boş.',
+              };
+            }
+            if (player.activeUpgrade?.plotIndex === action.plotIndex) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'İnşaatı süren bina yıkılamaz.',
+              };
+            }
+            const baseCost = getPirateBuildingBuildCost(bId, state.durationMode);
+            const refund: PirateResourceBundle = {
+              gold: Math.round(baseCost.gold * 0.5),
+              wood: Math.round(baseCost.wood * 0.5),
+              iron: Math.round(baseCost.iron * 0.5),
+            };
+            const nextPlots = [...player.plots];
+            nextPlots[action.plotIndex] = null;
+            const nextBuildings = { ...player.buildings, [bId]: 0 };
+            const nextWorkers = { ...player.workers };
+            if (bId === 'lumber') nextWorkers.lumber = 0;
+            if (bId === 'forge') nextWorkers.forge = 0;
+            if (bId === 'market') nextWorkers.market = 0;
+
+            const nextPlayers = state.players.map((p, i) =>
+              i === playerIdx
+                ? {
+                    ...p,
+                    resources: addResources(p.resources, refund),
+                    plots: nextPlots,
+                    buildings: nextBuildings,
+                    workers: nextWorkers,
+                  }
+                : p,
+            );
+            return { ok: true, state: { ...state, players: nextPlayers } };
+          }
+
           case 'UPGRADE_BUILDING': {
             if (player.activeUpgrade) {
               return {
@@ -626,6 +831,13 @@ export function createPirateIslandsGame(
               };
             }
             const currentLevel = player.buildings[action.buildingId];
+            if (currentLevel < 1) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Yükseltmeden önce bu binayı boş bir arsaya kurmalısın.',
+              };
+            }
             if (currentLevel >= modeSpec.maxBuildingLevel) {
               return {
                 ok: false,
@@ -658,6 +870,10 @@ export function createPirateIslandsGame(
               targetLevel,
               state.durationMode,
             );
+            const plotIndex =
+              action.buildingId === 'governor'
+                ? null
+                : player.plots.findIndex((id) => id === action.buildingId);
             const nextPlayers = state.players.map((p, i) =>
               i === playerIdx
                 ? {
@@ -665,6 +881,7 @@ export function createPirateIslandsGame(
                     resources: spendResources(p.resources, cost),
                     activeUpgrade: {
                       buildingId: action.buildingId,
+                      plotIndex: plotIndex === -1 ? null : plotIndex,
                       targetLevel,
                       remainingMs: durationMs,
                       totalMs: durationMs,
@@ -684,7 +901,7 @@ export function createPirateIslandsGame(
               return {
                 ok: false,
                 code: ERROR_CODES.INVALID_ACTION,
-                message: 'Ada işçi kapasitesi dolu. Tavernayı yükselt!',
+                message: 'Ada işçi kapasitesi dolu. Taverna kur veya yükselt!',
               };
             }
             const goldCost = getPirateWorkerRecruitCostGold(
@@ -706,7 +923,6 @@ export function createPirateIslandsGame(
                     workers: {
                       ...p.workers,
                       total: p.workers.total + 1,
-                      gold: p.workers.gold + 1,
                     },
                   }
                 : p,
@@ -714,13 +930,24 @@ export function createPirateIslandsGame(
             return { ok: true, state: { ...state, players: nextPlayers } };
           }
 
-          case 'ASSIGN_WORKERS': {
-            const sum = action.wood + action.iron + action.gold;
-            if (sum !== player.workers.total) {
+          case 'SET_BUILDING_WORKERS': {
+            if (player.buildings[action.buildingId] < 1) {
               return {
                 ok: false,
                 code: ERROR_CODES.INVALID_ACTION,
-                message: `Dağıtılan işçi toplamı (${sum}), mevcut işçi sayına (${player.workers.total}) eşit olmalıdır.`,
+                message: 'İşçi atamak için önce bu bina kurulmuş olmalı.',
+              };
+            }
+            const otherAssigned =
+              (action.buildingId === 'lumber' ? 0 : player.workers.lumber) +
+              (action.buildingId === 'forge' ? 0 : player.workers.forge) +
+              (action.buildingId === 'market' ? 0 : player.workers.market);
+            const maxForThis = Math.max(0, player.workers.total - otherAssigned);
+            if (action.count > maxForThis) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: `En fazla ${maxForThis} işçi atayabilirsin.`,
               };
             }
             const nextPlayers = state.players.map((p, i) =>
@@ -728,10 +955,8 @@ export function createPirateIslandsGame(
                 ? {
                     ...p,
                     workers: {
-                      total: p.workers.total,
-                      wood: action.wood,
-                      iron: action.iron,
-                      gold: action.gold,
+                      ...p.workers,
+                      [action.buildingId]: action.count,
                     },
                   }
                 : p,
@@ -744,10 +969,10 @@ export function createPirateIslandsGame(
               return {
                 ok: false,
                 code: ERROR_CODES.INVALID_ACTION,
-                message: 'Zaten denizde olan bir seferin var.',
+                message: 'Tekne zaten denizde seferde.',
               };
             }
-            const spec = PIRATE_EXPEDITION_SPECS[action.tier];
+            const spec = PIRATE_EXPEDITION_SPECS[action.mode];
             const cost: PirateResourceBundle = {
               gold: Math.round(spec.cost.gold * modeSpec.costScale),
               wood: Math.round(spec.cost.wood * modeSpec.costScale),
@@ -757,7 +982,7 @@ export function createPirateIslandsGame(
               return {
                 ok: false,
                 code: ERROR_CODES.INVALID_ACTION,
-                message: 'Sefer başlatmak için yeterli kaynağın yok.',
+                message: 'Sefer göndermek için yeterli kaynağın yok.',
               };
             }
             const durationMs =
@@ -768,12 +993,49 @@ export function createPirateIslandsGame(
                     ...p,
                     resources: spendResources(p.resources, cost),
                     activeExpedition: {
-                      tier: action.tier,
+                      mode: action.mode,
                       remainingMs: durationMs,
                       totalMs: durationMs,
                     },
                   }
                 : p,
+            );
+            return { ok: true, state: { ...state, players: nextPlayers } };
+          }
+
+          case 'CLAIM_EVENT': {
+            const ev = state.activeEvent;
+            if (!ev || ev.kind === 'storm') {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Şu an toplanabilecek bir olay fırsatı yok.',
+              };
+            }
+            if (player.claimedEventId === ev.id) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Bu olayın ödülünü zaten aldın.',
+              };
+            }
+            let nextRes = cloneResources(player.resources);
+            if (ev.kind === 'merchant_ship') {
+              if (nextRes.gold < 90) {
+                return {
+                  ok: false,
+                  code: ERROR_CODES.INVALID_ACTION,
+                  message: 'Tüccar paketi için 90 altın gerekiyor.',
+                };
+              }
+              nextRes.gold -= 90;
+              nextRes.wood += 140;
+              nextRes.iron += 140;
+            } else if (ev.kind === 'treasure_map') {
+              nextRes = addResources(nextRes, { gold: 160, wood: 0, iron: 60 });
+            }
+            const nextPlayers = state.players.map((p, i) =>
+              i === playerIdx ? { ...p, resources: nextRes, claimedEventId: ev.id } : p,
             );
             return { ok: true, state: { ...state, players: nextPlayers } };
           }
@@ -1093,9 +1355,54 @@ export function createPirateIslandsGame(
       const now = nowFn();
 
       if (state.phase === 'ISLAND') {
+        const modeSpec = PIRATE_ISLANDS_DURATION_SPECS[state.durationMode];
         const nextRemaining = Math.max(0, state.phaseRemainingMs - clampedDtMs);
+
+        // Periyodik ada olayları (2-3 dk'da bir; dev2m'de 32 sn)
+        let nextEvent = state.activeEvent;
+        let nextEventInMs = state.nextEventInMs;
+        let eventSeq = state.eventSeq;
+        if (nextEvent) {
+          const rem = nextEvent.remainingMs - clampedDtMs;
+          if (rem <= 0) {
+            nextEvent = null;
+            nextEventInMs = modeSpec.eventIntervalMs;
+          } else {
+            nextEvent = { ...nextEvent, remainingMs: rem };
+          }
+        } else {
+          nextEventInMs -= clampedDtMs;
+          if (nextEventInMs <= 0) {
+            const kind =
+              PIRATE_ISLAND_EVENT_KINDS[(eventSeq - 1) % PIRATE_ISLAND_EVENT_KINDS.length]!;
+            const meta = EVENT_META[kind];
+            nextEvent = {
+              id: eventSeq,
+              kind,
+              title: meta.title,
+              description: meta.description,
+              remainingMs: meta.durationMs,
+              totalMs: meta.durationMs,
+            };
+            eventSeq += 1;
+            nextEventInMs = modeSpec.eventIntervalMs;
+          }
+        }
+
+        // Pazar fiyatları zamanla baz fiyata yavaşça döner
+        const driftToward = (cur: number, base: number) => {
+          if (Math.abs(cur - base) < 0.2) return base;
+          const step = Math.sign(base - cur) * Math.min(Math.abs(base - cur), dtSec * 0.25);
+          return Number((cur + step).toFixed(2));
+        };
+        const nextMarketPrices: PirateMarketPrices = {
+          wood: driftToward(state.marketPrices.wood, PIRATE_MARKET_BASE_PRICES.wood),
+          iron: driftToward(state.marketPrices.iron, PIRATE_MARKET_BASE_PRICES.iron),
+        };
+
+        const activeKind = nextEvent?.kind ?? null;
         const nextPlayers = state.players.map((p) => {
-          const rates = computePlayerRatesPerSec(p, state.durationMode);
+          const rates = computePlayerRatesPerSec(p, state.durationMode, activeKind);
           let nextResources: PirateResourceBundle = {
             gold: p.resources.gold + rates.gold * dtSec,
             wood: p.resources.wood + rates.wood * dtSec,
@@ -1112,21 +1419,32 @@ export function createPirateIslandsGame(
               nextUpgrade = { ...nextUpgrade, remainingMs: rem };
             }
           }
+
           let nextExp = p.activeExpedition;
+          let lastOutcome = p.lastExpeditionOutcome;
           let expCompleted = p.expeditionsCompleted;
           let expBonus = p.expeditionBonusPct;
           if (nextExp) {
             const rem = nextExp.remainingMs - clampedDtMs;
             if (rem <= 0) {
-              const spec = PIRATE_EXPEDITION_SPECS[nextExp.tier];
-              const scale = PIRATE_ISLANDS_DURATION_SPECS[state.durationMode].costScale;
-              nextResources = addResources(nextResources, {
-                gold: Math.round(spec.rewardMin.gold * scale),
-                wood: Math.round(spec.rewardMin.wood * scale),
-                iron: Math.round(spec.rewardMin.iron * scale),
-              });
+              const spec = PIRATE_EXPEDITION_SPECS[nextExp.mode];
+              const chance =
+                activeKind === 'storm' ? spec.stormSuccessChancePct : spec.successChancePct;
+              const roll = nextInt(1, 100);
+              const success = roll <= chance;
+              const rawReward = success ? spec.rewardSuccess : spec.rewardFail;
+              const scale = modeSpec.costScale;
+              const reward: PirateResourceBundle = {
+                gold: Math.round(rawReward.gold * scale),
+                wood: Math.round(rawReward.wood * scale),
+                iron: Math.round(rawReward.iron * scale),
+              };
+              nextResources = addResources(nextResources, reward);
               expCompleted += 1;
-              expBonus = Math.min(PIRATE_MAX_EXPEDITION_BONUS_PCT, expBonus + spec.bonusPct);
+              if (success) {
+                expBonus = Math.min(PIRATE_MAX_EXPEDITION_BONUS_PCT, expBonus + spec.bonusPct);
+              }
+              lastOutcome = { mode: nextExp.mode, success, reward, atMs: now };
               nextExp = null;
             } else {
               nextExp = { ...nextExp, remainingMs: rem };
@@ -1138,6 +1456,7 @@ export function createPirateIslandsGame(
             buildings: nextBuildings,
             activeUpgrade: nextUpgrade,
             activeExpedition: nextExp,
+            lastExpeditionOutcome: lastOutcome,
             expeditionsCompleted: expCompleted,
             expeditionBonusPct: expBonus,
           };
@@ -1147,6 +1466,10 @@ export function createPirateIslandsGame(
           ...state,
           phaseRemainingMs: nextRemaining,
           lastTickMs: now,
+          marketPrices: nextMarketPrices,
+          activeEvent: nextEvent,
+          nextEventInMs,
+          eventSeq,
           players: nextPlayers,
         };
         if (nextRemaining <= 0) {
@@ -1170,6 +1493,21 @@ export function createPirateIslandsGame(
 
       if (state.phase === 'BATTLE') {
         const nextRemaining = Math.max(0, state.phaseRemainingMs - clampedDtMs);
+        const elapsedBattleMs = state.phaseTotalMs - nextRemaining;
+        const shrinkSpan = Math.max(1, state.phaseTotalMs - PIRATE_SAFE_ZONE_SHRINK_DELAY_MS);
+        const shrinkProgress = Math.max(
+          0,
+          Math.min(1, (elapsedBattleMs - PIRATE_SAFE_ZONE_SHRINK_DELAY_MS) / shrinkSpan),
+        );
+        const nextSafeRadius = Math.round(
+          PIRATE_SAFE_ZONE_MAX_RADIUS -
+            (PIRATE_SAFE_ZONE_MAX_RADIUS - PIRATE_SAFE_ZONE_MIN_RADIUS) * shrinkProgress,
+        );
+        const nextSafeZone: PirateSafeZonePublic = {
+          ...state.safeZone,
+          radius: nextSafeRadius,
+        };
+
         let projSeq = state.nextProjectileSeq;
         let eventSeq = state.nextEventSeq;
         const events = state.combatEvents.filter((ev) => now - ev.atMs <= 2_500);
@@ -1194,11 +1532,12 @@ export function createPirateIslandsGame(
           );
         }
 
-        // 1. Gemi hareketi, çarpışma, onarım ve cooldown azaltma
+        // 1. Gemi hareketi, çarpışma, onarım, güvenli alan fırtına hasarı ve cooldown azaltma
         const nextPlayers = state.players.map((p) => {
           if (!p.ship.alive) return p;
           const st = statsById.get(p.id)!;
-          let { x, y, headingRad, speed, waypointX, waypointY, hp } = p.ship;
+          let { x, y, headingRad, speed, waypointX, waypointY, hp, eliminatedAt } = p.ship;
+          let alive: boolean = p.ship.alive;
 
           if (!p.isConnected) {
             headingRad = normalizeAngle(headingRad + st.turnRateRad * 0.45 * dtSec);
@@ -1237,6 +1576,18 @@ export function createPirateIslandsGame(
             hp = Math.min(st.maxHp, hp + st.regenPerSec * dtSec);
           }
 
+          // Daralan güvenli alan dışındaki fırtına hasarı
+          const distFromCenter = Math.hypot(x - nextSafeZone.x, y - nextSafeZone.y);
+          if (distFromCenter > nextSafeZone.radius) {
+            const stormDmg = PIRATE_SAFE_ZONE_DAMAGE_PER_SEC * dtSec;
+            hp = Math.max(0, hp - stormDmg);
+            if (hp <= 0) {
+              alive = false;
+              eliminatedAt = now;
+              pushEvent({ kind: 'sunk', x: Math.round(x), y: Math.round(y), targetPlayerId: p.id });
+            }
+          }
+
           return {
             ...p,
             ship: {
@@ -1248,6 +1599,8 @@ export function createPirateIslandsGame(
               waypointX,
               waypointY,
               hp,
+              alive,
+              eliminatedAt,
               portCooldownMs: Math.max(0, p.ship.portCooldownMs - clampedDtMs),
               starboardCooldownMs: Math.max(0, p.ship.starboardCooldownMs - clampedDtMs),
               mortarCooldownMs: Math.max(0, p.ship.mortarCooldownMs - clampedDtMs),
@@ -1256,7 +1609,7 @@ export function createPirateIslandsGame(
         });
 
         const spawnedProjectiles: ServerPirateProjectile[] = [];
-        const BROADSIDES_HALF_ARC = 0.91; // ~52 derece
+        const BROADSIDES_HALF_ARC = 0.91;
         const CANNON_SPEED = 560;
 
         // 2. Otomatik İskele & Sancak Yan Top Ateşi
@@ -1370,7 +1723,6 @@ export function createPirateIslandsGame(
           const uy = dirLen > 0.001 ? projDirY / dirLen : 0;
           const shipFwdX = Math.cos(target.ship.headingRad);
           const shipFwdY = Math.sin(target.ship.headingRad);
-          // Mermi geminin arkasıyla aynı yönde geliyorsa (kıçtan vuruş) dot >= 0.5
           const dot = ux * shipFwdX + uy * shipFwdY;
           const isRearHit = dot >= 0.5;
           const rearMult = isRearHit ? PIRATE_REAR_HIT_MULTIPLIER : 1;
@@ -1412,7 +1764,6 @@ export function createPirateIslandsGame(
           const nextY = pr.y + pr.vy * dtSec;
 
           if (pr.kind === 'cannonball') {
-            // Ada/kaya siperine çarptı mı?
             let blocked = false;
             for (const obs of PIRATE_ISLANDS_OBSTACLES) {
               if (obs.blocksBroadside && Math.hypot(nextX - obs.x, nextY - obs.y) <= obs.radius) {
@@ -1425,7 +1776,6 @@ export function createPirateIslandsGame(
               continue;
             }
 
-            // Canlı gemiye isabet etti mi?
             let hitTarget: ServerPiratePlayer | null = null;
             for (const candidate of nextPlayers) {
               if (candidate.id === pr.ownerId || !candidate.ship.alive) continue;
@@ -1450,7 +1800,6 @@ export function createPirateIslandsGame(
 
             activeProjectiles.push({ ...pr, x: nextX, y: nextY, elapsedMs: nextElapsed });
           } else {
-            // Mortar yüksek yay: engellerin üzerinden aşar, süre dolunca patlar
             if (nextElapsed >= pr.durationMs) {
               let anyHit = false;
               for (const candidate of nextPlayers) {
@@ -1496,6 +1845,7 @@ export function createPirateIslandsGame(
             phase: 'FINISHED',
             phaseRemainingMs: 0,
             lastTickMs: now,
+            safeZone: nextSafeZone,
             players: nextPlayers,
             projectiles: [],
             combatEvents: trimmedEvents,
@@ -1514,6 +1864,7 @@ export function createPirateIslandsGame(
             phase: 'FINISHED',
             phaseRemainingMs: 0,
             lastTickMs: now,
+            safeZone: nextSafeZone,
             players: nextPlayers,
             projectiles: [],
             combatEvents: trimmedEvents,
@@ -1529,6 +1880,7 @@ export function createPirateIslandsGame(
           ...state,
           phaseRemainingMs: nextRemaining,
           lastTickMs: now,
+          safeZone: nextSafeZone,
           players: nextPlayers,
           projectiles: activeProjectiles,
           combatEvents: trimmedEvents,
@@ -1657,6 +2009,12 @@ export function createPirateIslandsGame(
         phaseRemainingMs: Math.round(state.phaseRemainingMs),
         phaseTotalMs: state.phaseTotalMs,
         serverNowMs: state.lastTickMs,
+        marketPrices: {
+          wood: Math.round(state.marketPrices.wood),
+          iron: Math.round(state.marketPrices.iron),
+        },
+        activeEvent: state.activeEvent ? { ...state.activeEvent } : null,
+        safeZone: { ...state.safeZone },
         players: state.players.map((p) => ({
           id: p.id,
           nickname: p.nickname,
@@ -1690,6 +2048,10 @@ export function createPirateIslandsGame(
       const player = state.players.find((p) => p.id === playerId);
       if (!player) return null;
       const maxWorkers = getPirateMaxWorkersForTavern(player.buildings.tavern, state.durationMode);
+      const unassigned = Math.max(
+        0,
+        player.workers.total - player.workers.lumber - player.workers.forge - player.workers.market,
+      );
       const shipStats = computePirateShipStats({
         hullId: player.hullId,
         modules: player.modules,
@@ -1707,19 +2069,29 @@ export function createPirateIslandsGame(
           wood: Math.floor(player.resources.wood),
           iron: Math.floor(player.resources.iron),
         },
-        ratesPerSec: computePlayerRatesPerSec(player, state.durationMode),
+        ratesPerSec: computePlayerRatesPerSec(
+          player,
+          state.durationMode,
+          state.activeEvent?.kind ?? null,
+        ),
+        plots: [...player.plots],
         buildings: { ...player.buildings },
         activeUpgrade: player.activeUpgrade ? { ...player.activeUpgrade } : null,
         workers: {
           total: player.workers.total,
           max: maxWorkers,
-          wood: player.workers.wood,
-          iron: player.workers.iron,
-          gold: player.workers.gold,
+          unassigned,
+          lumber: player.workers.lumber,
+          forge: player.workers.forge,
+          market: player.workers.market,
         },
         activeExpedition: player.activeExpedition ? { ...player.activeExpedition } : null,
+        lastExpeditionOutcome: player.lastExpeditionOutcome
+          ? { ...player.lastExpeditionOutcome }
+          : null,
         expeditionsCompleted: player.expeditionsCompleted,
         expeditionBonusPct: player.expeditionBonusPct,
+        eventClaimed: state.activeEvent !== null && player.claimedEventId === state.activeEvent.id,
         hullId: player.hullId,
         modules: [...player.modules],
         shipStats,

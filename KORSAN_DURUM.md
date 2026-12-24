@@ -2,18 +2,13 @@
 
 ## Biten İşler
 
-- **Aşama 1 (Varlık Atlası + Ada Fazı + Temel İskelet)** — Commit `666250b`
-  - Ham varlık paketleri `asset-packs/` altına taşındı, `.gitignore` içine eklendi ve 38 adet 64x64 kare tek atlasa (`pirate-islands-atlas.png` / `.json`) paketlendi.
-  - 10 / 20 / 30 dk modları (5 dk yok, localde 2 dk test), 6 ada binası (3/4/5 seviye ölçekli), işçi, sefer, pazar, katalog kartı, rehber ve üretim env gizliliği (`ENABLE_PIRATE_ISLANDS`, `NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS`) eklendi.
-- **Aşama 2 (Tersane Fazı)** — Commit `2b6867c`
-  - 3 gemi gövdesi (`fast`, `balanced`, `heavy`), sınırlı yuvaya 5 modül (`cannon`, `mortar`, `armor`, `sail`, `crew`), altınla rakip gözetleme (`SPY_OPPONENT` + `publicState` maskesi) ve Tersane UI/Bot AI eklendi.
-- **Aşama 3 (Deniz Savaşı + Botlar + Yeniden Bağlanma + Final)**
-  - En fazla 3 dk süren sunucu otoriteli deniz savaşı: dokunarak yönlendirme (`STEER_SHIP`/`STOP_SHIP`), otomatik yan toplar, seçmeli hedefli havan (`FIRE_MORTAR`), ada/kaya siperleri, arkadan vuruşta `x1.6` hasar, elenince izleyici modu, son gemi veya süre dolunca can oranı (`hp/maxHp`) ile kazanma.
-  - 60 FPS Canvas hareket hissi: dalga, yalpa/sallanma, geri tepme, barut/hasar dumanı, gülle/havan yayı, dümen suyu ve arkadan vuruş uçan yazısı.
-  - Bot Savaş AI, yeniden bağlanma, sonuç tablosu ve kısa rehber eklendi; `pnpm test`, `pnpm typecheck`, `pnpm lint` ve `pnpm build` geçti.
-
-- **Canlıya Açma**: `ENABLE_PIRATE_ISLANDS` ve `NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS` üretimde de varsayılan açık (`true`), yalnızca `false` verilirse gizlenir; `origin/main` dalına push edildi.
+- **Aşama 1–3**: Varlık atlası (38 kare), Ada (10/20/30 dk + local 2 dk), Tersane (3 gövde, 5 modül, altınla gözetleme), Deniz Savaşı (≤3 dk, dokun-yönlendir, otomatik yan toplar, seçmeli havan, ada/kaya siperleri, arkadan x1.6 hasar, izleyici modu, son gemi / can oranı kazanma) ve canlıda varsayılan açık ayar tamamlandı.
+- **Görsel & Oynanış Yenilemesi**:
+  - Sayaç hatası (`29968:15`) düzeltildi ve test eklendi (`computePiratePhaseEndsAt` + `formatClock`).
+  - Düz daire/CSS ada kaldırılıp gerçek **Phaser 3** sahnesi (Tiny Swords çimen/kıyı/su/köpük/ağaç/kaya/bulut + 2.5x–3.6x gölgeli korsan binaları ve gemileri) kuruldu; "Nasıl Oynanır" oyun sırasında gizlendi, yatay telefonda tam ekran harita + ince üst çubuk + alttan açılan paneller eklendi.
+  - 4 boş arsa / 5 bina tipi, binaya dokunarak işçi atama & yükseltme, güvenli/riskli küçük tekne seferleri, al-sata göre değişen dinamik pazar fiyatı, 2–3 dk'da bir ada olayları (fırtına, tüccar gemisi, hazine haritası), Tersanede gemi üstünde beliren donanımlar + anlık istatistik çubukları ve Savaşta daralan güvenli alan eklendi.
+  - `844x390` yatay ekranda Ada, Tersane ve Savaş ekran görüntüleri Playwright ile alınıp kontrol edildi ve bulunan hizalama/görünüm aksaklıkları düzeltildi.
 
 ## Kalan İşler
 
-- Yok — Tüm aşamalar tamamlandı.
+- Yok — Tüm işler tamamlandı ve `origin/main` dalına gönderildi.

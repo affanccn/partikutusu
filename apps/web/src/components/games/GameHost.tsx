@@ -349,6 +349,10 @@ export function GameHost({
     if (!activeGameId || typeof window === 'undefined') {
       return;
     }
+    if (activeGameId === PIRATE_ISLANDS_GAME_ID) {
+      setShowGuide(false);
+      return;
+    }
     const key = `parti:seen-guide:${activeGameId}`;
     try {
       if (!window.sessionStorage.getItem(key)) {
@@ -977,62 +981,70 @@ export function GameHost({
     }
   };
 
+  const hideChrome = gamePublic.gameId === PIRATE_ISLANDS_GAME_ID;
+
   return (
     <div className="flex flex-col gap-3.5">
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
-      <div
-        data-game-chrome
-        className="flex items-center gap-3 overflow-hidden rounded-2xl border border-white/12 bg-[#081E52]/95 p-2.5 shadow-lg backdrop-blur-md"
-      >
-        <div className="relative aspect-[4/3] w-14 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#05143B]">
-          <GameCoverImage src={visual.coverImage} alt={`${visual.name} oyun kapağı`} sizes="56px" />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex items-center gap-2">
-            <span className="truncate font-display text-base font-extrabold text-white">
-              {visual.name}
-            </span>
-            <span className="rounded-full border border-[#FF9500]/40 bg-[#FF9500]/15 px-2 py-0.5 text-[10px] font-bold text-[#FFD28A]">
-              {visual.category}
-            </span>
+      {!hideChrome ? (
+        <div
+          data-game-chrome
+          className="flex items-center gap-3 overflow-hidden rounded-2xl border border-white/12 bg-[#081E52]/95 p-2.5 shadow-lg backdrop-blur-md"
+        >
+          <div className="relative aspect-[4/3] w-14 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#05143B]">
+            <GameCoverImage
+              src={visual.coverImage}
+              alt={`${visual.name} oyun kapağı`}
+              sizes="56px"
+            />
           </div>
-          <span className="truncate text-[11px] text-[#C2D4F4]">{visual.tagline}</span>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex items-center gap-2">
+              <span className="truncate font-display text-base font-extrabold text-white">
+                {visual.name}
+              </span>
+              <span className="rounded-full border border-[#FF9500]/40 bg-[#FF9500]/15 px-2 py-0.5 text-[10px] font-bold text-[#FFD28A]">
+                {visual.category}
+              </span>
+            </div>
+            <span className="truncate text-[11px] text-[#C2D4F4]">{visual.tagline}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleFeedback}
+              aria-label={feedbackOn ? 'Ses ve titreşimi kapat' : 'Ses ve titreşimi aç'}
+              title={feedbackOn ? 'Ses/Titreşim Açık' : 'Ses/Titreşim Kapalı'}
+              className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border text-xs transition ${
+                feedbackOn
+                  ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
+                  : 'border-white/15 bg-[#05143B] text-[#C2D4F4] hover:bg-[#0B2A6F]'
+              }`}
+            >
+              {feedbackOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowGuide((prev) => !prev)}
+              aria-expanded={showGuide}
+              aria-label="Nasıl oynanır rehberini aç veya kapat"
+              title="Nasıl Oynanır?"
+              className={`inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                showGuide
+                  ? 'border-[#FF9500]/70 bg-[#FF9500]/20 text-white'
+                  : 'border-white/15 bg-[#05143B] text-white hover:bg-[#0B2A6F]'
+              }`}
+            >
+              <HelpCircle className="h-4 w-4 text-[#FF9500]" />
+              <span className="hidden sm:inline">Nasıl Oynanır?</span>
+            </button>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={toggleFeedback}
-            aria-label={feedbackOn ? 'Ses ve titreşimi kapat' : 'Ses ve titreşimi aç'}
-            title={feedbackOn ? 'Ses/Titreşim Açık' : 'Ses/Titreşim Kapalı'}
-            className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border text-xs transition ${
-              feedbackOn
-                ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
-                : 'border-white/15 bg-[#05143B] text-[#C2D4F4] hover:bg-[#0B2A6F]'
-            }`}
-          >
-            {feedbackOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowGuide((prev) => !prev)}
-            aria-expanded={showGuide}
-            aria-label="Nasıl oynanır rehberini aç veya kapat"
-            title="Nasıl Oynanır?"
-            className={`inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
-              showGuide
-                ? 'border-[#FF9500]/70 bg-[#FF9500]/20 text-white'
-                : 'border-white/15 bg-[#05143B] text-white hover:bg-[#0B2A6F]'
-            }`}
-          >
-            <HelpCircle className="h-4 w-4 text-[#FF9500]" />
-            <span className="hidden sm:inline">Nasıl Oynanır?</span>
-          </button>
-        </div>
-      </div>
+      ) : null}
 
-      {showGuide ? (
+      {showGuide && !hideChrome ? (
         <div className="relative">
           <GameHowToPlayCard gameId={gamePublic.gameId} gameName={visual.name} compact />
         </div>

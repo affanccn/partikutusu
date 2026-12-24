@@ -16,6 +16,18 @@ export const PIRATE_MORTAR_AOE_RADIUS = 95;
 export const PIRATE_MORTAR_FLIGHT_MS = 1250;
 export const PIRATE_MAX_EXPEDITION_BONUS_PCT = 25;
 
+export const PIRATE_ISLAND_PLOT_COUNT = 4;
+export const PIRATE_MARKET_BASE_PRICES = { wood: 50, iron: 65 } as const;
+export const PIRATE_MARKET_MIN_PRICE = 25;
+export const PIRATE_MARKET_MAX_PRICE = 130;
+
+export const PIRATE_SAFE_ZONE_CENTER_X = PIRATE_ISLANDS_ARENA_WIDTH / 2;
+export const PIRATE_SAFE_ZONE_CENTER_Y = PIRATE_ISLANDS_ARENA_HEIGHT / 2;
+export const PIRATE_SAFE_ZONE_MAX_RADIUS = 1350;
+export const PIRATE_SAFE_ZONE_MIN_RADIUS = 260;
+export const PIRATE_SAFE_ZONE_SHRINK_DELAY_MS = 15_000;
+export const PIRATE_SAFE_ZONE_DAMAGE_PER_SEC = 28;
+
 export const PIRATE_ISLANDS_PUBLIC_DURATION_MODES = ['m10', 'm20', 'm30'] as const;
 export const PIRATE_ISLANDS_DURATION_MODES = ['dev2m', 'm10', 'm20', 'm30'] as const;
 export type PirateIslandsDurationMode = (typeof PIRATE_ISLANDS_DURATION_MODES)[number];
@@ -31,6 +43,7 @@ export interface PirateIslandsDurationSpec {
   readonly gatherScale: number;
   readonly shipSlotsByShipyardLevel: readonly number[];
   readonly maxWorkers: number;
+  readonly eventIntervalMs: number;
   readonly devOnly?: boolean;
 }
 
@@ -49,6 +62,7 @@ export const PIRATE_ISLANDS_DURATION_SPECS: Record<
     gatherScale: 2.6,
     shipSlotsByShipyardLevel: [3, 4, 5],
     maxWorkers: 10,
+    eventIntervalMs: 32_000,
     devOnly: true,
   },
   m10: {
@@ -62,6 +76,7 @@ export const PIRATE_ISLANDS_DURATION_SPECS: Record<
     gatherScale: 1.0,
     shipSlotsByShipyardLevel: [3, 4, 5],
     maxWorkers: 10,
+    eventIntervalMs: 135_000,
   },
   m20: {
     id: 'm20',
@@ -74,6 +89,7 @@ export const PIRATE_ISLANDS_DURATION_SPECS: Record<
     gatherScale: 1.0,
     shipSlotsByShipyardLevel: [3, 4, 6, 7],
     maxWorkers: 14,
+    eventIntervalMs: 145_000,
   },
   m30: {
     id: 'm30',
@@ -86,6 +102,7 @@ export const PIRATE_ISLANDS_DURATION_SPECS: Record<
     gatherScale: 1.0,
     shipSlotsByShipyardLevel: [3, 4, 6, 8, 9],
     maxWorkers: 18,
+    eventIntervalMs: 155_000,
   },
 };
 
@@ -105,6 +122,15 @@ export const DEFAULT_PIRATE_ISLANDS_SETTINGS: PirateIslandsSettings = {
 
 export type PirateIslandsPhase = 'ISLAND' | 'SHIPYARD' | 'BATTLE' | 'FINISHED';
 
+export function computePiratePhaseEndsAt(
+  serverNowMs: number,
+  phaseRemainingMs: number,
+  phase: PirateIslandsPhase,
+): number | null {
+  if (phase === 'FINISHED') return null;
+  return serverNowMs + Math.max(0, phaseRemainingMs);
+}
+
 export const PIRATE_RESOURCE_KINDS = ['gold', 'wood', 'iron'] as const;
 export type PirateResourceKind = (typeof PIRATE_RESOURCE_KINDS)[number];
 
@@ -115,16 +141,24 @@ export interface PirateResourceBundle {
 }
 
 export const PIRATE_INITIAL_RESOURCES: PirateResourceBundle = {
-  gold: 180,
-  wood: 160,
-  iron: 100,
+  gold: 210,
+  wood: 190,
+  iron: 120,
 };
 
-export const PIRATE_INITIAL_WORKERS = {
-  wood: 2,
-  iron: 1,
-  gold: 1,
-} as const;
+export const PIRATE_INITIAL_WORKER_COUNT = 4;
+
+export const PIRATE_PLOT_BUILDING_IDS = [
+  'lumber',
+  'forge',
+  'market',
+  'tavern',
+  'shipyard',
+] as const;
+export type PiratePlotBuildingId = (typeof PIRATE_PLOT_BUILDING_IDS)[number];
+
+export const PIRATE_WORKER_BUILDING_IDS = ['lumber', 'forge', 'market'] as const;
+export type PirateWorkerBuildingId = (typeof PIRATE_WORKER_BUILDING_IDS)[number];
 
 export const PIRATE_BUILDING_IDS = [
   'governor',
@@ -143,58 +177,78 @@ export interface PirateBuildingSpec {
   readonly sprite: string;
   readonly baseCost: PirateResourceBundle;
   readonly baseBuildSeconds: number;
+  readonly acceptsWorkers: boolean;
 }
 
 export const PIRATE_BUILDING_SPECS: Record<PirateBuildingId, PirateBuildingSpec> = {
   governor: {
     id: 'governor',
     name: 'Korsan Konağı',
-    summary: 'Diğer binaların azami seviyesini ve temel refahı artırır.',
+    summary: 'Diğer binaların azami seviyesini ve temel vergi gelirini artırır.',
     sprite: 'bld_governor',
     baseCost: { gold: 130, wood: 140, iron: 60 },
-    baseBuildSeconds: 18,
+    baseBuildSeconds: 16,
+    acceptsWorkers: false,
   },
   lumber: {
     id: 'lumber',
     name: 'Kereste Atölyesi',
-    summary: 'Kereste üretim hızını seviye başı %30 artırır.',
+    summary: 'Atanan işçilerle yüksek kereste üretir (seviye başı +%32).',
     sprite: 'bld_lumber',
-    baseCost: { gold: 90, wood: 85, iron: 40 },
-    baseBuildSeconds: 14,
+    baseCost: { gold: 70, wood: 65, iron: 25 },
+    baseBuildSeconds: 10,
+    acceptsWorkers: true,
   },
   forge: {
     id: 'forge',
     name: 'Demirhane & Baruthane',
-    summary: 'Demir üretimini %30 ve gemi top hasarını seviye başı %4 artırır.',
+    summary: 'Atanan işçilerle demir/barut üretir ve top hasarını +%4/sv artırır.',
     sprite: 'bld_forge',
-    baseCost: { gold: 105, wood: 100, iron: 45 },
-    baseBuildSeconds: 15,
+    baseCost: { gold: 80, wood: 75, iron: 30 },
+    baseBuildSeconds: 11,
+    acceptsWorkers: true,
   },
   market: {
     id: 'market',
     name: 'Ticaret İskelesi',
-    summary: 'Altın gelirini %30 artırır ve pazar takas oranını iyileştirir.',
+    summary: 'Atanan işçilerle altın üretir ve dinamik pazarda al-sat açar.',
     sprite: 'bld_market',
-    baseCost: { gold: 95, wood: 110, iron: 40 },
-    baseBuildSeconds: 14,
+    baseCost: { gold: 75, wood: 85, iron: 25 },
+    baseBuildSeconds: 10,
+    acceptsWorkers: true,
   },
   tavern: {
     id: 'tavern',
     name: 'Korsan Tavernası',
-    summary: 'İşçi kapasitesini artırır ve gemiye seviye başı +%3 gövde/tamir desteği verir.',
+    summary: 'İşçi kapasitesini artırır ve gemiye seviye başı +%4 can/tamir verir.',
     sprite: 'bld_tavern',
-    baseCost: { gold: 100, wood: 95, iron: 45 },
-    baseBuildSeconds: 14,
+    baseCost: { gold: 85, wood: 80, iron: 30 },
+    baseBuildSeconds: 11,
+    acceptsWorkers: false,
   },
   shipyard: {
     id: 'shipyard',
     name: 'Tersane Vinçleri',
     summary: 'Gemi donanım yuvalarını açar ve modül maliyetlerini %5/sv düşürür.',
     sprite: 'bld_shipyard',
-    baseCost: { gold: 120, wood: 130, iron: 75 },
-    baseBuildSeconds: 16,
+    baseCost: { gold: 95, wood: 105, iron: 50 },
+    baseBuildSeconds: 12,
+    acceptsWorkers: false,
   },
 };
+
+export function getPirateBuildingBuildCost(
+  buildingId: PiratePlotBuildingId,
+  mode: PirateIslandsDurationMode,
+): PirateResourceBundle {
+  const spec = PIRATE_BUILDING_SPECS[buildingId];
+  const scale = PIRATE_ISLANDS_DURATION_SPECS[mode].costScale;
+  return {
+    gold: Math.round(spec.baseCost.gold * scale),
+    wood: Math.round(spec.baseCost.wood * scale),
+    iron: Math.round(spec.baseCost.iron * scale),
+  };
+}
 
 export function getPirateBuildingUpgradeCost(
   buildingId: PirateBuildingId,
@@ -203,7 +257,7 @@ export function getPirateBuildingUpgradeCost(
 ): PirateResourceBundle {
   const spec = PIRATE_BUILDING_SPECS[buildingId];
   const modeSpec = PIRATE_ISLANDS_DURATION_SPECS[mode];
-  const levelFactor = Math.pow(1.62, Math.max(0, targetLevel - 2));
+  const levelFactor = Math.pow(1.62, Math.max(0, targetLevel - 2)) * 1.25;
   const scale = modeSpec.costScale * levelFactor;
   return {
     gold: Math.round(spec.baseCost.gold * scale),
@@ -219,8 +273,8 @@ export function getPirateBuildingUpgradeDurationMs(
 ): number {
   const spec = PIRATE_BUILDING_SPECS[buildingId];
   const timeScale = mode === 'dev2m' ? 0.35 : mode === 'm10' ? 0.9 : mode === 'm20' ? 1.15 : 1.35;
-  const sec = spec.baseBuildSeconds * timeScale * (1 + (targetLevel - 2) * 0.42);
-  return Math.max(4_000, Math.round(sec * 1000));
+  const sec = spec.baseBuildSeconds * timeScale * (1 + Math.max(0, targetLevel - 1) * 0.38);
+  return Math.max(3_500, Math.round(sec * 1000));
 }
 
 export function getPirateWorkerRecruitCostGold(
@@ -240,44 +294,65 @@ export function getPirateMaxWorkersForTavern(
   return Math.min(modeCap, byTavern);
 }
 
-export const PIRATE_EXPEDITION_TIERS = ['coastal', 'deep', 'legendary'] as const;
-export type PirateExpeditionTier = (typeof PIRATE_EXPEDITION_TIERS)[number];
+export const PIRATE_EXPEDITION_MODES = ['safe', 'risky'] as const;
+export type PirateExpeditionMode = (typeof PIRATE_EXPEDITION_MODES)[number];
 
 export interface PirateExpeditionSpec {
-  readonly id: PirateExpeditionTier;
+  readonly id: PirateExpeditionMode;
   readonly name: string;
+  readonly subtitle: string;
   readonly durationMs: number;
+  readonly successChancePct: number;
+  readonly stormSuccessChancePct: number;
   readonly cost: PirateResourceBundle;
-  readonly rewardMin: PirateResourceBundle;
+  readonly rewardSuccess: PirateResourceBundle;
+  readonly rewardFail: PirateResourceBundle;
   readonly bonusPct: number;
 }
 
-export const PIRATE_EXPEDITION_SPECS: Record<PirateExpeditionTier, PirateExpeditionSpec> = {
-  coastal: {
-    id: 'coastal',
-    name: 'Kıyı Baskını',
-    durationMs: 22_000,
-    cost: { gold: 45, wood: 55, iron: 15 },
-    rewardMin: { gold: 105, wood: 35, iron: 45 },
+export const PIRATE_EXPEDITION_SPECS: Record<PirateExpeditionMode, PirateExpeditionSpec> = {
+  safe: {
+    id: 'safe',
+    name: 'Güvenli Kıyı Seferi',
+    subtitle: '%100 başarı · Az ama garanti ganimet',
+    durationMs: 18_000,
+    successChancePct: 100,
+    stormSuccessChancePct: 100,
+    cost: { gold: 30, wood: 35, iron: 0 },
+    rewardSuccess: { gold: 80, wood: 25, iron: 40 },
+    rewardFail: { gold: 80, wood: 25, iron: 40 },
     bonusPct: 2,
   },
-  deep: {
-    id: 'deep',
-    name: 'Açık Deniz Avı',
-    durationMs: 36_000,
-    cost: { gold: 95, wood: 110, iron: 40 },
-    rewardMin: { gold: 215, wood: 75, iron: 95 },
-    bonusPct: 4,
-  },
-  legendary: {
-    id: 'legendary',
-    name: 'Hazine Konvoyu',
-    durationMs: 52_000,
-    cost: { gold: 165, wood: 175, iron: 75 },
-    rewardMin: { gold: 375, wood: 130, iron: 165 },
-    bonusPct: 6,
+  risky: {
+    id: 'risky',
+    name: 'Riskli Açık Deniz',
+    subtitle: '%68 büyük ganimet · %32 fırtına riski',
+    durationMs: 28_000,
+    successChancePct: 68,
+    stormSuccessChancePct: 45,
+    cost: { gold: 60, wood: 70, iron: 20 },
+    rewardSuccess: { gold: 230, wood: 65, iron: 125 },
+    rewardFail: { gold: 35, wood: 10, iron: 10 },
+    bonusPct: 5,
   },
 };
+
+export const PIRATE_ISLAND_EVENT_KINDS = ['storm', 'merchant_ship', 'treasure_map'] as const;
+export type PirateIslandEventKind = (typeof PIRATE_ISLAND_EVENT_KINDS)[number];
+
+export interface PirateIslandEventPublic {
+  id: number;
+  kind: PirateIslandEventKind;
+  title: string;
+  description: string;
+  remainingMs: number;
+  totalMs: number;
+}
+
+export interface PirateMarketPrices {
+  wood: number;
+  iron: number;
+}
 
 export const PIRATE_HULL_IDS = ['fast', 'balanced', 'heavy'] as const;
 export type PirateHullId = (typeof PIRATE_HULL_IDS)[number];
@@ -306,7 +381,7 @@ export const PIRATE_HULL_SPECS: Record<PirateHullId, PirateHullSpec> = {
     baseHp: 620,
     baseSpeed: 215,
     turnRateRad: 2.5,
-    radius: 24,
+    radius: 28,
     bonusSlots: 0,
     baseArmorPct: 0,
     rangeBonusPct: 0,
@@ -320,7 +395,7 @@ export const PIRATE_HULL_SPECS: Record<PirateHullId, PirateHullSpec> = {
     baseHp: 860,
     baseSpeed: 175,
     turnRateRad: 1.95,
-    radius: 28,
+    radius: 32,
     bonusSlots: 0,
     baseArmorPct: 3,
     rangeBonusPct: 8,
@@ -334,7 +409,7 @@ export const PIRATE_HULL_SPECS: Record<PirateHullId, PirateHullSpec> = {
     baseHp: 1180,
     baseSpeed: 140,
     turnRateRad: 1.45,
-    radius: 33,
+    radius: 38,
     bonusSlots: 1,
     baseArmorPct: 8,
     rangeBonusPct: 4,
@@ -431,7 +506,7 @@ export function getPirateShipSlotCount(
   const modeSpec = PIRATE_ISLANDS_DURATION_SPECS[mode];
   const clampedIdx = Math.max(
     0,
-    Math.min(modeSpec.shipSlotsByShipyardLevel.length - 1, shipyardLevel - 1),
+    Math.min(modeSpec.shipSlotsByShipyardLevel.length - 1, Math.max(0, shipyardLevel - 1)),
   );
   const baseSlots = modeSpec.shipSlotsByShipyardLevel[clampedIdx] ?? 3;
   return baseSlots + PIRATE_HULL_SPECS[hullId].bonusSlots;
@@ -476,13 +551,13 @@ export function computePirateShipStats(params: {
     else if (mod === 'crew') crews += 1;
   }
 
-  const tavernHpFactor = 1 + Math.max(0, params.tavernLevel - 1) * 0.03;
+  const tavernHpFactor = 1 + Math.max(0, params.tavernLevel) * 0.04;
   const maxHp = Math.round((hull.baseHp + armors * 175) * tavernHpFactor);
   const speed = Math.round(hull.baseSpeed * (1 + sails * 0.11));
   const turnRateRad = Number((hull.turnRateRad * (1 + sails * 0.12)).toFixed(2));
   const armorPct = Math.min(42, hull.baseArmorPct + armors * 7);
 
-  const forgeDmgFactor = 1 + Math.max(0, params.forgeLevel - 1) * 0.04;
+  const forgeDmgFactor = 1 + Math.max(0, params.forgeLevel) * 0.04;
   const expFactor = 1 + Math.min(PIRATE_MAX_EXPEDITION_BONUS_PCT, params.expeditionBonusPct) / 100;
   const reloadFactor = 1 + crews * 0.14;
 
@@ -498,7 +573,7 @@ export function computePirateShipStats(params: {
     ? Math.max(2200, Math.round((5600 - (mortars - 1) * 450) / reloadFactor))
     : 0;
 
-  const regenPerSec = Number((crews * 4.5 + Math.max(0, params.tavernLevel - 1) * 1.2).toFixed(1));
+  const regenPerSec = Number((crews * 4.5 + Math.max(0, params.tavernLevel) * 1.2).toFixed(1));
 
   return {
     maxHp,
@@ -540,6 +615,23 @@ export const PIRATE_ISLANDS_OBSTACLES: readonly PirateSeaObstacle[] = [
 
 export const pirateIslandsActionSchema = z.discriminatedUnion('type', [
   z.object({
+    type: z.literal('BUILD_ON_PLOT'),
+    plotIndex: z
+      .number()
+      .int()
+      .min(0)
+      .max(PIRATE_ISLAND_PLOT_COUNT - 1),
+    buildingId: z.enum(PIRATE_PLOT_BUILDING_IDS),
+  }),
+  z.object({
+    type: z.literal('DEMOLISH_PLOT'),
+    plotIndex: z
+      .number()
+      .int()
+      .min(0)
+      .max(PIRATE_ISLAND_PLOT_COUNT - 1),
+  }),
+  z.object({
     type: z.literal('UPGRADE_BUILDING'),
     buildingId: z.enum(PIRATE_BUILDING_IDS),
   }),
@@ -547,20 +639,22 @@ export const pirateIslandsActionSchema = z.discriminatedUnion('type', [
     type: z.literal('RECRUIT_WORKER'),
   }),
   z.object({
-    type: z.literal('ASSIGN_WORKERS'),
-    wood: z.number().int().min(0).max(50),
-    iron: z.number().int().min(0).max(50),
-    gold: z.number().int().min(0).max(50),
+    type: z.literal('SET_BUILDING_WORKERS'),
+    buildingId: z.enum(PIRATE_WORKER_BUILDING_IDS),
+    count: z.number().int().min(0).max(50),
   }),
   z.object({
     type: z.literal('START_EXPEDITION'),
-    tier: z.enum(PIRATE_EXPEDITION_TIERS),
+    mode: z.enum(PIRATE_EXPEDITION_MODES),
   }),
   z.object({
-    type: z.literal('TRADE_RESOURCE'),
-    give: z.enum(PIRATE_RESOURCE_KINDS),
-    receive: z.enum(PIRATE_RESOURCE_KINDS),
-    amount: z.number().int().min(20).max(1000),
+    type: z.literal('MARKET_TRADE'),
+    resource: z.enum(['wood', 'iron']),
+    side: z.enum(['buy', 'sell']),
+    amount: z.number().int().min(25).max(500).default(50),
+  }),
+  z.object({
+    type: z.literal('CLAIM_EVENT'),
   }),
   z.object({
     type: z.literal('TOGGLE_READY'),
@@ -600,15 +694,23 @@ export type PirateIslandsAction = z.infer<typeof pirateIslandsActionSchema>;
 
 export interface PirateActiveUpgradePublic {
   buildingId: PirateBuildingId;
+  plotIndex: number | null;
   targetLevel: number;
   remainingMs: number;
   totalMs: number;
 }
 
 export interface PirateActiveExpeditionPublic {
-  tier: PirateExpeditionTier;
+  mode: PirateExpeditionMode;
   remainingMs: number;
   totalMs: number;
+}
+
+export interface PirateExpeditionOutcomePublic {
+  mode: PirateExpeditionMode;
+  success: boolean;
+  reward: PirateResourceBundle;
+  atMs: number;
 }
 
 export interface PirateSpyReportPublic {
@@ -619,6 +721,14 @@ export interface PirateSpyReportPublic {
   modules: PirateModuleId[];
   stats: PirateComputedShipStats;
   scoutedAtMs: number;
+}
+
+export interface PirateSafeZonePublic {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  minRadius: number;
 }
 
 export interface PirateBattleShipPublic {
@@ -664,7 +774,7 @@ export interface PirateProjectilePublic {
 
 export interface PirateCombatEventPublic {
   id: number;
-  kind: 'hit' | 'rear_hit' | 'splash' | 'sunk' | 'blocked';
+  kind: 'hit' | 'rear_hit' | 'splash' | 'sunk' | 'blocked' | 'storm_dmg';
   x: number;
   y: number;
   damage?: number;
@@ -712,6 +822,9 @@ export interface PirateIslandsPublicState {
   phaseRemainingMs: number;
   phaseTotalMs: number;
   serverNowMs: number;
+  marketPrices: PirateMarketPrices;
+  activeEvent: PirateIslandEventPublic | null;
+  safeZone: PirateSafeZonePublic;
   players: PirateIslandsPlayerSummaryPublic[];
   obstacles: readonly PirateSeaObstacle[];
   ships: PirateBattleShipPublic[];
@@ -726,18 +839,22 @@ export interface PirateIslandsPrivateState {
   playerId: string;
   resources: PirateResourceBundle;
   ratesPerSec: PirateResourceBundle;
+  plots: Array<PiratePlotBuildingId | null>;
   buildings: Record<PirateBuildingId, number>;
   activeUpgrade: PirateActiveUpgradePublic | null;
   workers: {
     total: number;
     max: number;
-    wood: number;
-    iron: number;
-    gold: number;
+    unassigned: number;
+    lumber: number;
+    forge: number;
+    market: number;
   };
   activeExpedition: PirateActiveExpeditionPublic | null;
+  lastExpeditionOutcome: PirateExpeditionOutcomePublic | null;
   expeditionsCompleted: number;
   expeditionBonusPct: number;
+  eventClaimed: boolean;
   hullId: PirateHullId;
   modules: PirateModuleId[];
   shipStats: PirateComputedShipStats;

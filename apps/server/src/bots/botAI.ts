@@ -49,7 +49,9 @@ import {
   PIRATE_ISLANDS_DURATION_SPECS,
   PIRATE_ISLANDS_GAME_ID,
   PIRATE_MODULE_IDS,
+  PIRATE_PLOT_BUILDING_IDS,
   PISTI_GAME_ID,
+  getPirateBuildingBuildCost,
   getPirateBuildingUpgradeCost,
   getPirateHullCost,
   getPirateMaxWorkersForTavern,
@@ -1842,15 +1844,67 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       if (!pub || !priv || pub.phase === 'FINISHED') return null;
 
       const mePub = pub.players.find((p) => p.id === ctx.botId);
-      const connectedHumans = pub.players.filter((p) => !p.id.startsWith('bot-') && p.isConnected);
-      const allHumansReady = connectedHumans.length > 0 && connectedHumans.every((p) => p.isReady);
+      const otherConnected = pub.players.filter((p) => p.id !== ctx.botId && p.isConnected);
+      const anyOtherReady = otherConnected.some((p) => p.isReady);
 
       if (pub.phase === 'ISLAND') {
-        if (allHumansReady && mePub && !mePub.isReady) {
+        if (anyOtherReady && mePub && !mePub.isReady) {
           return { kind: 'action', action: { type: 'TOGGLE_READY' } };
         }
 
         const modeSpec = PIRATE_ISLANDS_DURATION_SPECS[pub.durationMode];
+
+        // Aktif olay ödülü varsa kap
+        if (
+          pub.activeEvent &&
+          !priv.eventClaimed &&
+          (pub.activeEvent.kind === 'treasure_map' ||
+            (pub.activeEvent.kind === 'merchant_ship' && priv.resources.gold >= 90))
+        ) {
+          if (isReadyForKey(ctx, `pi:ev:${pub.activeEvent.id}`, 600, 1400)) {
+            return { kind: 'action', action: { type: 'CLAIM_EVENT' } };
+          }
+        }
+
+        // Boş arsaya bina kur
+        if (!priv.activeUpgrade) {
+          const emptyIdx = priv.plots.findIndex((p) => p === null);
+          if (emptyIdx !== -1) {
+            const buildOrder = PIRATE_PLOT_BUILDING_IDS.filter((id) => priv.buildings[id] === 0);
+            for (const bId of buildOrder) {
+              const cost = getPirateBuildingBuildCost(bId, pub.durationMode);
+              if (
+                priv.resources.gold >= cost.gold &&
+                priv.resources.wood >= cost.wood &&
+                priv.resources.iron >= cost.iron
+              ) {
+                if (!isReadyForKey(ctx, `pi:plot:${emptyIdx}:${bId}`, 700, 1500)) return null;
+                return {
+                  kind: 'action',
+                  action: { type: 'BUILD_ON_PLOT', plotIndex: emptyIdx, buildingId: bId },
+                };
+              }
+            }
+          }
+        }
+
+        // Boşta işçi varsa kurulu üretim binalarına ata
+        if (priv.workers.unassigned > 0) {
+          for (const wb of ['lumber', 'forge', 'market'] as const) {
+            if (priv.buildings[wb] >= 1) {
+              if (!isReadyForKey(ctx, `pi:wrk:${wb}:${priv.workers[wb]}`, 500, 1200)) return null;
+              return {
+                kind: 'action',
+                action: {
+                  type: 'SET_BUILDING_WORKERS',
+                  buildingId: wb,
+                  count: priv.workers[wb] + 1,
+                },
+              };
+            }
+          }
+        }
+
         const maxWorkers = getPirateMaxWorkersForTavern(priv.buildings.tavern, pub.durationMode);
         const recruitCost = getPirateWorkerRecruitCostGold(priv.workers.total, pub.durationMode);
         if (priv.workers.total < maxWorkers && priv.resources.gold >= recruitCost) {
@@ -1861,7 +1915,7 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         if (!priv.activeUpgrade) {
           for (const bId of PIRATE_BUILDING_IDS) {
             const curLv = priv.buildings[bId];
-            if (curLv >= modeSpec.maxBuildingLevel) continue;
+            if (curLv < 1 || curLv >= modeSpec.maxBuildingLevel) continue;
             if (bId !== 'governor' && curLv >= priv.buildings.governor) continue;
             const cost = getPirateBuildingUpgradeCost(bId, curLv + 1, pub.durationMode);
             if (
@@ -1876,17 +1930,12 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         }
 
         if (!priv.activeExpedition) {
-          const expSpec = PIRATE_EXPEDITION_SPECS.coastal;
+          const expSpec = PIRATE_EXPEDITION_SPECS.safe;
           const costGold = Math.round(expSpec.cost.gold * modeSpec.costScale);
           const costWood = Math.round(expSpec.cost.wood * modeSpec.costScale);
-          const costIron = Math.round(expSpec.cost.iron * modeSpec.costScale);
-          if (
-            priv.resources.gold >= costGold &&
-            priv.resources.wood >= costWood &&
-            priv.resources.iron >= costIron
-          ) {
+          if (priv.resources.gold >= costGold && priv.resources.wood >= costWood) {
             if (!isReadyForKey(ctx, `pi:exp:${priv.expeditionsCompleted}`, 1000, 2200)) return null;
-            return { kind: 'action', action: { type: 'START_EXPEDITION', tier: 'coastal' } };
+            return { kind: 'action', action: { type: 'START_EXPEDITION', mode: 'safe' } };
           }
         }
       }
@@ -1932,7 +1981,7 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
           return { kind: 'action', action: { type: 'SPY_OPPONENT', targetPlayerId: unscouted.id } };
         }
 
-        if (allHumansReady && mePub && !mePub.isReady) {
+        if (anyOtherReady && mePub && !mePub.isReady) {
           return { kind: 'action', action: { type: 'TOGGLE_READY' } };
         }
       }
@@ -1968,6 +2017,14 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         }
 
         if (!isReadyForKey(ctx, `pi:steer:${Math.floor(ctx.now / 1200)}`, 200, 600)) return null;
+        // Daralan güvenli alan dışına yaklaşmışsa merkeze dön
+        const distFromZone = Math.hypot(myShip.x - pub.safeZone.x, myShip.y - pub.safeZone.y);
+        if (distFromZone > pub.safeZone.radius - 110) {
+          return {
+            kind: 'action',
+            action: { type: 'STEER_SHIP', x: pub.safeZone.x, y: pub.safeZone.y },
+          };
+        }
         // Rakibin arkasına/yanına borda verecek şekilde yörünge hedefi
         const rearAngle = nearest.headingRad + Math.PI + (ctx.rng() - 0.5) * 0.9;
         let goalX = nearest.x + Math.cos(rearAngle) * 190;

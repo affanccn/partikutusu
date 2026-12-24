@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { computePiratePhaseEndsAt } from '@parti/shared';
 import { describe, expect, it } from 'vitest';
+import { formatClock } from '../components/games/partyGameUi';
 import {
   PIRATE_ISLANDS_ATLAS_FRAMES,
   PIRATE_ISLANDS_ATLAS_HASH,
@@ -61,5 +63,16 @@ describe('Korsan Adaları — Atlas ve Asset Paketi Doğrulaması', () => {
       if (prevFlag === undefined) delete process.env.NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS;
       else process.env.NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS = prevFlag;
     }
+  });
+
+  it('sayaç formatlaması 10 dk, 2 dk ve 3 dk sürelerini doğru MM:SS olarak gösterir (29968:15 hatası yok)', () => {
+    const serverNow = 1_750_000_000_000;
+    const ends10 = computePiratePhaseEndsAt(serverNow, 600_000, 'ISLAND')!;
+    const ends2 = computePiratePhaseEndsAt(serverNow, 120_000, 'ISLAND')!;
+    const ends3 = computePiratePhaseEndsAt(serverNow, 180_000, 'BATTLE')!;
+    expect(formatClock(ends10 - serverNow)).toBe('10:00');
+    expect(formatClock(ends2 - serverNow)).toBe('02:00');
+    expect(formatClock(ends3 - serverNow)).toBe('03:00');
+    expect(formatClock(0)).toBe('00:00');
   });
 });
