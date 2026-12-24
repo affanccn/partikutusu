@@ -19,10 +19,3 @@ Bu dosyada **Parti Kutusu** içinde kullanılan üçüncü parti ses, müzik ve 
 | Varlık                                                       | Yazar      | Kaynak                                       | Lisans                                                                  |
 | ------------------------------------------------------------ | ---------- | -------------------------------------------- | ----------------------------------------------------------------------- |
 | Tiny Swords (binalar, köylüler, askerler, arazi, dekorasyon) | Pixel Frog | https://pixelfrog-assets.itch.io/tiny-swords | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) |
-
-## Korsan Adaları (`pirate-islands`) — Görsel Varlıklar
-
-| Varlık                                       | Yazar          | Kaynak                        | Lisans                                                                                               |
-| -------------------------------------------- | -------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Pirate Adventure Ships, Treasure & Equipment | Achird Creates | https://achirdcreates.itch.io | Ticari ve kişisel projelerde kullanım izni (ham paket dağıtılmaz, seçilen kareler atlasa paketlenir) |
-| Medieval Village Buildings & Decorations     | Achird Creates | https://achirdcreates.itch.io | Ticari ve kişisel projelerde kullanım izni (ham paket dağıtılmaz, seçilen kareler atlasa paketlenir) |

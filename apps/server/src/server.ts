@@ -27,11 +27,7 @@ export function createAppServer(
 ): AppServer {
   const config = loadConfig(configOverrides);
   const resolvedRegistry =
-    registry ??
-    createDefaultGameRegistry({
-      enableKingdomWar: config.enableKingdomWar,
-      enablePirateIslands: config.enablePirateIslands,
-    });
+    registry ?? createDefaultGameRegistry({ enableKingdomWar: config.enableKingdomWar });
   const corsConfig: CorsConfig = {
     allowedOrigins: config.allowedOrigins,
     allowVercelPreviews: config.allowVercelPreviews,

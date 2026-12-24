@@ -20,7 +20,6 @@ import { okey101Game } from './okey101Game';
 import { oneCardGame } from './oneCardGame';
 import { oneClueGame } from './oneClueGame';
 import { oneTwoGame } from './oneTwoGame';
-import { pirateIslandsGame } from './pirateIslandsGame';
 import { pistiGame } from './pistiGame';
 import { secretCounterGame } from './secretCounter';
 import { skyDropGame } from './skyDropGame';
@@ -84,12 +83,10 @@ export class GameRegistry {
 
 export interface DefaultRegistryOptions {
   enableKingdomWar?: boolean;
-  enablePirateIslands?: boolean;
 }
 
 export function createDefaultGameRegistry(options: DefaultRegistryOptions = {}): GameRegistry {
   const enableKingdomWar = options.enableKingdomWar ?? true;
-  const enablePirateIslands = options.enablePirateIslands ?? true;
   const registry = new GameRegistry();
   registry.register(secretCounterGame);
   registry.register(spyGame);
@@ -131,9 +128,6 @@ export function createDefaultGameRegistry(options: DefaultRegistryOptions = {}):
   registry.register(skyDropGame);
   if (enableKingdomWar) {
     registry.register(kingdomWarGame);
-  }
-  if (enablePirateIslands) {
-    registry.register(pirateIslandsGame);
   }
   return registry;
 }

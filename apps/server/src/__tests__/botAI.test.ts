@@ -95,10 +95,10 @@ describe('Canlı Botlarla Oyna & 39 Oyun Bot AI Motoru', () => {
     }
   });
 
-  it('40 oyunun tamamı 1 insan + botlarla canlı (production) modda başlatılır ve botlar geçerli hamle yapar', () => {
+  it('39 oyunun tamamı 1 insan + botlarla canlı (production) modda başlatılır ve botlar geçerli hamle yapar', () => {
     const registry = createDefaultGameRegistry();
     const games = registry.listSummaries();
-    expect(games).toHaveLength(40);
+    expect(games).toHaveLength(39);
 
     for (const game of games) {
       let abortedNotice: string | null = null;
