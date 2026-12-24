@@ -68,12 +68,12 @@ export function FaucetGameView({
   const liveFillPercent =
     privateState?.isPouring && privateState.pourStartedAt !== null
       ? Math.min(
-          115,
-          Math.max(
-            0,
-            ((effectiveNow - privateState.pourStartedAt) / publicState.fillDurationMs) * 100,
-          ),
-        )
+        115,
+        Math.max(
+          0,
+          ((effectiveNow - privateState.pourStartedAt) / publicState.fillDurationMs) * 100,
+        ),
+      )
       : 0;
   const curtainDropped = liveFillPercent >= publicState.curtainPercent;
 
@@ -133,19 +133,20 @@ export function FaucetGameView({
               </span>
             </div>
 
-            {/* Su Seviyesi */}
-            <div
-              className={`absolute inset-x-0 bottom-0 transition-none ${
-                liveFillPercent > 100
-                  ? 'bg-rose-500/80'
-                  : 'bg-gradient-to-t from-sky-600 to-cyan-400/90'
-              }`}
-              style={{ height: `${Math.min(100, liveFillPercent * 0.9)}%` }}
-            />
+            {/* Su Seviyesi: perde inince hiç çizilmez */}
+            {!curtainDropped && !privateState?.hasFinished ? (
+              <div
+                className={`absolute inset-x-0 bottom-0 transition-none ${liveFillPercent > 100
+                    ? 'bg-rose-500/80'
+                    : 'bg-gradient-to-t from-sky-600 to-cyan-400/90'
+                  }`}
+                style={{ height: `${Math.min(100, liveFillPercent * 0.9)}%` }}
+              />
+            ) : null}
 
             {/* Perde */}
             {curtainDropped || privateState?.hasFinished ? (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#18123b]/95 p-3 text-center">
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#18123b] p-3 text-center">
                 <Droplets className="h-7 w-7 animate-bounce text-sky-300" />
                 <span className="mt-1 text-xs font-extrabold text-indigo-100">
                   {privateState?.hasFinished ? 'Kilitlendi!' : 'Perde İndi! Akış sürüyor...'}
@@ -167,11 +168,10 @@ export function FaucetGameView({
               onPointerCancel={handleStopPour}
               onLostPointerCapture={handleStopPour}
               onContextMenu={(e) => e.preventDefault()}
-              className={`inline-flex h-20 w-full touch-none select-none items-center justify-center gap-2.5 rounded-2xl text-lg font-black shadow-lg transition ${
-                isHoldingLocal || privateState?.isPouring
+              className={`inline-flex h-20 w-full touch-none select-none items-center justify-center gap-2.5 rounded-2xl text-lg font-black shadow-lg transition ${isHoldingLocal || privateState?.isPouring
                   ? 'bg-cyan-400 text-slate-950 scale-[0.98]'
                   : 'bg-gradient-to-r from-sky-500 to-indigo-500 text-white'
-              }`}
+                }`}
             >
               <Droplets className="h-6 w-6" />
               {isHoldingLocal || privateState?.isPouring
@@ -188,11 +188,10 @@ export function FaucetGameView({
             {publicState.reveal.map((entry) => (
               <li
                 key={entry.playerId}
-                className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs ${
-                  entry.overflowed
+                className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs ${entry.overflowed
                     ? 'border-rose-500/40 bg-rose-500/10'
                     : 'border-white/10 bg-[#05143B]/85'
-                }`}
+                  }`}
               >
                 <div className="flex flex-col">
                   <span className="font-bold text-white">
