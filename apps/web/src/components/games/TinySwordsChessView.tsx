@@ -76,8 +76,41 @@ const WORLD_SIZE = 768;
 const BOARD_ORIGIN = 96;
 const SQ_SIZE = 72;
 
-// Tiny Swords tarzı kalın koyu konturlu, canlı gölgeli piksel-sanat At (Warhorse Knight), Kral ve Vezir dokuları
-function registerCustomPieceTextures(scene: PhaserType.Scene): void {
+// Mavi krallık PNG'sinden (atli_*, kral_*) yalnızca mavi kumaş/kalkan/mızrak piksellerini kırmızıya çevirip
+// atı kahverengi, tacı altın, zırhı gümüş bırakan temiz kırmızı takım dokusu üretir.
+function createRedRecoloredTexture(scene: PhaserType.Scene, srcKey: string, dstKey: string): void {
+  if (scene.textures.exists(dstKey) || !scene.textures.exists(srcKey)) return;
+  const srcTex = scene.textures.get(srcKey);
+  const srcImg = srcTex.getSourceImage() as HTMLImageElement | HTMLCanvasElement | undefined;
+  if (!srcImg) return;
+  const w = srcImg.width;
+  const h = srcImg.height;
+  if (!w || !h) return;
+  const canvasTex = scene.textures.createCanvas(dstKey, w, h);
+  if (!canvasTex) return;
+  const ctx = canvasTex.getContext();
+  ctx.drawImage(srcImg, 0, 0);
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const a = d[i + 3]!;
+    if (a < 20) continue;
+    const r = d[i]!;
+    const g = d[i + 1]!;
+    const b = d[i + 2]!;
+    // Mavi ton baskın pikselleri kırmızı krallık tonuna çevir
+    if (b > r + 18 && b >= g - 10) {
+      d[i] = Math.min(255, Math.round(b * 1.08 + 18));
+      d[i + 1] = Math.round(g * 0.42);
+      d[i + 2] = Math.round(r * 0.55);
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+  canvasTex.refresh();
+}
+
+// Tiny Swords tarzı Vezir (Queen) piksel-sanat dokusu
+function registerQueenTextures(scene: PhaserType.Scene): void {
   const drawPixelArt = (key: string, grid: readonly string[], palette: Record<string, string>) => {
     if (scene.textures.exists(key)) return;
     const h = grid.length;
@@ -100,57 +133,6 @@ function registerCustomPieceTextures(scene: PhaserType.Scene): void {
     canvasTex.refresh();
   };
 
-  // 18x20 Savaş Atı (Knight) — dik yeleli, zırhlı başlık ve krallık örtülü
-  const KNIGHT_GRID = [
-    '......OOOO........',
-    '.....OCCCCO.......',
-    '....OOCMMCCO......',
-    '....OHHHHMCO......',
-    '...OHHHWOHMCO.....',
-    '..OHHHHHOHHMCO....',
-    '..OHHHHHHHHMMO....',
-    '..OOHHGGHHHMCO....',
-    '....OOHHHHHMCO....',
-    '.....OHHHHHMCO....',
-    '....OOCBBBBCCO....',
-    '...OCBBBBBBBBCO...',
-    '...OCBBGGBBBBCO...',
-    '...OCBBBBBBBBCO...',
-    '...OOCBBBBBBCOO...',
-    '....OODDDDDDOO....',
-    '...ODDDDDDDDDDO...',
-    '...ODDDGGGGDDDO...',
-    '..OODDDDDDDDDDOO..',
-    '..OOOOOOOOOOOOOO..',
-  ];
-
-  // 18x22 Kral (King) — altın 3 dişli mücevherli taç, sakallı yüz, krallık pelerini ve asa
-  const KING_GRID = [
-    '........OO........',
-    '.......OGGO.......',
-    '......OOGGOO......',
-    '....OO.OGGO.OO....',
-    '...OGGOOGGOOGGO...',
-    '...OGGGRGGRGGGO...',
-    '...OGGGGGGGGGGO...',
-    '....OSSSSSSSSO....',
-    '...OSWOSWWOSWSO...',
-    '...OSSSSSSSSSSO...',
-    '....OOOWWWWOOO....',
-    '...OCCBWWWWBCCO...',
-    '..OCBBBBGGBBBBCO..',
-    '..OCBBBBGGBBBBCO..',
-    '..OCBGBBGGBBGBCO..',
-    '..OCCBBBBBBBBCCO..',
-    '...OCBBBBBBBBCO...',
-    '...OOCBBBBBBCOO...',
-    '...ODDDDDDDDDDO...',
-    '...ODDDGGGGDDDO...',
-    '..OODDDDDDDDDDOO..',
-    '..OOOOOOOOOOOOOO..',
-  ];
-
-  // 18x22 Vezir (Queen) — zarif 5 uçlu taç, mücevherli pelerin ve krallık elbisesi
   const QUEEN_GRID = [
     '....OO..OO..OO....',
     '...OGG.OGGO.GGO...',
@@ -182,8 +164,6 @@ function registerCustomPieceTextures(scene: PhaserType.Scene): void {
       B: '#2563eb',
       C: '#60a5fa',
       D: '#1e3a8a',
-      H: '#e2e8f0',
-      M: '#3b82f6',
       G: '#facc15',
       R: '#ef4444',
       S: '#fde68a',
@@ -194,8 +174,6 @@ function registerCustomPieceTextures(scene: PhaserType.Scene): void {
       B: '#dc2626',
       C: '#f87171',
       D: '#7f1d1d',
-      H: '#f5e6d3',
-      M: '#b91c1c',
       G: '#facc15',
       R: '#38bdf8',
       S: '#fde68a',
@@ -204,8 +182,6 @@ function registerCustomPieceTextures(scene: PhaserType.Scene): void {
   };
 
   for (const color of ['blue', 'red'] as const) {
-    drawPixelArt(`ch_knight_${color}`, KNIGHT_GRID, palettes[color]);
-    drawPixelArt(`ch_king_${color}`, KING_GRID, palettes[color]);
     drawPixelArt(`ch_queen_${color}`, QUEEN_GRID, palettes[color]);
   }
 }
@@ -247,10 +223,23 @@ function createTinySwordsChessScene(
       if (!this.textures.exists('faction_red')) {
         this.load.atlas('faction_red', redUrls.png, redUrls.json);
       }
+      // Kullanıcının yüklediği gerçek Tiny Swords Atlı (atli_1..3) ve Kral (kral_1..3) sprite'ları
+      for (const i of [1, 2, 3] as const) {
+        if (!this.textures.exists(`ch_atli_blue_${i}`)) {
+          this.load.image(`ch_atli_blue_${i}`, `/images/games/tiny-swords-chess/atli_${i}.png`);
+        }
+        if (!this.textures.exists(`ch_kral_blue_${i}`)) {
+          this.load.image(`ch_kral_blue_${i}`, `/images/games/tiny-swords-chess/kral_${i}.png`);
+        }
+      }
     }
 
     create(): void {
-      registerCustomPieceTextures(this);
+      for (const i of [1, 2, 3] as const) {
+        createRedRecoloredTexture(this, `ch_atli_blue_${i}`, `ch_atli_red_${i}`);
+        createRedRecoloredTexture(this, `ch_kral_blue_${i}`, `ch_kral_red_${i}`);
+      }
+      registerQueenTextures(this);
       this.createAnims();
       this.buildIslandBoard();
       this.coordLayer = this.add.container(0, 0).setDepth(16);
@@ -309,7 +298,36 @@ function createTinySwordsChessScene(
       for (const color of ['blue', 'red'] as const) {
         const fk = `faction_${color}`;
         this.ensureAnim(`${fk}_ch_pawn`, fk, 'pawn_idle', 8, 8);
-        this.ensureAnim(`${fk}_ch_monk`, fk, 'monk_idle', 6, 7);
+        this.ensureAnim(`${fk}_ch_archer`, fk, 'archer_idle', 6, 8);
+
+        const knightKey = `ch_knight_anim_${color}`;
+        if (!this.anims.exists(knightKey) && this.textures.exists(`ch_atli_${color}_1`)) {
+          this.anims.create({
+            key: knightKey,
+            frames: [
+              { key: `ch_atli_${color}_1` },
+              { key: `ch_atli_${color}_2` },
+              { key: `ch_atli_${color}_3` },
+              { key: `ch_atli_${color}_2` },
+            ],
+            frameRate: 5,
+            repeat: -1,
+          });
+        }
+        const kingKey = `ch_king_anim_${color}`;
+        if (!this.anims.exists(kingKey) && this.textures.exists(`ch_kral_${color}_1`)) {
+          this.anims.create({
+            key: kingKey,
+            frames: [
+              { key: `ch_kral_${color}_1` },
+              { key: `ch_kral_${color}_2` },
+              { key: `ch_kral_${color}_3` },
+              { key: `ch_kral_${color}_2` },
+            ],
+            frameRate: 4,
+            repeat: -1,
+          });
+        }
       }
     }
 
@@ -522,34 +540,41 @@ function createTinySwordsChessScene(
             .setScale(0.34);
           this.pieceLayer.add(tower);
         } else if (piece.kind === 'n') {
-          // Gerçek zırhlı savaş atı (Warhorse Knight)
+          // Gerçek animasyonlu Tiny Swords Atlı Şövalye (atli_1..3)
           const knight = this.add
-            .image(pt.x, pt.y + 2, `ch_knight_${color}`)
-            .setOrigin(0.5, 0.55)
-            .setScale(1.06)
+            .sprite(pt.x, pt.y + 4, `ch_atli_${color}_1`)
+            .setOrigin(0.5, 0.62)
+            .setScale(0.86)
             .setFlipX(piece.seat === 1);
+          if (this.anims.exists(`ch_knight_anim_${color}`)) {
+            knight.play(`ch_knight_anim_${color}`);
+          }
           this.pieceLayer.add(knight);
         } else if (piece.kind === 'k') {
-          // Altın taçlı, pelerinli gerçek Kral
+          // Gerçek animasyonlu Tiny Swords Kral (kral_1..3)
           const king = this.add
-            .image(pt.x, pt.y - 2, `ch_king_${color}`)
-            .setOrigin(0.5, 0.55)
-            .setScale(1.08);
+            .sprite(pt.x, pt.y + 6, `ch_kral_${color}_1`)
+            .setOrigin(0.5, 0.65)
+            .setScale(1.12);
+          if (this.anims.exists(`ch_king_anim_${color}`)) {
+            king.play(`ch_king_anim_${color}`);
+          }
           this.pieceLayer.add(king);
         } else if (piece.kind === 'q') {
-          // Taçlı gerçek Vezir
+          // Taçlı Vezir
           const queen = this.add
             .image(pt.x, pt.y - 1, `ch_queen_${color}`)
             .setOrigin(0.5, 0.55)
             .setScale(1.04);
           this.pieceLayer.add(queen);
         } else if (piece.kind === 'b') {
+          // Filler için Tiny Swords Okçuları (archer_idle)
           const bishop = this.add
-            .sprite(pt.x, pt.y + 10, fKey, 'monk_idle_0')
+            .sprite(pt.x, pt.y + 10, fKey, 'archer_idle_0')
             .setOrigin(0.5, 0.72)
             .setScale(0.84)
             .setFlipX(piece.seat === 1);
-          if (this.anims.exists(`${fKey}_ch_monk`)) bishop.play(`${fKey}_ch_monk`);
+          if (this.anims.exists(`${fKey}_ch_archer`)) bishop.play(`${fKey}_ch_archer`);
           this.pieceLayer.add(bishop);
         } else {
           const pawn = this.add
