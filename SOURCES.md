@@ -22,7 +22,7 @@ Bu dosyada **Parti Kutusu** içinde kullanılan üçüncü parti ses, müzik ve 
 
 ## Korsan Adaları (`pirate-islands`) — Görsel Varlıklar
 
-| Varlık | Yazar | Kaynak | Lisans |
-| --- | --- | --- | --- |
+| Varlık                                       | Yazar          | Kaynak                        | Lisans                                                                                               |
+| -------------------------------------------- | -------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Pirate Adventure Ships, Treasure & Equipment | Achird Creates | https://achirdcreates.itch.io | Ticari ve kişisel projelerde kullanım izni (ham paket dağıtılmaz, seçilen kareler atlasa paketlenir) |
-| Medieval Village Buildings & Decorations | Achird Creates | https://achirdcreates.itch.io | Ticari ve kişisel projelerde kullanım izni (ham paket dağıtılmaz, seçilen kareler atlasa paketlenir) |
+| Medieval Village Buildings & Decorations     | Achird Creates | https://achirdcreates.itch.io | Ticari ve kişisel projelerde kullanım izni (ham paket dağıtılmaz, seçilen kareler atlasa paketlenir) |

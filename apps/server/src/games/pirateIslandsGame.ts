@@ -149,7 +149,10 @@ function canAfford(have: PirateResourceBundle, cost: PirateResourceBundle): bool
   return have.gold >= cost.gold && have.wood >= cost.wood && have.iron >= cost.iron;
 }
 
-function spendResources(have: PirateResourceBundle, cost: PirateResourceBundle): PirateResourceBundle {
+function spendResources(
+  have: PirateResourceBundle,
+  cost: PirateResourceBundle,
+): PirateResourceBundle {
   return {
     gold: Math.max(0, have.gold - cost.gold),
     wood: Math.max(0, have.wood - cost.wood),
@@ -157,7 +160,10 @@ function spendResources(have: PirateResourceBundle, cost: PirateResourceBundle):
   };
 }
 
-function addResources(have: PirateResourceBundle, gain: PirateResourceBundle): PirateResourceBundle {
+function addResources(
+  have: PirateResourceBundle,
+  gain: PirateResourceBundle,
+): PirateResourceBundle {
   return {
     gold: have.gold + gain.gold,
     wood: have.wood + gain.wood,
@@ -240,9 +246,15 @@ export function computePlayerRatesPerSec(
   const governorPassive = 0.8 + (player.buildings.governor - 1) * 0.45;
 
   return {
-    gold: Number(((governorPassive + player.workers.gold * 2.2 * marketFactor) * gatherScale).toFixed(2)),
-    wood: Number(((governorPassive * 0.9 + player.workers.wood * 2.4 * lumberFactor) * gatherScale).toFixed(2)),
-    iron: Number(((governorPassive * 0.55 + player.workers.iron * 1.6 * forgeFactor) * gatherScale).toFixed(2)),
+    gold: Number(
+      ((governorPassive + player.workers.gold * 2.2 * marketFactor) * gatherScale).toFixed(2),
+    ),
+    wood: Number(
+      ((governorPassive * 0.9 + player.workers.wood * 2.4 * lumberFactor) * gatherScale).toFixed(2),
+    ),
+    iron: Number(
+      ((governorPassive * 0.55 + player.workers.iron * 1.6 * forgeFactor) * gatherScale).toFixed(2),
+    ),
   };
 }
 
@@ -473,7 +485,10 @@ export function createPirateIslandsGame(
           },
           activeUpgrade: null,
           workers: {
-            total: PIRATE_INITIAL_WORKERS.wood + PIRATE_INITIAL_WORKERS.iron + PIRATE_INITIAL_WORKERS.gold,
+            total:
+              PIRATE_INITIAL_WORKERS.wood +
+              PIRATE_INITIAL_WORKERS.iron +
+              PIRATE_INITIAL_WORKERS.gold,
             wood: PIRATE_INITIAL_WORKERS.wood,
             iron: PIRATE_INITIAL_WORKERS.iron,
             gold: PIRATE_INITIAL_WORKERS.gold,
@@ -626,7 +641,11 @@ export function createPirateIslandsGame(
               };
             }
             const targetLevel = currentLevel + 1;
-            const cost = getPirateBuildingUpgradeCost(action.buildingId, targetLevel, state.durationMode);
+            const cost = getPirateBuildingUpgradeCost(
+              action.buildingId,
+              targetLevel,
+              state.durationMode,
+            );
             if (!canAfford(player.resources, cost)) {
               return {
                 ok: false,
@@ -668,7 +687,10 @@ export function createPirateIslandsGame(
                 message: 'Ada işçi kapasitesi dolu. Tavernayı yükselt!',
               };
             }
-            const goldCost = getPirateWorkerRecruitCostGold(player.workers.total, state.durationMode);
+            const goldCost = getPirateWorkerRecruitCostGold(
+              player.workers.total,
+              state.durationMode,
+            );
             if (player.resources.gold < goldCost) {
               return {
                 ok: false,
@@ -739,9 +761,7 @@ export function createPirateIslandsGame(
               };
             }
             const durationMs =
-              state.durationMode === 'dev2m'
-                ? Math.round(spec.durationMs * 0.45)
-                : spec.durationMs;
+              state.durationMode === 'dev2m' ? Math.round(spec.durationMs * 0.45) : spec.durationMs;
             const nextPlayers = state.players.map((p, i) =>
               i === playerIdx
                 ? {
@@ -963,18 +983,14 @@ export function createPirateIslandsGame(
               Math.min(PIRATE_ISLANDS_ARENA_HEIGHT - stats.radius, action.y),
             );
             const nextPlayers = state.players.map((p, i) =>
-              i === playerIdx
-                ? { ...p, ship: { ...p.ship, waypointX: tx, waypointY: ty } }
-                : p,
+              i === playerIdx ? { ...p, ship: { ...p.ship, waypointX: tx, waypointY: ty } } : p,
             );
             return { ok: true, state: { ...state, players: nextPlayers } };
           }
 
           case 'STOP_SHIP': {
             const nextPlayers = state.players.map((p, i) =>
-              i === playerIdx
-                ? { ...p, ship: { ...p.ship, waypointX: null, waypointY: null } }
-                : p,
+              i === playerIdx ? { ...p, ship: { ...p.ship, waypointX: null, waypointY: null } } : p,
             );
             return { ok: true, state: { ...state, players: nextPlayers } };
           }
@@ -1004,11 +1020,17 @@ export function createPirateIslandsGame(
             const angle = rawDist > 0.001 ? Math.atan2(dy, dx) : player.ship.headingRad;
             const targetX = Math.max(
               40,
-              Math.min(PIRATE_ISLANDS_ARENA_WIDTH - 40, player.ship.x + Math.cos(angle) * clampedDist),
+              Math.min(
+                PIRATE_ISLANDS_ARENA_WIDTH - 40,
+                player.ship.x + Math.cos(angle) * clampedDist,
+              ),
             );
             const targetY = Math.max(
               40,
-              Math.min(PIRATE_ISLANDS_ARENA_HEIGHT - 40, player.ship.y + Math.sin(angle) * clampedDist),
+              Math.min(
+                PIRATE_ISLANDS_ARENA_HEIGHT - 40,
+                player.ship.y + Math.sin(angle) * clampedDist,
+              ),
             );
 
             const proj: ServerPirateProjectile = {
@@ -1272,10 +1294,20 @@ export function createPirateIslandsGame(
               if (dist > st.cannonRange || dist >= bestDist) continue;
 
               const angleToTarget = Math.atan2(dy, dx);
-              if (Math.abs(shortestAngleDiff(sideInfo.normalAngle, angleToTarget)) > BROADSIDES_HALF_ARC) {
+              if (
+                Math.abs(shortestAngleDiff(sideInfo.normalAngle, angleToTarget)) >
+                BROADSIDES_HALF_ARC
+              ) {
                 continue;
               }
-              if (segmentBlockedByObstacle(attacker.ship.x, attacker.ship.y, target.ship.x, target.ship.y)) {
+              if (
+                segmentBlockedByObstacle(
+                  attacker.ship.x,
+                  attacker.ship.y,
+                  target.ship.x,
+                  target.ship.y,
+                )
+              ) {
                 continue;
               }
               bestTarget = target;
@@ -1288,7 +1320,10 @@ export function createPirateIslandsGame(
               const dist = Math.max(1, Math.hypot(dx, dy));
               const vx = (dx / dist) * CANNON_SPEED;
               const vy = (dy / dist) * CANNON_SPEED;
-              const durationMs = Math.max(200, Math.round((st.cannonRange / CANNON_SPEED) * 1000) + 120);
+              const durationMs = Math.max(
+                200,
+                Math.round((st.cannonRange / CANNON_SPEED) * 1000) + 120,
+              );
 
               spawnedProjectiles.push({
                 id: `pr-${projSeq}`,
@@ -1339,10 +1374,7 @@ export function createPirateIslandsGame(
           const dot = ux * shipFwdX + uy * shipFwdY;
           const isRearHit = dot >= 0.5;
           const rearMult = isRearHit ? PIRATE_REAR_HIT_MULTIPLIER : 1;
-          const finalDmg = Math.max(
-            5,
-            Math.round(rawDmg * rearMult * (1 - tStats.armorPct / 100)),
-          );
+          const finalDmg = Math.max(5, Math.round(rawDmg * rearMult * (1 - tStats.armorPct / 100)));
 
           target.ship.hp = Math.max(0, target.ship.hp - finalDmg);
           const attacker = nextPlayers.find((p) => p.id === attackerId);
@@ -1398,7 +1430,10 @@ export function createPirateIslandsGame(
             for (const candidate of nextPlayers) {
               if (candidate.id === pr.ownerId || !candidate.ship.alive) continue;
               const cStats = statsById.get(candidate.id)!;
-              if (Math.hypot(nextX - candidate.ship.x, nextY - candidate.ship.y) <= cStats.radius + 8) {
+              if (
+                Math.hypot(nextX - candidate.ship.x, nextY - candidate.ship.y) <=
+                cStats.radius + 8
+              ) {
                 hitTarget = candidate;
                 break;
               }
@@ -1421,10 +1456,16 @@ export function createPirateIslandsGame(
               for (const candidate of nextPlayers) {
                 if (candidate.id === pr.ownerId || !candidate.ship.alive) continue;
                 const cStats = statsById.get(candidate.id)!;
-                const dist = Math.hypot(candidate.ship.x - pr.targetX, candidate.ship.y - pr.targetY);
+                const dist = Math.hypot(
+                  candidate.ship.x - pr.targetX,
+                  candidate.ship.y - pr.targetY,
+                );
                 if (dist <= pr.aoeRadius + cStats.radius * 0.5) {
                   anyHit = true;
-                  const falloff = Math.max(0.55, 1 - (dist / (pr.aoeRadius + cStats.radius)) * 0.45);
+                  const falloff = Math.max(
+                    0.55,
+                    1 - (dist / (pr.aoeRadius + cStats.radius)) * 0.45,
+                  );
                   applyDamageToShip(
                     candidate,
                     pr.ownerId,
@@ -1550,9 +1591,7 @@ export function createPirateIslandsGame(
       if (!exists) return state;
       return {
         ...state,
-        players: state.players.map((p) =>
-          p.id === playerId ? { ...p, isConnected: true } : p,
-        ),
+        players: state.players.map((p) => (p.id === playerId ? { ...p, isConnected: true } : p)),
       };
     },
 
@@ -1694,8 +1733,7 @@ export function createPirateIslandsGame(
     },
 
     getFinalStandings(state: PirateIslandsGameState): GameFinalStanding[] {
-      const list =
-        state.standings.length > 0 ? state.standings : computeStandings(state.players);
+      const list = state.standings.length > 0 ? state.standings : computeStandings(state.players);
       return list.map((s) => ({
         playerId: s.playerId,
         nickname: s.nickname,

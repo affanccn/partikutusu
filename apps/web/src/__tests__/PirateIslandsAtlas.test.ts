@@ -30,7 +30,12 @@ describe('Korsan Adaları — Atlas ve Asset Paketi Doğrulaması', () => {
     const pngHeight = pngBuf.readUInt32BE(20);
 
     expect(json.meta.size).toEqual({ w: pngWidth, h: pngHeight });
-    const actualHash = crypto.createHash('sha256').update(pngBuf).update(jsonRaw).digest('hex').slice(0, 12);
+    const actualHash = crypto
+      .createHash('sha256')
+      .update(pngBuf)
+      .update(jsonRaw)
+      .digest('hex')
+      .slice(0, 12);
     expect(PIRATE_ISLANDS_ATLAS_HASH).toBe(actualHash);
 
     const urls = getPirateIslandsAtlasUrls();

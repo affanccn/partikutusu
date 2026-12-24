@@ -94,7 +94,8 @@ export function PirateIslandsView({
   const myPublic = publicState.players.find((p) => p.id === currentPlayerId);
   const myShip = publicState.ships.find((s) => s.playerId === currentPlayerId);
   const isSpectator =
-    publicState.phase === 'BATTLE' && (Boolean(privateState?.isSpectator) || myShip?.alive === false);
+    publicState.phase === 'BATTLE' &&
+    (Boolean(privateState?.isSpectator) || myShip?.alive === false);
 
   useEffect(() => {
     const check = () => {
@@ -152,17 +153,23 @@ export function PirateIslandsView({
             <span className="flex items-center gap-1 text-amber-300">
               <Coins className="h-3.5 w-3.5" />
               {privateState.resources.gold}
-              <span className="text-[10px] text-amber-200/70">+{privateState.ratesPerSec.gold}/s</span>
+              <span className="text-[10px] text-amber-200/70">
+                +{privateState.ratesPerSec.gold}/s
+              </span>
             </span>
             <span className="flex items-center gap-1 text-emerald-300">
               <Trees className="h-3.5 w-3.5" />
               {privateState.resources.wood}
-              <span className="text-[10px] text-emerald-200/70">+{privateState.ratesPerSec.wood}/s</span>
+              <span className="text-[10px] text-emerald-200/70">
+                +{privateState.ratesPerSec.wood}/s
+              </span>
             </span>
             <span className="flex items-center gap-1 text-slate-200">
               <Shield className="h-3.5 w-3.5" />
               {privateState.resources.iron}
-              <span className="text-[10px] text-slate-300/70">+{privateState.ratesPerSec.iron}/s</span>
+              <span className="text-[10px] text-slate-300/70">
+                +{privateState.ratesPerSec.iron}/s
+              </span>
             </span>
           </div>
         ) : null}
@@ -251,7 +258,8 @@ export function PirateIslandsView({
                         : 'border-rose-500/30 bg-rose-950/60 text-rose-200/70 line-through'
                     }`}
                   >
-                    {s.nickname} {s.alive ? `${Math.round((s.hp / Math.max(1, s.maxHp)) * 100)}%` : 'Battı'}
+                    {s.nickname}{' '}
+                    {s.alive ? `${Math.round((s.hp / Math.max(1, s.maxHp)) * 100)}%` : 'Battı'}
                   </div>
                 ))}
               </div>
@@ -323,7 +331,9 @@ export function PirateIslandsView({
                 type="button"
                 onClick={() => setIslandTab('buildings')}
                 className={`h-9 rounded-xl text-xs font-extrabold transition ${
-                  islandTab === 'buildings' ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-sky-100'
+                  islandTab === 'buildings'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'bg-white/10 text-sky-100'
                 }`}
               >
                 <Hammer className="mr-1 inline h-3.5 w-3.5" />
@@ -333,7 +343,9 @@ export function PirateIslandsView({
                 type="button"
                 onClick={() => setIslandTab('workers')}
                 className={`h-9 rounded-xl text-xs font-extrabold transition ${
-                  islandTab === 'workers' ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-sky-100'
+                  islandTab === 'workers'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'bg-white/10 text-sky-100'
                 }`}
               >
                 <Users className="mr-1 inline h-3.5 w-3.5" />
@@ -343,7 +355,9 @@ export function PirateIslandsView({
                 type="button"
                 onClick={() => setIslandTab('expeditions')}
                 className={`h-9 rounded-xl text-xs font-extrabold transition ${
-                  islandTab === 'expeditions' ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-sky-100'
+                  islandTab === 'expeditions'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'bg-white/10 text-sky-100'
                 }`}
               >
                 <Compass className="mr-1 inline h-3.5 w-3.5" />
@@ -358,7 +372,8 @@ export function PirateIslandsView({
                     const spec = PIRATE_BUILDING_SPECS[bId];
                     const lv = privateState.buildings[bId];
                     const isMax = lv >= modeSpec.maxBuildingLevel;
-                    const needsGovernor = bId !== 'governor' && lv >= privateState.buildings.governor;
+                    const needsGovernor =
+                      bId !== 'governor' && lv >= privateState.buildings.governor;
                     const isBuilding = privateState.activeUpgrade?.buildingId === bId;
                     const cost = isMax
                       ? null
@@ -430,11 +445,20 @@ export function PirateIslandsView({
                     onClick={() => send({ type: 'RECRUIT_WORKER' })}
                     className="h-11 w-full rounded-xl bg-emerald-400 text-xs font-black text-slate-950 disabled:bg-white/10 disabled:text-white/40"
                   >
-                    Yeni İşçi Al ({getPirateWorkerRecruitCostGold(privateState.workers.total, publicState.durationMode)} Altın)
+                    Yeni İşçi Al (
+                    {getPirateWorkerRecruitCostGold(
+                      privateState.workers.total,
+                      publicState.durationMode,
+                    )}{' '}
+                    Altın)
                   </button>
 
                   {(['gold', 'wood', 'iron'] as const).map((res) => {
-                    const labels = { gold: 'Altın Madeni', wood: 'Kereste Ormanı', iron: 'Demir Ocağı' };
+                    const labels = {
+                      gold: 'Altın Madeni',
+                      wood: 'Kereste Ormanı',
+                      iron: 'Demir Ocağı',
+                    };
                     return (
                       <div
                         key={res}
@@ -488,7 +512,8 @@ export function PirateIslandsView({
                         <div>
                           <div className="text-xs font-extrabold">{spec.name}</div>
                           <div className="text-[10px] text-amber-200/80">
-                            Maliyet: {goldCost}A · {woodCost}K · {ironCost}D | Moral +{spec.bonusPct}%
+                            Maliyet: {goldCost}A · {woodCost}K · {ironCost}D | Moral +
+                            {spec.bonusPct}%
                           </div>
                         </div>
                         <button
@@ -531,9 +556,18 @@ export function PirateIslandsView({
                       </select>
                       <button
                         type="button"
-                        disabled={isActionPending || tradeGive === tradeReceive || privateState.resources[tradeGive] < 50}
+                        disabled={
+                          isActionPending ||
+                          tradeGive === tradeReceive ||
+                          privateState.resources[tradeGive] < 50
+                        }
                         onClick={() =>
-                          send({ type: 'TRADE_RESOURCE', give: tradeGive, receive: tradeReceive, amount: 50 })
+                          send({
+                            type: 'TRADE_RESOURCE',
+                            give: tradeGive,
+                            receive: tradeReceive,
+                            amount: 50,
+                          })
                         }
                         className="h-9 rounded-lg bg-amber-400 px-3 text-xs font-black text-slate-950 disabled:bg-white/10 disabled:text-white/40"
                       >
@@ -554,7 +588,9 @@ export function PirateIslandsView({
                 type="button"
                 onClick={() => setShipyardTab('hull')}
                 className={`h-9 rounded-xl text-xs font-extrabold transition ${
-                  shipyardTab === 'hull' ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-sky-100'
+                  shipyardTab === 'hull'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'bg-white/10 text-sky-100'
                 }`}
               >
                 <Ship className="mr-1 inline h-3.5 w-3.5" />
@@ -564,7 +600,9 @@ export function PirateIslandsView({
                 type="button"
                 onClick={() => setShipyardTab('modules')}
                 className={`h-9 rounded-xl text-xs font-extrabold transition ${
-                  shipyardTab === 'modules' ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-sky-100'
+                  shipyardTab === 'modules'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'bg-white/10 text-sky-100'
                 }`}
               >
                 <Wrench className="mr-1 inline h-3.5 w-3.5" />
@@ -696,7 +734,9 @@ export function PirateIslandsView({
                         >
                           <div className="min-w-0">
                             <div className="text-xs font-extrabold">{spec.name}</div>
-                            <div className="truncate text-[10px] text-sky-200/80">{spec.summary}</div>
+                            <div className="truncate text-[10px] text-sky-200/80">
+                              {spec.summary}
+                            </div>
                             <div className="text-[10px] font-bold text-amber-200/90">
                               {cost.gold}A · {cost.wood}K · {cost.iron}D
                             </div>
@@ -729,11 +769,15 @@ export function PirateIslandsView({
                           className="flex flex-col gap-1.5 rounded-xl border border-white/10 bg-white/5 p-2.5"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-extrabold text-white">{enemy.nickname}</span>
+                            <span className="text-xs font-extrabold text-white">
+                              {enemy.nickname}
+                            </span>
                             <button
                               type="button"
                               disabled={isActionPending || privateState.resources.gold < spyCost}
-                              onClick={() => send({ type: 'SPY_OPPONENT', targetPlayerId: enemy.id })}
+                              onClick={() =>
+                                send({ type: 'SPY_OPPONENT', targetPlayerId: enemy.id })
+                              }
                               className="h-8 rounded-lg bg-sky-400 px-2.5 text-[11px] font-black text-slate-950 disabled:bg-white/10 disabled:text-white/40"
                             >
                               {report ? `Yenile (${spyCost}A)` : `Gözetle (${spyCost}A)`}
@@ -742,14 +786,18 @@ export function PirateIslandsView({
                           {report ? (
                             <div className="rounded-lg bg-[#061829] p-2 text-[10px] text-sky-100">
                               <div className="font-extrabold text-amber-300">
-                                {PIRATE_HULL_SPECS[report.hullId].name} · Can {report.stats.maxHp} · Top{' '}
-                                {report.stats.cannonDamage}
-                                {report.stats.hasMortar ? ` · Havan ${report.stats.mortarDamage}` : ''}
+                                {PIRATE_HULL_SPECS[report.hullId].name} · Can {report.stats.maxHp} ·
+                                Top {report.stats.cannonDamage}
+                                {report.stats.hasMortar
+                                  ? ` · Havan ${report.stats.mortarDamage}`
+                                  : ''}
                               </div>
                               <div className="mt-0.5 text-sky-200/80">
                                 Donanım:{' '}
                                 {report.modules.length > 0
-                                  ? report.modules.map((m) => PIRATE_MODULE_SPECS[m].name).join(', ')
+                                  ? report.modules
+                                      .map((m) => PIRATE_MODULE_SPECS[m].name)
+                                      .join(', ')
                                   : 'Yok'}
                               </div>
                             </div>

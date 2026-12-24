@@ -498,9 +498,7 @@ export function computePirateShipStats(params: {
     ? Math.max(2200, Math.round((5600 - (mortars - 1) * 450) / reloadFactor))
     : 0;
 
-  const regenPerSec = Number(
-    (crews * 4.5 + Math.max(0, params.tavernLevel - 1) * 1.2).toFixed(1),
-  );
+  const regenPerSec = Number((crews * 4.5 + Math.max(0, params.tavernLevel - 1) * 1.2).toFixed(1));
 
   return {
     maxHp,

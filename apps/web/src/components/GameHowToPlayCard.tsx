@@ -229,7 +229,9 @@ function GuideMiniAnimation({ kind }: { kind: GuideAnimationKind }) {
       return (
         <div className="relative flex h-24 w-full items-center justify-between overflow-hidden rounded-xl border border-sky-400/35 bg-gradient-to-b from-[#082c47] to-[#051a2d] px-4 shadow-inner">
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-black text-amber-300">🏝️ Ada → ⚓ Tersane → 🏴‍☠️ Savaş</span>
+            <span className="text-xs font-black text-amber-300">
+              🏝️ Ada → ⚓ Tersane → 🏴‍☠️ Savaş
+            </span>
             <span className="text-[11px] font-semibold text-sky-100/85">
               Dokun &amp; Yönlendir · Yan Top Otomatik · Havan Hedefli
             </span>

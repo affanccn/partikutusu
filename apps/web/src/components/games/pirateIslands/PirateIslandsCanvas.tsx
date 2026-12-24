@@ -10,10 +10,7 @@ import {
   type PirateIslandsPublicState,
 } from '@parti/shared';
 import { useEffect, useRef } from 'react';
-import {
-  getPirateIslandsAtlasUrls,
-  type PirateIslandsAtlasFrameName,
-} from './atlasSpec';
+import { getPirateIslandsAtlasUrls, type PirateIslandsAtlasFrameName } from './atlasSpec';
 
 interface AtlasFrameRect {
   x: number;
@@ -55,7 +52,10 @@ const BUILDING_SPRITE_MAP: Record<PirateBuildingId, PirateIslandsAtlasFrameName>
   shipyard: 'bld_shipyard',
 };
 
-const BUILDING_ISLAND_POSITIONS: Record<PirateBuildingId, { rx: number; ry: number; label: string }> = {
+const BUILDING_ISLAND_POSITIONS: Record<
+  PirateBuildingId,
+  { rx: number; ry: number; label: string }
+> = {
   governor: { rx: 0, ry: -0.14, label: 'Konak' },
   lumber: { rx: -0.24, ry: -0.02, label: 'Kereste' },
   forge: { rx: 0.24, ry: -0.02, label: 'Demirhane' },
@@ -74,10 +74,20 @@ export function PirateIslandsCanvas({
 }: PirateIslandsCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const atlasRef = useRef<LoadedAtlas | null>(null);
-  const stateRef = useRef({ publicState, privateState, currentPlayerId, mortarAimActive, focusShipId });
+  const stateRef = useRef({
+    publicState,
+    privateState,
+    currentPlayerId,
+    mortarAimActive,
+    focusShipId,
+  });
   stateRef.current = { publicState, privateState, currentPlayerId, mortarAimActive, focusShipId };
 
-  const cameraRef = useRef({ x: PIRATE_ISLANDS_ARENA_WIDTH / 2, y: PIRATE_ISLANDS_ARENA_HEIGHT / 2, zoom: 0.65 });
+  const cameraRef = useRef({
+    x: PIRATE_ISLANDS_ARENA_WIDTH / 2,
+    y: PIRATE_ISLANDS_ARENA_HEIGHT / 2,
+    zoom: 0.65,
+  });
   const particlesRef = useRef<SmokeParticle[]>([]);
   const seenEventsRef = useRef<Set<number>>(new Set());
   const isDraggingRef = useRef(false);
@@ -206,7 +216,15 @@ export function PirateIslandsCanvas({
         const foamPulse = 1 + Math.sin(t * 2.2) * 0.025;
         ctx.fillStyle = 'rgba(186, 230, 253, 0.24)';
         ctx.beginPath();
-        ctx.ellipse(cx, cy + 6, islandRx * 1.12 * foamPulse, islandRy * 1.12 * foamPulse, 0, 0, Math.PI * 2);
+        ctx.ellipse(
+          cx,
+          cy + 6,
+          islandRx * 1.12 * foamPulse,
+          islandRy * 1.12 * foamPulse,
+          0,
+          0,
+          Math.PI * 2,
+        );
         ctx.fill();
 
         // Kumsal & çim ada zemini
@@ -549,7 +567,13 @@ export function PirateIslandsCanvas({
         context.fill();
       }
 
-      spriteFn(hullSpr, ship.x + recoilX, ship.y + bob + recoilY, 66, ship.headingRad + Math.PI / 2);
+      spriteFn(
+        hullSpr,
+        ship.x + recoilX,
+        ship.y + bob + recoilY,
+        66,
+        ship.headingRad + Math.PI / 2,
+      );
 
       // Can barı
       context.fillStyle = 'rgba(15, 23, 42, 0.85)';
@@ -574,8 +598,14 @@ export function PirateIslandsCanvas({
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
     const cam = cameraRef.current;
-    const worldX = Math.max(0, Math.min(PIRATE_ISLANDS_ARENA_WIDTH, cam.x + (sx - rect.width / 2) / cam.zoom));
-    const worldY = Math.max(0, Math.min(PIRATE_ISLANDS_ARENA_HEIGHT, cam.y + (sy - rect.height / 2) / cam.zoom));
+    const worldX = Math.max(
+      0,
+      Math.min(PIRATE_ISLANDS_ARENA_WIDTH, cam.x + (sx - rect.width / 2) / cam.zoom),
+    );
+    const worldY = Math.max(
+      0,
+      Math.min(PIRATE_ISLANDS_ARENA_HEIGHT, cam.y + (sy - rect.height / 2) / cam.zoom),
+    );
     onSeaTap(worldX, worldY);
   };
 

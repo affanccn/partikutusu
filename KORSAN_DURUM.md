@@ -1,6 +1,7 @@
 # Korsan Adaları (`pirate-islands`) — Durum Takibi
 
 ## Biten İşler
+
 - **Aşama 1 (Varlık Atlası + Ada Fazı + Temel İskelet)** — Commit `666250b`
   - Ham varlık paketleri `asset-packs/` altına taşındı, `.gitignore` içine eklendi ve 38 adet 64x64 kare tek atlasa (`pirate-islands-atlas.png` / `.json`) paketlendi.
   - 10 / 20 / 30 dk modları (5 dk yok, localde 2 dk test), 6 ada binası (3/4/5 seviye ölçekli), işçi, sefer, pazar, katalog kartı, rehber ve üretim env gizliliği (`ENABLE_PIRATE_ISLANDS`, `NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS`) eklendi.
@@ -14,4 +15,5 @@
 - **Canlıya Açma**: `ENABLE_PIRATE_ISLANDS` ve `NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS` üretimde de varsayılan açık (`true`), yalnızca `false` verilirse gizlenir; `origin/main` dalına push edildi.
 
 ## Kalan İşler
+
 - Yok — Tüm aşamalar tamamlandı.

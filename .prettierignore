@@ -6,3 +6,5 @@ coverage
 next-env.d.ts
 apps/web/public/images/games/kingdom-war/atlas/*.json
 apps/web/public/images/games/kingdom-war/assets/
+apps/web/public/images/games/pirate-islands/atlas/*.json
+asset-packs/

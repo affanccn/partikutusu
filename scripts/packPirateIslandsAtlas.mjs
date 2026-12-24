@@ -269,11 +269,7 @@ fs.writeFileSync(jsonPath, jsonRaw, 'utf8');
 
 const hash = crypto.createHash('sha256').update(pngBuf).update(jsonRaw).digest('hex').slice(0, 12);
 fs.mkdirSync(path.dirname(SPEC_HASH_PATH), { recursive: true });
-fs.writeFileSync(
-  SPEC_HASH_PATH,
-  `export const PIRATE_ISLANDS_ATLAS_HASH = '${hash}';\n`,
-  'utf8',
-);
+fs.writeFileSync(SPEC_HASH_PATH, `export const PIRATE_ISLANDS_ATLAS_HASH = '${hash}';\n`, 'utf8');
 
 console.log(
   `Packed ${SPRITE_LIST.length} sprites into ${ATLAS_W}x${ATLAS_H} atlas (${pngBuf.length} bytes), hash=${hash}`,

@@ -223,13 +223,38 @@ describe('Korsan Adaları — Aşama 1 (Ada Ekonomisi, Süre Ölçekleme, Env Gi
       clock += 1000;
       state = game.onTick!(state, 1000);
     }
-    state = (game.handleAction(state, 'p1', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
-    state = (game.handleAction(state, 'p2', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
+    state = (
+      game.handleAction(state, 'p1', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
+    state = (
+      game.handleAction(state, 'p2', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
     // p1'e havan tak
-    state = (game.handleAction(state, 'p1', { type: 'EQUIP_MODULE', moduleId: 'mortar' }) as { ok: true; state: PirateIslandsGameState }).state;
+    state = (
+      game.handleAction(state, 'p1', { type: 'EQUIP_MODULE', moduleId: 'mortar' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
     // Tersane -> Savaş
-    state = (game.handleAction(state, 'p1', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
-    state = (game.handleAction(state, 'p2', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
+    state = (
+      game.handleAction(state, 'p1', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
+    state = (
+      game.handleAction(state, 'p2', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
     expect(game.getPublicState(state).phase).toBe('BATTLE');
 
     // STEER_SHIP ve STOP_SHIP
@@ -301,10 +326,30 @@ describe('Korsan Adaları — Aşama 1 (Ada Ekonomisi, Süre Ölçekleme, Env Gi
     const game = createPirateIslandsGame({ now: () => clock });
     let state = game.createInitialState(makePlayers(2), { durationMode: 'dev2m' });
 
-    state = (game.handleAction(state, 'p1', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
-    state = (game.handleAction(state, 'p2', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
-    state = (game.handleAction(state, 'p1', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
-    state = (game.handleAction(state, 'p2', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
+    state = (
+      game.handleAction(state, 'p1', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
+    state = (
+      game.handleAction(state, 'p2', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
+    state = (
+      game.handleAction(state, 'p1', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
+    state = (
+      game.handleAction(state, 'p2', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
     expect(game.getPublicState(state).phase).toBe('BATTLE');
 
     // Geçici kopma + geri dönüş
@@ -358,7 +403,12 @@ describe('Korsan Adaları — Aşama 1 (Ada Ekonomisi, Süre Ölçekleme, Env Gi
     expect(d1?.kind).toBe('action');
 
     // İnsan hazır olunca bot da hazır olup Tersane'ye geçmeli
-    state = (game.handleAction(state, 'human-1', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
+    state = (
+      game.handleAction(state, 'human-1', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
     const dReady1 = decideBotDecision({
       gameId: PIRATE_ISLANDS_GAME_ID,
       botId: 'bot-1',
@@ -370,12 +420,27 @@ describe('Korsan Adaları — Aşama 1 (Ada Ekonomisi, Süre Ölçekleme, Env Gi
       fastMode: true,
     });
     expect(dReady1).toEqual({ kind: 'action', action: { type: 'TOGGLE_READY' } });
-    state = (game.handleAction(state, 'bot-1', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
+    state = (
+      game.handleAction(state, 'bot-1', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
     expect(state.phase).toBe('SHIPYARD');
 
     // Tersane -> Savaş
-    state = (game.handleAction(state, 'human-1', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
-    state = (game.handleAction(state, 'bot-1', { type: 'TOGGLE_READY' }) as { ok: true; state: PirateIslandsGameState }).state;
+    state = (
+      game.handleAction(state, 'human-1', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
+    state = (
+      game.handleAction(state, 'bot-1', { type: 'TOGGLE_READY' }) as {
+        ok: true;
+        state: PirateIslandsGameState;
+      }
+    ).state;
     expect(state.phase).toBe('BATTLE');
 
     const dBattle = decideBotDecision({

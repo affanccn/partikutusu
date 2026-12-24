@@ -1843,8 +1843,7 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
 
       const mePub = pub.players.find((p) => p.id === ctx.botId);
       const connectedHumans = pub.players.filter((p) => !p.id.startsWith('bot-') && p.isConnected);
-      const allHumansReady =
-        connectedHumans.length > 0 && connectedHumans.every((p) => p.isReady);
+      const allHumansReady = connectedHumans.length > 0 && connectedHumans.every((p) => p.isReady);
 
       if (pub.phase === 'ISLAND') {
         if (allHumansReady && mePub && !mePub.isReady) {
@@ -1927,9 +1926,7 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         }
 
         const spyCost = getPirateSpyCostGold(pub.durationMode);
-        const unscouted = pub.players.find(
-          (p) => p.id !== ctx.botId && !priv.spyReports[p.id],
-        );
+        const unscouted = pub.players.find((p) => p.id !== ctx.botId && !priv.spyReports[p.id]);
         if (unscouted && priv.resources.gold >= spyCost + 120) {
           if (!isReadyForKey(ctx, `pi:spy:${unscouted.id}`, 800, 1800)) return null;
           return { kind: 'action', action: { type: 'SPY_OPPONENT', targetPlayerId: unscouted.id } };
@@ -1958,8 +1955,14 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
 
         if (myShip.hasMortar && myShip.mortarCooldownMs <= 0 && bestDist <= 640) {
           if (isReadyForKey(ctx, `pi:mortar:${Math.floor(ctx.now / 2000)}`, 300, 900)) {
-            const leadX = Math.max(50, Math.min(2350, nearest.x + Math.cos(nearest.headingRad) * 65));
-            const leadY = Math.max(50, Math.min(1450, nearest.y + Math.sin(nearest.headingRad) * 65));
+            const leadX = Math.max(
+              50,
+              Math.min(2350, nearest.x + Math.cos(nearest.headingRad) * 65),
+            );
+            const leadY = Math.max(
+              50,
+              Math.min(1450, nearest.y + Math.sin(nearest.headingRad) * 65),
+            );
             return { kind: 'action', action: { type: 'FIRE_MORTAR', x: leadX, y: leadY } };
           }
         }
