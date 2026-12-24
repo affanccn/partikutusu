@@ -7,7 +7,7 @@ import {
 } from '@parti/shared';
 import { HigherLowerSoloGame } from '../../../components/higherLower/HigherLowerSoloGame';
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://partikutusu.vercel.app').replace(
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://vopika.vercel.app').replace(
   /\/+$/,
   '',
 );

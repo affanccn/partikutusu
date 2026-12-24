@@ -82,6 +82,9 @@ export default function HomePage() {
   const [hideReactions, setHideReactions] = useState(false);
   const [selectedPreGameId, setSelectedPreGameId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<GameFilterGroup>('all');
+  const [playerCount, setPlayerCount] = useState(0);
+  const [query, setQuery] = useState('');
+  const [quickCode, setQuickCode] = useState('');
   const [guideModalGameId, setGuideModalGameId] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -123,13 +126,25 @@ export default function HomePage() {
   const isConnected = status === 'connected' && !configError;
   const selectedPreGame = selectedPreGameId ? getGameVisualMeta(selectedPreGameId) : null;
 
-  const filteredGames = useMemo(
-    () =>
-      activeFilter === 'all'
-        ? HOME_FEATURED_GAMES
-        : HOME_FEATURED_GAMES.filter((g) => getGameFilterGroup(g.id) === activeFilter),
-    [activeFilter],
-  );
+  const filteredGames = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase('tr');
+    return HOME_FEATURED_GAMES.filter(
+      (g) =>
+        (activeFilter === 'all' || getGameFilterGroup(g.id) === activeFilter) &&
+        (playerCount === 0 || (g.minPlayers <= playerCount && g.maxPlayers >= playerCount)) &&
+        g.name.toLocaleLowerCase('tr').includes(needle),
+    );
+  }, [activeFilter, playerCount, query]);
+
+  const pickRandomGame = () => {
+    const pick = filteredGames[Math.floor(Math.random() * filteredGames.length)];
+    if (pick) openCreateSheet(pick.id);
+  };
+
+  const handleQuickJoin = (event: FormEvent) => {
+    event.preventDefault();
+    if (quickCode.length === 4) router.push(withDevSlotQuery(`/oda/${quickCode}`));
+  };
 
   const openCreateSheet = (gameId?: string) => {
     if (gameId) {
@@ -330,9 +345,7 @@ export default function HomePage() {
           <h3 className="line-clamp-1 font-display text-[15px] font-extrabold leading-tight text-white">
             {game.name}
           </h3>
-          {isDesktop ? (
-            <p className="line-clamp-2 text-xs leading-relaxed text-[#B7C8EA]">{game.tagline}</p>
-          ) : null}
+          <p className="line-clamp-2 text-xs leading-relaxed text-[#B7C8EA]">{game.tagline}</p>
           <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#9FB7E4]">
             <Users className="h-3 w-3 shrink-0 text-[#FF9500]" />
             <span className="truncate">{game.playersLabel}</span>
@@ -366,6 +379,40 @@ export default function HomePage() {
         </div>
       </div>
     </article>
+  );
+
+  const renderFinder = () => (
+    <div className="flex flex-wrap gap-2">
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Oyun ara"
+        aria-label="Oyun ara"
+        className="h-11 min-w-0 flex-1 basis-40 rounded-xl border border-white/15 bg-[#05143B] px-3 text-base text-white placeholder:text-[#89A4D6] focus:border-[#FF9500] focus:outline-none"
+      />
+      <select
+        value={playerCount}
+        onChange={(e) => setPlayerCount(Number(e.target.value))}
+        aria-label="Kaç kişisiniz?"
+        className="h-11 rounded-xl border border-white/15 bg-[#05143B] px-3 text-sm font-bold text-white focus:border-[#FF9500] focus:outline-none"
+      >
+        <option value={0}>Kaç kişisiniz?</option>
+        {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12].map((n) => (
+          <option key={n} value={n}>
+            {n} kişi
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        onClick={pickRandomGame}
+        disabled={filteredGames.length === 0}
+        className="h-11 rounded-xl border border-[#FF9500]/55 bg-[#FF9500]/15 px-3.5 text-sm font-extrabold text-white disabled:opacity-50"
+      >
+        Rastgele seç
+      </button>
+    </div>
   );
 
   const renderFilterBar = () => (
@@ -676,6 +723,13 @@ export default function HomePage() {
                   {renderFilterBar()}
                 </div>
 
+                {renderFinder()}
+                {filteredGames.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-[#C2D4F4]">
+                    Bu seçime uyan oyun yok. Filtreleri değiştirip tekrar dene.
+                  </p>
+                ) : null}
+
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
                   {filteredGames.map((game, idx) => renderGameCard(game, idx < 4))}
                 </div>
@@ -694,6 +748,13 @@ export default function HomePage() {
                 </div>
                 {renderFilterBar()}
               </div>
+
+              {renderFinder()}
+              {filteredGames.length === 0 ? (
+                <p className="py-6 text-center text-sm text-[#C2D4F4]">
+                  Bu seçime uyan oyun yok. Filtreleri değiştirip tekrar dene.
+                </p>
+              ) : null}
 
               <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
                 {filteredGames.map((game) => renderGameCard(game))}
@@ -738,24 +799,34 @@ export default function HomePage() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => openCreateSheet()}
+                  className="veylo-btn-primary party-btn-3d inline-flex min-h-[50px] items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-white"
+                >
+                  <PlusCircle className="h-5 w-5 shrink-0" />
+                  Oda Oluştur
+                </button>
+
+                <form onSubmit={handleQuickJoin} className="flex gap-2">
+                  <input
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={quickCode}
+                    onChange={(e) => setQuickCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder="4 haneli kod"
+                    aria-label="Oda kodu"
+                    className="h-[50px] min-w-0 flex-1 rounded-2xl border border-white/18 bg-[#05143B] px-4 text-center text-lg font-black text-white placeholder:text-sm placeholder:font-bold placeholder:text-[#89A4D6] focus:border-[#FF9500] focus:outline-none"
+                  />
                   <button
-                    type="button"
-                    onClick={() => openCreateSheet()}
-                    className="veylo-btn-primary party-btn-3d inline-flex min-h-[50px] items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold text-white transition hover:brightness-110"
-                  >
-                    <PlusCircle className="h-5 w-5 shrink-0" />
-                    Oda Oluştur
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTabChange('join')}
-                    className="party-btn-3d inline-flex min-h-[50px] items-center justify-center gap-2 rounded-2xl border border-white/18 bg-[#05143B] px-4 text-sm font-extrabold text-white transition hover:border-[#FF9500]/55 hover:bg-[#081E52]"
+                    type="submit"
+                    disabled={quickCode.length !== 4}
+                    className="party-btn-3d inline-flex min-h-[50px] items-center gap-2 rounded-2xl border border-white/18 bg-[#05143B] px-4 text-sm font-extrabold text-white disabled:opacity-50"
                   >
                     <DoorOpen className="h-5 w-5 shrink-0 text-[#FF9500]" />
                     Odaya Katıl
                   </button>
-                </div>
+                </form>
               </section>
 
               <section className="flex flex-col gap-2.5">
@@ -822,6 +893,13 @@ export default function HomePage() {
               </div>
 
               {renderFilterBar()}
+
+              {renderFinder()}
+              {filteredGames.length === 0 ? (
+                <p className="py-6 text-center text-sm text-[#C2D4F4]">
+                  Bu seçime uyan oyun yok. Filtreleri değiştirip tekrar dene.
+                </p>
+              ) : null}
 
               <div className="grid grid-cols-2 gap-3">
                 {filteredGames.map((game) => renderGameCard(game))}

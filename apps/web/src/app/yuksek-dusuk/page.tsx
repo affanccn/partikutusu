@@ -4,7 +4,7 @@ import { ArrowLeft, Sparkles } from 'lucide-react';
 import { HIGHER_LOWER_CATEGORIES_META } from '@parti/shared';
 import { HigherLowerCatalogClient } from '../../components/higherLower/HigherLowerCatalogClient';
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://partikutusu.vercel.app').replace(
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://vopika.vercel.app').replace(
   /\/+$/,
   '',
 );
