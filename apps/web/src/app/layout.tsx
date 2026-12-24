@@ -6,6 +6,7 @@ import { PwaRegister } from '../components/PwaRegister';
 import { AppShellFrame } from '../components/veylo/AppShellFrame';
 import { LayoutModeProvider } from '../components/veylo/LayoutModeContext';
 import { HOME_FEATURED_GAMES } from '../lib/gameCatalog';
+import { resolveSiteUrl } from '../lib/siteUrl';
 import './globals.css';
 
 const plusJakarta = localFont({
@@ -39,7 +40,7 @@ const plusJakarta = localFont({
   variable: '--font-plus-jakarta',
 });
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://vopika.com').replace(/\/+$/, '');
+const SITE_URL = resolveSiteUrl();
 
 const WEB_APP_JSON_LD = {
   '@context': 'https://schema.org',

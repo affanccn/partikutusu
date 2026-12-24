@@ -4,9 +4,10 @@ import {
   HIGHER_LOWER_CATEGORIES_META,
   HIGHER_LOWER_MIXED_CATEGORY_ID,
 } from '@parti/shared';
+import { resolveSiteUrl } from '../lib/siteUrl';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://vopika.com').replace(/\/+$/, '');
+  const siteUrl = resolveSiteUrl();
   const now = new Date();
 
   return [

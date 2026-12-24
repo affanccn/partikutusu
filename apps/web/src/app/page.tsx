@@ -308,7 +308,7 @@ export default function HomePage() {
         <GameCoverImage
           src={game.coverImage}
           alt={`${game.name} oyun kapağı`}
-          sizes={isDesktop ? '(max-width: 1024px) 33vw, 25vw' : '(max-width: 440px) 50vw, 200px'}
+          sizes={isDesktop ? '(max-width: 1024px) 30vw, 240px' : '(max-width: 640px) 46vw, 200px'}
           priority={priority}
           loading={priority ? undefined : 'lazy'}
           className="object-cover"
@@ -556,7 +556,7 @@ export default function HomePage() {
             <ChevronRight className="h-4 w-4 text-[#89A4D6]" />
           </Link>
           <a
-            href="https://github.com/affanccn/partikutusu/issues"
+            href="https://github.com/affanccn/vopika/issues"
             target="_blank"
             rel="noopener noreferrer"
             className="flex min-h-[52px] items-center justify-between px-4 text-sm font-bold text-white transition hover:bg-white/5"

@@ -1944,7 +1944,7 @@ export function LobbyView({
                         <GameCoverImage
                           src={visual.coverImage}
                           alt={`${game.name} oyun kapağı`}
-                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                          sizes="(max-width: 640px) 46vw, (max-width: 1024px) 32vw, 240px"
                           loading="lazy"
                           className="object-cover transition duration-300 group-hover:scale-105"
                         />
