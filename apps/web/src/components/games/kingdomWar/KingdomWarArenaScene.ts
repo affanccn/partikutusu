@@ -838,67 +838,89 @@ export function createKingdomWarArenaSceneClass(
         this.terrainLabels.push(fBadge);
       }
 
-      // Taktiksel Arazi 3: Geçilemez Savaş Gölleri (ordular gölün etrafından dolanmak zorunda!)
+      // Taktiksel Arazi 3: Doğal yuvarlak/oval geçilemez savaş gölleri (ordular etrafından dolanır!)
       for (const lake of KINGDOM_WAR_ARENA_LAKES) {
         const lakeW = lake.maxX - lake.minX;
         const lakeH = lake.maxY - lake.minY;
         const lakeCx = (lake.minX + lake.maxX) / 2;
         const lakeCy = (lake.minY + lake.maxY) / 2;
+        const rx = lakeW / 2;
+        const ry = lakeH / 2;
 
-        // Kıyı çim çerçevesi & derin su tabanı
-        const waterFill = this.add
-          .tileSprite(lake.minX, lake.minY, lakeW, lakeH, 'world', 'water_bg')
-          .setOrigin(0, 0)
-          .setTint(0x7dd3fc)
-          .setDepth(11);
-        const shoreBorder = this.add.graphics().setDepth(11.5);
-        shoreBorder.lineStyle(6, 0x0c4a6e, 0.55);
-        shoreBorder.strokeRoundedRect(lake.minX + 2, lake.minY + 2, lakeW - 4, lakeH - 4, 18);
-        this.cullables.push({ x: lakeCx, y: lakeCy, objects: [waterFill] });
+        // Katmanlı doğal kıyı ve derin su ovali (kumsallı kenar -> sığ turkuaz -> derin göl)
+        const lakeGfx = this.add.graphics().setDepth(11);
+        lakeGfx.fillStyle(0xd6b78a, 0.72);
+        lakeGfx.fillEllipse(lakeCx, lakeCy, lakeW + 22, lakeH + 20);
+        lakeGfx.fillStyle(0x38bdf8, 0.88);
+        lakeGfx.fillEllipse(lakeCx, lakeCy, lakeW, lakeH);
+        lakeGfx.fillStyle(0x0ea5e9, 0.92);
+        lakeGfx.fillEllipse(lakeCx, lakeCy + 4, lakeW * 0.82, lakeH * 0.8);
+        lakeGfx.fillStyle(0x0284c7, 0.85);
+        lakeGfx.fillEllipse(lakeCx, lakeCy + 6, lakeW * 0.56, lakeH * 0.52);
 
-        // Göl kıyısı boyunca animasyonlu Tiny Swords köpük halkası
-        const lCMin = Math.floor(lake.minX / KINGDOM_WAR_TILE_SIZE);
-        const lCMax = Math.floor((lake.maxX - 1) / KINGDOM_WAR_TILE_SIZE);
-        const lRMin = Math.floor(lake.minY / KINGDOM_WAR_TILE_SIZE);
-        const lRMax = Math.floor((lake.maxY - 1) / KINGDOM_WAR_TILE_SIZE);
-        let lFoamIdx = 0;
-        for (let r = lRMin; r <= lRMax; r += 1) {
-          for (let c = lCMin; c <= lCMax; c += 1) {
-            if (r !== lRMin && r !== lRMax && c !== lCMin && c !== lCMax) continue;
-            const fx = c * KINGDOM_WAR_TILE_SIZE + KINGDOM_WAR_TILE_SIZE / 2;
-            const fy = r * KINGDOM_WAR_TILE_SIZE + KINGDOM_WAR_TILE_SIZE / 2;
-            const f = this.add
-              .sprite(fx, fy, 'world', 'water_foam_0')
-              .setScale(0.55)
-              .setAlpha(0.78)
-              .setDepth(12);
-            if (this.anims.exists('kw_water_foam')) {
-              f.play({ key: 'kw_water_foam', startFrame: lFoamIdx % 16 });
-            }
-            lFoamIdx += 3;
-            this.cullables.push({ x: fx, y: fy, objects: [f] });
+        // Göl çevresinde elips boyunca animasyonlu Tiny Swords köpük halkası
+        const foamSteps = 14;
+        for (let fi = 0; fi < foamSteps; fi += 1) {
+          const ang = (fi / foamSteps) * Math.PI * 2;
+          const fx = lakeCx + Math.cos(ang) * (rx - 10);
+          const fy = lakeCy + Math.sin(ang) * (ry - 10);
+          const f = this.add
+            .sprite(fx, fy, 'world', 'water_foam_0')
+            .setScale(0.46)
+            .setAlpha(0.75)
+            .setDepth(12);
+          if (this.anims.exists('kw_water_foam')) {
+            f.play({ key: 'kw_water_foam', startFrame: (fi * 2) % 16 });
           }
+          this.cullables.push({ x: fx, y: fy, objects: [f] });
         }
 
-        // Göl içi hareketli su kayaları + Kuzey Gölünde yüzen ördek
-        const innerRocks = [
-          { x: lakeCx - lakeW * 0.24, y: lakeCy - lakeH * 0.16, v: 'water_rock' },
-          { x: lakeCx + lakeW * 0.22, y: lakeCy + lakeH * 0.18, v: 'water_rock2' },
+        // Kıyı taşları ve doğal göl kenarı çalıları
+        const shoreProps = [
+          { x: lakeCx - rx + 12, y: lakeCy - ry * 0.55, kind: 'rock', frame: 'rock_1' },
+          { x: lakeCx + rx - 14, y: lakeCy + ry * 0.52, kind: 'rock', frame: 'rock_3' },
+          { x: lakeCx + rx - 10, y: lakeCy - ry * 0.62, kind: 'bush', frame: 'bush3' },
+          { x: lakeCx - rx + 16, y: lakeCy + ry * 0.62, kind: 'bush', frame: 'bush4' },
         ];
-        innerRocks.forEach((ir, idx) => {
-          const rFrame = this.hasAtlasFrame('world', `${ir.v}_0`) ? `${ir.v}_0` : 'water_rock_0';
-          const rAnim = this.anims.exists(`kw_${ir.v}`) ? `kw_${ir.v}` : 'kw_water_rock';
-          const sp = this.add.sprite(ir.x, ir.y, 'world', rFrame).setScale(1.08).setDepth(13);
-          if (this.anims.exists(rAnim)) sp.play({ key: rAnim, startFrame: idx * 5 });
-          this.cullables.push({ x: ir.x, y: ir.y, objects: [sp] });
+        shoreProps.forEach((sp, idx) => {
+          if (sp.kind === 'rock' && this.hasAtlasFrame('world', sp.frame)) {
+            const rImg = this.add.image(sp.x, sp.y, 'world', sp.frame).setScale(0.85).setDepth(13);
+            this.cullables.push({ x: sp.x, y: sp.y, objects: [rImg] });
+          } else if (sp.kind === 'bush' && this.hasAtlasFrame('world', `${sp.frame}_0`)) {
+            const bImg = this.add
+              .sprite(sp.x, sp.y, 'world', `${sp.frame}_0`)
+              .setScale(0.65)
+              .setDepth(13);
+            if (this.anims.exists(`kw_${sp.frame}`)) {
+              bImg.play({ key: `kw_${sp.frame}`, startFrame: idx * 2 });
+            }
+            this.cullables.push({ x: sp.x, y: sp.y, objects: [bImg] });
+          }
         });
+
+        // Göl içi su kayası + Kuzey Gölünde yüzen ördek
+        const wrFrame = this.hasAtlasFrame('world', 'water_rock2_0')
+          ? 'water_rock2_0'
+          : 'water_rock_0';
+        const wrAnim = this.anims.exists('kw_water_rock2') ? 'kw_water_rock2' : 'kw_water_rock';
+        const innerRock = this.add
+          .sprite(lakeCx - rx * 0.32, lakeCy + ry * 0.14, 'world', wrFrame)
+          .setScale(0.95)
+          .setDepth(13);
+        if (this.anims.exists(wrAnim)) innerRock.play(wrAnim);
+        this.cullables.push({
+          x: lakeCx - rx * 0.32,
+          y: lakeCy + ry * 0.14,
+          objects: [innerRock],
+        });
+
         if (lake.id === 'lake_north' && this.hasAtlasFrame('world', 'rubber_duck_0')) {
           const duck = this.add
-            .sprite(lakeCx + 24, lakeCy - 12, 'world', 'rubber_duck_0')
-            .setScale(1.2)
+            .sprite(lakeCx + rx * 0.28, lakeCy - ry * 0.14, 'world', 'rubber_duck_0')
+            .setScale(1.15)
             .setDepth(13);
           this.safePlay(duck, 'kw_rubber_duck', false);
-          this.cullables.push({ x: lakeCx + 24, y: lakeCy - 12, objects: [duck] });
+          this.cullables.push({ x: lakeCx + rx * 0.28, y: lakeCy - ry * 0.14, objects: [duck] });
         }
 
         // Göl etiketi
@@ -906,7 +928,7 @@ export function createKingdomWarArenaSceneClass(
         const lTxt = this.add
           .text(0, 0, `🌊 ${lake.label}`, {
             fontFamily: 'system-ui, -apple-system, sans-serif',
-            fontSize: '12px',
+            fontSize: '11px',
             fontStyle: 'bold',
             color: '#bae6fd',
             stroke: '#020617',
@@ -917,8 +939,8 @@ export function createKingdomWarArenaSceneClass(
         const lBg = this.add.graphics();
         lBg.fillStyle(0x082f49, 0.84);
         lBg.lineStyle(1.4, 0x38bdf8, 0.9);
-        lBg.fillRoundedRect(-86, -12, 172, 24, 8);
-        lBg.strokeRoundedRect(-86, -12, 172, 24, 8);
+        lBg.fillRoundedRect(-74, -11, 148, 22, 8);
+        lBg.strokeRoundedRect(-74, -11, 148, 22, 8);
         lBadge.add([lBg, lTxt]);
         this.terrainLabels.push(lBadge);
       }

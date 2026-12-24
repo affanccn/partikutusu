@@ -35,6 +35,7 @@ import {
   STORY_CHAIN_GAME_ID,
   THIS_OR_THAT_GAME_ID,
   TIMING_GAME_ID,
+  TINY_SWORDS_CHESS_GAME_ID,
   TURKISH_CHECKERS_GAME_ID,
   TWO_TRUTHS_GAME_ID,
   WATER_FIGHT_GAME_ID,
@@ -68,6 +69,7 @@ import {
   storyChainSettingsSchema,
   thisOrThatSettingsSchema,
   timingSettingsSchema,
+  tinySwordsChessSettingsSchema,
   turkishCheckersSettingsSchema,
   twoTruthsSettingsSchema,
   waterFightSettingsSchema,
@@ -842,6 +844,20 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
           { value: 30, label: '30 sn' },
           { value: 45, label: '45 sn' },
           { value: 60, label: '60 sn' },
+        ],
+      },
+    ],
+  },
+  [TINY_SWORDS_CHESS_GAME_ID]: {
+    schema: tinySwordsChessSettingsSchema,
+    fields: [
+      {
+        key: 'clockMinutes',
+        label: 'Kişi Başı Süre',
+        options: [
+          { value: 5, label: '5 dk' },
+          { value: 10, label: '10 dk' },
+          { value: 15, label: '15 dk' },
         ],
       },
     ],

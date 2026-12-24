@@ -81,6 +81,7 @@ export const SHARED_GAME_METADATA: Readonly<Record<string, SharedGameMetadata>> 
   pisti: { tags: ['kart'], estimatedMinutes: 6 },
   mangala: { tags: ['bilgi'], estimatedMinutes: 8, matchFormat: 'two-player-match' },
   'turkish-checkers': { tags: ['bilgi'], estimatedMinutes: 10, matchFormat: 'two-player-match' },
+  'tiny-swords-chess': { tags: ['bilgi'], estimatedMinutes: 10, matchFormat: 'two-player-match' },
   'okey-101': { tags: ['kart', 'bilgi'], estimatedMinutes: 12 },
 };
 

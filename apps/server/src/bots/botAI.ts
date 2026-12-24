@@ -57,6 +57,7 @@ import {
   THIS_OR_THAT_GAME_ID,
   TIMING_GAME_ID,
   TURKEY_MAP_BOUNDS,
+  TINY_SWORDS_CHESS_GAME_ID,
   TURKISH_CHECKERS_GAME_ID,
   TWO_TRUTHS_GAME_ID,
   WATER_FIGHT_GAME_ID,
@@ -138,6 +139,8 @@ import {
   type ThisOrThatGamePublicState,
   type TimingGamePrivateState,
   type TimingGamePublicState,
+  type TinySwordsChessPrivateState,
+  type TinySwordsChessPublicState,
   type TurkishCheckersPrivateState,
   type TurkishCheckersPublicState,
   type TwoTruthsGamePrivateState,
@@ -1176,6 +1179,33 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
       if (!isReadyForKey(ctx, key, 800, 1_800)) return null;
       const step = pick(pub.legalSteps, ctx.rng) ?? pub.legalSteps[0]!;
       return { kind: 'action', action: { type: 'MOVE_STEP', from: step.from, to: step.to } };
+    }
+
+    case TINY_SWORDS_CHESS_GAME_ID: {
+      const pub = ctx.publicState as TinySwordsChessPublicState;
+      const priv = ctx.privateState as TinySwordsChessPrivateState | null;
+      if (
+        !priv ||
+        pub.phase !== 'PLAYING' ||
+        pub.currentSeat !== priv.mySeat ||
+        priv.legalMoves.length === 0
+      ) {
+        return null;
+      }
+      const key = `chess:${pub.moveCount}`;
+      if (!isReadyForKey(ctx, key, 750, 1_700)) return null;
+      const captures = priv.legalMoves.filter((m) => m.isCapture);
+      const pool = captures.length > 0 && ctx.rng() < 0.78 ? captures : priv.legalMoves;
+      const chosen = pick(pool, ctx.rng) ?? priv.legalMoves[0]!;
+      return {
+        kind: 'action',
+        action: {
+          type: 'MAKE_MOVE',
+          from: chosen.from,
+          to: chosen.to,
+          ...(chosen.needsPromotion ? { promotion: 'q' as const } : {}),
+        },
+      };
     }
 
     case OKEY101_GAME_ID: {

@@ -98,7 +98,7 @@ describe('Canlı Botlarla Oyna & 39 Oyun Bot AI Motoru', () => {
   it('39 oyunun tamamı 1 insan + botlarla canlı (production) modda başlatılır ve botlar geçerli hamle yapar', () => {
     const registry = createDefaultGameRegistry();
     const games = registry.listSummaries();
-    expect(games).toHaveLength(39);
+    expect(games).toHaveLength(40);
 
     for (const game of games) {
       let abortedNotice: string | null = null;
@@ -173,6 +173,7 @@ describe('Canlı Botlarla Oyna & 39 Oyun Bot AI Motoru', () => {
         'pisti',
         'mangala',
         'turkish-checkers',
+        'tiny-swords-chess',
         'okey-101',
       ]);
       if (botsNeeded > 0 && !turnBasedFirstPlayerGames.has(game.id)) {

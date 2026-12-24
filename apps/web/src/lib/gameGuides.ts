@@ -30,6 +30,7 @@ import {
   TELEPHONE_GAME_ID,
   THIS_OR_THAT_GAME_ID,
   TIMING_GAME_ID,
+  TINY_SWORDS_CHESS_GAME_ID,
   TURKISH_CHECKERS_GAME_ID,
   TWO_TRUTHS_GAME_ID,
   WATER_FIGHT_GAME_ID,
@@ -520,6 +521,18 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     ],
     winTip:
       'Yönetim Binası ve Kışlayı erkenden Sv.2-3’e çıkararak Kalkanlı, Keşiş ve Elit birlikleri aç; savaşta okçularını tepeye çıkarıp yan/arka darbe indir!',
+    animationKind: 'kingdom-scene',
+  },
+  [TINY_SWORDS_CHESS_GAME_ID]: {
+    id: TINY_SWORDS_CHESS_GAME_ID,
+    summary:
+      'Tiny Swords dünyasında Mavi ve Kırmızı krallıklar 8×8 satranç adasında karşı karşıya geliyor!',
+    steps: [
+      'Piyon (Köylü), Kale (Gözcü Kulesi), At (Mızraklı), Fil (Keşiş), Vezir (Okçu) ve Kral (Kalkanlı Savaşçı) klasik satranç kurallarıyla hareket eder.',
+      'Rok, geçerken alma (en passant) ve son sıraya ulaşan piyonlarda terfi seçimi desteklenir.',
+      'Rakip Kralı şah mat et veya süresini bitirerek zaferi kazan!',
+    ],
+    winTip: 'Merkez kareleri erken kontrol et, şahını rok ile güvenceye al ve taşlarını geliştir.',
     animationKind: 'kingdom-scene',
   },
 };

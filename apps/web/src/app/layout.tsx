@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import { Nunito } from 'next/font/google';
 import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { PartyBackdrop } from '../components/PartyBackdrop';
@@ -8,13 +7,6 @@ import { AppShellFrame } from '../components/veylo/AppShellFrame';
 import { LayoutModeProvider } from '../components/veylo/LayoutModeContext';
 import { HOME_FEATURED_GAMES } from '../lib/gameCatalog';
 import './globals.css';
-
-const nunito = Nunito({
-  subsets: ['latin', 'latin-ext'],
-  weight: ['500', '600', '700', '800', '900'],
-  display: 'swap',
-  variable: '--font-veylo-sans',
-});
 
 const plusJakarta = localFont({
   src: [
@@ -121,7 +113,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="tr" className={`dark ${nunito.variable} ${plusJakarta.variable}`}>
+    <html
+      lang="tr"
+      className={`dark ${plusJakarta.variable}`}
+      style={{ '--font-veylo-sans': 'var(--font-plus-jakarta)' } as React.CSSProperties}
+    >
       <body className="relative min-h-dvh bg-[#020B26] font-sans text-white">
         <script type="application/ld+json">{JSON.stringify(WEB_APP_JSON_LD)}</script>
         <a

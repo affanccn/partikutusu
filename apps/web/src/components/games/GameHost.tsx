@@ -32,6 +32,7 @@ import {
   TELEPHONE_GAME_ID,
   THIS_OR_THAT_GAME_ID,
   TIMING_GAME_ID,
+  TINY_SWORDS_CHESS_GAME_ID,
   TURKISH_CHECKERS_GAME_ID,
   TWO_TRUTHS_GAME_ID,
   WATER_FIGHT_GAME_ID,
@@ -104,6 +105,8 @@ import {
   type ThisOrThatGamePublicState,
   type TimingGamePrivateState,
   type TimingGamePublicState,
+  type TinySwordsChessPrivateState,
+  type TinySwordsChessPublicState,
   type TurkishCheckersPrivateState,
   type TurkishCheckersPublicState,
   type TwoTruthsGamePrivateState,
@@ -232,6 +235,10 @@ const FlagCapitalGameView = dynamic(
 );
 const TurkishCheckersGameView = dynamic(
   () => import('./TurkishCheckersGameView').then((m) => m.TurkishCheckersGameView),
+  { ssr: false, loading: GameLoadingSkeleton },
+);
+const TinySwordsChessView = dynamic(
+  () => import('./TinySwordsChessView').then((m) => m.TinySwordsChessView),
   { ssr: false, loading: GameLoadingSkeleton },
 );
 const Okey101GameView = dynamic(() => import('./Okey101GameView').then((m) => m.Okey101GameView), {
@@ -896,6 +903,22 @@ export function GameHost({
             isActionPending={isActionPending}
             onAction={onAction}
             onReturnToLobby={onReturnToLobby}
+          />
+        );
+
+      case TINY_SWORDS_CHESS_GAME_ID:
+        return (
+          <TinySwordsChessView
+            publicState={gamePublic.state as TinySwordsChessPublicState}
+            privateState={(gamePrivate?.state as TinySwordsChessPrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            actionError={actionError}
+            onClearError={onClearError}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+            onPlayAgain={onPlayAgain}
           />
         );
 

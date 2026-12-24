@@ -30,6 +30,7 @@ import { storyChainGame } from './storyChainGame';
 import { telephoneGame } from './telephoneGame';
 import { thisOrThatGame } from './thisOrThatGame';
 import { timingGame } from './timingGame';
+import { tinySwordsChessGame } from './tinySwordsChessGame';
 import { turkishCheckersGame } from './turkishCheckersGame';
 import { twoTruthsGame } from './twoTruthsGame';
 import { waterFightGame } from './waterFightGame';
@@ -123,6 +124,7 @@ export function createDefaultGameRegistry(options: DefaultRegistryOptions = {}):
   registry.register(pistiGame);
   registry.register(mangalaGame);
   registry.register(turkishCheckersGame);
+  registry.register(tinySwordsChessGame);
   registry.register(okey101Game);
   registry.register(backroomsGame);
   registry.register(skyDropGame);

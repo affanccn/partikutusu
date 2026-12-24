@@ -1026,19 +1026,19 @@ export const KINGDOM_WAR_ARENA_LAKES: readonly KingdomWarArenaTerrainRect[] = [
   {
     id: 'lake_north',
     kind: 'lake',
-    label: 'Kuzey Gölü (Geçilemez)',
-    minX: 1472,
-    maxX: 1984,
-    minY: 512,
-    maxY: 896,
+    label: 'Kuzey Gölü (Dolan)',
+    minX: 1568,
+    maxX: 1888,
+    minY: 576,
+    maxY: 832,
   },
   {
     id: 'lake_south',
     kind: 'lake',
-    label: 'Güney Gölü (Geçilemez)',
-    minX: 1472,
-    maxX: 1984,
-    minY: 1344,
+    label: 'Güney Gölü (Dolan)',
+    minX: 1568,
+    maxX: 1888,
+    minY: 1472,
     maxY: 1728,
   },
 ];
@@ -1059,12 +1059,13 @@ export function isPointInArenaForest(x: number, y: number): boolean {
 
 export function isPointInArenaLake(x: number, y: number, pad = 0): boolean {
   for (const lake of KINGDOM_WAR_ARENA_LAKES) {
-    if (
-      x >= lake.minX - pad &&
-      x <= lake.maxX + pad &&
-      y >= lake.minY - pad &&
-      y <= lake.maxY + pad
-    ) {
+    const cx = (lake.minX + lake.maxX) / 2;
+    const cy = (lake.minY + lake.maxY) / 2;
+    const rx = (lake.maxX - lake.minX) / 2 + pad;
+    const ry = (lake.maxY - lake.minY) / 2 + pad;
+    const nx = (x - cx) / Math.max(1, rx);
+    const ny = (y - cy) / Math.max(1, ry);
+    if (nx * nx + ny * ny <= 1) {
       return true;
     }
   }
@@ -1074,23 +1075,25 @@ export function isPointInArenaLake(x: number, y: number, pad = 0): boolean {
 export function pushPointOutOfArenaLakes(
   x: number,
   y: number,
-  pad = 18,
+  pad = 16,
 ): { x: number; y: number; hitLake: KingdomWarArenaTerrainRect | null } {
   for (const lake of KINGDOM_WAR_ARENA_LAKES) {
-    const left = lake.minX - pad;
-    const right = lake.maxX + pad;
-    const top = lake.minY - pad;
-    const bottom = lake.maxY + pad;
-    if (x > left && x < right && y > top && y < bottom) {
-      const dLeft = x - left;
-      const dRight = right - x;
-      const dTop = y - top;
-      const dBottom = bottom - y;
-      const minD = Math.min(dLeft, dRight, dTop, dBottom);
-      if (minD === dTop) return { x, y: top, hitLake: lake };
-      if (minD === dBottom) return { x, y: bottom, hitLake: lake };
-      if (minD === dLeft) return { x: left, y, hitLake: lake };
-      return { x: right, y, hitLake: lake };
+    const cx = (lake.minX + lake.maxX) / 2;
+    const cy = (lake.minY + lake.maxY) / 2;
+    const rx = (lake.maxX - lake.minX) / 2 + pad;
+    const ry = (lake.maxY - lake.minY) / 2 + pad;
+    const nx = (x - cx) / Math.max(1, rx);
+    const ny = (y - cy) / Math.max(1, ry);
+    const dSq = nx * nx + ny * ny;
+    if (dSq < 1) {
+      const len = Math.sqrt(dSq);
+      const ux = len > 0.001 ? nx / len : 0;
+      const uy = len > 0.001 ? ny / len : -1;
+      return {
+        x: cx + ux * (rx + 2),
+        y: cy + uy * (ry + 2),
+        hitLake: lake,
+      };
     }
   }
   return { x, y, hitLake: null };
