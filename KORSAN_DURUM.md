@@ -1,14 +1,13 @@
-# Korsan Adaları (`pirate-islands`) — Durum Takibi
+# Korsan Adaları — Durum Özeti
 
-## Biten İşler
+## Tamamlananlar
 
-- **Aşama 1–3**: Varlık atlası (38 kare), Ada (10/20/30 dk + local 2 dk), Tersane (3 gövde, 5 modül, altınla gözetleme), Deniz Savaşı (≤3 dk, dokun-yönlendir, otomatik yan toplar, seçmeli havan, ada/kaya siperleri, arkadan x1.6 hasar, izleyici modu, son gemi / can oranı kazanma) ve canlıda varsayılan açık ayar tamamlandı.
-- **Görsel & Oynanış Yenilemesi**:
-  - Sayaç hatası (`29968:15`) düzeltildi ve test eklendi (`computePiratePhaseEndsAt` + `formatClock`).
-  - Düz daire/CSS ada kaldırılıp gerçek **Phaser 3** sahnesi (Tiny Swords çimen/kıyı/su/köpük/ağaç/kaya/bulut + 2.5x–3.6x gölgeli korsan binaları ve gemileri) kuruldu; "Nasıl Oynanır" oyun sırasında gizlendi, yatay telefonda tam ekran harita + ince üst çubuk + alttan açılan paneller eklendi.
-  - 4 boş arsa / 5 bina tipi, binaya dokunarak işçi atama & yükseltme, güvenli/riskli küçük tekne seferleri, al-sata göre değişen dinamik pazar fiyatı, 2–3 dk'da bir ada olayları (fırtına, tüccar gemisi, hazine haritası), Tersanede gemi üstünde beliren donanımlar + anlık istatistik çubukları ve Savaşta daralan güvenli alan eklendi.
-  - `844x390` yatay ekranda Ada, Tersane ve Savaş ekran görüntüleri Playwright ile alınıp kontrol edildi ve bulunan hizalama/görünüm aksaklıkları düzeltildi.
+- **Ada Fazı (Kingdom War Kalitesinde)**: Organik çok katmanlı Tiny Swords adası, plato üstünde Korsan Konağı, batı ormanı, kuzeydoğu altın/demir madeni, doğu deniz feneri + iskele + sefer teknesi, canlı animasyonlu çalışan işçiler (`faction_blue` pawn), yuvarlak rozet etiketleri, yeşil `▲` yükseltme okları, sürükle/yakınlaştır kamera kontrolleri (`- / + / Merkez`), 4 stratejik arsa / 5 bina, dinamik pazar, güvenli/riskli seferler ve 3 ada olayı (fırtına yağmuru, tüccar gemisi, hazine sandığı).
+- **Tersane Fazı**: Gerçek Tiny Swords kıyı limanı dioraması (fener, ağaçlar, iskele, tersane ustaları), büyük gölgeli gemi, dairesel altın soketlerde takılı donanımlar, anlık güncellenen Can/Hız/Yan Top/Havan çubukları ve altınla rakip gözetleme.
+- **Deniz Savaşı Fazı**: Borda menzil yayları, havan hedef menzil halkası, geri tepme + namlu ateşi + duman, daralan fırtına güvenli alanı, sağ üst taktiksel mini harita, arkadan vuruş `x1.6` ve izleyici modu.
+- **Görsel Doğrulama**: `844x390` mobil yatay ekranda Ada, Çekmece, Tersane ve Deniz Savaşı ekran görüntüleri alınıp tek tek kontrol edildi; taşma, şeffaflık ve üst üste binme hataları giderildi.
+- **Canlı Yayın**: Üretimde varsayılan açık (`ENABLE_PIRATE_ISLANDS` / `NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS` yalnızca `"false"` verilirse gizlenir).
 
 ## Kalan İşler
 
-- Yok — Tüm işler tamamlandı ve `origin/main` dalına gönderildi.
+- Yok — tüm testler, typecheck, lint ve build geçti.
