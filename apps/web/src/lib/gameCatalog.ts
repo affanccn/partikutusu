@@ -745,7 +745,7 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
     maxPlayers: KINGDOM_WAR_MAX_PLAYERS,
     playersLabel: formatPlayersLabel(KINGDOM_WAR_MIN_PLAYERS, KINGDOM_WAR_MAX_PLAYERS),
     estimatedDuration: '12-35 dk',
-    coverImage: '/images/games/kingdom-war.svg',
+    coverImage: '/images/games/kingdom-war.png',
     accentGradient: 'from-emerald-400 via-amber-400 to-sky-500',
     glowShadow: 'hover:shadow-emerald-500/25',
     badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30',
