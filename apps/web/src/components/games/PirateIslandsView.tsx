@@ -27,11 +27,15 @@ import {
   Clock,
   Coins,
   Compass,
+  Crosshair,
+  Crown,
   Eye,
   Hammer,
+  HelpCircle,
   RotateCw,
   Shield,
   Ship,
+  Skull,
   Smartphone,
   Trees,
   Users,
@@ -81,10 +85,16 @@ export function PirateIslandsView({
   const [tradeGive, setTradeGive] = useState<PirateResourceKind>('wood');
   const [tradeReceive, setTradeReceive] = useState<PirateResourceKind>('gold');
   const [isPortraitMobile, setIsPortraitMobile] = useState(false);
+  const [mortarAimActive, setMortarAimActive] = useState(false);
+  const [focusShipId, setFocusShipId] = useState<string | null>(null);
+  const [showQuickGuide, setShowQuickGuide] = useState(false);
 
   const remainingMs = useServerCountdown(publicState.phaseRemainingMs, publicState.serverNowMs);
   const modeSpec = PIRATE_ISLANDS_DURATION_SPECS[publicState.durationMode];
   const myPublic = publicState.players.find((p) => p.id === currentPlayerId);
+  const myShip = publicState.ships.find((s) => s.playerId === currentPlayerId);
+  const isSpectator =
+    publicState.phase === 'BATTLE' && (Boolean(privateState?.isSpectator) || myShip?.alive === false);
 
   useEffect(() => {
     const check = () => {
@@ -157,22 +167,41 @@ export function PirateIslandsView({
           </div>
         ) : null}
 
-        {(publicState.phase === 'ISLAND' || publicState.phase === 'SHIPYARD') && myPublic ? (
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            disabled={isActionPending}
-            onClick={() => send({ type: 'TOGGLE_READY' })}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition ${
-              myPublic.isReady
-                ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
-                : 'border border-amber-300/40 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
-            }`}
+            onClick={() => setShowQuickGuide((v) => !v)}
+            aria-label="Kısa rehber"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-sky-200 hover:bg-white/20"
           >
-            <Check className="h-3.5 w-3.5" />
-            {myPublic.isReady ? 'Hazırsın' : 'Hazırım'}
+            <HelpCircle className="h-4 w-4" />
           </button>
-        ) : null}
+          {(publicState.phase === 'ISLAND' || publicState.phase === 'SHIPYARD') && myPublic ? (
+            <button
+              type="button"
+              disabled={isActionPending}
+              onClick={() => send({ type: 'TOGGLE_READY' })}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition ${
+                myPublic.isReady
+                  ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
+                  : 'border border-amber-300/40 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
+              }`}
+            >
+              <Check className="h-3.5 w-3.5" />
+              {myPublic.isReady ? 'Hazırsın' : 'Hazırım'}
+            </button>
+          ) : null}
+        </div>
       </header>
+
+      {showQuickGuide ? (
+        <div className="rounded-xl border border-sky-400/30 bg-[#0A2540] px-3 py-2 text-[11px] text-sky-100">
+          <strong className="text-amber-300">Kısa Rehber:</strong> 1) Ada’da işçi ve binalarla
+          kaynak üret. 2) Tersane’de gövde + yuva seç, altınla rakipleri gözetle. 3) Deniz’de
+          dokunarak yönlendir; yan toplar otomatik ateşler, havanı hedefleyip at, adaları siper al,
+          arkadan vurarak x1.6 hasar ver!
+        </div>
+      ) : null}
 
       {actionError ? (
         <div className="flex items-center justify-between rounded-xl border border-rose-400/40 bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-100">
@@ -185,13 +214,106 @@ export function PirateIslandsView({
 
       {/* Ana Yatay Alan: Sol Canvas + Sağ Yönetim Paneli */}
       <div className="grid min-h-0 flex-1 grid-cols-12 gap-2.5">
-        <div className={publicState.phase === 'BATTLE' || publicState.phase === 'FINISHED' ? 'col-span-12 min-h-0' : 'col-span-7 min-h-0'}>
+        <div
+          className={`relative min-h-0 ${
+            publicState.phase === 'BATTLE' || publicState.phase === 'FINISHED'
+              ? 'col-span-12'
+              : 'col-span-7'
+          }`}
+        >
           <PirateIslandsCanvas
             publicState={publicState}
             privateState={privateState}
             currentPlayerId={currentPlayerId}
-            mortarAimActive={false}
+            mortarAimActive={mortarAimActive}
+            focusShipId={focusShipId}
+            onSeaTap={(wx, wy) => {
+              if (isSpectator) return;
+              if (mortarAimActive) {
+                setMortarAimActive(false);
+                send({ type: 'FIRE_MORTAR', x: wx, y: wy });
+              } else {
+                send({ type: 'STEER_SHIP', x: wx, y: wy });
+              }
+            }}
           />
+
+          {publicState.phase === 'BATTLE' ? (
+            <>
+              {/* Sol Üst Mini Gemi Durumları */}
+              <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
+                {publicState.ships.map((s) => (
+                  <div
+                    key={s.playerId}
+                    className={`rounded-lg border px-2 py-1 text-[10px] font-extrabold backdrop-blur-sm ${
+                      s.alive
+                        ? 'border-white/20 bg-slate-950/70 text-white'
+                        : 'border-rose-500/30 bg-rose-950/60 text-rose-200/70 line-through'
+                    }`}
+                  >
+                    {s.nickname} {s.alive ? `${Math.round((s.hp / Math.max(1, s.maxHp)) * 100)}%` : 'Battı'}
+                  </div>
+                ))}
+              </div>
+
+              {/* İzleyici Bandı & Kamera Seçici */}
+              {isSpectator ? (
+                <div className="absolute bottom-3 left-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-rose-400/40 bg-slate-950/85 px-3 py-1.5 text-xs font-bold backdrop-blur-md">
+                  <Skull className="h-4 w-4 text-rose-400" />
+                  <span>Gemin Battı (İzleyici):</span>
+                  {publicState.ships
+                    .filter((s) => s.alive)
+                    .map((s) => (
+                      <button
+                        key={s.playerId}
+                        type="button"
+                        onClick={() => setFocusShipId(s.playerId)}
+                        className={`h-8 rounded-lg px-2 text-[11px] font-extrabold ${
+                          focusShipId === s.playerId
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'bg-white/15 text-white'
+                        }`}
+                      >
+                        {s.nickname}
+                      </button>
+                    ))}
+                </div>
+              ) : (
+                /* Sağ Alt Savaş Butonları */
+                <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                  {myShip?.hasMortar ? (
+                    <button
+                      type="button"
+                      disabled={myShip.mortarCooldownMs > 0}
+                      onClick={() => setMortarAimActive((v) => !v)}
+                      className={`inline-flex h-12 items-center gap-1.5 rounded-xl border px-4 text-xs font-black shadow-lg transition ${
+                        mortarAimActive
+                          ? 'border-rose-300 bg-rose-500 text-white'
+                          : myShip.mortarCooldownMs > 0
+                            ? 'border-white/15 bg-slate-900/80 text-white/50'
+                            : 'border-amber-300 bg-amber-400 text-slate-950'
+                      }`}
+                    >
+                      <Crosshair className="h-4 w-4" />
+                      {myShip.mortarCooldownMs > 0
+                        ? `Havan ${(myShip.mortarCooldownMs / 1000).toFixed(1)}s`
+                        : mortarAimActive
+                          ? 'Denize Dokun!'
+                          : 'Havan At'}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => send({ type: 'STOP_SHIP' })}
+                    className="inline-flex h-12 items-center gap-1.5 rounded-xl border border-white/25 bg-slate-950/85 px-3.5 text-xs font-extrabold text-white shadow-lg"
+                  >
+                    <Anchor className="h-4 w-4 text-sky-300" />
+                    Dur
+                  </button>
+                </div>
+              )}
+            </>
+          ) : null}
         </div>
 
         {publicState.phase === 'ISLAND' && privateState ? (
@@ -645,9 +767,50 @@ export function PirateIslandsView({
       </div>
 
       {publicState.phase === 'FINISHED' ? (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[#061829]/92 p-6 text-center backdrop-blur-sm">
-          <Anchor className="h-10 w-10 text-amber-300" />
-          <h2 className="font-display text-2xl font-black">Deniz Savaşı Sona Erdi</h2>
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 overflow-y-auto bg-[#061829]/95 p-4 text-center backdrop-blur-sm">
+          <div className="flex items-center gap-2 text-amber-300">
+            <Crown className="h-7 w-7" />
+            <h2 className="font-display text-2xl font-black text-white">
+              {publicState.standings[0]?.nickname ?? 'Korsan'} Kazandı!
+            </h2>
+          </div>
+          <p className="text-xs font-bold text-sky-200">
+            {publicState.winReason === 'last_ship'
+              ? 'Denizde ayakta kalan son gemi!'
+              : '3 dakika doldu — en yüksek can oranı zaferi!'}
+          </p>
+
+          <div className="w-full max-w-2xl overflow-hidden rounded-xl border border-white/15 bg-[#0A2540]/90">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-white/10 text-[10px] uppercase text-sky-200">
+                <tr>
+                  <th className="px-3 py-2">#</th>
+                  <th className="px-3 py-2">Korsan</th>
+                  <th className="px-3 py-2">Gövde</th>
+                  <th className="px-3 py-2">Can %</th>
+                  <th className="px-3 py-2">Batırılan</th>
+                  <th className="px-3 py-2">Hasar</th>
+                  <th className="px-3 py-2">Arkadan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {publicState.standings.map((st) => (
+                  <tr key={st.playerId} className="border-t border-white/10">
+                    <td className="px-3 py-2 font-black text-amber-300">{st.rank}</td>
+                    <td className="px-3 py-2 font-extrabold">{st.nickname}</td>
+                    <td className="px-3 py-2 text-sky-200">{PIRATE_HULL_SPECS[st.hullId].name}</td>
+                    <td className="px-3 py-2 font-bold">
+                      {st.alive ? `${Math.round(st.hpRatio * 100)}%` : 'Battı'}
+                    </td>
+                    <td className="px-3 py-2">{st.kills}</td>
+                    <td className="px-3 py-2">{st.damageDealt}</td>
+                    <td className="px-3 py-2 text-amber-200">{st.rearHitsLanded}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
           {isHost ? (
             <div className="flex gap-3">
               {onPlayAgain ? (

@@ -79,6 +79,9 @@ export function PirateIslandsCanvas({
 
   const cameraRef = useRef({ x: PIRATE_ISLANDS_ARENA_WIDTH / 2, y: PIRATE_ISLANDS_ARENA_HEIGHT / 2, zoom: 0.65 });
   const particlesRef = useRef<SmokeParticle[]>([]);
+  const seenEventsRef = useRef<Set<number>>(new Set());
+  const isDraggingRef = useRef(false);
+  const lastDragEmitRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -352,7 +355,78 @@ export function PirateIslandsCanvas({
 
         // Gemiler
         for (const ship of pub.ships) {
-          drawBattleShip(ctx, ship, ship.playerId === myId, t, drawSprite);
+          drawBattleShip(ctx, ship, ship.playerId === myId, t, pub.serverNowMs, dt, drawSprite);
+        }
+
+        // Mermiler (Gülle yayı & Havan parabolü)
+        for (const pr of pub.projectiles) {
+          const p = Math.max(0, Math.min(1, pr.progress));
+          if (pr.kind === 'mortar') {
+            // Hedef uyarı halkası
+            const pulse = 0.72 + Math.sin(t * 14) * 0.14;
+            ctx.strokeStyle = `rgba(249, 115, 22, ${0.45 + p * 0.45})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(pr.targetX, pr.targetY, pr.aoeRadius * (1 - p * 0.25), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = `rgba(239, 68, 68, ${(0.08 + p * 0.18).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(pr.targetX, pr.targetY, pr.aoeRadius * pulse, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Su üstü gölge
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+            ctx.beginPath();
+            ctx.ellipse(pr.x, pr.y + 8, 10, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Yüksek parabolik yay
+            const arcLift = 4 * 98 * p * (1 - p);
+            drawSprite('proj_mortar', pr.x, pr.y - arcLift, 32, t * 6);
+          } else {
+            const arcLift = Math.sin(p * Math.PI) * 14;
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(pr.x, pr.y + 6, 6, 3, 0, 0, Math.PI * 2);
+            ctx.fill();
+            drawSprite('proj_cannonball', pr.x, pr.y - arcLift, 22, 0);
+          }
+        }
+
+        // Çarpışma & Arkadan Vuruş efektleri
+        for (const ev of pub.combatEvents) {
+          const ageSec = Math.max(0, (pub.serverNowMs - ev.atMs) / 1000);
+          if (ageSec > 1.8) continue;
+          const alpha = Math.max(0, 1 - ageSec / 1.8);
+
+          if (!seenEventsRef.current.has(ev.id)) {
+            seenEventsRef.current.add(ev.id);
+            if (seenEventsRef.current.size > 120) seenEventsRef.current.clear();
+            if (ev.kind === 'hit' || ev.kind === 'rear_hit' || ev.kind === 'sunk') {
+              spawnSmoke(ev.x, ev.y, 'rgba(251, 146, 60, 0.72)');
+              spawnSmoke(ev.x, ev.y, 'rgba(148, 163, 184, 0.65)');
+            } else if (ev.kind === 'blocked') {
+              spawnSmoke(ev.x, ev.y, 'rgba(203, 213, 225, 0.65)');
+            }
+          }
+
+          if (ev.kind === 'splash' || ev.kind === 'blocked') {
+            ctx.strokeStyle = `rgba(186, 230, 253, ${alpha.toFixed(2)})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(ev.x, ev.y, 12 + ageSec * 36, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (ev.kind === 'rear_hit') {
+            ctx.fillStyle = `rgba(250, 204, 21, ${alpha.toFixed(2)})`;
+            ctx.font = '900 15px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`ARKADAN! -${ev.damage ?? 0}`, ev.x, ev.y - 26 - ageSec * 28);
+          } else if (ev.kind === 'hit') {
+            ctx.fillStyle = `rgba(248, 113, 113, ${alpha.toFixed(2)})`;
+            ctx.font = 'bold 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`-${ev.damage ?? 0}`, ev.x, ev.y - 22 - ageSec * 22);
+          }
         }
 
         ctx.restore();
@@ -383,6 +457,8 @@ export function PirateIslandsCanvas({
       ship: PirateBattleShipPublic,
       isMine: boolean,
       t: number,
+      serverNowMs: number,
+      dt: number,
       spriteFn: (
         name: PirateIslandsAtlasFrameName,
         dx: number,
@@ -392,9 +468,64 @@ export function PirateIslandsCanvas({
       ) => void,
     ) => {
       if (!ship.alive) {
+        if (Math.random() < dt * 1.5) {
+          spawnSmoke(ship.x, ship.y - 10, 'rgba(71, 85, 105, 0.52)');
+        }
         spriteFn('shipwreck', ship.x, ship.y, 58, 0.2);
         return;
       }
+
+      // Hareket ederken V-biçimli dümen suyu (wake)
+      if (ship.speed > 18) {
+        const backX = ship.x - Math.cos(ship.headingRad) * 26;
+        const backY = ship.y - Math.sin(ship.headingRad) * 26;
+        const wakeLen = Math.min(48, ship.speed * 0.22);
+        context.strokeStyle = 'rgba(224, 242, 254, 0.36)';
+        context.lineWidth = 3;
+        context.beginPath();
+        context.moveTo(backX, backY);
+        context.lineTo(
+          backX - Math.cos(ship.headingRad + 0.42) * wakeLen,
+          backY - Math.sin(ship.headingRad + 0.42) * wakeLen,
+        );
+        context.moveTo(backX, backY);
+        context.lineTo(
+          backX - Math.cos(ship.headingRad - 0.42) * wakeLen,
+          backY - Math.sin(ship.headingRad - 0.42) * wakeLen,
+        );
+        context.stroke();
+      }
+
+      // Borda ateşi geri tepme (recoil) & namlu dumanı
+      let recoilX = 0;
+      let recoilY = 0;
+      const portAge = serverNowMs - ship.lastPortFireAt;
+      const stbdAge = serverNowMs - ship.lastStarboardFireAt;
+      if (portAge >= 0 && portAge < 220) {
+        const kick = (1 - portAge / 220) * 6;
+        const normal = ship.headingRad - Math.PI / 2;
+        recoilX -= Math.cos(normal) * kick;
+        recoilY -= Math.sin(normal) * kick;
+        if (Math.random() < dt * 8) {
+          spawnSmoke(ship.x + Math.cos(normal) * 18, ship.y + Math.sin(normal) * 18);
+        }
+      }
+      if (stbdAge >= 0 && stbdAge < 220) {
+        const kick = (1 - stbdAge / 220) * 6;
+        const normal = ship.headingRad + Math.PI / 2;
+        recoilX -= Math.cos(normal) * kick;
+        recoilY -= Math.sin(normal) * kick;
+        if (Math.random() < dt * 8) {
+          spawnSmoke(ship.x + Math.cos(normal) * 18, ship.y + Math.sin(normal) * 18);
+        }
+      }
+
+      // Hasarlı gemi dumanı
+      const hpPct = ship.maxHp > 0 ? Math.max(0, ship.hp / ship.maxHp) : 0;
+      if (hpPct < 0.5 && Math.random() < dt * 2.5) {
+        spawnSmoke(ship.x, ship.y - 12, 'rgba(51, 65, 85, 0.55)');
+      }
+
       const bob = Math.sin(t * 2.8 + ship.x * 0.01) * 2.5;
       const hullSpr: PirateIslandsAtlasFrameName =
         ship.hullId === 'heavy'
@@ -412,17 +543,20 @@ export function PirateIslandsCanvas({
         context.lineTo(ship.waypointX, ship.waypointY);
         context.stroke();
         context.setLineDash([]);
+        context.fillStyle = 'rgba(251, 191, 36, 0.85)';
+        context.beginPath();
+        context.arc(ship.waypointX, ship.waypointY, 6, 0, Math.PI * 2);
+        context.fill();
       }
 
-      spriteFn(hullSpr, ship.x, ship.y + bob, 66, ship.headingRad + Math.PI / 2);
+      spriteFn(hullSpr, ship.x + recoilX, ship.y + bob + recoilY, 66, ship.headingRad + Math.PI / 2);
 
       // Can barı
-      const hpPct = ship.maxHp > 0 ? Math.max(0, ship.hp / ship.maxHp) : 0;
       context.fillStyle = 'rgba(15, 23, 42, 0.85)';
       context.fillRect(ship.x - 28, ship.y - 46, 56, 8);
       context.fillStyle = hpPct > 0.5 ? '#22C55E' : hpPct > 0.25 ? '#F59E0B' : '#EF4444';
       context.fillRect(ship.x - 27, ship.y - 45, Math.round(54 * hpPct), 6);
-      context.fillStyle = '#F8FAFC';
+      context.fillStyle = isMine ? '#FDE047' : '#F8FAFC';
       context.font = 'bold 12px sans-serif';
       context.textAlign = 'center';
       context.fillText(ship.nickname, ship.x, ship.y - 52);
@@ -432,23 +566,43 @@ export function PirateIslandsCanvas({
     return () => cancelAnimationFrame(rafId);
   }, []);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const emitSeaTap = (clientX: number, clientY: number) => {
     if (publicState.phase !== 'BATTLE' || !onSeaTap) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
     const cam = cameraRef.current;
     const worldX = Math.max(0, Math.min(PIRATE_ISLANDS_ARENA_WIDTH, cam.x + (sx - rect.width / 2) / cam.zoom));
     const worldY = Math.max(0, Math.min(PIRATE_ISLANDS_ARENA_HEIGHT, cam.y + (sy - rect.height / 2) / cam.zoom));
     onSeaTap(worldX, worldY);
   };
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    isDraggingRef.current = true;
+    emitSeaTap(e.clientX, e.clientY);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDraggingRef.current || mortarAimActive) return;
+    const now = performance.now();
+    if (now - lastDragEmitRef.current < 150) return;
+    lastDragEmitRef.current = now;
+    emitSeaTap(e.clientX, e.clientY);
+  };
+
+  const handlePointerUp = () => {
+    isDraggingRef.current = false;
+  };
+
   return (
     <canvas
       ref={canvasRef}
       onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
       onContextMenu={(e) => e.preventDefault()}
       className={`h-full w-full touch-none select-none rounded-2xl border border-sky-400/25 ${
         mortarAimActive ? 'cursor-crosshair' : 'cursor-pointer'

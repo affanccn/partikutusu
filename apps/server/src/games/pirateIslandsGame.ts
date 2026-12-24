@@ -14,6 +14,11 @@ import {
   PIRATE_ISLANDS_MIN_PLAYERS_TO_CONTINUE,
   PIRATE_ISLANDS_OBSTACLES,
   PIRATE_MAX_EXPEDITION_BONUS_PCT,
+  PIRATE_MORTAR_AOE_RADIUS,
+  PIRATE_MORTAR_FLIGHT_MS,
+  PIRATE_MORTAR_MAX_RANGE,
+  PIRATE_MORTAR_MIN_RANGE,
+  PIRATE_REAR_HIT_MULTIPLIER,
   computePirateShipStats,
   getPirateBuildingUpgradeCost,
   getPirateBuildingUpgradeDurationMs,
@@ -45,7 +50,6 @@ import {
   type PirateModuleId,
   type PirateProjectilePublic,
   type PirateResourceBundle,
-  type PirateResourceKind,
   type PirateSpyReportPublic,
   type PlayerColorId,
 } from '@parti/shared';
@@ -104,6 +108,8 @@ interface ServerPirateProjectile {
   targetY: number;
   x: number;
   y: number;
+  vx: number;
+  vy: number;
   elapsedMs: number;
   durationMs: number;
   damage: number;
@@ -157,6 +163,70 @@ function addResources(have: PirateResourceBundle, gain: PirateResourceBundle): P
     wood: have.wood + gain.wood,
     iron: have.iron + gain.iron,
   };
+}
+
+function normalizeAngle(rad: number): number {
+  let a = rad;
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function shortestAngleDiff(from: number, to: number): number {
+  return normalizeAngle(to - from);
+}
+
+function segmentIntersectsCircle(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  cx: number,
+  cy: number,
+  r: number,
+): boolean {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 0.0001) {
+    return Math.hypot(cx - x1, cy - y1) <= r;
+  }
+  const t = Math.max(0, Math.min(1, ((cx - x1) * dx + (cy - y1) * dy) / lenSq));
+  const px = x1 + t * dx;
+  const py = y1 + t * dy;
+  return Math.hypot(cx - px, cy - py) <= r;
+}
+
+function segmentBlockedByObstacle(x1: number, y1: number, x2: number, y2: number): boolean {
+  for (const obs of PIRATE_ISLANDS_OBSTACLES) {
+    if (!obs.blocksBroadside) continue;
+    if (segmentIntersectsCircle(x1, y1, x2, y2, obs.x, obs.y, obs.radius)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function resolveShipPosition(x: number, y: number, radius: number): { x: number; y: number } {
+  let nx = Math.max(radius, Math.min(PIRATE_ISLANDS_ARENA_WIDTH - radius, x));
+  let ny = Math.max(radius, Math.min(PIRATE_ISLANDS_ARENA_HEIGHT - radius, y));
+  for (const obs of PIRATE_ISLANDS_OBSTACLES) {
+    const dx = nx - obs.x;
+    const dy = ny - obs.y;
+    const dist = Math.hypot(dx, dy);
+    const minDist = obs.radius + radius;
+    if (dist < minDist) {
+      if (dist > 0.001) {
+        nx = obs.x + (dx / dist) * minDist;
+        ny = obs.y + (dy / dist) * minDist;
+      } else {
+        nx = obs.x + minDist;
+      }
+    }
+  }
+  nx = Math.max(radius, Math.min(PIRATE_ISLANDS_ARENA_WIDTH - radius, nx));
+  ny = Math.max(radius, Math.min(PIRATE_ISLANDS_ARENA_HEIGHT - radius, ny));
+  return { x: nx, y: ny };
 }
 
 export function computePlayerRatesPerSec(
@@ -864,6 +934,126 @@ export function createPirateIslandsGame(
         }
       }
 
+      if (state.phase === 'BATTLE') {
+        if (!player.ship.alive) {
+          return {
+            ok: false,
+            code: ERROR_CODES.INVALID_ACTION,
+            message: 'Gemin battığı için izleyici modundasın.',
+          };
+        }
+        const stats = computePirateShipStats({
+          hullId: player.hullId,
+          modules: player.modules,
+          shipyardLevel: player.buildings.shipyard,
+          forgeLevel: player.buildings.forge,
+          tavernLevel: player.buildings.tavern,
+          expeditionBonusPct: player.expeditionBonusPct,
+          mode: state.durationMode,
+        });
+
+        switch (action.type) {
+          case 'STEER_SHIP': {
+            const tx = Math.max(
+              stats.radius,
+              Math.min(PIRATE_ISLANDS_ARENA_WIDTH - stats.radius, action.x),
+            );
+            const ty = Math.max(
+              stats.radius,
+              Math.min(PIRATE_ISLANDS_ARENA_HEIGHT - stats.radius, action.y),
+            );
+            const nextPlayers = state.players.map((p, i) =>
+              i === playerIdx
+                ? { ...p, ship: { ...p.ship, waypointX: tx, waypointY: ty } }
+                : p,
+            );
+            return { ok: true, state: { ...state, players: nextPlayers } };
+          }
+
+          case 'STOP_SHIP': {
+            const nextPlayers = state.players.map((p, i) =>
+              i === playerIdx
+                ? { ...p, ship: { ...p.ship, waypointX: null, waypointY: null } }
+                : p,
+            );
+            return { ok: true, state: { ...state, players: nextPlayers } };
+          }
+
+          case 'FIRE_MORTAR': {
+            if (!stats.hasMortar) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Geminde havan topu yok.',
+              };
+            }
+            if (player.ship.mortarCooldownMs > 0) {
+              return {
+                ok: false,
+                code: ERROR_CODES.INVALID_ACTION,
+                message: 'Havan henüz dolmadı.',
+              };
+            }
+            const dx = action.x - player.ship.x;
+            const dy = action.y - player.ship.y;
+            const rawDist = Math.hypot(dx, dy);
+            const clampedDist = Math.max(
+              PIRATE_MORTAR_MIN_RANGE,
+              Math.min(PIRATE_MORTAR_MAX_RANGE, rawDist),
+            );
+            const angle = rawDist > 0.001 ? Math.atan2(dy, dx) : player.ship.headingRad;
+            const targetX = Math.max(
+              40,
+              Math.min(PIRATE_ISLANDS_ARENA_WIDTH - 40, player.ship.x + Math.cos(angle) * clampedDist),
+            );
+            const targetY = Math.max(
+              40,
+              Math.min(PIRATE_ISLANDS_ARENA_HEIGHT - 40, player.ship.y + Math.sin(angle) * clampedDist),
+            );
+
+            const proj: ServerPirateProjectile = {
+              id: `pr-${state.nextProjectileSeq}`,
+              kind: 'mortar',
+              ownerId: player.id,
+              startX: player.ship.x,
+              startY: player.ship.y,
+              targetX,
+              targetY,
+              x: player.ship.x,
+              y: player.ship.y,
+              vx: (targetX - player.ship.x) / (PIRATE_MORTAR_FLIGHT_MS / 1000),
+              vy: (targetY - player.ship.y) / (PIRATE_MORTAR_FLIGHT_MS / 1000),
+              elapsedMs: 0,
+              durationMs: PIRATE_MORTAR_FLIGHT_MS,
+              damage: stats.mortarDamage,
+              aoeRadius: PIRATE_MORTAR_AOE_RADIUS,
+            };
+
+            const nextPlayers = state.players.map((p, i) =>
+              i === playerIdx
+                ? { ...p, ship: { ...p.ship, mortarCooldownMs: stats.mortarCooldownMs } }
+                : p,
+            );
+            return {
+              ok: true,
+              state: {
+                ...state,
+                players: nextPlayers,
+                projectiles: [...state.projectiles, proj],
+                nextProjectileSeq: state.nextProjectileSeq + 1,
+              },
+            };
+          }
+
+          default:
+            return {
+              ok: false,
+              code: ERROR_CODES.INVALID_ACTION,
+              message: 'Bu hamle Deniz Savaşı aşamasında kullanılamaz.',
+            };
+        }
+      }
+
       return {
         ok: false,
         code: ERROR_CODES.INVALID_ACTION,
@@ -958,22 +1148,351 @@ export function createPirateIslandsGame(
 
       if (state.phase === 'BATTLE') {
         const nextRemaining = Math.max(0, state.phaseRemainingMs - clampedDtMs);
-        if (nextRemaining <= 0) {
-          const standings = computeStandings(state.players);
+        let projSeq = state.nextProjectileSeq;
+        let eventSeq = state.nextEventSeq;
+        const events = state.combatEvents.filter((ev) => now - ev.atMs <= 2_500);
+        const pushEvent = (ev: Omit<PirateCombatEventPublic, 'id' | 'atMs'>) => {
+          events.push({ ...ev, id: eventSeq, atMs: now });
+          eventSeq += 1;
+        };
+
+        const statsById = new Map<string, ReturnType<typeof computePirateShipStats>>();
+        for (const p of state.players) {
+          statsById.set(
+            p.id,
+            computePirateShipStats({
+              hullId: p.hullId,
+              modules: p.modules,
+              shipyardLevel: p.buildings.shipyard,
+              forgeLevel: p.buildings.forge,
+              tavernLevel: p.buildings.tavern,
+              expeditionBonusPct: p.expeditionBonusPct,
+              mode: state.durationMode,
+            }),
+          );
+        }
+
+        // 1. Gemi hareketi, çarpışma, onarım ve cooldown azaltma
+        const nextPlayers = state.players.map((p) => {
+          if (!p.ship.alive) return p;
+          const st = statsById.get(p.id)!;
+          let { x, y, headingRad, speed, waypointX, waypointY, hp } = p.ship;
+
+          if (!p.isConnected) {
+            headingRad = normalizeAngle(headingRad + st.turnRateRad * 0.45 * dtSec);
+            speed = st.speed * 0.45;
+          } else if (waypointX !== null && waypointY !== null) {
+            const dx = waypointX - x;
+            const dy = waypointY - y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 18) {
+              waypointX = null;
+              waypointY = null;
+              speed = Math.max(0, speed - st.speed * 1.4 * dtSec);
+            } else {
+              const targetAngle = Math.atan2(dy, dx);
+              const diff = shortestAngleDiff(headingRad, targetAngle);
+              const maxTurn = st.turnRateRad * dtSec;
+              headingRad =
+                Math.abs(diff) <= maxTurn
+                  ? targetAngle
+                  : normalizeAngle(headingRad + Math.sign(diff) * maxTurn);
+              speed = Math.min(st.speed, speed + st.speed * 1.8 * dtSec);
+            }
+          } else {
+            speed = Math.max(0, speed - st.speed * 1.5 * dtSec);
+          }
+
+          if (speed > 0.5) {
+            const rawX = x + Math.cos(headingRad) * speed * dtSec;
+            const rawY = y + Math.sin(headingRad) * speed * dtSec;
+            const resolved = resolveShipPosition(rawX, rawY, st.radius);
+            x = resolved.x;
+            y = resolved.y;
+          }
+
+          if (st.regenPerSec > 0 && hp < st.maxHp) {
+            hp = Math.min(st.maxHp, hp + st.regenPerSec * dtSec);
+          }
+
+          return {
+            ...p,
+            ship: {
+              ...p.ship,
+              x,
+              y,
+              headingRad,
+              speed,
+              waypointX,
+              waypointY,
+              hp,
+              portCooldownMs: Math.max(0, p.ship.portCooldownMs - clampedDtMs),
+              starboardCooldownMs: Math.max(0, p.ship.starboardCooldownMs - clampedDtMs),
+              mortarCooldownMs: Math.max(0, p.ship.mortarCooldownMs - clampedDtMs),
+            },
+          };
+        });
+
+        const spawnedProjectiles: ServerPirateProjectile[] = [];
+        const BROADSIDES_HALF_ARC = 0.91; // ~52 derece
+        const CANNON_SPEED = 560;
+
+        // 2. Otomatik İskele & Sancak Yan Top Ateşi
+        for (const attacker of nextPlayers) {
+          if (!attacker.ship.alive) continue;
+          const st = statsById.get(attacker.id)!;
+
+          const sides: Array<{
+            side: 'port' | 'starboard';
+            normalAngle: number;
+            ready: boolean;
+          }> = [
+            {
+              side: 'port',
+              normalAngle: normalizeAngle(attacker.ship.headingRad - Math.PI / 2),
+              ready: attacker.ship.portCooldownMs <= 0,
+            },
+            {
+              side: 'starboard',
+              normalAngle: normalizeAngle(attacker.ship.headingRad + Math.PI / 2),
+              ready: attacker.ship.starboardCooldownMs <= 0,
+            },
+          ];
+
+          for (const sideInfo of sides) {
+            if (!sideInfo.ready) continue;
+            let bestTarget: ServerPiratePlayer | null = null;
+            let bestDist = Infinity;
+
+            for (const target of nextPlayers) {
+              if (target.id === attacker.id || !target.ship.alive) continue;
+              const dx = target.ship.x - attacker.ship.x;
+              const dy = target.ship.y - attacker.ship.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > st.cannonRange || dist >= bestDist) continue;
+
+              const angleToTarget = Math.atan2(dy, dx);
+              if (Math.abs(shortestAngleDiff(sideInfo.normalAngle, angleToTarget)) > BROADSIDES_HALF_ARC) {
+                continue;
+              }
+              if (segmentBlockedByObstacle(attacker.ship.x, attacker.ship.y, target.ship.x, target.ship.y)) {
+                continue;
+              }
+              bestTarget = target;
+              bestDist = dist;
+            }
+
+            if (bestTarget) {
+              const dx = bestTarget.ship.x - attacker.ship.x;
+              const dy = bestTarget.ship.y - attacker.ship.y;
+              const dist = Math.max(1, Math.hypot(dx, dy));
+              const vx = (dx / dist) * CANNON_SPEED;
+              const vy = (dy / dist) * CANNON_SPEED;
+              const durationMs = Math.max(200, Math.round((st.cannonRange / CANNON_SPEED) * 1000) + 120);
+
+              spawnedProjectiles.push({
+                id: `pr-${projSeq}`,
+                kind: 'cannonball',
+                ownerId: attacker.id,
+                startX: attacker.ship.x,
+                startY: attacker.ship.y,
+                targetX: bestTarget.ship.x,
+                targetY: bestTarget.ship.y,
+                x: attacker.ship.x,
+                y: attacker.ship.y,
+                vx,
+                vy,
+                elapsedMs: 0,
+                durationMs,
+                damage: st.cannonDamage,
+                aoeRadius: 0,
+              });
+              projSeq += 1;
+
+              if (sideInfo.side === 'port') {
+                attacker.ship.portCooldownMs = st.cannonCooldownMs;
+                attacker.ship.lastPortFireAt = now;
+              } else {
+                attacker.ship.starboardCooldownMs = st.cannonCooldownMs;
+                attacker.ship.lastStarboardFireAt = now;
+              }
+            }
+          }
+        }
+
+        const applyDamageToShip = (
+          target: ServerPiratePlayer,
+          attackerId: string,
+          rawDmg: number,
+          projDirX: number,
+          projDirY: number,
+          hitX: number,
+          hitY: number,
+        ) => {
+          const tStats = statsById.get(target.id)!;
+          const dirLen = Math.hypot(projDirX, projDirY);
+          const ux = dirLen > 0.001 ? projDirX / dirLen : 0;
+          const uy = dirLen > 0.001 ? projDirY / dirLen : 0;
+          const shipFwdX = Math.cos(target.ship.headingRad);
+          const shipFwdY = Math.sin(target.ship.headingRad);
+          // Mermi geminin arkasıyla aynı yönde geliyorsa (kıçtan vuruş) dot >= 0.5
+          const dot = ux * shipFwdX + uy * shipFwdY;
+          const isRearHit = dot >= 0.5;
+          const rearMult = isRearHit ? PIRATE_REAR_HIT_MULTIPLIER : 1;
+          const finalDmg = Math.max(
+            5,
+            Math.round(rawDmg * rearMult * (1 - tStats.armorPct / 100)),
+          );
+
+          target.ship.hp = Math.max(0, target.ship.hp - finalDmg);
+          const attacker = nextPlayers.find((p) => p.id === attackerId);
+          if (attacker) {
+            attacker.ship.damageDealt += finalDmg;
+            if (isRearHit) attacker.ship.rearHitsLanded += 1;
+          }
+
+          pushEvent({
+            kind: isRearHit ? 'rear_hit' : 'hit',
+            x: Math.round(hitX),
+            y: Math.round(hitY),
+            damage: finalDmg,
+            targetPlayerId: target.id,
+          });
+
+          if (target.ship.hp <= 0 && target.ship.alive) {
+            target.ship.alive = false;
+            target.ship.eliminatedAt = now;
+            if (attacker) attacker.ship.kills += 1;
+            pushEvent({
+              kind: 'sunk',
+              x: Math.round(target.ship.x),
+              y: Math.round(target.ship.y),
+              targetPlayerId: target.id,
+            });
+          }
+        };
+
+        // 3. Mermileri ilerlet ve çarpışmaları çöz
+        const activeProjectiles: ServerPirateProjectile[] = [];
+        for (const pr of [...state.projectiles, ...spawnedProjectiles]) {
+          const nextElapsed = pr.elapsedMs + clampedDtMs;
+          const nextX = pr.x + pr.vx * dtSec;
+          const nextY = pr.y + pr.vy * dtSec;
+
+          if (pr.kind === 'cannonball') {
+            // Ada/kaya siperine çarptı mı?
+            let blocked = false;
+            for (const obs of PIRATE_ISLANDS_OBSTACLES) {
+              if (obs.blocksBroadside && Math.hypot(nextX - obs.x, nextY - obs.y) <= obs.radius) {
+                blocked = true;
+                break;
+              }
+            }
+            if (blocked) {
+              pushEvent({ kind: 'blocked', x: Math.round(nextX), y: Math.round(nextY) });
+              continue;
+            }
+
+            // Canlı gemiye isabet etti mi?
+            let hitTarget: ServerPiratePlayer | null = null;
+            for (const candidate of nextPlayers) {
+              if (candidate.id === pr.ownerId || !candidate.ship.alive) continue;
+              const cStats = statsById.get(candidate.id)!;
+              if (Math.hypot(nextX - candidate.ship.x, nextY - candidate.ship.y) <= cStats.radius + 8) {
+                hitTarget = candidate;
+                break;
+              }
+            }
+            if (hitTarget) {
+              applyDamageToShip(hitTarget, pr.ownerId, pr.damage, pr.vx, pr.vy, nextX, nextY);
+              continue;
+            }
+
+            if (nextElapsed >= pr.durationMs) {
+              pushEvent({ kind: 'splash', x: Math.round(nextX), y: Math.round(nextY) });
+              continue;
+            }
+
+            activeProjectiles.push({ ...pr, x: nextX, y: nextY, elapsedMs: nextElapsed });
+          } else {
+            // Mortar yüksek yay: engellerin üzerinden aşar, süre dolunca patlar
+            if (nextElapsed >= pr.durationMs) {
+              let anyHit = false;
+              for (const candidate of nextPlayers) {
+                if (candidate.id === pr.ownerId || !candidate.ship.alive) continue;
+                const cStats = statsById.get(candidate.id)!;
+                const dist = Math.hypot(candidate.ship.x - pr.targetX, candidate.ship.y - pr.targetY);
+                if (dist <= pr.aoeRadius + cStats.radius * 0.5) {
+                  anyHit = true;
+                  const falloff = Math.max(0.55, 1 - (dist / (pr.aoeRadius + cStats.radius)) * 0.45);
+                  applyDamageToShip(
+                    candidate,
+                    pr.ownerId,
+                    pr.damage * falloff,
+                    pr.targetX - pr.startX,
+                    pr.targetY - pr.startY,
+                    candidate.ship.x,
+                    candidate.ship.y,
+                  );
+                }
+              }
+              if (!anyHit) {
+                pushEvent({ kind: 'splash', x: Math.round(pr.targetX), y: Math.round(pr.targetY) });
+              }
+              continue;
+            }
+            activeProjectiles.push({ ...pr, x: nextX, y: nextY, elapsedMs: nextElapsed });
+          }
+        }
+
+        const trimmedEvents = events.slice(-24);
+        const alivePlayers = nextPlayers.filter((p) => p.ship.alive);
+
+        if (alivePlayers.length <= 1) {
+          const standings = computeStandings(nextPlayers);
           return {
             ...state,
             phase: 'FINISHED',
             phaseRemainingMs: 0,
             lastTickMs: now,
+            players: nextPlayers,
+            projectiles: [],
+            combatEvents: trimmedEvents,
+            nextProjectileSeq: projSeq,
+            nextEventSeq: eventSeq,
+            winReason: 'last_ship',
+            winnerId: standings[0]?.playerId ?? null,
+            standings,
+          };
+        }
+
+        if (nextRemaining <= 0) {
+          const standings = computeStandings(nextPlayers);
+          return {
+            ...state,
+            phase: 'FINISHED',
+            phaseRemainingMs: 0,
+            lastTickMs: now,
+            players: nextPlayers,
+            projectiles: [],
+            combatEvents: trimmedEvents,
+            nextProjectileSeq: projSeq,
+            nextEventSeq: eventSeq,
             winReason: 'hp_ratio',
             winnerId: standings[0]?.playerId ?? null,
             standings,
           };
         }
+
         return {
           ...state,
           phaseRemainingMs: nextRemaining,
           lastTickMs: now,
+          players: nextPlayers,
+          projectiles: activeProjectiles,
+          combatEvents: trimmedEvents,
+          nextProjectileSeq: projSeq,
+          nextEventSeq: eventSeq,
         };
       }
 

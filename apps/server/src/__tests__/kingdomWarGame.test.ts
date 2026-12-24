@@ -904,11 +904,11 @@ describe('Krallıkların Savaşı (kingdom-war) — Ekonomi & Kışla Asker Üre
 
     const hiddenRegistry = createDefaultGameRegistry({ enableKingdomWar: false });
     expect(hiddenRegistry.get(KINGDOM_WAR_GAME_ID)).toBeUndefined();
-    expect(hiddenRegistry.listSummaries()).toHaveLength(38);
+    expect(hiddenRegistry.listSummaries()).toHaveLength(39);
 
     const visibleRegistry = createDefaultGameRegistry({ enableKingdomWar: true });
     expect(visibleRegistry.get(KINGDOM_WAR_GAME_ID)).toBeDefined();
-    expect(visibleRegistry.listSummaries()).toHaveLength(39);
+    expect(visibleRegistry.listSummaries()).toHaveLength(40);
   });
 
   it('Yönetim Binası Sv.2 (200o+150a, 20sn -> 40 nüfus, +%10) ve Sv.3 (350o+300a, 30sn -> 50 nüfus, +%20) yükseltmesi ve iptal iadesi çalışır', () => {

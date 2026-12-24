@@ -1940,6 +1940,40 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
         }
       }
 
+      if (pub.phase === 'BATTLE') {
+        const myShip = pub.ships.find((s) => s.playerId === ctx.botId);
+        if (!myShip || !myShip.alive) return null;
+        const enemies = pub.ships.filter((s) => s.playerId !== ctx.botId && s.alive);
+        if (enemies.length === 0) return null;
+
+        let nearest = enemies[0]!;
+        let bestDist = Math.hypot(nearest.x - myShip.x, nearest.y - myShip.y);
+        for (const e of enemies) {
+          const d = Math.hypot(e.x - myShip.x, e.y - myShip.y);
+          if (d < bestDist) {
+            bestDist = d;
+            nearest = e;
+          }
+        }
+
+        if (myShip.hasMortar && myShip.mortarCooldownMs <= 0 && bestDist <= 640) {
+          if (isReadyForKey(ctx, `pi:mortar:${Math.floor(ctx.now / 2000)}`, 300, 900)) {
+            const leadX = Math.max(50, Math.min(2350, nearest.x + Math.cos(nearest.headingRad) * 65));
+            const leadY = Math.max(50, Math.min(1450, nearest.y + Math.sin(nearest.headingRad) * 65));
+            return { kind: 'action', action: { type: 'FIRE_MORTAR', x: leadX, y: leadY } };
+          }
+        }
+
+        if (!isReadyForKey(ctx, `pi:steer:${Math.floor(ctx.now / 1200)}`, 200, 600)) return null;
+        // Rakibin arkasına/yanına borda verecek şekilde yörünge hedefi
+        const rearAngle = nearest.headingRad + Math.PI + (ctx.rng() - 0.5) * 0.9;
+        let goalX = nearest.x + Math.cos(rearAngle) * 190;
+        let goalY = nearest.y + Math.sin(rearAngle) * 190;
+        goalX = Math.max(90, Math.min(2310, goalX));
+        goalY = Math.max(90, Math.min(1410, goalY));
+        return { kind: 'action', action: { type: 'STEER_SHIP', x: goalX, y: goalY } };
+      }
+
       return null;
     }
 
