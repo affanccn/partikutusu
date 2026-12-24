@@ -195,7 +195,7 @@ export function parseServerEnv(env: NodeJS.ProcessEnv = process.env): ServerConf
     ipFailedJoinMax: data.IP_FAILED_JOIN_MAX,
     ipFailedJoinWindowMs: data.IP_FAILED_JOIN_WINDOW_MS,
     enableKingdomWar: data.ENABLE_KINGDOM_WAR ?? true,
-    enablePirateIslands: data.ENABLE_PIRATE_ISLANDS ?? !isProduction,
+    enablePirateIslands: data.ENABLE_PIRATE_ISLANDS ?? true,
     sentryDsn: data.SENTRY_DSN || undefined,
     version,
   };

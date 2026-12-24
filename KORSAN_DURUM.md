@@ -11,5 +11,7 @@
   - 60 FPS Canvas hareket hissi: dalga, yalpa/sallanma, geri tepme, barut/hasar dumanı, gülle/havan yayı, dümen suyu ve arkadan vuruş uçan yazısı.
   - Bot Savaş AI, yeniden bağlanma, sonuç tablosu ve kısa rehber eklendi; `pnpm test`, `pnpm typecheck`, `pnpm lint` ve `pnpm build` geçti.
 
+- **Canlıya Açma**: `ENABLE_PIRATE_ISLANDS` ve `NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS` üretimde de varsayılan açık (`true`), yalnızca `false` verilirse gizlenir; `origin/main` dalına push edildi.
+
 ## Kalan İşler
 - Yok — Tüm aşamalar tamamlandı.

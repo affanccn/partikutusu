@@ -7,6 +7,7 @@ import {
   PIRATE_ISLANDS_ATLAS_HASH,
   getPirateIslandsAtlasUrls,
 } from '../components/games/pirateIslands/atlasSpec';
+import { isPirateIslandsCatalogEnabled } from '../lib/gameCatalog';
 
 interface AtlasManifestJson {
   frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }>;
@@ -41,6 +42,19 @@ describe('Korsan Adaları — Atlas ve Asset Paketi Doğrulaması', () => {
       expect(entry, `Eksik atlas karesi: ${frame}`).toBeDefined();
       expect(entry!.frame.w).toBe(64);
       expect(entry!.frame.h).toBe(64);
+    }
+  });
+
+  it('isPirateIslandsCatalogEnabled varsayılan olarak açıktır ve false verildiğinde gizlenir', () => {
+    const prevFlag = process.env.NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS;
+    try {
+      delete process.env.NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS;
+      expect(isPirateIslandsCatalogEnabled()).toBe(true);
+      process.env.NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS = 'false';
+      expect(isPirateIslandsCatalogEnabled()).toBe(false);
+    } finally {
+      if (prevFlag === undefined) delete process.env.NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS;
+      else process.env.NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS = prevFlag;
     }
   });
 });

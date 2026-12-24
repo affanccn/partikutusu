@@ -119,7 +119,7 @@ describe('Korsan Adaları — Aşama 1 (Ada Ekonomisi, Süre Ölçekleme, Env Gi
     expect(tradeRes.ok).toBe(true);
   });
 
-  it('ENABLE_PIRATE_ISLANDS production ortamında varsayılan olarak gizlidir, developmentta açıktır', () => {
+  it('ENABLE_PIRATE_ISLANDS varsayılan olarak açıktır ve false verildiğinde gizlenir', () => {
     const devCfg = parseServerEnv({ NODE_ENV: 'development' });
     expect(devCfg.enablePirateIslands).toBe(true);
 
@@ -127,7 +127,14 @@ describe('Korsan Adaları — Aşama 1 (Ada Ekonomisi, Süre Ölçekleme, Env Gi
       NODE_ENV: 'production',
       ALLOWED_ORIGINS: 'https://partikutusu.vercel.app',
     });
-    expect(prodDefault.enablePirateIslands).toBe(false);
+    expect(prodDefault.enablePirateIslands).toBe(true);
+
+    const prodDisabled = parseServerEnv({
+      NODE_ENV: 'production',
+      ALLOWED_ORIGINS: 'https://partikutusu.vercel.app',
+      ENABLE_PIRATE_ISLANDS: 'false',
+    });
+    expect(prodDisabled.enablePirateIslands).toBe(false);
 
     const hiddenReg = createDefaultGameRegistry({ enablePirateIslands: false });
     expect(hiddenReg.get(PIRATE_ISLANDS_GAME_ID)).toBeUndefined();

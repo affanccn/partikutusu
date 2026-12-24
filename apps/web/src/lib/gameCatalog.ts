@@ -161,7 +161,7 @@ export function isPirateIslandsCatalogEnabled(): boolean {
   const flag = process.env.NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS;
   if (flag === 'true' || flag === '1') return true;
   if (flag === 'false' || flag === '0') return false;
-  return process.env.NODE_ENV !== 'production';
+  return true;
 }
 
 export const GAME_CATALOG: Record<string, GameVisualMeta> = {

@@ -52,4 +52,4 @@ services:
       - key: ENABLE_KINGDOM_WAR
         value: 'true'
       - key: ENABLE_PIRATE_ISLANDS
-        value: 'false'
+        value: 'true'
