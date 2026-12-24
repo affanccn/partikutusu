@@ -771,9 +771,28 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
   },
 };
 
-export const HOME_FEATURED_GAMES: GameVisualMeta[] = Object.values(GAME_CATALOG).filter(
-  (g) => g.featuredOnHome,
-);
+export const TOP_GAME_ORDER: readonly string[] = [
+  TINY_SWORDS_CHESS_GAME_ID,
+  KINGDOM_WAR_GAME_ID,
+  FLAG_CAPITAL_GAME_ID,
+  HIGHER_LOWER_GAME_ID,
+  NAME_CITY_GAME_ID,
+  EYEBALL_GAME_ID,
+  WHERE_IS_GAME_ID,
+  DRAW_GAME_ID,
+  TELEPHONE_GAME_ID,
+  SPY_GAME_ID,
+  BLUFF_GAME_ID,
+];
+
+export function getGameDisplayRank(gameId: string): number {
+  const idx = TOP_GAME_ORDER.indexOf(gameId);
+  return idx === -1 ? TOP_GAME_ORDER.length : idx;
+}
+
+export const HOME_FEATURED_GAMES: GameVisualMeta[] = Object.values(GAME_CATALOG)
+  .filter((g) => g.featuredOnHome)
+  .sort((a, b) => getGameDisplayRank(a.id) - getGameDisplayRank(b.id));
 
 export type GameFilterGroup = 'all' | 'bluff' | 'draw' | 'word' | 'social' | 'realtime';
 
@@ -808,6 +827,7 @@ const GAME_FILTER_GROUP_MAP: Record<string, Exclude<GameFilterGroup, 'all'>> = {
   [FLAG_CAPITAL_GAME_ID]: 'word',
   [MANGALA_GAME_ID]: 'word',
   [TURKISH_CHECKERS_GAME_ID]: 'word',
+  [TINY_SWORDS_CHESS_GAME_ID]: 'word',
   [OKEY101_GAME_ID]: 'word',
   [HERD_GAME_ID]: 'social',
   [DIAL_GAME_ID]: 'social',

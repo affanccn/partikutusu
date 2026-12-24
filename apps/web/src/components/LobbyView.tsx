@@ -68,6 +68,7 @@ import { useEffect, useState } from 'react';
 import { saveAppearancePreference } from '../lib/appearanceStorage';
 import {
   GAME_FILTER_TABS,
+  getGameDisplayRank,
   getGameFilterGroup,
   getGameVisualMeta,
   type GameFilterGroup,
@@ -329,10 +330,11 @@ export function LobbyView({
   const isHost = room.hostPlayerId === currentPlayerId;
   const selectedGame = room.availableGames.find((g) => g.id === room.selectedGameId);
   const selectedVisual = getGameVisualMeta(room.selectedGameId);
-  const filteredGames =
+  const filteredGames = (
     activeFilter === 'all'
-      ? room.availableGames
-      : room.availableGames.filter((g) => getGameFilterGroup(g.id) === activeFilter);
+      ? [...room.availableGames]
+      : room.availableGames.filter((g) => getGameFilterGroup(g.id) === activeFilter)
+  ).sort((a, b) => getGameDisplayRank(a.id) - getGameDisplayRank(b.id));
 
   const connectedPlayers = room.players.filter((p) => p.isConnected);
   const minPlayers = selectedGame?.minPlayers ?? 2;
