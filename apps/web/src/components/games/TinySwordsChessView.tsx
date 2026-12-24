@@ -109,83 +109,6 @@ function createRedRecoloredTexture(scene: PhaserType.Scene, srcKey: string, dstK
   canvasTex.refresh();
 }
 
-// Tiny Swords tarzı Vezir (Queen) piksel-sanat dokusu
-function registerQueenTextures(scene: PhaserType.Scene): void {
-  const drawPixelArt = (key: string, grid: readonly string[], palette: Record<string, string>) => {
-    if (scene.textures.exists(key)) return;
-    const h = grid.length;
-    const w = grid[0]!.length;
-    const scale = 3;
-    const canvasTex = scene.textures.createCanvas(key, w * scale, h * scale);
-    if (!canvasTex) return;
-    const ctx = canvasTex.getContext();
-    ctx.clearRect(0, 0, w * scale, h * scale);
-    for (let y = 0; y < h; y += 1) {
-      const row = grid[y]!;
-      for (let x = 0; x < w; x += 1) {
-        const ch = row[x]!;
-        const col = palette[ch];
-        if (!col) continue;
-        ctx.fillStyle = col;
-        ctx.fillRect(x * scale, y * scale, scale, scale);
-      }
-    }
-    canvasTex.refresh();
-  };
-
-  const QUEEN_GRID = [
-    '....OO..OO..OO....',
-    '...OGG.OGGO.GGO...',
-    '...OGGOGGGGOGGO...',
-    '....OGGRGGRGGO....',
-    '....OGGGGGGGGO....',
-    '....OSSSSSSSSO....',
-    '...OSWOSWWOSWSO...',
-    '...OSSSSSSSSSSO...',
-    '.....OSSSSSSO.....',
-    '....OOCGGGGCOO....',
-    '...OCBBBBBBBBCO...',
-    '..OCBBBGGBGBBBCO..',
-    '..OCBBBBGGBBBBCO..',
-    '..OCBBBBBBBBBBCO..',
-    '..OCBBBBGGBBBBCO..',
-    '..OOCBBBBBBBBCOO..',
-    '...OCBBBBBBBBCO...',
-    '...OOCBBBBBBCOO...',
-    '...ODDDDDDDDDDO...',
-    '...ODDDGGGGDDDO...',
-    '..OODDDDDDDDDDOO..',
-    '..OOOOOOOOOOOOOO..',
-  ];
-
-  const palettes: Record<'blue' | 'red', Record<string, string>> = {
-    blue: {
-      O: '#161326',
-      B: '#2563eb',
-      C: '#60a5fa',
-      D: '#1e3a8a',
-      G: '#facc15',
-      R: '#ef4444',
-      S: '#fde68a',
-      W: '#ffffff',
-    },
-    red: {
-      O: '#161326',
-      B: '#dc2626',
-      C: '#f87171',
-      D: '#7f1d1d',
-      G: '#facc15',
-      R: '#38bdf8',
-      S: '#fde68a',
-      W: '#ffffff',
-    },
-  };
-
-  for (const color of ['blue', 'red'] as const) {
-    drawPixelArt(`ch_queen_${color}`, QUEEN_GRID, palettes[color]);
-  }
-}
-
 function createTinySwordsChessScene(
   Phaser: typeof PhaserType,
   getInitial: () => {
@@ -239,7 +162,6 @@ function createTinySwordsChessScene(
         createRedRecoloredTexture(this, `ch_atli_blue_${i}`, `ch_atli_red_${i}`);
         createRedRecoloredTexture(this, `ch_kral_blue_${i}`, `ch_kral_red_${i}`);
       }
-      registerQueenTextures(this);
       this.createAnims();
       this.buildIslandBoard();
       this.coordLayer = this.add.container(0, 0).setDepth(16);
@@ -299,6 +221,7 @@ function createTinySwordsChessScene(
         const fk = `faction_${color}`;
         this.ensureAnim(`${fk}_ch_pawn`, fk, 'pawn_idle', 8, 8);
         this.ensureAnim(`${fk}_ch_archer`, fk, 'archer_idle', 6, 8);
+        this.ensureAnim(`${fk}_ch_monk`, fk, 'monk_idle', 6, 7);
 
         const knightKey = `ch_knight_anim_${color}`;
         if (!this.anims.exists(knightKey) && this.textures.exists(`ch_atli_${color}_1`)) {
@@ -310,7 +233,7 @@ function createTinySwordsChessScene(
               { key: `ch_atli_${color}_3` },
               { key: `ch_atli_${color}_2` },
             ],
-            frameRate: 5,
+            frameRate: 9,
             repeat: -1,
           });
         }
@@ -324,7 +247,7 @@ function createTinySwordsChessScene(
               { key: `ch_kral_${color}_3` },
               { key: `ch_kral_${color}_2` },
             ],
-            frameRate: 4,
+            frameRate: 8,
             repeat: -1,
           });
         }
@@ -457,13 +380,16 @@ function createTinySwordsChessScene(
       const g = this.highlightGfx;
       g.clear();
 
+      const isFreshMove = Boolean(
+        this.pub.lastMove && this.pub.lastMove.seq > this.lastAnimatedMoveSeq,
+      );
       if (this.pub.lastMove) {
         for (const sq of [this.pub.lastMove.from, this.pub.lastMove.to]) {
           const pt = this.sqToCenter(sq);
           g.fillStyle(0xfacc15, 0.34);
           g.fillRect(pt.x - SQ_SIZE / 2, pt.y - SQ_SIZE / 2, SQ_SIZE, SQ_SIZE);
         }
-        if (this.pub.lastMove.seq > this.lastAnimatedMoveSeq && this.pub.lastMove.captured) {
+        if (isFreshMove && this.pub.lastMove.captured) {
           const capPt = this.sqToCenter(this.pub.lastMove.to);
           if (this.anims.exists('ch_fire')) {
             const fx = this.add
@@ -540,32 +466,86 @@ function createTinySwordsChessScene(
             .setScale(0.34);
           this.pieceLayer.add(tower);
         } else if (piece.kind === 'n') {
-          // Gerçek animasyonlu Tiny Swords Atlı Şövalye (atli_1..3)
+          // Dururken sabit (atli_1), yalnızca ilerlerken 3 kareli koşu animasyonu oynar
+          const isMovingNow = isFreshMove && this.pub.lastMove?.to === sq;
+          const startPt =
+            isMovingNow && this.pub.lastMove ? this.sqToCenter(this.pub.lastMove.from) : pt;
           const knight = this.add
-            .sprite(pt.x, pt.y + 4, `ch_atli_${color}_1`)
+            .sprite(startPt.x, startPt.y + 4, `ch_atli_${color}_1`)
             .setOrigin(0.5, 0.62)
             .setScale(0.86)
             .setFlipX(piece.seat === 1);
-          if (this.anims.exists(`ch_knight_anim_${color}`)) {
-            knight.play(`ch_knight_anim_${color}`);
+          if (isMovingNow) {
+            shadow.setPosition(startPt.x, startPt.y + 20);
+            if (this.anims.exists(`ch_knight_anim_${color}`)) {
+              knight.play(`ch_knight_anim_${color}`);
+            }
+            this.tweens.add({
+              targets: knight,
+              x: pt.x,
+              y: pt.y + 4,
+              duration: 380,
+              ease: 'Sine.easeInOut',
+              onComplete: () => {
+                if (knight.scene) {
+                  knight.stop();
+                  knight.setTexture(`ch_atli_${color}_1`);
+                }
+              },
+            });
+            this.tweens.add({
+              targets: shadow,
+              x: pt.x,
+              y: pt.y + 20,
+              duration: 380,
+              ease: 'Sine.easeInOut',
+            });
           }
           this.pieceLayer.add(knight);
         } else if (piece.kind === 'k') {
-          // Gerçek animasyonlu Tiny Swords Kral (kral_1..3)
+          // Dururken sabit (kral_1), yalnızca ilerlerken 3 kareli yürüyüş animasyonu oynar
+          const isMovingNow = isFreshMove && this.pub.lastMove?.to === sq;
+          const startPt =
+            isMovingNow && this.pub.lastMove ? this.sqToCenter(this.pub.lastMove.from) : pt;
           const king = this.add
-            .sprite(pt.x, pt.y + 6, `ch_kral_${color}_1`)
+            .sprite(startPt.x, startPt.y + 6, `ch_kral_${color}_1`)
             .setOrigin(0.5, 0.65)
             .setScale(1.12);
-          if (this.anims.exists(`ch_king_anim_${color}`)) {
-            king.play(`ch_king_anim_${color}`);
+          if (isMovingNow) {
+            shadow.setPosition(startPt.x, startPt.y + 20);
+            if (this.anims.exists(`ch_king_anim_${color}`)) {
+              king.play(`ch_king_anim_${color}`);
+            }
+            this.tweens.add({
+              targets: king,
+              x: pt.x,
+              y: pt.y + 6,
+              duration: 360,
+              ease: 'Sine.easeInOut',
+              onComplete: () => {
+                if (king.scene) {
+                  king.stop();
+                  king.setTexture(`ch_kral_${color}_1`);
+                }
+              },
+            });
+            this.tweens.add({
+              targets: shadow,
+              x: pt.x,
+              y: pt.y + 20,
+              duration: 360,
+              ease: 'Sine.easeInOut',
+            });
           }
           this.pieceLayer.add(king);
         } else if (piece.kind === 'q') {
-          // Taçlı Vezir
+          // Vezirler için Tiny Swords Keşiş (monk_idle)
           const queen = this.add
-            .image(pt.x, pt.y - 1, `ch_queen_${color}`)
-            .setOrigin(0.5, 0.55)
-            .setScale(1.04);
+            .sprite(pt.x, pt.y + 10, fKey, 'monk_idle_0')
+            .setOrigin(0.5, 0.72)
+            .setScale(0.92)
+            .setFlipX(piece.seat === 1);
+          if (this.anims.exists(`${fKey}_ch_monk`)) queen.play(`${fKey}_ch_monk`);
           this.pieceLayer.add(queen);
         } else if (piece.kind === 'b') {
           // Filler için Tiny Swords Okçuları (archer_idle)
