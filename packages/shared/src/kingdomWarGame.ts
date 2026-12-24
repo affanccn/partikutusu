@@ -912,11 +912,18 @@ export const KINGDOM_WAR_MAP_ROWS = 24;
 export const KINGDOM_WAR_MAP_WIDTH = KINGDOM_WAR_MAP_COLS * KINGDOM_WAR_TILE_SIZE;
 export const KINGDOM_WAR_MAP_HEIGHT = KINGDOM_WAR_MAP_ROWS * KINGDOM_WAR_TILE_SIZE;
 
-/** Ortak arena dünya boyutları (30x22 karo, 64px karo — merkez toprak meydan + kenar orman/kalıntı/kamp kuşağı) */
-export const KINGDOM_WAR_ARENA_COLS = 30;
-export const KINGDOM_WAR_ARENA_ROWS = 22;
+/** Ortak arena dünya boyutları (54x38 karo = 3456x2432 px, önceki arenanın 3.1 katı — göller, tepeler, ormanlar ve geniş savaş koridorları) */
+export const KINGDOM_WAR_ARENA_COLS = 54;
+export const KINGDOM_WAR_ARENA_ROWS = 38;
 export const KINGDOM_WAR_ARENA_WIDTH = KINGDOM_WAR_ARENA_COLS * KINGDOM_WAR_TILE_SIZE;
 export const KINGDOM_WAR_ARENA_HEIGHT = KINGDOM_WAR_ARENA_ROWS * KINGDOM_WAR_TILE_SIZE;
+
+export const KINGDOM_WAR_ARENA_PLAYABLE_BOUNDS = {
+  minX: 320,
+  maxX: 3136,
+  minY: 320,
+  maxY: 2112,
+} as const;
 
 export const KINGDOM_WAR_FACTION_COLORS = ['blue', 'red', 'yellow', 'purple'] as const;
 export type KingdomWarFactionColor = (typeof KINGDOM_WAR_FACTION_COLORS)[number];
@@ -932,7 +939,7 @@ export type KingdomWarFacingDir = (typeof KINGDOM_WAR_FACING_DIRS)[number];
 
 export interface KingdomWarArenaTerrainRect {
   readonly id: string;
-  readonly kind: 'hill' | 'forest';
+  readonly kind: 'hill' | 'forest' | 'lake';
   readonly label: string;
   readonly minX: number;
   readonly maxX: number;
@@ -944,25 +951,44 @@ export interface KingdomWarArenaTerrainRect {
  * Ortak arenada taktiksel arazi bölgeleri (tüm 2/3/4 oyunculu yerleşim bölgelerinin dışında, tamamen simetrik):
  * - Okçu Tepeleri: Okçulara +%25 menzil ve +%20 hasar avantajı verir.
  * - Yavaşlatan Ormanlar: Hareket hızını %35 azaltır (×0.65), ok hasarını %15 hafifletir.
+ * - Savaş Gölleri: Geçilemez su engeli — ordular merkez geçitten veya kanatlardan gölün etrafından dolanmak zorundadır.
  */
 export const KINGDOM_WAR_ARENA_HILLS: readonly KingdomWarArenaTerrainRect[] = [
   {
-    id: 'hill_west',
+    id: 'hill_nw',
     kind: 'hill',
-    label: 'Batı Tepesi (+Menzil/+Hasar)',
-    minX: 768,
-    maxX: 896,
-    minY: 320,
-    maxY: 448,
+    label: 'Kuzeybatı Tepesi (+Menzil/+Hasar)',
+    minX: 1088,
+    maxX: 1280,
+    minY: 576,
+    maxY: 768,
   },
   {
-    id: 'hill_east',
+    id: 'hill_ne',
     kind: 'hill',
-    label: 'Doğu Tepesi (+Menzil/+Hasar)',
-    minX: 1024,
-    maxX: 1152,
-    minY: 320,
-    maxY: 448,
+    label: 'Kuzeydoğu Tepesi (+Menzil/+Hasar)',
+    minX: 2176,
+    maxX: 2368,
+    minY: 576,
+    maxY: 768,
+  },
+  {
+    id: 'hill_sw',
+    kind: 'hill',
+    label: 'Güneybatı Tepesi (+Menzil/+Hasar)',
+    minX: 1088,
+    maxX: 1280,
+    minY: 1472,
+    maxY: 1664,
+  },
+  {
+    id: 'hill_se',
+    kind: 'hill',
+    label: 'Güneydoğu Tepesi (+Menzil/+Hasar)',
+    minX: 2176,
+    maxX: 2368,
+    minY: 1472,
+    maxY: 1664,
   },
 ];
 
@@ -971,19 +997,49 @@ export const KINGDOM_WAR_ARENA_FORESTS: readonly KingdomWarArenaTerrainRect[] = 
     id: 'forest_west',
     kind: 'forest',
     label: 'Batı Ormanı (Yavaşlatır)',
-    minX: 768,
-    maxX: 896,
-    minY: 512,
-    maxY: 640,
+    minX: 1088,
+    maxX: 1280,
+    minY: 1024,
+    maxY: 1280,
   },
   {
     id: 'forest_east',
     kind: 'forest',
     label: 'Doğu Ormanı (Yavaşlatır)',
-    minX: 1024,
-    maxX: 1152,
+    minX: 2176,
+    maxX: 2368,
+    minY: 1024,
+    maxY: 1280,
+  },
+  {
+    id: 'forest_north',
+    kind: 'forest',
+    label: 'Kuzey Ormanı (Yavaşlatır)',
+    minX: 1600,
+    maxX: 1856,
+    minY: 352,
+    maxY: 480,
+  },
+];
+
+export const KINGDOM_WAR_ARENA_LAKES: readonly KingdomWarArenaTerrainRect[] = [
+  {
+    id: 'lake_north',
+    kind: 'lake',
+    label: 'Kuzey Gölü (Geçilemez)',
+    minX: 1472,
+    maxX: 1984,
     minY: 512,
-    maxY: 640,
+    maxY: 896,
+  },
+  {
+    id: 'lake_south',
+    kind: 'lake',
+    label: 'Güney Gölü (Geçilemez)',
+    minX: 1472,
+    maxX: 1984,
+    minY: 1344,
+    maxY: 1728,
   },
 ];
 
@@ -999,6 +1055,45 @@ export function isPointInArenaForest(x: number, y: number): boolean {
     if (x >= f.minX && x <= f.maxX && y >= f.minY && y <= f.maxY) return true;
   }
   return false;
+}
+
+export function isPointInArenaLake(x: number, y: number, pad = 0): boolean {
+  for (const lake of KINGDOM_WAR_ARENA_LAKES) {
+    if (
+      x >= lake.minX - pad &&
+      x <= lake.maxX + pad &&
+      y >= lake.minY - pad &&
+      y <= lake.maxY + pad
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function pushPointOutOfArenaLakes(
+  x: number,
+  y: number,
+  pad = 18,
+): { x: number; y: number; hitLake: KingdomWarArenaTerrainRect | null } {
+  for (const lake of KINGDOM_WAR_ARENA_LAKES) {
+    const left = lake.minX - pad;
+    const right = lake.maxX + pad;
+    const top = lake.minY - pad;
+    const bottom = lake.maxY + pad;
+    if (x > left && x < right && y > top && y < bottom) {
+      const dLeft = x - left;
+      const dRight = right - x;
+      const dTop = y - top;
+      const dBottom = bottom - y;
+      const minD = Math.min(dLeft, dRight, dTop, dBottom);
+      if (minD === dTop) return { x, y: top, hitLake: lake };
+      if (minD === dBottom) return { x, y: bottom, hitLake: lake };
+      if (minD === dLeft) return { x: left, y, hitLake: lake };
+      return { x: right, y, hitLake: lake };
+    }
+  }
+  return { x, y, hitLake: null };
 }
 
 export function facingDirToRad(dir: KingdomWarFacingDir): number {
@@ -1611,19 +1706,19 @@ interface ArenaZoneTemplate {
 
 const ARENA_ZONE_TEMPLATES: Record<2 | 3 | 4, readonly ArenaZoneTemplate[]> = {
   2: [
-    { slot: 'west', minX: 310, maxX: 700, minY: 320, maxY: 1088, facingLeft: false },
-    { slot: 'east', minX: 1220, maxX: 1610, minY: 320, maxY: 1088, facingLeft: true },
+    { slot: 'west', minX: 384, maxX: 960, minY: 512, maxY: 1920, facingLeft: false },
+    { slot: 'east', minX: 2496, maxX: 3072, minY: 512, maxY: 1920, facingLeft: true },
   ],
   3: [
-    { slot: 'nw', minX: 310, maxX: 760, minY: 290, maxY: 640, facingLeft: false },
-    { slot: 'ne', minX: 1160, maxX: 1610, minY: 290, maxY: 640, facingLeft: true },
-    { slot: 'south', minX: 690, maxX: 1230, minY: 790, maxY: 1110, facingLeft: false },
+    { slot: 'nw', minX: 384, maxX: 1024, minY: 384, maxY: 1088, facingLeft: false },
+    { slot: 'ne', minX: 2432, maxX: 3072, minY: 384, maxY: 1088, facingLeft: true },
+    { slot: 'south', minX: 1280, maxX: 2176, minY: 1792, maxY: 2080, facingLeft: false },
   ],
   4: [
-    { slot: 'nw', minX: 310, maxX: 760, minY: 290, maxY: 640, facingLeft: false },
-    { slot: 'ne', minX: 1160, maxX: 1610, minY: 290, maxY: 640, facingLeft: true },
-    { slot: 'sw', minX: 310, maxX: 760, minY: 768, maxY: 1118, facingLeft: false },
-    { slot: 'se', minX: 1160, maxX: 1610, minY: 768, maxY: 1118, facingLeft: true },
+    { slot: 'nw', minX: 384, maxX: 1024, minY: 384, maxY: 1088, facingLeft: false },
+    { slot: 'ne', minX: 2432, maxX: 3072, minY: 384, maxY: 1088, facingLeft: true },
+    { slot: 'sw', minX: 384, maxX: 1024, minY: 1344, maxY: 2048, facingLeft: false },
+    { slot: 'se', minX: 2432, maxX: 3072, minY: 1344, maxY: 2048, facingLeft: true },
   ],
 };
 

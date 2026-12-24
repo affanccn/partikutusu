@@ -1922,26 +1922,34 @@ export function KingdomWarView({
         </>
       ) : (
         <>
-          {/* ==================== ÜST İNCE ÇUBUK (PREPARATION & FORMATION, safe-area yalnızca çubukta) ==================== */}
+          {/* ==================== ÜST İNCE ÇUBUK (TINY SWORDS ORTAÇAĞ OYUN HUD'U) ==================== */}
           <header
-            style={
-              isAnyFullscreen
+            style={{
+              backgroundImage:
+                'linear-gradient(180deg, rgba(35, 22, 13, 0.94) 0%, rgba(20, 13, 9, 0.96) 100%), url(/images/games/kingdom-war/ui/wood-table.png)',
+              backgroundSize: 'auto, 160px 160px',
+              ...(isAnyFullscreen
                 ? {
                     paddingTop: 'env(safe-area-inset-top)',
                     paddingLeft: 'max(0.625rem, env(safe-area-inset-left))',
                     paddingRight: 'max(0.625rem, env(safe-area-inset-right))',
                   }
-                : undefined
-            }
-            className="z-20 flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-amber-300/20 bg-slate-950/88 px-2.5 backdrop-blur-md [@media(max-height:480px)]:min-h-9"
+                : {}),
+            }}
+            className="z-20 flex min-h-11 shrink-0 items-center justify-between gap-2 border-b-2 border-amber-500/45 px-2.5 shadow-[0_4px_18px_rgba(0,0,0,0.55)] backdrop-blur-md [@media(max-height:480px)]:min-h-9"
           >
             {isPreparation ? (
               <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
                 <span
-                  className={`hidden items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold md:inline-flex ${factionInfo.badgeClass}`}
+                  className={`hidden items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold shadow-inner md:inline-flex ${factionInfo.badgeClass}`}
                   title={myKingdomSpec.bonusSummary}
                 >
-                  <span className={`h-2 w-2 rounded-full ${factionInfo.dotClass}`} />
+                  <img
+                    src={`/images/games/kingdom-war/ui/avatar-${factionColor}.png`}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-5 w-5 rounded border border-amber-300/60 bg-slate-900/70 object-cover [image-rendering:pixelated]"
+                  />
                   {myKingdomSpec.emoji} {myKingdomSpec.name}
                 </span>
 
@@ -2010,14 +2018,24 @@ export function KingdomWarView({
             ) : isFormation ? (
               /* FORMATION ÜST ÇUBUK */
               <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-300/45 bg-amber-400/20 px-2.5 py-0.5 text-xs font-black text-amber-100">
-                  <Swords className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-950/80 px-2.5 py-0.5 text-xs font-black text-amber-100 shadow-inner">
+                  <img
+                    src="/images/games/kingdom-war/ui/swords.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="h-4 w-4 object-contain [image-rendering:pixelated]"
+                  />
                   Ordu Dizilimi
                 </span>
                 <span
                   className={`hidden items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold sm:inline-flex ${factionInfo.badgeClass}`}
                 >
-                  <span className={`h-2 w-2 rounded-full ${factionInfo.dotClass}`} />
+                  <img
+                    src={`/images/games/kingdom-war/ui/avatar-${factionColor}.png`}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-4 w-4 rounded border border-amber-300/50 object-cover [image-rendering:pixelated]"
+                  />
                   {factionInfo.label}
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-xs font-black text-emerald-200">
@@ -2032,10 +2050,15 @@ export function KingdomWarView({
                 ) : null}
               </div>
             ) : (
-              /* BATTLE ÜST ÇUBUK: Canlı ordu durumları */
+              /* BATTLE ÜST ÇUBUK: Canlı ordu durumları + Tiny Swords kılıç & komutan portreleri */
               <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto">
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/55 bg-rose-500/25 px-2 py-0.5 text-xs font-black text-rose-100">
-                  <Swords className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-400/65 bg-rose-950/85 px-2 py-0.5 text-xs font-black text-rose-100 shadow-inner">
+                  <img
+                    src="/images/games/kingdom-war/ui/swords.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="h-4 w-4 object-contain [image-rendering:pixelated]"
+                  />
                   Savaş
                 </span>
                 {publicState.players.map((p) => {
@@ -2055,7 +2078,12 @@ export function KingdomWarView({
                               : meta.badgeClass
                       }`}
                     >
-                      <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+                      <img
+                        src={`/images/games/kingdom-war/ui/avatar-${p.factionColor}.png`}
+                        alt=""
+                        aria-hidden="true"
+                        className="h-4 w-4 rounded border border-white/25 object-cover [image-rendering:pixelated]"
+                      />
                       {isAlly ? <span aria-label="Müttefik">🤝</span> : null}
                       <span className="max-w-[72px] truncate">{p.nickname}</span>
                       {p.isEliminated || p.aliveUnits <= 0 ? (

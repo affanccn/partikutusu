@@ -2,6 +2,7 @@ import {
   KINGDOM_WAR_ARENA_FORESTS,
   KINGDOM_WAR_ARENA_HEIGHT,
   KINGDOM_WAR_ARENA_HILLS,
+  KINGDOM_WAR_ARENA_LAKES,
   KINGDOM_WAR_ARENA_WIDTH,
   KINGDOM_WAR_FACTION_COLORS,
   KINGDOM_WAR_TILE_SIZE,
@@ -93,29 +94,31 @@ interface ZoneLabelEntry {
 interface CullableEntry {
   x: number;
   y: number;
-  objects: Array<PhaserType.GameObjects.Image | PhaserType.GameObjects.Sprite>;
+  objects: Array<
+    PhaserType.GameObjects.Image | PhaserType.GameObjects.Sprite | PhaserType.GameObjects.TileSprite
+  >;
 }
 
 const ARENA_COL_MIN = 2;
-const ARENA_COL_MAX = 27;
+const ARENA_COL_MAX = 51;
 const ARENA_ROW_MIN = 2;
-const ARENA_ROW_MAX = 19;
+const ARENA_ROW_MAX = 35;
 
-// Merkez toprak savaş meydanı (geniş, tamamen düz ve yürünebilir açık alan)
-const DIRT_COL_MIN = 10;
-const DIRT_COL_MAX = 19;
-const DIRT_ROW_MIN = 6;
-const DIRT_ROW_MAX = 15;
+// Merkez toprak savaş meydanı (3 kat büyütülmüş 54x38 arenada geniş orta meydan)
+const DIRT_COL_MIN = 18;
+const DIRT_COL_MAX = 35;
+const DIRT_ROW_MIN = 10;
+const DIRT_ROW_MAX = 27;
 
-// Kamplardan orta toprak meydana bağlanan düz toprak yürüyüş yolları (sıfır engel)
-const WAR_ROAD_HORIZ_COLS: readonly [number, number] = [5, 24];
-const WAR_ROAD_HORIZ_ROWS: readonly [number, number] = [10, 11];
-const WAR_ROAD_VERT_COLS: readonly [number, number] = [14, 15];
-const WAR_ROAD_VERT_ROWS: readonly [number, number] = [4, 17];
+// Kamplardan orta toprak meydana bağlanan düz toprak savaş yolları (göllerin ortasındaki köprü geçidi dahil)
+const WAR_ROAD_HORIZ_COLS: readonly [number, number] = [6, 47];
+const WAR_ROAD_HORIZ_ROWS: readonly [number, number] = [17, 19];
+const WAR_ROAD_VERT_COLS: readonly [number, number] = [25, 27];
+const WAR_ROAD_VERT_ROWS: readonly [number, number] = [5, 32];
 
-const MIN_ZOOM = 0.36;
+const MIN_ZOOM = 0.24;
 const MAX_ZOOM = 1.65;
-const CULL_MARGIN_PX = 260;
+const CULL_MARGIN_PX = 280;
 
 const FACTION_HEX: Record<KingdomWarFactionColor, number> = {
   blue: 0x38bdf8,
@@ -134,87 +137,91 @@ export interface ArenaDecorItem {
 
 /**
  * Tüm ağaçlar, kayalar, kütükler ve yıkık kalıntılar yalnızca dış kenar kuşağında yer alır;
- * hiçbir oyuncu yerleşim bölgesine (x: 310..1610, y: 290..1118) veya merkez savaş koridoruna girmez.
+ * hiçbir oyuncu yerleşim bölgesine veya oynanabilir savaş meydanına (x: 320..3136, y: 320..2112) girmez.
  */
 export const ARENA_PERIMETER_DECOR: readonly ArenaDecorItem[] = [
-  // Kuzey orman kuşağı, taş engebe sırtı ve kadim yıkık kale/kışla/okçuluk kalıntıları (y <= 238)
-  { x: 184, y: 196, kind: 'tree', variant: 'tree1' },
-  { x: 268, y: 182, kind: 'tree', variant: 'tree2' },
-  { x: 356, y: 204, kind: 'bush', variant: 'bush3' },
-  { x: 446, y: 206, kind: 'ruin', variant: 'ruin_barracks', withFire: true },
-  { x: 564, y: 192, kind: 'tree', variant: 'tree4' },
-  { x: 646, y: 210, kind: 'rock', variant: 'rock_1' },
-  { x: 726, y: 186, kind: 'tree', variant: 'tree2' },
-  { x: 804, y: 214, kind: 'ruin', variant: 'ruin_tower' },
-  { x: 960, y: 208, kind: 'ruin', variant: 'ruin_castle', withFire: true },
-  { x: 1116, y: 214, kind: 'ruin', variant: 'ruin_tower' },
-  { x: 1196, y: 186, kind: 'tree', variant: 'tree1' },
-  { x: 1284, y: 208, kind: 'bush', variant: 'bush4' },
-  { x: 1370, y: 190, kind: 'tree', variant: 'tree3' },
-  { x: 1476, y: 206, kind: 'ruin', variant: 'ruin_archery', withFire: true },
-  { x: 1594, y: 186, kind: 'tree', variant: 'tree4' },
-  { x: 1684, y: 192, kind: 'tree', variant: 'tree2' },
-  { x: 1744, y: 224, kind: 'rock', variant: 'rock_2' },
+  // Kuzey orman kuşağı, taş engebe sırtı ve kadim yıkık kale/kışla/okçuluk kalıntıları (y <= 255)
+  { x: 210, y: 204, kind: 'tree', variant: 'tree1' },
+  { x: 350, y: 196, kind: 'tree', variant: 'tree2' },
+  { x: 510, y: 214, kind: 'bush', variant: 'bush3' },
+  { x: 680, y: 218, kind: 'ruin', variant: 'ruin_barracks', withFire: true },
+  { x: 860, y: 198, kind: 'tree', variant: 'tree4' },
+  { x: 1040, y: 220, kind: 'rock', variant: 'rock_1' },
+  { x: 1220, y: 196, kind: 'tree', variant: 'tree2' },
+  { x: 1410, y: 222, kind: 'ruin', variant: 'ruin_tower' },
+  { x: 1728, y: 214, kind: 'ruin', variant: 'ruin_castle', withFire: true },
+  { x: 2046, y: 222, kind: 'ruin', variant: 'ruin_tower' },
+  { x: 2240, y: 196, kind: 'tree', variant: 'tree1' },
+  { x: 2420, y: 218, kind: 'bush', variant: 'bush4' },
+  { x: 2600, y: 198, kind: 'tree', variant: 'tree3' },
+  { x: 2776, y: 218, kind: 'ruin', variant: 'ruin_archery', withFire: true },
+  { x: 2960, y: 196, kind: 'tree', variant: 'tree4' },
+  { x: 3110, y: 204, kind: 'tree', variant: 'tree2' },
+  { x: 3240, y: 230, kind: 'rock', variant: 'rock_2' },
 
-  // Güney orman kuşağı, kütükler, çalılar ve yıkık manastır/ev kalıntıları (y >= 1178)
-  { x: 188, y: 1216, kind: 'tree', variant: 'tree2' },
-  { x: 282, y: 1206, kind: 'ruin', variant: 'ruin_house_1' },
-  { x: 388, y: 1212, kind: 'ruin', variant: 'ruin_house_3' },
-  { x: 484, y: 1206, kind: 'tree', variant: 'tree1' },
-  { x: 586, y: 1214, kind: 'rock', variant: 'rock_4' },
-  { x: 688, y: 1204, kind: 'bush', variant: 'bush3' },
-  { x: 816, y: 1220, kind: 'rock', variant: 'rock_2' },
-  { x: 1106, y: 1220, kind: 'stump', variant: 'stump_2' },
-  { x: 1224, y: 1204, kind: 'bush', variant: 'bush4' },
-  { x: 1336, y: 1212, kind: 'tree', variant: 'tree3' },
-  { x: 1446, y: 1218, kind: 'rock', variant: 'rock_1' },
-  { x: 1554, y: 1208, kind: 'ruin', variant: 'ruin_monastery', withFire: true },
-  { x: 1662, y: 1206, kind: 'ruin', variant: 'ruin_house_2' },
-  { x: 1738, y: 1218, kind: 'tree', variant: 'tree1' },
+  // Güney orman kuşağı, kütükler, çalılar ve yıkık manastır/ev kalıntıları (y >= 2195)
+  { x: 216, y: 2220, kind: 'tree', variant: 'tree2' },
+  { x: 390, y: 2212, kind: 'ruin', variant: 'ruin_house_1' },
+  { x: 580, y: 2218, kind: 'ruin', variant: 'ruin_house_3' },
+  { x: 780, y: 2210, kind: 'tree', variant: 'tree1' },
+  { x: 980, y: 2222, kind: 'rock', variant: 'rock_4' },
+  { x: 1180, y: 2212, kind: 'bush', variant: 'bush3' },
+  { x: 1380, y: 2226, kind: 'rock', variant: 'rock_2' },
+  { x: 2080, y: 2226, kind: 'stump', variant: 'stump_2' },
+  { x: 2280, y: 2212, kind: 'bush', variant: 'bush4' },
+  { x: 2480, y: 2218, kind: 'tree', variant: 'tree3' },
+  { x: 2680, y: 2222, kind: 'rock', variant: 'rock_1' },
+  { x: 2880, y: 2214, kind: 'ruin', variant: 'ruin_monastery', withFire: true },
+  { x: 3080, y: 2212, kind: 'ruin', variant: 'ruin_house_2' },
+  { x: 3236, y: 2220, kind: 'tree', variant: 'tree1' },
 
-  // Batı dış kenar orman & kayalıkları (x <= 258, kamp konumlarıyla çakışmaz)
-  { x: 176, y: 318, kind: 'tree', variant: 'tree3' },
-  { x: 244, y: 356, kind: 'rock', variant: 'rock_2' },
-  { x: 184, y: 586, kind: 'rock', variant: 'rock_3' },
-  { x: 244, y: 610, kind: 'stump', variant: 'stump_1' },
-  { x: 182, y: 822, kind: 'bush', variant: 'bush3' },
-  { x: 244, y: 842, kind: 'stump', variant: 'stump_4' },
-  { x: 178, y: 1096, kind: 'tree', variant: 'tree4' },
-  { x: 246, y: 1120, kind: 'rock', variant: 'rock_4' },
+  // Batı dış kenar orman & kayalıkları (x <= 265, kamp konumlarıyla çakışmaz)
+  { x: 196, y: 360, kind: 'tree', variant: 'tree3' },
+  { x: 256, y: 490, kind: 'rock', variant: 'rock_2' },
+  { x: 196, y: 960, kind: 'rock', variant: 'rock_3' },
+  { x: 256, y: 1020, kind: 'stump', variant: 'stump_1' },
+  { x: 196, y: 1450, kind: 'bush', variant: 'bush3' },
+  { x: 256, y: 1520, kind: 'stump', variant: 'stump_4' },
+  { x: 196, y: 1960, kind: 'tree', variant: 'tree4' },
+  { x: 256, y: 2050, kind: 'rock', variant: 'rock_4' },
 
-  // Doğu dış kenar orman & kayalıkları (x >= 1662, kamp konumlarıyla çakışmaz)
-  { x: 1742, y: 318, kind: 'tree', variant: 'tree1' },
-  { x: 1676, y: 356, kind: 'rock', variant: 'rock_3' },
-  { x: 1736, y: 586, kind: 'rock', variant: 'rock_2' },
-  { x: 1676, y: 610, kind: 'stump', variant: 'stump_3' },
-  { x: 1738, y: 822, kind: 'bush', variant: 'bush4' },
-  { x: 1676, y: 842, kind: 'stump', variant: 'stump_2' },
-  { x: 1742, y: 1096, kind: 'tree', variant: 'tree2' },
-  { x: 1674, y: 1120, kind: 'rock', variant: 'rock_1' },
+  // Doğu dış kenar orman & kayalıkları (x >= 3190, kamp konumlarıyla çakışmaz)
+  { x: 3256, y: 360, kind: 'tree', variant: 'tree1' },
+  { x: 3196, y: 490, kind: 'rock', variant: 'rock_3' },
+  { x: 3256, y: 960, kind: 'rock', variant: 'rock_2' },
+  { x: 3196, y: 1020, kind: 'stump', variant: 'stump_3' },
+  { x: 3256, y: 1450, kind: 'bush', variant: 'bush4' },
+  { x: 3196, y: 1520, kind: 'stump', variant: 'stump_2' },
+  { x: 3256, y: 1960, kind: 'tree', variant: 'tree2' },
+  { x: 3196, y: 2050, kind: 'rock', variant: 'rock_1' },
 ];
 
 /** Her oyuncu bölgesinin arka dış kenarındaki takım kamp noktaları (bölgelerle çakışmaz) */
 export const ARENA_CAMP_ANCHORS: Record<KingdomWarArenaZoneSlot, { x: number; y: number }> = {
-  west: { x: 214, y: 704 },
-  east: { x: 1706, y: 704 },
-  nw: { x: 214, y: 454 },
-  ne: { x: 1706, y: 454 },
-  sw: { x: 214, y: 954 },
-  se: { x: 1706, y: 954 },
-  south: { x: 960, y: 1206 },
+  west: { x: 224, y: 1216 },
+  east: { x: 3232, y: 1216 },
+  nw: { x: 224, y: 736 },
+  ne: { x: 3232, y: 736 },
+  sw: { x: 224, y: 1696 },
+  se: { x: 3232, y: 1696 },
+  south: { x: 1728, y: 2208 },
 };
 
 const ARENA_WATER_ROCKS: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 64, y: 260 },
-  { x: 68, y: 704 },
-  { x: 72, y: 1160 },
-  { x: 520, y: 64 },
-  { x: 1400, y: 64 },
-  { x: 1852, y: 280 },
-  { x: 1856, y: 720 },
-  { x: 1848, y: 1160 },
-  { x: 540, y: 1344 },
-  { x: 1380, y: 1344 },
+  { x: 64, y: 360 },
+  { x: 68, y: 960 },
+  { x: 68, y: 1560 },
+  { x: 72, y: 2080 },
+  { x: 720, y: 64 },
+  { x: 1728, y: 64 },
+  { x: 2740, y: 64 },
+  { x: 3388, y: 380 },
+  { x: 3392, y: 980 },
+  { x: 3392, y: 1580 },
+  { x: 3388, y: 2080 },
+  { x: 740, y: 2368 },
+  { x: 1728, y: 2368 },
+  { x: 2720, y: 2368 },
 ];
 
 function buildAnimFrames(prefix: string, count: number): Array<{ key: string; frame: string }> {
@@ -543,11 +550,11 @@ export function createKingdomWarArenaSceneClass(
       // Denizde süzülen Tiny Swords lastik ördek (sürpriz detay)
       if (this.hasAtlasFrame('world', 'rubber_duck_0')) {
         const duck = this.add
-          .sprite(1842, 1312, 'world', 'rubber_duck_0')
+          .sprite(3360, 2320, 'world', 'rubber_duck_0')
           .setDepth(4)
-          .setScale(1.35);
+          .setScale(1.4);
         this.safePlay(duck, 'kw_rubber_duck', false);
-        this.cullables.push({ x: 1842, y: 1312, objects: [duck] });
+        this.cullables.push({ x: 3360, y: 2320, objects: [duck] });
       }
 
       // Dış çim zemin (Tiny Swords Tilemap_color1)
@@ -588,8 +595,8 @@ export function createKingdomWarArenaSceneClass(
           }
         }
       };
-      paintHighlandPatch(2, 4, 4, 17);
-      paintHighlandPatch(25, 27, 4, 17);
+      paintHighlandPatch(2, 5, 4, 33);
+      paintHighlandPatch(48, 51, 4, 33);
 
       // Dış kenar taş engebe / yükseltilmiş kayalık sırtlar (Tilemap_color5 — kuzey kale & yan çıkıntılar)
       const paintCliffRidge = (cMin: number, cMax: number, rMin: number, rMax: number) => {
@@ -624,9 +631,9 @@ export function createKingdomWarArenaSceneClass(
           });
         }
       };
-      paintCliffRidge(12, 17, 2, 2);
-      paintCliffRidge(5, 8, 2, 2);
-      paintCliffRidge(21, 24, 2, 2);
+      paintCliffRidge(23, 30, 2, 2);
+      paintCliffRidge(9, 14, 2, 2);
+      paintCliffRidge(39, 44, 2, 2);
 
       // Kamplardan merkeze uzanan düz toprak savaş yolları (Tiny Swords Tilemap_color4)
       const paintDirtStrip = (
@@ -831,6 +838,91 @@ export function createKingdomWarArenaSceneClass(
         this.terrainLabels.push(fBadge);
       }
 
+      // Taktiksel Arazi 3: Geçilemez Savaş Gölleri (ordular gölün etrafından dolanmak zorunda!)
+      for (const lake of KINGDOM_WAR_ARENA_LAKES) {
+        const lakeW = lake.maxX - lake.minX;
+        const lakeH = lake.maxY - lake.minY;
+        const lakeCx = (lake.minX + lake.maxX) / 2;
+        const lakeCy = (lake.minY + lake.maxY) / 2;
+
+        // Kıyı çim çerçevesi & derin su tabanı
+        const waterFill = this.add
+          .tileSprite(lake.minX, lake.minY, lakeW, lakeH, 'world', 'water_bg')
+          .setOrigin(0, 0)
+          .setTint(0x7dd3fc)
+          .setDepth(11);
+        const shoreBorder = this.add.graphics().setDepth(11.5);
+        shoreBorder.lineStyle(6, 0x0c4a6e, 0.55);
+        shoreBorder.strokeRoundedRect(lake.minX + 2, lake.minY + 2, lakeW - 4, lakeH - 4, 18);
+        this.cullables.push({ x: lakeCx, y: lakeCy, objects: [waterFill] });
+
+        // Göl kıyısı boyunca animasyonlu Tiny Swords köpük halkası
+        const lCMin = Math.floor(lake.minX / KINGDOM_WAR_TILE_SIZE);
+        const lCMax = Math.floor((lake.maxX - 1) / KINGDOM_WAR_TILE_SIZE);
+        const lRMin = Math.floor(lake.minY / KINGDOM_WAR_TILE_SIZE);
+        const lRMax = Math.floor((lake.maxY - 1) / KINGDOM_WAR_TILE_SIZE);
+        let lFoamIdx = 0;
+        for (let r = lRMin; r <= lRMax; r += 1) {
+          for (let c = lCMin; c <= lCMax; c += 1) {
+            if (r !== lRMin && r !== lRMax && c !== lCMin && c !== lCMax) continue;
+            const fx = c * KINGDOM_WAR_TILE_SIZE + KINGDOM_WAR_TILE_SIZE / 2;
+            const fy = r * KINGDOM_WAR_TILE_SIZE + KINGDOM_WAR_TILE_SIZE / 2;
+            const f = this.add
+              .sprite(fx, fy, 'world', 'water_foam_0')
+              .setScale(0.55)
+              .setAlpha(0.78)
+              .setDepth(12);
+            if (this.anims.exists('kw_water_foam')) {
+              f.play({ key: 'kw_water_foam', startFrame: lFoamIdx % 16 });
+            }
+            lFoamIdx += 3;
+            this.cullables.push({ x: fx, y: fy, objects: [f] });
+          }
+        }
+
+        // Göl içi hareketli su kayaları + Kuzey Gölünde yüzen ördek
+        const innerRocks = [
+          { x: lakeCx - lakeW * 0.24, y: lakeCy - lakeH * 0.16, v: 'water_rock' },
+          { x: lakeCx + lakeW * 0.22, y: lakeCy + lakeH * 0.18, v: 'water_rock2' },
+        ];
+        innerRocks.forEach((ir, idx) => {
+          const rFrame = this.hasAtlasFrame('world', `${ir.v}_0`) ? `${ir.v}_0` : 'water_rock_0';
+          const rAnim = this.anims.exists(`kw_${ir.v}`) ? `kw_${ir.v}` : 'kw_water_rock';
+          const sp = this.add.sprite(ir.x, ir.y, 'world', rFrame).setScale(1.08).setDepth(13);
+          if (this.anims.exists(rAnim)) sp.play({ key: rAnim, startFrame: idx * 5 });
+          this.cullables.push({ x: ir.x, y: ir.y, objects: [sp] });
+        });
+        if (lake.id === 'lake_north' && this.hasAtlasFrame('world', 'rubber_duck_0')) {
+          const duck = this.add
+            .sprite(lakeCx + 24, lakeCy - 12, 'world', 'rubber_duck_0')
+            .setScale(1.2)
+            .setDepth(13);
+          this.safePlay(duck, 'kw_rubber_duck', false);
+          this.cullables.push({ x: lakeCx + 24, y: lakeCy - 12, objects: [duck] });
+        }
+
+        // Göl etiketi
+        const lBadge = this.add.container(lakeCx, lakeCy).setDepth(3980);
+        const lTxt = this.add
+          .text(0, 0, `🌊 ${lake.label}`, {
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '12px',
+            fontStyle: 'bold',
+            color: '#bae6fd',
+            stroke: '#020617',
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5, 0.5)
+          .setResolution(2);
+        const lBg = this.add.graphics();
+        lBg.fillStyle(0x082f49, 0.84);
+        lBg.lineStyle(1.4, 0x38bdf8, 0.9);
+        lBg.fillRoundedRect(-86, -12, 172, 24, 8);
+        lBg.strokeRoundedRect(-86, -12, 172, 24, 8);
+        lBadge.add([lBg, lTxt]);
+        this.terrainLabels.push(lBadge);
+      }
+
       // Savaş alanı üzerinde yüksekte yavaşça süzülen Tiny Swords bulutları (saf atmosfer)
       const cloudSpots: ReadonlyArray<{
         frame: string;
@@ -839,10 +931,10 @@ export function createKingdomWarArenaSceneClass(
         scale: number;
         speed: number;
       }> = [
-        { frame: 'cloud_1', x: 320, y: 150, scale: 0.9, speed: 12 },
-        { frame: 'cloud_2', x: 1340, y: 190, scale: 0.82, speed: 9 },
-        { frame: 'cloud_3', x: 860, y: 1245, scale: 0.85, speed: 11 },
-        { frame: 'cloud_4', x: 1620, y: 740, scale: 0.78, speed: 10 },
+        { frame: 'cloud_1', x: 520, y: 240, scale: 1.0, speed: 12 },
+        { frame: 'cloud_2', x: 1840, y: 310, scale: 0.9, speed: 9 },
+        { frame: 'cloud_3', x: 1120, y: 2150, scale: 0.95, speed: 11 },
+        { frame: 'cloud_4', x: 2820, y: 1280, scale: 0.88, speed: 10 },
       ];
       for (const c of cloudSpots) {
         if (!this.hasAtlasFrame('world', c.frame)) continue;
@@ -951,20 +1043,20 @@ export function createKingdomWarArenaSceneClass(
         const campFrame = `camp_${z.factionColor}`;
         const flagFrame = `flag_${z.factionColor}`;
 
-        // Ana askeri kışla binası (takım renginde Barracks)
-        if (this.hasAtlasFrame(fKey, 'barracks')) {
+        // Ana askeri kışla binası (takım renginde Archery — kışla/talim alanı görünümü)
+        if (this.hasAtlasFrame(fKey, 'archery')) {
           const bShadow = this.add
             .image(anchor.x, anchor.y + 8, 'world', 'shadow')
             .setScale(1.65, 0.72)
             .setAlpha(0.38)
             .setDepth(depth - 1);
-          const barracks = this.add
-            .image(anchor.x, anchor.y, fKey, 'barracks')
+          const archeryMain = this.add
+            .image(anchor.x, anchor.y, fKey, 'archery')
             .setOrigin(0.5, 0.86)
-            .setScale(0.68)
+            .setScale(0.72)
             .setFlipX(z.facingLeft)
             .setDepth(depth);
-          this.cullables.push({ x: anchor.x, y: anchor.y, objects: [bShadow, barracks] });
+          this.cullables.push({ x: anchor.x, y: anchor.y, objects: [bShadow, archeryMain] });
         } else if (this.hasAtlasFrame('world', campFrame)) {
           const shadow = this.add
             .image(anchor.x, anchor.y + 6, 'world', 'shadow')
@@ -980,29 +1072,33 @@ export function createKingdomWarArenaSceneClass(
           this.cullables.push({ x: anchor.x, y: anchor.y, objects: [shadow, house] });
         }
 
-        // Yan destek binaları: Okçuluk Poligonu (Archery) + Gözcü Kulesi (Watchtower)
+        // Yan destek binaları: Askeri Kışla (Barracks) + Gözcü Kulesi (Watchtower)
         const isSouth = z.slot === 'south';
-        const archeryPos = isSouth
-          ? { x: anchor.x - 108, y: anchor.y + 4 }
-          : { x: anchor.x, y: anchor.y - 78 };
+        const sideBldPos = isSouth
+          ? { x: anchor.x - 116, y: anchor.y + 4 }
+          : { x: anchor.x, y: anchor.y - 84 };
         const towerPos = isSouth
-          ? { x: anchor.x + 108, y: anchor.y + 4 }
-          : { x: anchor.x, y: anchor.y + 78 };
+          ? { x: anchor.x + 116, y: anchor.y + 4 }
+          : { x: anchor.x, y: anchor.y + 84 };
 
-        if (this.hasAtlasFrame(fKey, 'archery')) {
-          const aDepth = Math.round(archeryPos.y);
+        if (this.hasAtlasFrame(fKey, 'barracks')) {
+          const aDepth = Math.round(sideBldPos.y);
           const aShadow = this.add
-            .image(archeryPos.x, archeryPos.y + 6, 'world', 'shadow')
+            .image(sideBldPos.x, sideBldPos.y + 6, 'world', 'shadow')
             .setScale(1.25, 0.56)
             .setAlpha(0.32)
             .setDepth(aDepth - 1);
-          const archery = this.add
-            .image(archeryPos.x, archeryPos.y, fKey, 'archery')
+          const barracksSide = this.add
+            .image(sideBldPos.x, sideBldPos.y, fKey, 'barracks')
             .setOrigin(0.5, 0.86)
-            .setScale(0.56)
+            .setScale(0.58)
             .setFlipX(z.facingLeft)
             .setDepth(aDepth);
-          this.cullables.push({ x: archeryPos.x, y: archeryPos.y, objects: [aShadow, archery] });
+          this.cullables.push({
+            x: sideBldPos.x,
+            y: sideBldPos.y,
+            objects: [aShadow, barracksSide],
+          });
         }
 
         if (this.hasAtlasFrame(fKey, 'watchtower')) {

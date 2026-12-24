@@ -1,6 +1,7 @@
 import {
   ERROR_CODES,
   KINGDOM_WAR_ARENA_HEIGHT,
+  KINGDOM_WAR_ARENA_PLAYABLE_BOUNDS,
   KINGDOM_WAR_ARENA_WIDTH,
   KINGDOM_WAR_BARRACKS_LEVELS,
   KINGDOM_WAR_BARRACKS_MAX_LEVEL,
@@ -54,8 +55,10 @@ import {
   getKingdomWarMaxAllianceSize,
   getKingdomWarUnitCost,
   isPointInArenaForest,
+  isPointInArenaLake,
   isPointInArenaZone,
   isPointOnArenaHill,
+  pushPointOutOfArenaLakes,
   kingdomWarActionSchema,
   kingdomWarSettingsSchema,
   resolveKingdomWarMatchConfig,
@@ -231,10 +234,10 @@ export interface KingdomWarGameState {
 }
 
 /** Ortak arenada askerlerin yürüyebileceği açık savaş meydanı sınırları (kenar orman ve kalıntıların içi hariç) */
-const ARENA_PLAYABLE_MIN_X = 278;
-const ARENA_PLAYABLE_MAX_X = 1642;
-const ARENA_PLAYABLE_MIN_Y = 264;
-const ARENA_PLAYABLE_MAX_Y = 1144;
+const ARENA_PLAYABLE_MIN_X = KINGDOM_WAR_ARENA_PLAYABLE_BOUNDS.minX;
+const ARENA_PLAYABLE_MAX_X = KINGDOM_WAR_ARENA_PLAYABLE_BOUNDS.maxX;
+const ARENA_PLAYABLE_MIN_Y = KINGDOM_WAR_ARENA_PLAYABLE_BOUNDS.minY;
+const ARENA_PLAYABLE_MAX_Y = KINGDOM_WAR_ARENA_PLAYABLE_BOUNDS.maxY;
 const PROJECTILE_TTL_MS = 700;
 const DEATH_EVENT_TTL_MS = 1_200;
 const HEAL_EVENT_TTL_MS = 950;
@@ -1916,8 +1919,40 @@ function advanceBattle(
         dirY = ry;
         move = step * 1.12;
       }
-      u.x = Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, u.x + dirX * move));
-      u.y = Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, u.y + dirY * move));
+      let nextX = Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, u.x + dirX * move));
+      let nextY = Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, u.y + dirY * move));
+      // Geçilemez göl engeli: göle çarpan asker gölün en yakın açık kenarından etrafını dolanır
+      if (isPointInArenaLake(nextX, nextY, 18)) {
+        const pushed = pushPointOutOfArenaLakes(nextX, nextY, 18);
+        if (pushed.hitLake) {
+          const lake = pushed.hitLake;
+          const lakeCy = (lake.minY + lake.maxY) / 2;
+          const lakeCx = (lake.minX + lake.maxX) / 2;
+          // Yatay geçiş engellendiyse kuzey/güney kıyısından, dikey engellendiyse batı/doğu kıyısından dolan
+          if (Math.abs(dirX) >= Math.abs(dirY)) {
+            const goSouth = ty >= lakeCy || (Math.abs(ty - lakeCy) < 40 && u.y >= lakeCy);
+            const detourDirY = goSouth ? 1 : -1;
+            nextX = u.x + dirX * move * 0.25;
+            nextY = u.y + detourDirY * move * 1.05;
+          } else {
+            const goEast = tx >= lakeCx || (Math.abs(tx - lakeCx) < 40 && u.x >= lakeCx);
+            const detourDirX = goEast ? 1 : -1;
+            nextX = u.x + detourDirX * move * 1.05;
+            nextY = u.y + dirY * move * 0.25;
+          }
+          const finalPos = pushPointOutOfArenaLakes(
+            Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, nextX)),
+            Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, nextY)),
+            18,
+          );
+          nextX = finalPos.x;
+          nextY = finalPos.y;
+          dirX = nextX - u.x;
+          dirY = nextY - u.y;
+        }
+      }
+      u.x = Math.max(ARENA_PLAYABLE_MIN_X, Math.min(ARENA_PLAYABLE_MAX_X, nextX));
+      u.y = Math.max(ARENA_PLAYABLE_MIN_Y, Math.min(ARENA_PLAYABLE_MAX_Y, nextY));
       u.facingRad = Math.atan2(dirY, dirX);
       u.facingLeft = Math.cos(u.facingRad) < 0;
       u.state = 'moving';

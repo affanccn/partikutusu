@@ -964,7 +964,7 @@ export function createKingdomWarSceneClass(
           b.kind === 'town_hall'
             ? 'castle'
             : b.kind === 'barracks'
-              ? 'barracks'
+              ? 'archery'
               : b.kind === 'farm'
                 ? 'house_farm'
                 : b.kind === 'warehouse'

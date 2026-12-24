@@ -3,7 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   KINGDOM_WAR_ARENA_FORESTS,
+  KINGDOM_WAR_ARENA_HEIGHT,
   KINGDOM_WAR_ARENA_HILLS,
+  KINGDOM_WAR_ARENA_LAKES,
+  KINGDOM_WAR_ARENA_PLAYABLE_BOUNDS,
+  KINGDOM_WAR_ARENA_WIDTH,
   KINGDOM_WAR_FACTION_COLORS,
   buildArenaZonesForPlayers,
   isPointInArenaZone,
@@ -148,7 +152,8 @@ describe('Krallıkların Savaşı — Atlas Kare, Animasyon ve Cache-Busting Do�
       ...buildArenaZonesForPlayers(four),
     ];
 
-    // Sunucu oynanabilir savaş alanı (x: 278..1642, y: 264..1144) tamamen açık olmalı
+    // Sunucu oynanabilir savaş alanı (KINGDOM_WAR_ARENA_PLAYABLE_BOUNDS) tamamen açık olmalı
+    const bounds = KINGDOM_WAR_ARENA_PLAYABLE_BOUNDS;
     const distPointToSegment = (
       px: number,
       py: number,
@@ -169,7 +174,7 @@ describe('Krallıkların Savaşı — Atlas Kare, Animasyon ve Cache-Busting Do�
       x: (z.minX + z.maxX) / 2,
       y: (z.minY + z.maxY) / 2,
     }));
-    const arenaCenter = { x: 960, y: 704 };
+    const arenaCenter = { x: KINGDOM_WAR_ARENA_WIDTH / 2, y: KINGDOM_WAR_ARENA_HEIGHT / 2 };
 
     for (const d of ARENA_PERIMETER_DECOR) {
       for (const z of allZones) {
@@ -178,7 +183,8 @@ describe('Krallıkların Savaşı — Atlas Kare, Animasyon ve Cache-Busting Do�
           `Dekor (${d.variant} @ ${d.x},${d.y}) ${z.slot} bölgesine giriyor!`,
         ).toBe(false);
       }
-      const inPlayableBattlefield = d.x >= 278 && d.x <= 1642 && d.y >= 264 && d.y <= 1144;
+      const inPlayableBattlefield =
+        d.x >= bounds.minX && d.x <= bounds.maxX && d.y >= bounds.minY && d.y <= bounds.maxY;
       expect(
         inPlayableBattlefield,
         `Dekor (${d.variant} @ ${d.x},${d.y}) oynanabilir savaş alanına giriyor!`,
@@ -200,19 +206,27 @@ describe('Krallıkların Savaşı — Atlas Kare, Animasyon ve Cache-Busting Do�
           `Kamp (${slot} @ ${camp.x},${camp.y}) ${z.slot} bölgesine giriyor!`,
         ).toBe(false);
       }
-      const campInsidePlayable = camp.x >= 278 && camp.x <= 1642 && camp.y >= 264 && camp.y <= 1144;
+      const campInsidePlayable =
+        camp.x >= bounds.minX &&
+        camp.x <= bounds.maxX &&
+        camp.y >= bounds.minY &&
+        camp.y <= bounds.maxY;
       expect(
         campInsidePlayable,
         `Kamp (${slot} @ ${camp.x},${camp.y}) oynanabilir savaş alanına giriyor!`,
       ).toBe(false);
     }
 
-    // Okçu Tepeleri ve Yavaşlatan Ormanlar hiçbir oyuncu bölgesine girmemeli ve oynanabilir alanda olmalı
-    for (const rect of [...KINGDOM_WAR_ARENA_HILLS, ...KINGDOM_WAR_ARENA_FORESTS]) {
-      expect(rect.minX).toBeGreaterThanOrEqual(278);
-      expect(rect.maxX).toBeLessThanOrEqual(1642);
-      expect(rect.minY).toBeGreaterThanOrEqual(264);
-      expect(rect.maxY).toBeLessThanOrEqual(1144);
+    // Okçu Tepeleri, Yavaşlatan Ormanlar ve Geçilemez Göller hiçbir oyuncu bölgesine girmemeli ve oynanabilir alanda olmalı
+    for (const rect of [
+      ...KINGDOM_WAR_ARENA_HILLS,
+      ...KINGDOM_WAR_ARENA_FORESTS,
+      ...KINGDOM_WAR_ARENA_LAKES,
+    ]) {
+      expect(rect.minX).toBeGreaterThanOrEqual(bounds.minX);
+      expect(rect.maxX).toBeLessThanOrEqual(bounds.maxX);
+      expect(rect.minY).toBeGreaterThanOrEqual(bounds.minY);
+      expect(rect.maxY).toBeLessThanOrEqual(bounds.maxY);
       for (const z of allZones) {
         const overlaps =
           rect.minX < z.maxX && rect.maxX > z.minX && rect.minY < z.maxY && rect.maxY > z.minY;
