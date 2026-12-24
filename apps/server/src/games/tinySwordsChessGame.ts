@@ -19,6 +19,7 @@ import {
   type GamePlayerInfo,
   type TinySwordsChessAction,
   type TinySwordsChessLastMovePublic,
+  type TinySwordsChessMoveRecord,
   type TinySwordsChessPhase,
   type TinySwordsChessPrivateState,
   type TinySwordsChessPublicState,
@@ -48,6 +49,7 @@ export interface TinySwordsChessGameState {
   halfMoveClock: number;
   inCheckSeat: ChessSeat | null;
   lastMove: TinySwordsChessLastMovePublic | null;
+  moveHistory: TinySwordsChessMoveRecord[];
   moveCount: number;
   players: [ChessPlayerInternal, ChessPlayerInternal];
   turnStartedAtMs: number;
@@ -106,6 +108,7 @@ export function createTinySwordsChessGame(
         halfMoveClock: 0,
         inCheckSeat: null,
         lastMove: null,
+        moveHistory: [],
         moveCount: 0,
         players: [
           {
@@ -258,6 +261,21 @@ export function createTinySwordsChessGame(
             promotedTo: res.promotedTo,
             isCastle: res.isCastle,
           },
+          moveHistory: [
+            ...state.moveHistory,
+            {
+              seq: state.moveCount + 1,
+              seat,
+              piece: res.movedPiece.kind,
+              from: action.from,
+              to: action.to,
+              captured: res.captured?.kind ?? null,
+              promotedTo: res.promotedTo,
+              isCastle: res.isCastle,
+              isCheck: res.inCheckSeat !== null,
+              isCheckmate: res.outcome === 'checkmate',
+            },
+          ],
           moveCount: state.moveCount + 1,
           players: nextPlayers,
           turnStartedAtMs: now,
@@ -335,6 +353,7 @@ export function createTinySwordsChessGame(
         currentSeat: state.currentSeat,
         inCheckSeat: state.inCheckSeat,
         lastMove: state.lastMove,
+        moveHistory: state.moveHistory,
         moveCount: state.moveCount,
         players: [
           {

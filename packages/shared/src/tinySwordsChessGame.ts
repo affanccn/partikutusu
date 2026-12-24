@@ -74,6 +74,19 @@ export interface TinySwordsChessLastMovePublic {
   isCastle: 'king' | 'queen' | null;
 }
 
+export interface TinySwordsChessMoveRecord {
+  seq: number;
+  seat: ChessSeat;
+  piece: ChessPieceKind;
+  from: number;
+  to: number;
+  captured: ChessPieceKind | null;
+  promotedTo: ChessPromotionKind | null;
+  isCastle: 'king' | 'queen' | null;
+  isCheck: boolean;
+  isCheckmate: boolean;
+}
+
 export interface TinySwordsChessPublicState {
   phase: TinySwordsChessPhase;
   settings: TinySwordsChessSettings;
@@ -81,6 +94,7 @@ export interface TinySwordsChessPublicState {
   currentSeat: ChessSeat;
   inCheckSeat: ChessSeat | null;
   lastMove: TinySwordsChessLastMovePublic | null;
+  moveHistory: TinySwordsChessMoveRecord[];
   moveCount: number;
   players: [TinySwordsChessPlayerPublic, TinySwordsChessPlayerPublic];
   serverNowMs: number;
@@ -88,6 +102,12 @@ export interface TinySwordsChessPublicState {
   isDraw: boolean;
   endReason: 'checkmate' | 'stalemate' | 'timeout' | 'resign' | 'draw_rule' | 'disconnect' | null;
   statusMessage: string | null;
+}
+
+export function squareToAlgebraic(sq: number): string {
+  const file = String.fromCharCode(97 + (sq % 8));
+  const rank = 8 - Math.floor(sq / 8);
+  return `${file}${rank}`;
 }
 
 export interface TinySwordsChessPrivateState {
