@@ -22,6 +22,7 @@ import {
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
   ONE_TWO_GAME_ID,
+  PIRATE_ISLANDS_GAME_ID,
   PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
   SKY_DROP_GAME_ID,
@@ -85,6 +86,8 @@ import {
   type OneClueGamePublicState,
   type OneTwoGamePrivateState,
   type OneTwoGamePublicState,
+  type PirateIslandsPrivateState,
+  type PirateIslandsPublicState,
   type PistiPrivateState,
   type PistiPublicState,
   type SecretCounterPrivateState,
@@ -194,6 +197,13 @@ const KingdomWarView = dynamic(() => import('./KingdomWarView').then((m) => m.Ki
   ssr: false,
   loading: GameLoadingSkeleton,
 });
+const PirateIslandsView = dynamic(
+  () => import('./PirateIslandsView').then((m) => m.PirateIslandsView),
+  {
+    ssr: false,
+    loading: GameLoadingSkeleton,
+  },
+);
 const MafiaGameView = dynamic(() => import('./MafiaGameView').then((m) => m.MafiaGameView), {
   ssr: false,
   loading: GameLoadingSkeleton,
@@ -919,6 +929,22 @@ export function GameHost({
           <KingdomWarView
             publicState={gamePublic.state as KingdomWarPublicState}
             privateState={(gamePrivate?.state as KingdomWarPrivateState | null) ?? null}
+            currentPlayerId={currentPlayerId}
+            isHost={isHost}
+            isActionPending={isActionPending}
+            actionError={actionError}
+            onClearError={onClearError}
+            onAction={onAction}
+            onReturnToLobby={onReturnToLobby}
+            onPlayAgain={onPlayAgain}
+          />
+        );
+
+      case PIRATE_ISLANDS_GAME_ID:
+        return (
+          <PirateIslandsView
+            publicState={gamePublic.state as PirateIslandsPublicState}
+            privateState={(gamePrivate?.state as PirateIslandsPrivateState | null) ?? null}
             currentPlayerId={currentPlayerId}
             isHost={isHost}
             isActionPending={isActionPending}

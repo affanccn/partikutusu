@@ -9,3 +9,5 @@ next-env.d.ts
 .DS_Store
 *.aseprite
 apps/web/public/images/games/kingdom-war/assets/
+apps/web/public/images/*_Assets_Full/
+asset-packs/

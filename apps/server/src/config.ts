@@ -31,6 +31,7 @@ export interface ServerConfig {
   ipFailedJoinMax: number;
   ipFailedJoinWindowMs: number;
   enableKingdomWar: boolean;
+  enablePirateIslands: boolean;
   sentryDsn?: string;
   version: string;
 }
@@ -96,6 +97,15 @@ const serverEnvSchema = z.object({
       return val;
     },
     z.boolean({ invalid_type_error: 'ENABLE_KINGDOM_WAR true/false olmalıdır.' }).optional(),
+  ),
+  ENABLE_PIRATE_ISLANDS: z.preprocess(
+    (val) => {
+      if (val === undefined || val === '') return undefined;
+      if (val === 'true' || val === '1' || val === true) return true;
+      if (val === 'false' || val === '0' || val === false) return false;
+      return val;
+    },
+    z.boolean({ invalid_type_error: 'ENABLE_PIRATE_ISLANDS true/false olmalıdır.' }).optional(),
   ),
   GIT_SHA: z.string().trim().optional(),
   RENDER_GIT_COMMIT: z.string().trim().optional(),
@@ -185,6 +195,7 @@ export function parseServerEnv(env: NodeJS.ProcessEnv = process.env): ServerConf
     ipFailedJoinMax: data.IP_FAILED_JOIN_MAX,
     ipFailedJoinWindowMs: data.IP_FAILED_JOIN_WINDOW_MS,
     enableKingdomWar: data.ENABLE_KINGDOM_WAR ?? true,
+    enablePirateIslands: data.ENABLE_PIRATE_ISLANDS ?? !isProduction,
     sentryDsn: data.SENTRY_DSN || undefined,
     version,
   };

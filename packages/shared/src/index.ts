@@ -34,6 +34,7 @@ export * from './oneClueGame';
 export * from './oneClueWords';
 export * from './oneTwoGame';
 export * from './partyPackConstants';
+export * from './pirateIslandsGame';
 export * from './profanityFilter';
 export * from './reactions';
 export * from './room';

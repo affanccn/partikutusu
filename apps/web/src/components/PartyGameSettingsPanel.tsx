@@ -27,6 +27,7 @@ import {
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
   ONE_TWO_GAME_ID,
+  PIRATE_ISLANDS_GAME_ID,
   PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
   SKY_DROP_GAME_ID,
@@ -60,6 +61,7 @@ import {
   oneCardSettingsSchema,
   oneClueSettingsSchema,
   oneTwoSettingsSchema,
+  pirateIslandsSettingsSchema,
   pistiSettingsSchema,
   secretCounterSettingsSchema,
   skyDropSettingsSchema,
@@ -913,6 +915,23 @@ const PARTY_GAME_SETTINGS_MAP: Record<string, GameSettingsDefinition> = {
           { value: 'epic', label: 'Destansı (30 dk · 100 nüfus)' },
           ...(process.env.NODE_ENV !== 'production'
             ? [{ value: 'dev2m', label: '🧪 Test (2 dk · 50 nüfus · Local)' }]
+            : []),
+        ],
+      },
+    ],
+  },
+  [PIRATE_ISLANDS_GAME_ID]: {
+    schema: pirateIslandsSettingsSchema,
+    fields: [
+      {
+        key: 'durationMode',
+        label: 'Ada Süresi',
+        options: [
+          { value: 'm10', label: '10 dk (3 Seviye)' },
+          { value: 'm20', label: '20 dk (4 Seviye)' },
+          { value: 'm30', label: '30 dk (5 Seviye)' },
+          ...(process.env.NODE_ENV !== 'production'
+            ? [{ value: 'dev2m', label: '🧪 Test (2 dk · Local)' }]
             : []),
         ],
       },

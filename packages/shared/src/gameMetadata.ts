@@ -46,6 +46,7 @@ export const SHARED_GAME_METADATA: Readonly<Record<string, SharedGameMetadata>> 
   backrooms: { tags: ['refleks', 'sosyal'], estimatedMinutes: 12 },
   'sky-drop': { tags: ['refleks', 'sosyal'], estimatedMinutes: 5 },
   'kingdom-war': { tags: ['sosyal', 'refleks'], estimatedMinutes: 5 },
+  'pirate-islands': { tags: ['sosyal', 'refleks', 'harita'], estimatedMinutes: 15 },
   'secret-counter': { tags: ['sosyal'], estimatedMinutes: 2 },
   'spy-game': { tags: ['blof', 'sosyal'], estimatedMinutes: 10 },
   'bluff-game': { tags: ['blof', 'yazi', 'bilgi'], estimatedMinutes: 8 },

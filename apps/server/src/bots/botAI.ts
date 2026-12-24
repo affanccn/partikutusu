@@ -43,7 +43,14 @@ import {
   ONE_CLUE_GAME_ID,
   ONE_CLUE_WORDS,
   ONE_TWO_GAME_ID,
+  PIRATE_BUILDING_IDS,
+  PIRATE_EXPEDITION_SPECS,
+  PIRATE_ISLANDS_DURATION_SPECS,
+  PIRATE_ISLANDS_GAME_ID,
   PISTI_GAME_ID,
+  getPirateBuildingUpgradeCost,
+  getPirateMaxWorkersForTavern,
+  getPirateWorkerRecruitCostGold,
   SECRET_COUNTER_GAME_ID,
   SKY_DROP_FALL_OUT_Y,
   SKY_DROP_GAME_ID,
@@ -117,6 +124,8 @@ import {
   type OneClueGamePublicState,
   type OneTwoGamePrivateState,
   type OneTwoGamePublicState,
+  type PirateIslandsPrivateState,
+  type PirateIslandsPublicState,
   type PistiPrivateState,
   type PistiPublicState,
   type SecretCounterPrivateState,
@@ -1816,6 +1825,56 @@ export function decideBotDecision(ctx: BotDecisionContext): BotDecision | null {
               isElite: chosen.isElite || undefined,
             },
           };
+        }
+      }
+
+      return null;
+    }
+
+    case PIRATE_ISLANDS_GAME_ID: {
+      const pub = ctx.publicState as PirateIslandsPublicState | null;
+      const priv = ctx.privateState as PirateIslandsPrivateState | null;
+      if (!pub || !priv || pub.phase === 'FINISHED') return null;
+
+      if (pub.phase === 'ISLAND') {
+        const modeSpec = PIRATE_ISLANDS_DURATION_SPECS[pub.durationMode];
+        const maxWorkers = getPirateMaxWorkersForTavern(priv.buildings.tavern, pub.durationMode);
+        const recruitCost = getPirateWorkerRecruitCostGold(priv.workers.total, pub.durationMode);
+        if (priv.workers.total < maxWorkers && priv.resources.gold >= recruitCost) {
+          if (!isReadyForKey(ctx, `pi:rec:${priv.workers.total}`, 800, 1800)) return null;
+          return { kind: 'action', action: { type: 'RECRUIT_WORKER' } };
+        }
+
+        if (!priv.activeUpgrade) {
+          for (const bId of PIRATE_BUILDING_IDS) {
+            const curLv = priv.buildings[bId];
+            if (curLv >= modeSpec.maxBuildingLevel) continue;
+            if (bId !== 'governor' && curLv >= priv.buildings.governor) continue;
+            const cost = getPirateBuildingUpgradeCost(bId, curLv + 1, pub.durationMode);
+            if (
+              priv.resources.gold >= cost.gold &&
+              priv.resources.wood >= cost.wood &&
+              priv.resources.iron >= cost.iron
+            ) {
+              if (!isReadyForKey(ctx, `pi:bld:${bId}:${curLv}`, 900, 2000)) return null;
+              return { kind: 'action', action: { type: 'UPGRADE_BUILDING', buildingId: bId } };
+            }
+          }
+        }
+
+        if (!priv.activeExpedition) {
+          const expSpec = PIRATE_EXPEDITION_SPECS.coastal;
+          const costGold = Math.round(expSpec.cost.gold * modeSpec.costScale);
+          const costWood = Math.round(expSpec.cost.wood * modeSpec.costScale);
+          const costIron = Math.round(expSpec.cost.iron * modeSpec.costScale);
+          if (
+            priv.resources.gold >= costGold &&
+            priv.resources.wood >= costWood &&
+            priv.resources.iron >= costIron
+          ) {
+            if (!isReadyForKey(ctx, `pi:exp:${priv.expeditionsCompleted}`, 1000, 2200)) return null;
+            return { kind: 'action', action: { type: 'START_EXPEDITION', tier: 'coastal' } };
+          }
         }
       }
 

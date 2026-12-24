@@ -51,3 +51,5 @@ services:
         value: '60000'
       - key: ENABLE_KINGDOM_WAR
         value: 'true'
+      - key: ENABLE_PIRATE_ISLANDS
+        value: 'false'

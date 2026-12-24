@@ -20,6 +20,7 @@ import {
   ONE_CARD_GAME_ID,
   ONE_CLUE_GAME_ID,
   ONE_TWO_GAME_ID,
+  PIRATE_ISLANDS_GAME_ID,
   PISTI_GAME_ID,
   SECRET_COUNTER_GAME_ID,
   SKY_DROP_GAME_ID,
@@ -65,7 +66,8 @@ export type GuideAnimationKind =
   | 'delay-shift'
   | 'counter-vault'
   | 'hex-drop'
-  | 'kingdom-scene';
+  | 'kingdom-scene'
+  | 'pirate-islands';
 
 export interface GameHowToPlayGuide {
   id: string;
@@ -521,6 +523,19 @@ export const GAME_GUIDES: Record<string, GameHowToPlayGuide> = {
     winTip:
       'Yönetim Binası ve Kışlayı erkenden Sv.2-3’e çıkararak Kalkanlı, Keşiş ve Elit birlikleri aç; savaşta okçularını tepeye çıkarıp yan/arka darbe indir!',
     animationKind: 'kingdom-scene',
+  },
+  [PIRATE_ISLANDS_GAME_ID]: {
+    id: PIRATE_ISLANDS_GAME_ID,
+    summary:
+      '10/20/30 dk seçilebilir ada fazında ekonomini büyüt, tersanede gemi gövdeni ve yuvalarını donat, 3 dakikalık deniz savaşında son kalan korsan ol!',
+    steps: [
+      'Ada: İşçilerini kereste, demir ve altına dağıt; Korsan Konağı ile tavan seviyeyi aç, hazine seferleri ve pazarla tersane öncesi kaynak biriktir.',
+      'Tersane: Hızlı, Dengeli veya Ağır gövde seç; sınırlı yuvalara Yan Top, Havan, Zırh, Yelken ve Tayfa tak. İstersen altın ödeyip rakiplerini gözetle!',
+      'Deniz Savaşı (maks. 3 dk): Dokunarak gemiyi yönlendir; yan toplar menzilde otomatik ateşler, havanı hedef seçip at. Adaları siper al ve arkadan vurarak x1.6 hasar ver!',
+    ],
+    winTip:
+      'Tersane Vinçleri binasını yükseltmek ekstra donanım yuvası açar; savaşta düşmanın kıçına dolanıp arkadan vuruş yap!',
+    animationKind: 'pirate-islands',
   },
 };
 

@@ -225,6 +225,21 @@ function GuideMiniAnimation({ kind }: { kind: GuideAnimationKind }) {
         </div>
       );
 
+    case 'pirate-islands':
+      return (
+        <div className="relative flex h-24 w-full items-center justify-between overflow-hidden rounded-xl border border-sky-400/35 bg-gradient-to-b from-[#082c47] to-[#051a2d] px-4 shadow-inner">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-black text-amber-300">🏝️ Ada → ⚓ Tersane → 🏴‍☠️ Savaş</span>
+            <span className="text-[11px] font-semibold text-sky-100/85">
+              Dokun &amp; Yönlendir · Yan Top Otomatik · Havan Hedefli
+            </span>
+          </div>
+          <div className="guide-anim-float flex h-12 w-12 items-center justify-center rounded-xl border border-amber-300/40 bg-amber-400/15 text-2xl">
+            ⛵
+          </div>
+        </div>
+      );
+
     default:
       return (
         <div className="relative flex h-24 w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-indigo-400/25 bg-[#110d2d] px-4">

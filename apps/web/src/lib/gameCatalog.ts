@@ -62,6 +62,9 @@ import {
   ONE_TWO_GAME_ID,
   ONE_TWO_MAX_PLAYERS,
   ONE_TWO_MIN_PLAYERS,
+  PIRATE_ISLANDS_GAME_ID,
+  PIRATE_ISLANDS_MAX_PLAYERS,
+  PIRATE_ISLANDS_MIN_PLAYERS,
   PISTI_GAME_ID,
   PISTI_MAX_PLAYERS,
   PISTI_MIN_PLAYERS,
@@ -152,6 +155,13 @@ export function isKingdomWarCatalogEnabled(): boolean {
   if (flag === 'true' || flag === '1') return true;
   if (flag === 'false' || flag === '0') return false;
   return true;
+}
+
+export function isPirateIslandsCatalogEnabled(): boolean {
+  const flag = process.env.NEXT_PUBLIC_ENABLE_PIRATE_ISLANDS;
+  if (flag === 'true' || flag === '1') return true;
+  if (flag === 'false' || flag === '0') return false;
+  return process.env.NODE_ENV !== 'production';
 }
 
 export const GAME_CATALOG: Record<string, GameVisualMeta> = {
@@ -751,6 +761,22 @@ export const GAME_CATALOG: Record<string, GameVisualMeta> = {
     badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30',
     featuredOnHome: isKingdomWarCatalogEnabled(),
   },
+  [PIRATE_ISLANDS_GAME_ID]: {
+    id: PIRATE_ISLANDS_GAME_ID,
+    name: 'Korsan Adaları',
+    tagline:
+      'Adanı büyüt, tersanede gemi gövdeni ve toplarını donat, rakiplerini gözetle ve deniz savaşında son gemi ol!',
+    category: 'Ada & Deniz Savaşı',
+    minPlayers: PIRATE_ISLANDS_MIN_PLAYERS,
+    maxPlayers: PIRATE_ISLANDS_MAX_PLAYERS,
+    playersLabel: formatPlayersLabel(PIRATE_ISLANDS_MIN_PLAYERS, PIRATE_ISLANDS_MAX_PLAYERS),
+    estimatedDuration: '13-33 dk',
+    coverImage: '/images/games/pirate-islands.svg',
+    accentGradient: 'from-sky-400 via-amber-400 to-rose-500',
+    glowShadow: 'hover:shadow-sky-500/25',
+    badgeClass: 'bg-sky-500/20 text-sky-200 border-sky-400/30',
+    featuredOnHome: isPirateIslandsCatalogEnabled(),
+  },
 };
 
 export const HOME_FEATURED_GAMES: GameVisualMeta[] = Object.values(GAME_CATALOG).filter(
@@ -808,6 +834,7 @@ const GAME_FILTER_GROUP_MAP: Record<string, Exclude<GameFilterGroup, 'all'>> = {
   [BACKROOMS_GAME_ID]: 'realtime',
   [SKY_DROP_GAME_ID]: 'realtime',
   [KINGDOM_WAR_GAME_ID]: 'realtime',
+  [PIRATE_ISLANDS_GAME_ID]: 'realtime',
 };
 
 export function getGameFilterGroup(gameId: string): Exclude<GameFilterGroup, 'all'> {
