@@ -29,8 +29,10 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useGameFullscreen } from '../../hooks/useGameFullscreen';
 import { loadFlagCapitalBest, saveFlagCapitalBest } from '../../lib/flagCapitalStorage';
 import { FlagImage } from '../FlagImage';
+import { GameFullscreenButton } from '../GameFullscreenButton';
 
 interface FlagCapitalSoloGameProps {
   mode: FlagCapitalSoloMode;
@@ -50,6 +52,8 @@ export function FlagCapitalSoloGame({
   initialRegion,
 }: FlagCapitalSoloGameProps) {
   const meta = FLAG_CAPITAL_SOLO_MODE_META[mode];
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const { isFullscreen, toggleFullscreen } = useGameFullscreen(shellRef);
 
   const resolvedType: FlagCapitalQuestionType = (
     FLAG_CAPITAL_QUESTION_TYPES as readonly string[]
@@ -252,7 +256,14 @@ export function FlagCapitalSoloGame({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-12">
+    <div
+      ref={shellRef}
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-[90] flex h-dvh w-full flex-col gap-5 overflow-y-auto overscroll-contain bg-[#030e2c] px-[max(0.75rem,env(safe-area-inset-left))] pb-[max(2rem,env(safe-area-inset-bottom))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))]'
+          : 'mx-auto flex w-full max-w-3xl flex-col gap-5 pb-12'
+      }
+    >
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
@@ -277,6 +288,7 @@ export function FlagCapitalSoloGame({
             <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
             Rekor: {best}
           </span>
+          <GameFullscreenButton isFullscreen={isFullscreen} onToggle={toggleFullscreen} />
         </div>
       </div>
 

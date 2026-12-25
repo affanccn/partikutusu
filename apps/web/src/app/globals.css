@@ -479,7 +479,9 @@
 
 /* iPhone ve yedek tam ekran modu: site başlığı, alt bilgi ve oda kartlarını gizle */
 html.kw-pseudo-fullscreen,
-html.kw-pseudo-fullscreen body {
+html.kw-pseudo-fullscreen body,
+html.game-pseudo-fullscreen,
+html.game-pseudo-fullscreen body {
   overflow: hidden !important;
   overscroll-behavior: none !important;
   width: 100dvw !important;
@@ -491,6 +493,10 @@ html.kw-pseudo-fullscreen body {
 html.kw-pseudo-fullscreen [data-site-header],
 html.kw-pseudo-fullscreen [data-site-footer],
 html.kw-pseudo-fullscreen [data-room-chrome],
-html.kw-pseudo-fullscreen [data-game-chrome] {
+html.kw-pseudo-fullscreen [data-game-chrome],
+html.game-pseudo-fullscreen [data-site-header],
+html.game-pseudo-fullscreen [data-site-footer],
+html.game-pseudo-fullscreen [data-room-chrome],
+html.game-pseudo-fullscreen [data-game-chrome] {
   display: none !important;
 }

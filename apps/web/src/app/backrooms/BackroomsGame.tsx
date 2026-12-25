@@ -22,6 +22,7 @@ import {
 } from './backroomsModels';
 import { buildBackroomsEnvironment, createBackroomsMonster } from './backroomsWorld';
 import { detectBrowserBackroomsControlMode, type BackroomsControlMode } from './backroomsControls';
+import { useGameFullscreen } from '../../hooks/useGameFullscreen';
 
 const SIZE = BACKROOMS_MAP_SIZE;
 type Cell = { x: number; z: number };
@@ -57,8 +58,7 @@ export default function BackroomsGame({
       : 'playing'
     : 'intro';
   const [gameState, setGameState] = useState<GameState>(initialGameState);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [canFullscreen, setCanFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useGameFullscreen(hostRef);
   const [detectedControlMode, setDetectedControlMode] = useState<BackroomsControlMode>('pc');
   const [manualControlMode, setManualControlMode] = useState<BackroomsControlMode | null>(null);
   const [isPointerLocked, setIsPointerLocked] = useState(false);
@@ -122,16 +122,6 @@ export default function BackroomsGame({
   useEffect(() => {
     gameStateRef.current = gameState;
   }, [gameState]);
-
-  useEffect(() => {
-    setCanFullscreen(
-      typeof document !== 'undefined' &&
-        Boolean(document.fullscreenEnabled && hostRef.current?.requestFullscreen),
-    );
-    const updateFullscreen = () => setIsFullscreen(document.fullscreenElement === hostRef.current);
-    document.addEventListener('fullscreenchange', updateFullscreen);
-    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
-  }, []);
 
   const updateTouchStick = (event: React.PointerEvent<HTMLDivElement>) => {
     if (touchStickPointerRef.current !== event.pointerId) return;
@@ -1079,22 +1069,14 @@ export default function BackroomsGame({
     document.exitPointerLock?.();
     window.location.reload();
   };
-  const toggleFullscreen = async () => {
-    const host = hostRef.current;
-    if (!host) return;
-    try {
-      if (document.fullscreenElement === host) await document.exitFullscreen();
-      else await host.requestFullscreen({ navigationUI: 'hide' });
-    } catch {
-      setIsFullscreen(document.fullscreenElement === host);
-    }
-  };
   return (
     <div
-      className={`relative w-full touch-none overflow-hidden bg-[#b6a76a] ${
-        multiplayer && !isFullscreen
-          ? 'h-[78dvh] min-h-[460px] rounded-2xl border border-amber-100/15 sm:h-[82dvh]'
-          : 'h-[100dvh] min-h-[100dvh] sm:min-h-[540px]'
+      className={`touch-none overflow-hidden bg-[#b6a76a] ${
+        isFullscreen
+          ? 'fixed inset-0 z-[100] h-[100dvh] w-[100dvw]'
+          : multiplayer
+            ? 'relative h-[78dvh] min-h-[460px] w-full rounded-2xl border border-amber-100/15 sm:h-[82dvh]'
+            : 'relative h-[100dvh] min-h-[100dvh] w-full sm:min-h-[540px]'
       }`}
       ref={hostRef}
     >
@@ -1136,19 +1118,17 @@ export default function BackroomsGame({
                 </span>
               </button>
             )}
-          {canFullscreen ? (
-            <button
-              type="button"
-              onClick={() => void toggleFullscreen()}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-black/50 px-2.5 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75 sm:px-3"
-              aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekrana geç'}
-            >
-              <span className="sm:hidden" aria-hidden="true">
-                {isFullscreen ? '⤢' : '⛶'}
-              </span>
-              <span className="hidden sm:inline">{isFullscreen ? '⤢ ÇIK' : '⛶ TAM EKRAN'}</span>
-            </button>
-          ) : null}
+          <button
+            type="button"
+            onClick={() => void toggleFullscreen()}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-black/50 px-2.5 py-2 text-[10px] font-black tracking-wider text-white/85 backdrop-blur hover:bg-black/75 sm:px-3"
+            aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekrana geç'}
+          >
+            <span className="sm:hidden" aria-hidden="true">
+              {isFullscreen ? '⤢' : '⛶'}
+            </span>
+            <span className="hidden sm:inline">{isFullscreen ? '⤢ ÇIK' : '⛶ TAM EKRAN'}</span>
+          </button>
         </div>
       </div>
       <div

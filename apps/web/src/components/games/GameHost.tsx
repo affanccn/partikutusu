@@ -126,10 +126,12 @@ import {
 } from '@parti/shared';
 import { HelpCircle, Volume2, VolumeX } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useGameFullscreen } from '../../hooks/useGameFullscreen';
 import { getGameVisualMeta } from '../../lib/gameCatalog';
 import { isFeedbackEnabled, setFeedbackEnabled, triggerActionFeedback } from '../../lib/feedback';
 import { GameCoverImage } from '../GameCoverImage';
+import { GameFullscreenButton } from '../GameFullscreenButton';
 import { GameHowToPlayCard } from '../GameHowToPlayCard';
 
 function GameLoadingSkeleton() {
@@ -335,8 +337,20 @@ export function GameHost({
 }: GameHostProps) {
   const [showGuide, setShowGuide] = useState(false);
   const [feedbackOn, setFeedbackOn] = useState(false);
+  const fullscreenRef = useRef<HTMLDivElement | null>(null);
+  const { isFullscreen, toggleFullscreen, exitFullscreen } = useGameFullscreen(fullscreenRef);
 
   const activeGameId = gamePublic?.gameId ?? '';
+  const hasOwnFullscreenButton =
+    activeGameId === KINGDOM_WAR_GAME_ID ||
+    activeGameId === BACKROOMS_GAME_ID ||
+    activeGameId === SKY_DROP_GAME_ID;
+
+  useEffect(() => {
+    if (!activeGameId) {
+      void exitFullscreen();
+    }
+  }, [activeGameId, exitFullscreen]);
 
   useEffect(() => {
     setFeedbackOn(isFeedbackEnabled());
@@ -975,10 +989,49 @@ export function GameHost({
   };
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div
+      ref={fullscreenRef}
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-[90] flex h-dvh w-full flex-col gap-3 overflow-y-auto overscroll-contain bg-[#030e2c] px-[max(0.625rem,env(safe-area-inset-left))] pb-[max(1rem,env(safe-area-inset-bottom))] pr-[max(0.625rem,env(safe-area-inset-right))] pt-[max(3.75rem,calc(env(safe-area-inset-top)+3.25rem))]'
+          : 'flex flex-col gap-3.5'
+      }
+      style={
+        isFullscreen
+          ? {
+              backgroundImage:
+                "url('/images/vopika-pattern-bg.svg'), radial-gradient(circle at 20% 10%, rgba(56,189,248,0.18), transparent 45%), linear-gradient(180deg, #06163d 0%, #030e2c 100%)",
+              backgroundSize: '320px 320px, auto, auto',
+            }
+          : undefined
+      }
+    >
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
+
+      {isFullscreen ? (
+        <div className="fixed right-[max(0.625rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-[110] flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleFeedback}
+            aria-label={feedbackOn ? 'Ses ve titreşimi kapat' : 'Ses ve titreşimi aç'}
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border backdrop-blur-md transition ${
+              feedbackOn
+                ? 'border-emerald-400/50 bg-emerald-500/25 text-emerald-200'
+                : 'border-white/20 bg-[#05143B]/90 text-[#C2D4F4]'
+            }`}
+          >
+            {feedbackOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </button>
+          <GameFullscreenButton
+            isFullscreen={isFullscreen}
+            onToggle={toggleFullscreen}
+            className="bg-[#05143B]/95 shadow-xl backdrop-blur-md"
+          />
+        </div>
+      ) : null}
+
       <div
         data-game-chrome
         className="flex items-center gap-3 overflow-hidden rounded-2xl border border-white/12 bg-[#081E52]/95 p-2.5 shadow-lg backdrop-blur-md"
@@ -991,7 +1044,7 @@ export function GameHost({
             <span className="truncate font-display text-base font-extrabold text-white">
               {visual.name}
             </span>
-            <span className="rounded-full border border-[#FF9500]/40 bg-[#FF9500]/15 px-2 py-0.5 text-[10px] font-bold text-[#FFD28A]">
+            <span className="hidden rounded-full border border-[#FF9500]/40 bg-[#FF9500]/15 px-2 py-0.5 text-[10px] font-bold text-[#FFD28A] sm:inline-flex">
               {visual.category}
             </span>
           </div>
@@ -1011,6 +1064,9 @@ export function GameHost({
           >
             {feedbackOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </button>
+          {!hasOwnFullscreenButton ? (
+            <GameFullscreenButton isFullscreen={isFullscreen} onToggle={toggleFullscreen} />
+          ) : null}
           <button
             type="button"
             onClick={() => setShowGuide((prev) => !prev)}
@@ -1029,7 +1085,7 @@ export function GameHost({
         </div>
       </div>
 
-      {showGuide ? (
+      {showGuide && !isFullscreen ? (
         <div className="relative">
           <GameHowToPlayCard gameId={gamePublic.gameId} gameName={visual.name} compact />
         </div>

@@ -21,6 +21,7 @@ import {
   type BackroomsControlMode,
 } from '../backrooms/backroomsControls';
 import { skyDropAudio } from './skyDropAudio';
+import { useGameFullscreen } from '../../hooks/useGameFullscreen';
 import {
   SKY_DROP_DASH_COOLDOWN,
   advanceSoloToNextRound,
@@ -122,8 +123,7 @@ export default function SkyDropGame({ multiplayer, soloConfig, onExitSolo }: Sky
   const controlMode: BackroomsControlMode = manualControlMode ?? detectedControlMode;
   const isMobileControls = controlMode === 'mobile';
 
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [canFullscreen, setCanFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useGameFullscreen(hostRef);
   const [isPointerLocked, setIsPointerLocked] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [dashCooldownRatio, setDashCooldownRatio] = useState(0);
@@ -229,16 +229,6 @@ export default function SkyDropGame({ multiplayer, soloConfig, onExitSolo }: Sky
       touchLookDeltaRef.current = { x: 0, y: 0 };
     }
   }, [isMobileControls]);
-
-  useEffect(() => {
-    setCanFullscreen(
-      typeof document !== 'undefined' &&
-        Boolean(document.fullscreenEnabled && hostRef.current?.requestFullscreen),
-    );
-    const updateFs = () => setIsFullscreen(document.fullscreenElement === hostRef.current);
-    document.addEventListener('fullscreenchange', updateFs);
-    return () => document.removeEventListener('fullscreenchange', updateFs);
-  }, []);
 
   // Çok oyunculu akış dinleyicisi
   useEffect(() => {
@@ -1033,17 +1023,6 @@ export default function SkyDropGame({ multiplayer, soloConfig, onExitSolo }: Sky
     }
   };
 
-  const toggleFullscreen = async () => {
-    const host = hostRef.current;
-    if (!host) return;
-    try {
-      if (document.fullscreenElement === host) await document.exitFullscreen();
-      else await host.requestFullscreen({ navigationUI: 'hide' });
-    } catch {
-      setIsFullscreen(document.fullscreenElement === host);
-    }
-  };
-
   const toggleMute = () => {
     const next = !isMuted;
     setIsMuted(next);
@@ -1164,10 +1143,12 @@ export default function SkyDropGame({ multiplayer, soloConfig, onExitSolo }: Sky
 
   return (
     <div
-      className={`relative w-full touch-none overflow-hidden bg-[#070b1e] ${
-        multiplayer && !isFullscreen
-          ? 'h-[78dvh] min-h-[460px] rounded-2xl border border-cyan-300/20 sm:h-[82dvh]'
-          : 'h-[100dvh] min-h-[100dvh] sm:min-h-[540px]'
+      className={`touch-none overflow-hidden bg-[#070b1e] ${
+        isFullscreen
+          ? 'fixed inset-0 z-[100] h-[100dvh] w-[100dvw]'
+          : multiplayer
+            ? 'relative h-[78dvh] min-h-[460px] w-full rounded-2xl border border-cyan-300/20 sm:h-[82dvh]'
+            : 'relative h-[100dvh] min-h-[100dvh] w-full sm:min-h-[540px]'
       }`}
       onPointerDown={startPcDragLook}
       onPointerMove={movePcDragLook}
@@ -1258,19 +1239,17 @@ export default function SkyDropGame({ multiplayer, soloConfig, onExitSolo }: Sky
           >
             <span aria-hidden="true">{isMuted ? '🔇' : '🔊'}</span>
           </button>
-          {canFullscreen ? (
-            <button
-              type="button"
-              onClick={() => void toggleFullscreen()}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-slate-950/65 px-2.5 py-2 text-[10px] font-black tracking-wider text-white backdrop-blur hover:bg-slate-900 sm:px-3"
-              aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekrana geç'}
-            >
-              <span className="sm:hidden" aria-hidden="true">
-                {isFullscreen ? '⤢' : '⛶'}
-              </span>
-              <span className="hidden sm:inline">{isFullscreen ? '⤢ ÇIK' : '⛶ TAM EKRAN'}</span>
-            </button>
-          ) : null}
+          <button
+            type="button"
+            onClick={() => void toggleFullscreen()}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-white/15 bg-slate-950/65 px-2.5 py-2 text-[10px] font-black tracking-wider text-white backdrop-blur hover:bg-slate-900 sm:px-3"
+            aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekrana geç'}
+          >
+            <span className="sm:hidden" aria-hidden="true">
+              {isFullscreen ? '⤢' : '⛶'}
+            </span>
+            <span className="hidden sm:inline">{isFullscreen ? '⤢ ÇIK' : '⛶ TAM EKRAN'}</span>
+          </button>
           {!multiplayer && onExitSolo ? (
             <button
               type="button"

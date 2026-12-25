@@ -28,7 +28,9 @@ import {
   type HigherLowerItem,
 } from '@parti/shared';
 import { loadHigherLowerCategory } from '@parti/shared/higher-lower/loader';
+import { useGameFullscreen } from '../../hooks/useGameFullscreen';
 import { FlagOrEmoji } from '../FlagImage';
+import { GameFullscreenButton } from '../GameFullscreenButton';
 import {
   getHigherLowerBest,
   saveHigherLowerBest,
@@ -114,6 +116,8 @@ export function HigherLowerSoloGame({
   const preloadedNextMixedRef = useRef<Promise<HigherLowerCategoryData | null> | null>(null);
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const { isFullscreen, toggleFullscreen } = useGameFullscreen(shellRef);
 
   const clearTimers = useCallback(() => {
     if (advanceTimerRef.current !== null) {
@@ -461,7 +465,14 @@ export function HigherLowerSoloGame({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      ref={shellRef}
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-[90] flex h-dvh w-full flex-col gap-4 overflow-y-auto overscroll-contain bg-[#030e2c] px-[max(0.75rem,env(safe-area-inset-left))] pb-[max(2rem,env(safe-area-inset-bottom))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))]'
+          : 'flex flex-col gap-4'
+      }
+    >
       {/* Ekran okuyucu duyuru bölgesi */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
@@ -545,6 +556,7 @@ export function HigherLowerSoloGame({
             <Trophy className="h-4 w-4" aria-hidden="true" />
             <span>Rekor: {best}</span>
           </div>
+          <GameFullscreenButton isFullscreen={isFullscreen} onToggle={toggleFullscreen} />
         </div>
       </div>
 
