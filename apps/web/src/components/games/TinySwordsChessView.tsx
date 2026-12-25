@@ -11,7 +11,7 @@ import {
 import { Clock, Crown, Flag, RotateCcw, ScrollText, Swords } from 'lucide-react';
 import type PhaserType from 'phaser';
 import { useEffect, useRef, useState } from 'react';
-import { getFactionAtlasUrls, getWorldAtlasUrls } from './kingdomWar/atlasSpec';
+import { getWorldAtlasUrls } from './kingdomWar/atlasSpec';
 import { formatClock } from './partyGameUi';
 
 interface TinySwordsChessViewProps {
@@ -75,7 +75,16 @@ interface ChessSceneHandle {
 const WORLD_SIZE = 768;
 const BOARD_ORIGIN = 96;
 const SQ_SIZE = 72;
-const NARROW_WORLD_SIZE = 660; // telefonda kenar boşluğu kırpılır, kareler büyür
+const VIEW_SIZE = 672; // tahta + çevresinde ince bir deniz şeridi
+const FOOT_Y = 26; // bütün taşların ayağı karede aynı çizgiye basar
+const PACK_PATH = '/images/games/tiny-swords-chess/free';
+
+// Tiny Swords Free Pack askerleri (at ve kral ayrı görsellerden gelir, kale kuledir)
+const PACK_UNITS: Partial<Record<ChessPieceKind, 'pawn' | 'archer' | 'warrior'>> = {
+  p: 'pawn',
+  b: 'archer',
+  q: 'warrior',
+};
 const MOVE_MS = 360;
 
 interface PieceNode {
@@ -150,14 +159,22 @@ function createTinySwordsChessScene(
 
     preload(): void {
       const worldUrls = getWorldAtlasUrls();
-      const blueUrls = getFactionAtlasUrls('blue');
-      const redUrls = getFactionAtlasUrls('red');
       if (!this.textures.exists('world')) this.load.atlas('world', worldUrls.png, worldUrls.json);
-      if (!this.textures.exists('faction_blue')) {
-        this.load.atlas('faction_blue', blueUrls.png, blueUrls.json);
-      }
-      if (!this.textures.exists('faction_red')) {
-        this.load.atlas('faction_red', redUrls.png, redUrls.json);
+      for (const color of ['blue', 'red'] as const) {
+        for (const unit of Object.values(PACK_UNITS)) {
+          for (const act of ['idle', 'run', 'attack'] as const) {
+            const key = `tsf_${color}_${unit}_${act}`;
+            if (!this.textures.exists(key)) {
+              this.load.spritesheet(key, `${PACK_PATH}/${color}/${unit}_${act}.png`, {
+                frameWidth: 192,
+                frameHeight: 192,
+              });
+            }
+          }
+        }
+        if (!this.textures.exists(`tsf_${color}_tower`)) {
+          this.load.image(`tsf_${color}_tower`, `${PACK_PATH}/${color}/tower.png`);
+        }
       }
       // Kullanıcının yüklediği gerçek Tiny Swords Atlı (atli_1..3) ve Kral (kral_1..3) sprite'ları
       for (const i of [1, 2, 3] as const) {
@@ -176,10 +193,8 @@ function createTinySwordsChessScene(
       this.pub = latest.pub;
       this.priv = latest.priv;
       this.selectedSq = latest.selectedSq;
-      if (this.scale.width === NARROW_WORLD_SIZE) {
-        const offset = (WORLD_SIZE - NARROW_WORLD_SIZE) / 2;
-        this.cameras.main.setScroll(offset, offset);
-      }
+      const offset = (WORLD_SIZE - this.scale.width) / 2;
+      this.cameras.main.setScroll(offset, offset);
       for (const i of [1, 2, 3] as const) {
         createRedRecoloredTexture(this, `ch_atli_blue_${i}`, `ch_atli_red_${i}`);
         createRedRecoloredTexture(this, `ch_kral_blue_${i}`, `ch_kral_red_${i}`);
@@ -235,15 +250,21 @@ function createTinySwordsChessScene(
 
     private createAnims(): void {
       this.ensureAnim('ch_water_foam', 'world', 'water_foam', 16, 10);
-      this.ensureAnim('ch_tree1', 'world', 'tree1', 8, 6);
-      this.ensureAnim('ch_tree2', 'world', 'tree2', 8, 6);
       this.ensureAnim('ch_fire', 'world', 'fire', 8, 12, 0);
       this.ensureAnim('ch_dust', 'world', 'dust', 8, 14, 0);
       for (const color of ['blue', 'red'] as const) {
-        const fk = `faction_${color}`;
-        this.ensureAnim(`${fk}_ch_pawn`, fk, 'pawn_idle', 8, 8);
-        this.ensureAnim(`${fk}_ch_archer`, fk, 'archer_idle', 6, 8);
-        this.ensureAnim(`${fk}_ch_monk`, fk, 'monk_idle', 6, 7);
+        for (const unit of Object.values(PACK_UNITS)) {
+          for (const [act, frameRate, repeat] of [
+            ['idle', 9, -1],
+            ['run', 12, -1],
+            ['attack', 14, 0],
+          ] as const) {
+            const key = `tsf_${color}_${unit}_${act}`;
+            if (this.anims.exists(key) || !this.textures.exists(key)) continue;
+            const frames = this.anims.generateFrameNumbers(key, {});
+            this.anims.create({ key, frames, frameRate, repeat });
+          }
+        }
 
         const knightKey = `ch_knight_anim_${color}`;
         if (!this.anims.exists(knightKey) && this.textures.exists(`ch_atli_${color}_1`)) {
@@ -278,79 +299,39 @@ function createTinySwordsChessScene(
 
     private buildIslandBoard(): void {
       this.waterBg = this.add
-        .tileSprite(0, 0, WORLD_SIZE, WORLD_SIZE, 'world', 'water_bg')
+        .tileSprite(-64, -64, WORLD_SIZE + 128, WORLD_SIZE + 128, 'world', 'water_bg')
         .setOrigin(0, 0)
         .setDepth(0);
 
-      // Gerçek Tiny Swords çimen ada tabanı (cols 1..10, rows 1..10) + doğal kıyı köpüğü
-      for (let r = 1; r <= 10; r += 1) {
-        for (let c = 1; c <= 10; c += 1) {
-          const isEdge = r === 1 || r === 10 || c === 1 || c === 10;
-          if (isEdge) {
+      // Tahtanın kendisi ada: her kare bir çimen karosu, dış kareler kıyı
+      const shade = this.add.graphics().setDepth(5);
+      for (let r = 0; r < 8; r += 1) {
+        for (let c = 0; c < 8; c += 1) {
+          const x = BOARD_ORIGIN + c * SQ_SIZE;
+          const y = BOARD_ORIGIN + r * SQ_SIZE;
+          if (r === 0 || r === 7 || c === 0 || c === 7) {
             const foam = this.add
-              .sprite(c * 64 + 32, r * 64 + 32, 'world', 'water_foam_0')
-              .setScale(0.75)
-              .setAlpha(0.85)
+              .sprite(x + SQ_SIZE / 2, y + SQ_SIZE / 2, 'world', 'water_foam_0')
+              .setScale(0.84)
               .setDepth(2);
             if (this.anims.exists('ch_water_foam')) {
               foam.play({ key: 'ch_water_foam', startFrame: ((r + c) * 2) % 16 });
             }
           }
-          const tc = c === 1 ? 0 : c === 10 ? 2 : 1;
-          const tr = r === 1 ? 0 : r === 10 ? 2 : 1;
+          const tc = c === 0 ? 0 : c === 7 ? 2 : 1;
+          const tr = r === 0 ? 0 : r === 7 ? 2 : 1;
           this.add
-            .image(c * 64, r * 64, 'world', `tile_c${tc}_r${tr}`)
+            .image(x, y, 'world', `tile_c${tc}_r${tr}`)
             .setOrigin(0, 0)
+            .setDisplaySize(SQ_SIZE, SQ_SIZE)
             .setDepth(4);
-        }
-      }
-
-      // Ahşap/altın satranç çerçevesi ve 8x8 Tiny Swords çim tahta
-      const bg = this.add.graphics().setDepth(6);
-      bg.fillStyle(0x451a03, 1);
-      bg.fillRoundedRect(
-        BOARD_ORIGIN - 26,
-        BOARD_ORIGIN - 26,
-        SQ_SIZE * 8 + 52,
-        SQ_SIZE * 8 + 52,
-        16,
-      );
-      bg.lineStyle(4, 0xf59e0b, 0.9);
-      bg.strokeRoundedRect(
-        BOARD_ORIGIN - 24,
-        BOARD_ORIGIN - 24,
-        SQ_SIZE * 8 + 48,
-        SQ_SIZE * 8 + 48,
-        14,
-      );
-
-      for (let r = 0; r < 8; r += 1) {
-        for (let c = 0; c < 8; c += 1) {
-          const isLight = (r + c) % 2 === 0;
-          bg.fillStyle(isLight ? 0x90d466 : 0x518c3d, 1);
-          bg.fillRect(BOARD_ORIGIN + c * SQ_SIZE, BOARD_ORIGIN + r * SQ_SIZE, SQ_SIZE, SQ_SIZE);
-          if (!isLight) {
-            bg.fillStyle(0x3f752f, 0.35);
-            bg.fillRect(
-              BOARD_ORIGIN + c * SQ_SIZE + 4,
-              BOARD_ORIGIN + r * SQ_SIZE + 4,
-              SQ_SIZE - 8,
-              SQ_SIZE - 8,
-            );
+          // Dama deseni çim dokusunu kapatmadan hafif gölgeyle verilir
+          if ((r + c) % 2 === 1) {
+            shade.fillStyle(0x0f2e14, 0.22);
+            shade.fillRect(x, y, SQ_SIZE, SQ_SIZE);
           }
         }
       }
-
-      // Köşelerde sallanan Tiny Swords ağaçları
-      [
-        { x: 46, y: 54, anim: 'ch_tree1', frame: 'tree1_0' },
-        { x: 722, y: 56, anim: 'ch_tree2', frame: 'tree2_0' },
-        { x: 46, y: 714, anim: 'ch_tree2', frame: 'tree2_0' },
-        { x: 722, y: 714, anim: 'ch_tree1', frame: 'tree1_0' },
-      ].forEach((t, idx) => {
-        const sp = this.add.sprite(t.x, t.y, 'world', t.frame).setScale(0.55).setDepth(10);
-        if (this.anims.exists(t.anim)) sp.play({ key: t.anim, startFrame: idx * 2 });
-      });
     }
 
     private renderCoordinates(flipped: boolean): void {
@@ -360,25 +341,23 @@ function createTinySwordsChessScene(
 
       const style: PhaserType.Types.GameObjects.Text.TextStyle = {
         fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '14px',
+        fontSize: '22px',
         fontStyle: 'bold',
-        color: '#FDE68A',
+        color: '#FFFFFF',
+        stroke: '#0B3550',
+        strokeThickness: 4,
         resolution: 2,
       };
 
       for (let i = 0; i < 8; i += 1) {
         const fileChar = String.fromCharCode(97 + (flipped ? 7 - i : i));
         const rankStr = String(flipped ? i + 1 : 8 - i);
-        const cx = BOARD_ORIGIN + i * SQ_SIZE + SQ_SIZE / 2;
-        const cy = BOARD_ORIGIN + i * SQ_SIZE + SQ_SIZE / 2;
-
+        const center = BOARD_ORIGIN + i * SQ_SIZE + SQ_SIZE / 2;
         this.coordLayer.add(
-          this.add.text(cx, BOARD_ORIGIN + SQ_SIZE * 8 + 13, fileChar, style).setOrigin(0.5),
+          this.add.text(center, BOARD_ORIGIN + SQ_SIZE * 8 + 24, fileChar, style).setOrigin(0.5),
         );
-        this.coordLayer.add(this.add.text(cx, BOARD_ORIGIN - 13, fileChar, style).setOrigin(0.5));
-        this.coordLayer.add(this.add.text(BOARD_ORIGIN - 13, cy, rankStr, style).setOrigin(0.5));
         this.coordLayer.add(
-          this.add.text(BOARD_ORIGIN + SQ_SIZE * 8 + 13, cy, rankStr, style).setOrigin(0.5),
+          this.add.text(BOARD_ORIGIN - 24, center, rankStr, style).setOrigin(0.5),
         );
       }
     }
@@ -470,8 +449,12 @@ function createTinySwordsChessScene(
           const isEnPassant =
             last.piece.kind === 'p' && last.from % 8 !== last.to % 8 && !this.prevBoard?.[last.to];
           const capSq = isEnPassant ? Math.floor(last.from / 8) * 8 + (last.to % 8) : last.to;
-          this.removePiece(capSq);
-          this.playCaptureFx(capSq);
+          const victim = this.pieces.get(capSq);
+          this.pieces.delete(capSq);
+          this.time.delayedCall(MOVE_MS, () => {
+            victim?.node.destroy(true);
+            this.playCaptureFx(capSq);
+          });
         }
         this.relocate(last.from, last.to);
         moving.add(last.to);
@@ -502,7 +485,8 @@ function createTinySwordsChessScene(
           }
         }
         const pt = this.sqToCenter(sq);
-        if (moving.has(sq)) this.animatePiece(entry, pt);
+        if (moving.has(sq))
+          this.animatePiece(entry, pt, Boolean(last?.captured) && sq === last?.to);
         else if (!this.tweens.isTweening(entry.node)) entry.node.setPosition(pt.x, pt.y);
       }
       this.pieceLayer?.sort('y'); // öndeki taş her iki yönde de üstte çizilir
@@ -524,15 +508,59 @@ function createTinySwordsChessScene(
       this.pieces.delete(sq);
     }
 
+    /** Dokudaki boş kenarları yok sayıp görünen çizime göre boyutlandırır. */
+    private fitPiece(sprite: PieceNode['sprite'], maxHeight: number, maxWidth: number): void {
+      const frame = sprite.frame;
+      const canvas = document.createElement('canvas');
+      canvas.width = frame.cutWidth;
+      canvas.height = frame.cutHeight;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.drawImage(
+        frame.source.image as CanvasImageSource,
+        frame.cutX,
+        frame.cutY,
+        frame.cutWidth,
+        frame.cutHeight,
+        0,
+        0,
+        frame.cutWidth,
+        frame.cutHeight,
+      );
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      let left = canvas.width;
+      let right = 0;
+      let top = canvas.height;
+      let bottom = 0;
+      for (let y = 0; y < canvas.height; y += 1) {
+        for (let x = 0; x < canvas.width; x += 1) {
+          // Yarı saydam gölge pikselleri ölçüye katılmaz
+          if (data[(y * canvas.width + x) * 4 + 3]! < 160) continue;
+          left = Math.min(left, x);
+          right = Math.max(right, x + 1);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y + 1);
+        }
+      }
+      if (right <= left || bottom <= top) return;
+      const originX = (frame.x + (left + right) / 2) / frame.realWidth;
+      sprite
+        .setOrigin(sprite.flipX ? 1 - originX : originX, (frame.y + bottom) / frame.realHeight)
+        .setScale(Math.min(maxHeight / (bottom - top), maxWidth / (right - left)))
+        .setPosition(0, FOOT_Y);
+    }
+
     private createPiece(sq: number, kind: ChessPieceKind, seat: number): PieceNode {
       const color = seat === 0 ? 'blue' : 'red';
-      const fKey = `faction_${color}`;
       const pt = this.sqToCenter(sq);
-      const shadow = this.add.image(0, 20, 'world', 'shadow').setScale(0.55, 0.3).setAlpha(0.48);
+      const shadow = this.add
+        .image(0, FOOT_Y - 2, 'world', 'shadow')
+        .setScale(0.55, 0.3)
+        .setAlpha(0.48);
 
       let sprite: PieceNode['sprite'];
       if (kind === 'r') {
-        sprite = this.add.image(0, 18, fKey, 'watchtower').setOrigin(0.5, 0.86).setScale(0.34);
+        sprite = this.add.image(0, 0, `tsf_${color}_tower`);
       } else if (kind === 'n') {
         sprite = this.add
           .sprite(0, 4, `ch_atli_${color}_1`)
@@ -546,46 +574,38 @@ function createTinySwordsChessScene(
           .setScale(1.12)
           .setFlipX(seat === 1);
       } else {
-        const unit = kind === 'q' ? 'monk' : kind === 'b' ? 'archer' : 'pawn';
-        const unitSprite = this.add
-          .sprite(0, 10, fKey, `${unit}_idle_0`)
-          .setOrigin(0.5, 0.72)
-          .setScale(kind === 'q' ? 0.92 : kind === 'b' ? 0.84 : 0.78)
-          .setFlipX(seat === 1);
-        const anim = `${fKey}_ch_${unit}`;
-        if (this.anims.exists(anim)) unitSprite.play(anim);
+        const idle = `tsf_${color}_${PACK_UNITS[kind]}_idle`;
+        const unitSprite = this.add.sprite(0, 0, idle, 0).setFlipX(seat === 1);
+        if (this.anims.exists(idle)) unitSprite.play(idle);
         sprite = unitSprite;
       }
 
-      const base = this.add
-        .ellipse(0, 24, 52, 18, seat === 0 ? 0x2563eb : 0xdc2626, 0.6)
-        .setStrokeStyle(2, seat === 0 ? 0xbfdbfe : 0xfecaca, 0.9);
-      const node = this.add.container(pt.x, pt.y, [shadow, base, sprite]);
-      if (kind !== 'p') {
-        // Taşın ne olduğu bir bakışta anlaşılsın diye satranç sembolü
-        const badge = this.add
-          .text(23, 23, `${PIECE_UNICODE[kind]}\uFE0E`, {
-            fontFamily: 'serif',
-            fontSize: '22px',
-            color: '#FFFFFF',
-            stroke: seat === 0 ? '#1E3A8A' : '#7F1D1D',
-            strokeThickness: 5,
-            resolution: 2,
-          })
-          .setOrigin(0.5);
-        node.add(badge);
-      }
+      const [maxHeight, maxWidth] = {
+        p: [58, 56],
+        n: [84, 80],
+        b: [72, 68],
+        r: [80, 56],
+        q: [78, 76],
+        k: [86, 80],
+      }[kind] as [number, number];
+      this.fitPiece(sprite, maxHeight, maxWidth);
+      const node = this.add.container(pt.x, pt.y, [shadow, sprite]);
       this.pieceLayer?.add(node);
       return { node, sprite, kind, seat };
     }
 
-    private animatePiece(entry: PieceNode, to: { x: number; y: number }): void {
+    private animatePiece(entry: PieceNode, to: { x: number; y: number }, strike: boolean): void {
       const { node, sprite, kind, seat } = entry;
       const color = seat === 0 ? 'blue' : 'red';
       const walk =
         kind === 'n' ? `ch_knight_anim_${color}` : kind === 'k' ? `ch_king_anim_${color}` : null;
       const walker = walk ? (sprite as PhaserType.GameObjects.Sprite) : null;
       if (walker && walk && this.anims.exists(walk)) walker.play(walk);
+      // Paket askerleri: koş, alıyorsa vur, sonra beklemeye dön
+      const unit = PACK_UNITS[kind];
+      const soldier = unit ? (sprite as PhaserType.GameObjects.Sprite) : null;
+      const prefix = `tsf_${color}_${unit}`;
+      if (soldier && this.anims.exists(`${prefix}_run`)) soldier.play(`${prefix}_run`);
       this.tweens.killTweensOf(node);
       this.tweens.add({
         targets: node,
@@ -595,6 +615,12 @@ function createTinySwordsChessScene(
         ease: 'Sine.easeInOut',
         onComplete: () => {
           if (!node.scene) return;
+          if (soldier && strike && this.anims.exists(`${prefix}_attack`)) {
+            soldier.play(`${prefix}_attack`);
+            soldier.once('animationcomplete', () => soldier.play(`${prefix}_idle`));
+          } else if (soldier && this.anims.exists(`${prefix}_idle`)) {
+            soldier.play(`${prefix}_idle`);
+          }
           if (walker) {
             walker.stop();
             walker.setTexture(kind === 'n' ? `ch_atli_${color}_1` : `ch_kral_${color}_1`);
@@ -766,8 +792,6 @@ export function TinySwordsChessView({
     let destroyed = false;
     let game: PhaserType.Game | null = null;
 
-    const size = host.clientWidth < 500 ? NARROW_WORLD_SIZE : WORLD_SIZE;
-
     void import('phaser')
       .then((mod) => {
         if (destroyed || !host) return;
@@ -822,8 +846,8 @@ export function TinySwordsChessView({
         game = new Phaser.Game({
           type: Phaser.AUTO,
           parent: host,
-          width: size,
-          height: size,
+          width: VIEW_SIZE,
+          height: VIEW_SIZE,
           backgroundColor: '#0B4A6B',
           pixelArt: true,
           antialias: false,
@@ -910,7 +934,7 @@ export function TinySwordsChessView({
         ) : null}
 
         {/* Phaser Tiny Swords Satranç Adası */}
-        <div className="relative mx-auto aspect-square w-full max-w-[580px] overflow-hidden rounded-3xl border-2 border-amber-500/45 bg-[#0B4A6B] shadow-2xl">
+        <div className="relative mx-auto aspect-square w-full max-w-[min(720px,max(360px,calc(100dvh-230px)))] overflow-hidden rounded-2xl bg-[#47A8A8] shadow-2xl">
           <div
             ref={hostRef}
             onPointerDownCapture={() => {
@@ -926,15 +950,6 @@ export function TinySwordsChessView({
               {loadState === 'error' ? 'Tahta yüklenemedi. Sayfayı yenile.' : 'Tahta yükleniyor…'}
             </div>
           ) : null}
-
-          <button
-            type="button"
-            onClick={() => setMuted((m) => !m)}
-            aria-label={muted ? 'Sesi aç' : 'Sesi kapat'}
-            className="absolute right-2 top-2 z-10 rounded-lg bg-slate-950/70 px-2 py-1 text-sm"
-          >
-            {muted ? '🔇' : '🔊'}
-          </button>
 
           {confirmResign && publicState.phase === 'PLAYING' ? (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/80 p-4">
@@ -1087,6 +1102,15 @@ export function TinySwordsChessView({
               <Clock className="h-4 w-4 text-emerald-300" />
               {formatClock(clockFor(bottomPlayer))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              aria-label={muted ? 'Sesi aç' : 'Sesi kapat'}
+              className="h-8 rounded-xl border border-white/15 bg-slate-950/80 px-2 text-sm"
+            >
+              {muted ? '🔇' : '🔊'}
+            </button>
             {isPlayer && publicState.phase === 'PLAYING' ? (
               <button
                 type="button"
