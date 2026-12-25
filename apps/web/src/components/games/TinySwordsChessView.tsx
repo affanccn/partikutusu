@@ -468,9 +468,7 @@ function createTinySwordsChessScene(
         if (last.captured) {
           // Geçerken almada hedef kare boştur; alınan piyon çıkış sırasındadır
           const isEnPassant =
-            last.piece.kind === 'p' &&
-            last.from % 8 !== last.to % 8 &&
-            !this.prevBoard?.[last.to];
+            last.piece.kind === 'p' && last.from % 8 !== last.to % 8 && !this.prevBoard?.[last.to];
           const capSq = isEnPassant ? Math.floor(last.from / 8) * 8 + (last.to % 8) : last.to;
           this.removePiece(capSq);
           this.playCaptureFx(capSq);
@@ -767,74 +765,76 @@ export function TinySwordsChessView({
 
     const size = host.clientWidth < 500 ? NARROW_WORLD_SIZE : WORLD_SIZE;
 
-    void import('phaser').then((mod) => {
-      if (destroyed || !host) return;
-      const Phaser = mod.default;
-      const SceneClass = createTinySwordsChessScene(
-        Phaser,
-        () => ({
-          pub: latestRef.current.publicState,
-          priv: latestRef.current.privateState,
-          selectedSq: latestRef.current.selectedSq,
-        }),
-        (sq) => {
-          const cur = latestRef.current;
-          if (cur.publicState.phase !== 'PLAYING' || cur.isActionPending || !cur.privateState)
-            return;
-          if (cur.publicState.currentSeat !== cur.privateState.mySeat) return;
-
-          if (cur.selectedSq !== null) {
-            const found = cur.privateState.legalMoves.find(
-              (m) => m.from === cur.selectedSq && m.to === sq,
-            );
-            if (found) {
-              if (found.needsPromotion) {
-                setPendingPromo({ from: found.from, to: found.to });
-              } else {
-                cur.onClearError?.();
-                setSelectedSq(null);
-                void cur.onAction({ type: 'MAKE_MOVE', from: found.from, to: found.to });
-              }
+    void import('phaser')
+      .then((mod) => {
+        if (destroyed || !host) return;
+        const Phaser = mod.default;
+        const SceneClass = createTinySwordsChessScene(
+          Phaser,
+          () => ({
+            pub: latestRef.current.publicState,
+            priv: latestRef.current.privateState,
+            selectedSq: latestRef.current.selectedSq,
+          }),
+          (sq) => {
+            const cur = latestRef.current;
+            if (cur.publicState.phase !== 'PLAYING' || cur.isActionPending || !cur.privateState)
               return;
+            if (cur.publicState.currentSeat !== cur.privateState.mySeat) return;
+
+            if (cur.selectedSq !== null) {
+              const found = cur.privateState.legalMoves.find(
+                (m) => m.from === cur.selectedSq && m.to === sq,
+              );
+              if (found) {
+                if (found.needsPromotion) {
+                  setPendingPromo({ from: found.from, to: found.to });
+                } else {
+                  cur.onClearError?.();
+                  setSelectedSq(null);
+                  void cur.onAction({ type: 'MAKE_MOVE', from: found.from, to: found.to });
+                }
+                return;
+              }
             }
-          }
 
-          const piece = cur.publicState.board[sq];
-          if (piece && piece.seat === cur.privateState.mySeat) {
-            setSelectedSq((prev) => (prev === sq ? null : sq));
-          } else {
-            setSelectedSq(null);
-          }
-        },
-        (handle) => {
-          handleRef.current = handle;
-          setLoadState('ready');
-          handle.sync(
-            latestRef.current.publicState,
-            latestRef.current.privateState,
-            latestRef.current.selectedSq,
-          );
-        },
-      );
+            const piece = cur.publicState.board[sq];
+            if (piece && piece.seat === cur.privateState.mySeat) {
+              setSelectedSq((prev) => (prev === sq ? null : sq));
+            } else {
+              setSelectedSq(null);
+            }
+          },
+          (handle) => {
+            handleRef.current = handle;
+            setLoadState('ready');
+            handle.sync(
+              latestRef.current.publicState,
+              latestRef.current.privateState,
+              latestRef.current.selectedSq,
+            );
+          },
+        );
 
-      game = new Phaser.Game({
-        type: Phaser.AUTO,
-        parent: host,
-        width: size,
-        height: size,
-        backgroundColor: '#0B4A6B',
-        pixelArt: true,
-        antialias: false,
-        audio: { noAudio: true },
-        scale: {
-          mode: Phaser.Scale.FIT,
-          autoCenter: Phaser.Scale.CENTER_BOTH,
-        },
-        scene: [SceneClass],
+        game = new Phaser.Game({
+          type: Phaser.AUTO,
+          parent: host,
+          width: size,
+          height: size,
+          backgroundColor: '#0B4A6B',
+          pixelArt: true,
+          antialias: false,
+          audio: { noAudio: true },
+          scale: {
+            mode: Phaser.Scale.FIT,
+            autoCenter: Phaser.Scale.CENTER_BOTH,
+          },
+          scene: [SceneClass],
+        });
+      })
+      .catch(() => {
+        if (!destroyed) setLoadState('error');
       });
-    }).catch(() => {
-      if (!destroyed) setLoadState('error');
-    });
 
     return () => {
       destroyed = true;
@@ -870,10 +870,11 @@ export function TinySwordsChessView({
             backgroundImage:
               'linear-gradient(180deg, rgba(35,22,13,0.92), rgba(20,13,9,0.96)), url(/images/games/kingdom-war/ui/wood-table.png)',
           }}
-          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${publicState.currentSeat === topPlayer.seat && publicState.phase === 'PLAYING'
+          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${
+            publicState.currentSeat === topPlayer.seat && publicState.phase === 'PLAYING'
               ? 'border-amber-400'
               : 'border-amber-500/30'
-            }`}
+          }`}
         >
           <div className="flex min-w-0 items-center gap-2">
             <img
@@ -1053,8 +1054,9 @@ export function TinySwordsChessView({
             backgroundImage:
               'linear-gradient(180deg, rgba(35,22,13,0.92), rgba(20,13,9,0.96)), url(/images/games/kingdom-war/ui/wood-table.png)',
           }}
-          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${isMyTurn ? 'border-emerald-400' : 'border-amber-500/30'
-            }`}
+          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${
+            isMyTurn ? 'border-emerald-400' : 'border-amber-500/30'
+          }`}
         >
           <div className="flex min-w-0 items-center gap-2">
             <img
@@ -1198,8 +1200,9 @@ export function TinySwordsChessView({
                 return (
                   <div
                     key={row.turn}
-                    className={`grid grid-cols-[28px_1fr_1fr] items-center gap-1 rounded-lg px-1.5 py-1 ${isLastRow ? 'bg-amber-400/15 font-black' : 'bg-slate-950/45'
-                      }`}
+                    className={`grid grid-cols-[28px_1fr_1fr] items-center gap-1 rounded-lg px-1.5 py-1 ${
+                      isLastRow ? 'bg-amber-400/15 font-black' : 'bg-slate-950/45'
+                    }`}
                   >
                     <span className="text-[11px] text-amber-300/80">{row.turn}.</span>
                     <span className="truncate text-sky-200">{formatMoveNotation(row.blue)}</span>
