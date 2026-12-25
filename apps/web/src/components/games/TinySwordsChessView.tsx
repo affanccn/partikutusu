@@ -873,10 +873,11 @@ export function TinySwordsChessView({
             backgroundImage:
               'linear-gradient(180deg, rgba(35,22,13,0.92), rgba(20,13,9,0.96)), url(/images/games/kingdom-war/ui/wood-table.png)',
           }}
-          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${publicState.currentSeat === topPlayer.seat && publicState.phase === 'PLAYING'
+          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${
+            publicState.currentSeat === topPlayer.seat && publicState.phase === 'PLAYING'
               ? 'border-amber-400'
               : 'border-amber-500/30'
-            }`}
+          }`}
         >
           <div className="flex min-w-0 items-center gap-2">
             <img
@@ -1056,8 +1057,9 @@ export function TinySwordsChessView({
             backgroundImage:
               'linear-gradient(180deg, rgba(35,22,13,0.92), rgba(20,13,9,0.96)), url(/images/games/kingdom-war/ui/wood-table.png)',
           }}
-          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${isMyTurn ? 'border-emerald-400' : 'border-amber-500/30'
-            }`}
+          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${
+            isMyTurn ? 'border-emerald-400' : 'border-amber-500/30'
+          }`}
         >
           <div className="flex min-w-0 items-center gap-2">
             <img
@@ -1201,8 +1203,9 @@ export function TinySwordsChessView({
                 return (
                   <div
                     key={row.turn}
-                    className={`grid grid-cols-[28px_1fr_1fr] items-center gap-1 rounded-lg px-1.5 py-1 ${isLastRow ? 'bg-amber-400/15 font-black' : 'bg-slate-950/45'
-                      }`}
+                    className={`grid grid-cols-[28px_1fr_1fr] items-center gap-1 rounded-lg px-1.5 py-1 ${
+                      isLastRow ? 'bg-amber-400/15 font-black' : 'bg-slate-950/45'
+                    }`}
                   >
                     <span className="text-[11px] text-amber-300/80">{row.turn}.</span>
                     <span className="truncate text-sky-200">{formatMoveNotation(row.blue)}</span>
