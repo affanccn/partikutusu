@@ -55,12 +55,12 @@ const PIECE_VALUE: Record<ChessPieceKind, number> = {
 };
 
 function formatMoveNotation(m: TinySwordsChessMoveRecord): string {
-  if (m.isCastle === 'king') return 'O-O';
-  if (m.isCastle === 'queen') return 'O-O-O';
+  const suffix = m.isCheckmate ? '#' : m.isCheck ? '+' : '';
+  if (m.isCastle === 'king') return `O-O${suffix}`;
+  if (m.isCastle === 'queen') return `O-O-O${suffix}`;
   const sym = m.piece === 'p' ? '' : PIECE_UNICODE[m.piece];
   const sep = m.captured ? '×' : '→';
   const promo = m.promotedTo ? `=${PIECE_UNICODE[m.promotedTo]}` : '';
-  const suffix = m.isCheckmate ? '#' : m.isCheck ? '+' : '';
   return `${sym}${squareToAlgebraic(m.from)}${sep}${squareToAlgebraic(m.to)}${promo}${suffix}`;
 }
 
@@ -75,6 +75,15 @@ interface ChessSceneHandle {
 const WORLD_SIZE = 768;
 const BOARD_ORIGIN = 96;
 const SQ_SIZE = 72;
+const NARROW_WORLD_SIZE = 660; // telefonda kenar boşluğu kırpılır, kareler büyür
+const MOVE_MS = 360;
+
+interface PieceNode {
+  node: PhaserType.GameObjects.Container;
+  sprite: PhaserType.GameObjects.Sprite | PhaserType.GameObjects.Image;
+  kind: ChessPieceKind;
+  seat: number;
+}
 
 // Mavi krallık PNG'sinden (atli_*, kral_*) yalnızca mavi kumaş/kalkan/mızrak piksellerini kırmızıya çevirip
 // atı kahverengi, tacı altın, zırhı gümüş bırakan temiz kırmızı takım dokusu üretir.
@@ -128,7 +137,11 @@ function createTinySwordsChessScene(
     private highlightGfx: PhaserType.GameObjects.Graphics | null = null;
     private coordLayer: PhaserType.GameObjects.Container | null = null;
     private pieceLayer: PhaserType.GameObjects.Container | null = null;
-    private lastAnimatedMoveSeq = 0;
+    private lastSeq: number | null = null;
+    private pieces = new Map<number, PieceNode>();
+    private piecesFlipped = false;
+    private prevBoard: TinySwordsChessPublicState['board'] | null = null;
+    private captureGfx: PhaserType.GameObjects.Graphics | null = null;
     private lastFlipped: boolean | null = null;
 
     constructor() {
@@ -158,6 +171,15 @@ function createTinySwordsChessScene(
     }
 
     create(): void {
+      // Yükleme sırasında gelen güncellemeler kaybolmasın
+      const latest = getInitial();
+      this.pub = latest.pub;
+      this.priv = latest.priv;
+      this.selectedSq = latest.selectedSq;
+      if (this.scale.width === NARROW_WORLD_SIZE) {
+        const offset = (WORLD_SIZE - NARROW_WORLD_SIZE) / 2;
+        this.cameras.main.setScroll(offset, offset);
+      }
       for (const i of [1, 2, 3] as const) {
         createRedRecoloredTexture(this, `ch_atli_blue_${i}`, `ch_atli_red_${i}`);
         createRedRecoloredTexture(this, `ch_kral_blue_${i}`, `ch_kral_red_${i}`);
@@ -167,6 +189,7 @@ function createTinySwordsChessScene(
       this.coordLayer = this.add.container(0, 0).setDepth(16);
       this.highlightGfx = this.add.graphics().setDepth(18);
       this.pieceLayer = this.add.container(0, 0).setDepth(24);
+      this.captureGfx = this.add.graphics().setDepth(30); // alma halkası taşın üstünde
 
       this.input.on('pointerdown', (pointer: PhaserType.Input.Pointer) => {
         const pt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
@@ -186,7 +209,6 @@ function createTinySwordsChessScene(
           this.pub = pub;
           this.priv = priv;
           this.selectedSq = selectedSq;
-          if (!this.scene || !this.scene.isActive()) return;
           this.renderBoardState();
         },
       });
@@ -374,41 +396,26 @@ function createTinySwordsChessScene(
     }
 
     private renderBoardState(): void {
-      if (!this.highlightGfx || !this.pieceLayer) return;
-      this.renderCoordinates(this.priv?.mySeat === 1);
+      if (!this.highlightGfx || !this.captureGfx || !this.pieceLayer) return;
+      const flipped = this.priv?.mySeat === 1;
+      this.renderCoordinates(flipped);
 
       const g = this.highlightGfx;
       g.clear();
+      this.captureGfx.clear();
 
-      const isFreshMove = Boolean(
-        this.pub.lastMove && this.pub.lastMove.seq > this.lastAnimatedMoveSeq,
-      );
-      if (this.pub.lastMove) {
-        for (const sq of [this.pub.lastMove.from, this.pub.lastMove.to]) {
+      const last = this.pub.lastMove;
+      const seq = last?.seq ?? 0;
+      // Yalnızca bir sonraki hamle canlandırılır: yenileme, yeniden bağlanma ve yeni oyun sessizce çizilir
+      const isFreshMove = this.lastSeq !== null && seq === this.lastSeq + 1;
+      this.lastSeq = seq;
+
+      if (last) {
+        for (const sq of [last.from, last.to]) {
           const pt = this.sqToCenter(sq);
           g.fillStyle(0xfacc15, 0.34);
           g.fillRect(pt.x - SQ_SIZE / 2, pt.y - SQ_SIZE / 2, SQ_SIZE, SQ_SIZE);
         }
-        if (isFreshMove && this.pub.lastMove.captured) {
-          const capPt = this.sqToCenter(this.pub.lastMove.to);
-          if (this.anims.exists('ch_fire')) {
-            const fx = this.add
-              .sprite(capPt.x, capPt.y, 'world', 'fire_0')
-              .setScale(1.35)
-              .setDepth(45);
-            fx.play('ch_fire');
-            fx.once('animationcomplete', () => fx.destroy());
-          }
-          if (this.anims.exists('ch_dust')) {
-            const ds = this.add
-              .sprite(capPt.x, capPt.y + 8, 'world', 'dust_0')
-              .setScale(1.25)
-              .setDepth(44);
-            ds.play('ch_dust');
-            ds.once('animationcomplete', () => ds.destroy());
-          }
-        }
-        this.lastAnimatedMoveSeq = this.pub.lastMove.seq;
       }
 
       if (this.pub.inCheckSeat !== null) {
@@ -436,8 +443,8 @@ function createTinySwordsChessScene(
         for (const m of moves) {
           const pt = this.sqToCenter(m.to);
           if (m.isCapture) {
-            g.lineStyle(4, 0xfb7185, 0.95);
-            g.strokeCircle(pt.x, pt.y, 26);
+            this.captureGfx.lineStyle(4, 0xfb7185, 0.95);
+            this.captureGfx.strokeCircle(pt.x, pt.y, 30);
           } else {
             g.fillStyle(0xfef08a, 0.85);
             g.fillCircle(pt.x, pt.y, 10);
@@ -445,126 +452,171 @@ function createTinySwordsChessScene(
         }
       }
 
-      this.pieceLayer.removeAll(true);
+      this.syncPieces(flipped, isFreshMove);
+      this.prevBoard = this.pub.board;
+    }
+
+    private syncPieces(flipped: boolean, isFreshMove: boolean): void {
+      if (flipped !== this.piecesFlipped) {
+        this.piecesFlipped = flipped;
+        for (const sq of [...this.pieces.keys()]) this.removePiece(sq);
+      }
+
+      const moving = new Set<number>();
+      const last = this.pub.lastMove;
+      if (isFreshMove && last) {
+        if (last.captured) {
+          // Geçerken almada hedef kare boştur; alınan piyon çıkış sırasındadır
+          const isEnPassant =
+            last.piece.kind === 'p' &&
+            last.from % 8 !== last.to % 8 &&
+            !this.prevBoard?.[last.to];
+          const capSq = isEnPassant ? Math.floor(last.from / 8) * 8 + (last.to % 8) : last.to;
+          this.removePiece(capSq);
+          this.playCaptureFx(capSq);
+        }
+        this.relocate(last.from, last.to);
+        moving.add(last.to);
+        if (last.isCastle) {
+          const rookFrom = last.isCastle === 'king' ? last.to + 1 : last.to - 2;
+          const rookTo = last.isCastle === 'king' ? last.to - 1 : last.to + 1;
+          this.relocate(rookFrom, rookTo);
+          moving.add(rookTo);
+        }
+      }
+
+      for (const [sq, entry] of [...this.pieces]) {
+        const piece = this.pub.board[sq];
+        if (!piece || piece.kind !== entry.kind || piece.seat !== entry.seat) this.removePiece(sq);
+      }
+
       for (let sq = 0; sq < 64; sq += 1) {
         const piece = this.pub.board[sq];
         if (!piece) continue;
-        const pt = this.sqToCenter(sq);
-        const color = piece.seat === 0 ? 'blue' : 'red';
-        const fKey = `faction_${color}`;
-
-        const shadow = this.add
-          .image(pt.x, pt.y + 20, 'world', 'shadow')
-          .setScale(0.55, 0.3)
-          .setAlpha(0.48);
-        this.pieceLayer.add(shadow);
-
-        if (piece.kind === 'r') {
-          const tower = this.add
-            .image(pt.x, pt.y + 18, fKey, 'watchtower')
-            .setOrigin(0.5, 0.86)
-            .setScale(0.34);
-          this.pieceLayer.add(tower);
-        } else if (piece.kind === 'n') {
-          // Dururken sabit (atli_1), yalnızca ilerlerken 3 kareli koşu animasyonu oynar
-          const isMovingNow = isFreshMove && this.pub.lastMove?.to === sq;
-          const startPt =
-            isMovingNow && this.pub.lastMove ? this.sqToCenter(this.pub.lastMove.from) : pt;
-          const knight = this.add
-            .sprite(startPt.x, startPt.y + 4, `ch_atli_${color}_1`)
-            .setOrigin(0.5, 0.62)
-            .setScale(0.86)
-            .setFlipX(piece.seat === 1);
-          if (isMovingNow) {
-            shadow.setPosition(startPt.x, startPt.y + 20);
-            if (this.anims.exists(`ch_knight_anim_${color}`)) {
-              knight.play(`ch_knight_anim_${color}`);
-            }
-            this.tweens.add({
-              targets: knight,
-              x: pt.x,
-              y: pt.y + 4,
-              duration: 380,
-              ease: 'Sine.easeInOut',
-              onComplete: () => {
-                if (knight.scene) {
-                  knight.stop();
-                  knight.setTexture(`ch_atli_${color}_1`);
-                }
-              },
-            });
-            this.tweens.add({
-              targets: shadow,
-              x: pt.x,
-              y: pt.y + 20,
-              duration: 380,
-              ease: 'Sine.easeInOut',
-            });
+        let entry = this.pieces.get(sq);
+        if (!entry) {
+          entry = this.createPiece(sq, piece.kind, piece.seat);
+          this.pieces.set(sq, entry);
+          if (moving.has(sq) && last) {
+            // Terfi eden taş da çıkış karesinden kayarak gelsin
+            const start = this.sqToCenter(last.from);
+            entry.node.setPosition(start.x, start.y);
           }
-          this.pieceLayer.add(knight);
-        } else if (piece.kind === 'k') {
-          // Dururken sabit (kral_1), yalnızca ilerlerken 3 kareli yürüyüş animasyonu oynar
-          const isMovingNow = isFreshMove && this.pub.lastMove?.to === sq;
-          const startPt =
-            isMovingNow && this.pub.lastMove ? this.sqToCenter(this.pub.lastMove.from) : pt;
-          const king = this.add
-            .sprite(startPt.x, startPt.y + 6, `ch_kral_${color}_1`)
-            .setOrigin(0.5, 0.65)
-            .setScale(1.12);
-          if (isMovingNow) {
-            shadow.setPosition(startPt.x, startPt.y + 20);
-            if (this.anims.exists(`ch_king_anim_${color}`)) {
-              king.play(`ch_king_anim_${color}`);
-            }
-            this.tweens.add({
-              targets: king,
-              x: pt.x,
-              y: pt.y + 6,
-              duration: 360,
-              ease: 'Sine.easeInOut',
-              onComplete: () => {
-                if (king.scene) {
-                  king.stop();
-                  king.setTexture(`ch_kral_${color}_1`);
-                }
-              },
-            });
-            this.tweens.add({
-              targets: shadow,
-              x: pt.x,
-              y: pt.y + 20,
-              duration: 360,
-              ease: 'Sine.easeInOut',
-            });
-          }
-          this.pieceLayer.add(king);
-        } else if (piece.kind === 'q') {
-          // Vezirler için Tiny Swords Keşiş (monk_idle)
-          const queen = this.add
-            .sprite(pt.x, pt.y + 10, fKey, 'monk_idle_0')
-            .setOrigin(0.5, 0.72)
-            .setScale(0.92)
-            .setFlipX(piece.seat === 1);
-          if (this.anims.exists(`${fKey}_ch_monk`)) queen.play(`${fKey}_ch_monk`);
-          this.pieceLayer.add(queen);
-        } else if (piece.kind === 'b') {
-          // Filler için Tiny Swords Okçuları (archer_idle)
-          const bishop = this.add
-            .sprite(pt.x, pt.y + 10, fKey, 'archer_idle_0')
-            .setOrigin(0.5, 0.72)
-            .setScale(0.84)
-            .setFlipX(piece.seat === 1);
-          if (this.anims.exists(`${fKey}_ch_archer`)) bishop.play(`${fKey}_ch_archer`);
-          this.pieceLayer.add(bishop);
-        } else {
-          const pawn = this.add
-            .sprite(pt.x, pt.y + 10, fKey, 'pawn_idle_0')
-            .setOrigin(0.5, 0.72)
-            .setScale(0.78)
-            .setFlipX(piece.seat === 1);
-          if (this.anims.exists(`${fKey}_ch_pawn`)) pawn.play(`${fKey}_ch_pawn`);
-          this.pieceLayer.add(pawn);
         }
+        const pt = this.sqToCenter(sq);
+        if (moving.has(sq)) this.animatePiece(entry, pt);
+        else if (!this.tweens.isTweening(entry.node)) entry.node.setPosition(pt.x, pt.y);
+      }
+      this.pieceLayer?.sort('y'); // öndeki taş her iki yönde de üstte çizilir
+    }
+
+    private relocate(from: number, to: number): void {
+      const entry = this.pieces.get(from);
+      if (!entry) return;
+      this.pieces.delete(from);
+      this.removePiece(to);
+      this.pieces.set(to, entry);
+    }
+
+    private removePiece(sq: number): void {
+      const entry = this.pieces.get(sq);
+      if (!entry) return;
+      this.tweens.killTweensOf(entry.node);
+      entry.node.destroy(true);
+      this.pieces.delete(sq);
+    }
+
+    private createPiece(sq: number, kind: ChessPieceKind, seat: number): PieceNode {
+      const color = seat === 0 ? 'blue' : 'red';
+      const fKey = `faction_${color}`;
+      const pt = this.sqToCenter(sq);
+      const shadow = this.add.image(0, 20, 'world', 'shadow').setScale(0.55, 0.3).setAlpha(0.48);
+
+      let sprite: PieceNode['sprite'];
+      if (kind === 'r') {
+        sprite = this.add.image(0, 18, fKey, 'watchtower').setOrigin(0.5, 0.86).setScale(0.34);
+      } else if (kind === 'n') {
+        sprite = this.add
+          .sprite(0, 4, `ch_atli_${color}_1`)
+          .setOrigin(0.5, 0.62)
+          .setScale(0.86)
+          .setFlipX(seat === 1);
+      } else if (kind === 'k') {
+        sprite = this.add
+          .sprite(0, 6, `ch_kral_${color}_1`)
+          .setOrigin(0.5, 0.65)
+          .setScale(1.12)
+          .setFlipX(seat === 1);
+      } else {
+        const unit = kind === 'q' ? 'monk' : kind === 'b' ? 'archer' : 'pawn';
+        const unitSprite = this.add
+          .sprite(0, 10, fKey, `${unit}_idle_0`)
+          .setOrigin(0.5, 0.72)
+          .setScale(kind === 'q' ? 0.92 : kind === 'b' ? 0.84 : 0.78)
+          .setFlipX(seat === 1);
+        const anim = `${fKey}_ch_${unit}`;
+        if (this.anims.exists(anim)) unitSprite.play(anim);
+        sprite = unitSprite;
+      }
+
+      const node = this.add.container(pt.x, pt.y, [shadow, sprite]);
+      if (kind !== 'p') {
+        // Taşın ne olduğu bir bakışta anlaşılsın diye satranç sembolü
+        const badge = this.add
+          .text(23, 23, `${PIECE_UNICODE[kind]}\uFE0E`, {
+            fontFamily: 'serif',
+            fontSize: '22px',
+            color: '#FFFFFF',
+            stroke: seat === 0 ? '#1E3A8A' : '#7F1D1D',
+            strokeThickness: 5,
+            resolution: 2,
+          })
+          .setOrigin(0.5);
+        node.add(badge);
+      }
+      this.pieceLayer?.add(node);
+      return { node, sprite, kind, seat };
+    }
+
+    private animatePiece(entry: PieceNode, to: { x: number; y: number }): void {
+      const { node, sprite, kind, seat } = entry;
+      const color = seat === 0 ? 'blue' : 'red';
+      const walk =
+        kind === 'n' ? `ch_knight_anim_${color}` : kind === 'k' ? `ch_king_anim_${color}` : null;
+      const walker = walk ? (sprite as PhaserType.GameObjects.Sprite) : null;
+      if (walker && walk && this.anims.exists(walk)) walker.play(walk);
+      this.tweens.killTweensOf(node);
+      this.tweens.add({
+        targets: node,
+        x: to.x,
+        y: to.y,
+        duration: MOVE_MS,
+        ease: 'Sine.easeInOut',
+        onComplete: () => {
+          if (!node.scene) return;
+          if (walker) {
+            walker.stop();
+            walker.setTexture(kind === 'n' ? `ch_atli_${color}_1` : `ch_kral_${color}_1`);
+          }
+          this.pieceLayer?.sort('y');
+        },
+      });
+    }
+
+    private playCaptureFx(sq: number): void {
+      const pt = this.sqToCenter(sq);
+      const effects = [
+        { anim: 'ch_fire', frame: 'fire_0', dy: 0, scale: 1.35, depth: 45 },
+        { anim: 'ch_dust', frame: 'dust_0', dy: 8, scale: 1.25, depth: 44 },
+      ];
+      for (const e of effects) {
+        if (!this.anims.exists(e.anim)) continue;
+        const fx = this.add
+          .sprite(pt.x, pt.y + e.dy, 'world', e.frame)
+          .setScale(e.scale)
+          .setDepth(e.depth);
+        fx.play(e.anim);
+        fx.once('animationcomplete', () => fx.destroy());
       }
     }
 
@@ -592,9 +644,17 @@ export function TinySwordsChessView({
 }: TinySwordsChessViewProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const handleRef = useRef<ChessSceneHandle | null>(null);
-  const logEndRef = useRef<HTMLDivElement | null>(null);
   const [selectedSq, setSelectedSq] = useState<number | null>(null);
   const [pendingPromo, setPendingPromo] = useState<{ from: number; to: number } | null>(null);
+
+  const [confirmResign, setConfirmResign] = useState(false);
+  const [resultHidden, setResultHidden] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [tick, setTick] = useState({ at: 0, ms: 0 });
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const audioRef = useRef<AudioContext | null>(null);
+  const soundSeqRef = useRef(publicState.lastMove?.seq ?? 0);
 
   const latestRef = useRef({
     publicState,
@@ -613,16 +673,25 @@ export function TinySwordsChessView({
     onClearError,
   };
 
-  const mySeat = privateState?.mySeat ?? 0;
-  const isMyTurn = publicState.phase === 'PLAYING' && publicState.currentSeat === mySeat;
+  const isPlayer = publicState.players.some((p) => p.id === currentPlayerId);
+  const mySeat = privateState?.mySeat ?? (publicState.players[1].id === currentPlayerId ? 1 : 0);
+  const isMyTurn =
+    isPlayer && publicState.phase === 'PLAYING' && publicState.currentSeat === mySeat;
   const topPlayer = publicState.players[mySeat === 0 ? 1 : 0];
   const bottomPlayer = publicState.players[mySeat];
+  const elapsed = tick.at === publicState.serverNowMs ? tick.ms : 0;
+  const clockFor = (p: typeof bottomPlayer) =>
+    publicState.phase === 'PLAYING' && p.seat === publicState.currentSeat
+      ? Math.max(0, p.remainingMs - elapsed)
+      : p.remainingMs;
 
   const bluePlayer = publicState.players[0];
   const redPlayer = publicState.players[1];
-  const blueCapturedVal = bluePlayer.capturedPieces.reduce((s, k) => s + PIECE_VALUE[k], 0);
-  const redCapturedVal = redPlayer.capturedPieces.reduce((s, k) => s + PIECE_VALUE[k], 0);
-  const materialDiff = blueCapturedVal - redCapturedVal;
+  // Terfiler de sayılsın diye fark tahtadaki taşlardan hesaplanır
+  const materialDiff = publicState.board.reduce(
+    (sum, p) => (p ? sum + (p.seat === 0 ? 1 : -1) * PIECE_VALUE[p.kind] : sum),
+    0,
+  );
 
   // Hamleleri çiftler halinde (1. Beyaz / Siyah) grupla
   const moveRows: Array<{
@@ -645,14 +714,58 @@ export function TinySwordsChessView({
   }, [publicState.moveCount, publicState.phase]);
 
   useEffect(() => {
-    logEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const list = listRef.current; // sayfa değil, yalnızca liste kayar
+    if (list) list.scrollTop = list.scrollHeight;
   }, [history.length]);
+
+  useEffect(() => {
+    setConfirmResign(false);
+    if (publicState.phase === 'PLAYING') setResultHidden(false);
+  }, [publicState.phase]);
+
+  useEffect(() => {
+    if (publicState.phase !== 'PLAYING') return;
+    const at = publicState.serverNowMs;
+    const start = performance.now();
+    const id = window.setInterval(() => setTick({ at, ms: performance.now() - start }), 200);
+    return () => window.clearInterval(id);
+  }, [publicState.serverNowMs, publicState.phase]);
+
+  // Hamle sesi (ses dosyası gerektirmez)
+  useEffect(() => {
+    const last = publicState.lastMove;
+    const seq = last?.seq ?? 0;
+    const isNext = seq === soundSeqRef.current + 1;
+    soundSeqRef.current = seq;
+    const ctx = audioRef.current;
+    if (!isNext || !last || !ctx || muted) return;
+    const freq = publicState.inCheckSeat !== null ? 660 : last.captured ? 180 : 330;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.18);
+  }, [publicState.lastMove?.seq, publicState.inCheckSeat, muted]);
+
+  useEffect(
+    () => () => {
+      void audioRef.current?.close();
+      audioRef.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     let destroyed = false;
     let game: PhaserType.Game | null = null;
+
+    const size = host.clientWidth < 500 ? NARROW_WORLD_SIZE : WORLD_SIZE;
 
     void import('phaser').then((mod) => {
       if (destroyed || !host) return;
@@ -695,6 +808,7 @@ export function TinySwordsChessView({
         },
         (handle) => {
           handleRef.current = handle;
+          setLoadState('ready');
           handle.sync(
             latestRef.current.publicState,
             latestRef.current.privateState,
@@ -706,8 +820,8 @@ export function TinySwordsChessView({
       game = new Phaser.Game({
         type: Phaser.AUTO,
         parent: host,
-        width: WORLD_SIZE,
-        height: WORLD_SIZE,
+        width: size,
+        height: size,
         backgroundColor: '#0B4A6B',
         pixelArt: true,
         antialias: false,
@@ -718,6 +832,8 @@ export function TinySwordsChessView({
         },
         scene: [SceneClass],
       });
+    }).catch(() => {
+      if (!destroyed) setLoadState('error');
     });
 
     return () => {
@@ -732,7 +848,7 @@ export function TinySwordsChessView({
   }, [publicState, privateState, selectedSq]);
 
   const submitPromotion = (promo: ChessPromotionKind) => {
-    if (!pendingPromo) return;
+    if (!pendingPromo || isActionPending) return;
     onClearError?.();
     void onAction({
       type: 'MAKE_MOVE',
@@ -754,11 +870,10 @@ export function TinySwordsChessView({
             backgroundImage:
               'linear-gradient(180deg, rgba(35,22,13,0.92), rgba(20,13,9,0.96)), url(/images/games/kingdom-war/ui/wood-table.png)',
           }}
-          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${
-            publicState.currentSeat === topPlayer.seat && publicState.phase === 'PLAYING'
+          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${publicState.currentSeat === topPlayer.seat && publicState.phase === 'PLAYING'
               ? 'border-amber-400'
               : 'border-amber-500/30'
-          }`}
+            }`}
         >
           <div className="flex min-w-0 items-center gap-2">
             <img
@@ -770,12 +885,15 @@ export function TinySwordsChessView({
               <div className="truncate text-sm font-black">{topPlayer.nickname}</div>
               <div className="text-xs text-amber-200/80">
                 {topPlayer.seat === 0 ? 'Mavi Krallık' : 'Kırmızı Krallık'}
+                {topPlayer.isConnected ? null : (
+                  <span className="ml-2 font-black text-rose-300">Bağlantı koptu</span>
+                )}
               </div>
             </div>
           </div>
           <div className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/80 px-2.5 py-1 font-mono text-sm font-black tabular-nums">
             <Clock className="h-4 w-4 text-sky-300" />
-            {formatClock(topPlayer.remainingMs)}
+            {formatClock(clockFor(topPlayer))}
           </div>
         </div>
 
@@ -789,7 +907,59 @@ export function TinySwordsChessView({
 
         {/* Phaser Tiny Swords Satranç Adası */}
         <div className="relative mx-auto aspect-square w-full max-w-[580px] overflow-hidden rounded-3xl border-2 border-amber-500/45 bg-[#0B4A6B] shadow-2xl">
-          <div ref={hostRef} className="h-full w-full touch-none select-none" />
+          <div
+            ref={hostRef}
+            onPointerDownCapture={() => {
+              // Tarayıcılar sesi ancak bir dokunuştan sonra açar
+              audioRef.current ??= new AudioContext();
+              void audioRef.current.resume();
+            }}
+            className="h-full w-full touch-none select-none"
+          />
+
+          {loadState !== 'ready' ? (
+            <div className="absolute inset-0 flex items-center justify-center text-sm font-black text-amber-200">
+              {loadState === 'error' ? 'Tahta yüklenemedi. Sayfayı yenile.' : 'Tahta yükleniyor…'}
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => setMuted((m) => !m)}
+            aria-label={muted ? 'Sesi aç' : 'Sesi kapat'}
+            className="absolute right-2 top-2 z-10 rounded-lg bg-slate-950/70 px-2 py-1 text-sm"
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
+
+          {confirmResign && publicState.phase === 'PLAYING' ? (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/80 p-4">
+              <div className="w-full max-w-xs rounded-2xl border-2 border-rose-400/60 bg-slate-900 p-4 text-center">
+                <h3 className="mb-3 text-sm font-black">Oyundan çekilmek istiyor musun?</h3>
+                <div className="flex justify-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isActionPending}
+                    onClick={() => {
+                      setConfirmResign(false);
+                      onClearError?.();
+                      void onAction({ type: 'RESIGN' });
+                    }}
+                    className="h-10 rounded-xl bg-rose-500 px-4 text-xs font-black"
+                  >
+                    Çekil
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResign(false)}
+                    className="h-10 rounded-xl border border-white/20 px-4 text-xs font-black"
+                  >
+                    Oyuna dön
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
 
           {pendingPromo ? (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
@@ -808,20 +978,42 @@ export function TinySwordsChessView({
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingPromo(null);
+                    setSelectedSq(null);
+                  }}
+                  className="mt-3 text-xs font-black text-slate-300 underline"
+                >
+                  Vazgeç
+                </button>
               </div>
             </div>
           ) : null}
 
-          {publicState.phase === 'GAME_OVER' ? (
+          {publicState.phase === 'GAME_OVER' && resultHidden ? (
+            <button
+              type="button"
+              onClick={() => setResultHidden(false)}
+              className="absolute bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-slate-950"
+            >
+              Sonucu göster
+            </button>
+          ) : null}
+
+          {publicState.phase === 'GAME_OVER' && !resultHidden ? (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
               <div className="w-full max-w-sm rounded-3xl border-2 border-amber-400/60 bg-slate-950/95 p-5 text-center shadow-2xl">
                 <Crown className="mx-auto mb-2 h-8 w-8 text-amber-300" />
                 <h2 className="text-lg font-black text-white">
                   {publicState.isDraw
                     ? 'Berabere!'
-                    : publicState.winnerIds.includes(currentPlayerId)
-                      ? 'Zafer Senin!'
-                      : 'Mağlubiyet'}
+                    : !isPlayer
+                      ? 'Oyun bitti'
+                      : publicState.winnerIds.includes(currentPlayerId)
+                        ? 'Zafer Senin!'
+                        : 'Mağlubiyet'}
                 </h2>
                 <p className="mt-1 text-xs text-slate-300">{publicState.statusMessage}</p>
                 <div className="mt-4 flex justify-center gap-2">
@@ -843,6 +1035,13 @@ export function TinySwordsChessView({
                     Lobiye Dön
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setResultHidden(true)}
+                  className="mt-3 text-xs font-black text-slate-300 underline"
+                >
+                  Tahtayı incele
+                </button>
               </div>
             </div>
           ) : null}
@@ -854,9 +1053,8 @@ export function TinySwordsChessView({
             backgroundImage:
               'linear-gradient(180deg, rgba(35,22,13,0.92), rgba(20,13,9,0.96)), url(/images/games/kingdom-war/ui/wood-table.png)',
           }}
-          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${
-            isMyTurn ? 'border-emerald-400' : 'border-amber-500/30'
-          }`}
+          className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 shadow-lg ${isMyTurn ? 'border-emerald-400' : 'border-amber-500/30'
+            }`}
         >
           <div className="flex min-w-0 items-center gap-2">
             <img
@@ -882,13 +1080,13 @@ export function TinySwordsChessView({
           <div className="flex items-center gap-2">
             <div className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/80 px-2.5 py-1 font-mono text-sm font-black tabular-nums">
               <Clock className="h-4 w-4 text-emerald-300" />
-              {formatClock(bottomPlayer.remainingMs)}
+              {formatClock(clockFor(bottomPlayer))}
             </div>
-            {publicState.phase === 'PLAYING' ? (
+            {isPlayer && publicState.phase === 'PLAYING' ? (
               <button
                 type="button"
                 disabled={isActionPending}
-                onClick={() => void onAction({ type: 'RESIGN' })}
+                onClick={() => setConfirmResign(true)}
                 className="inline-flex h-8 items-center gap-1 rounded-xl border border-rose-400/45 bg-rose-500/20 px-2.5 text-xs font-black text-rose-200 hover:bg-rose-500/30"
                 title="Oyundan çekil"
               >
@@ -986,7 +1184,10 @@ export function TinySwordsChessView({
             <span>Kırmızı</span>
           </div>
 
-          <div className="flex-1 space-y-1 overflow-y-auto pr-1 font-mono text-xs">
+          <div
+            ref={listRef}
+            className="max-h-72 flex-1 space-y-1 overflow-y-auto pr-1 font-mono text-xs"
+          >
             {moveRows.length === 0 ? (
               <div className="py-6 text-center font-sans text-xs text-slate-400">
                 İlk hamle bekleniyor…
@@ -997,9 +1198,8 @@ export function TinySwordsChessView({
                 return (
                   <div
                     key={row.turn}
-                    className={`grid grid-cols-[28px_1fr_1fr] items-center gap-1 rounded-lg px-1.5 py-1 ${
-                      isLastRow ? 'bg-amber-400/15 font-black' : 'bg-slate-950/45'
-                    }`}
+                    className={`grid grid-cols-[28px_1fr_1fr] items-center gap-1 rounded-lg px-1.5 py-1 ${isLastRow ? 'bg-amber-400/15 font-black' : 'bg-slate-950/45'
+                      }`}
                   >
                     <span className="text-[11px] text-amber-300/80">{row.turn}.</span>
                     <span className="truncate text-sky-200">{formatMoveNotation(row.blue)}</span>
@@ -1010,7 +1210,6 @@ export function TinySwordsChessView({
                 );
               })
             )}
-            <div ref={logEndRef} />
           </div>
         </section>
       </aside>

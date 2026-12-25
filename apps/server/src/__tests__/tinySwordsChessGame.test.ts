@@ -56,4 +56,76 @@ describe('Tiny Swords Satranç (tiny-swords-chess)', () => {
       expect(resign.state.winnerIds).toEqual(['p2']);
     }
   });
+
+  const setup = () => {
+    const time = { now: 10_000 };
+    const mod = createTinySwordsChessGame({ now: () => time.now });
+    const st = mod.createInitialState(PLAYERS, DEFAULT_TINY_SWORDS_CHESS_SETTINGS);
+    return { time, mod, st, clockMs: st.players[0].remainingMs };
+  };
+
+  it('aynı pozisyon üç kez tekrarlanınca berabere biter', () => {
+    const { mod, st: initial } = setup();
+    let st = initial;
+    // Atlar iki kez çıkıp geri döner
+    const cycle: Array<[string, number, number]> = [
+      ['p1', 62, 45],
+      ['p2', 6, 21],
+      ['p1', 45, 62],
+      ['p2', 21, 6],
+    ];
+
+    for (const [pid, from, to] of [...cycle, ...cycle]) {
+      expect(st.phase).toBe('PLAYING');
+      const res = mod.handleAction(st, pid, { type: 'MAKE_MOVE', from, to });
+      expect(res.ok, `${pid} ${from}->${to}`).toBe(true);
+      if (res.ok) st = res.state;
+    }
+
+    expect(st.phase).toBe('GAME_OVER');
+    expect(st.isDraw).toBe(true);
+    expect(st.endReason).toBe('draw_rule');
+  });
+
+  it('süre dolunca rakip kazanır ve saat sıfırlanır (tick ve aksiyon)', () => {
+    const { time, mod, st, clockMs } = setup();
+    time.now += clockMs + 1;
+
+    const ticked = mod.onTick!(st, 1000);
+    const acted = mod.handleAction(st, 'p1', { type: 'MAKE_MOVE', from: 52, to: 36 });
+    expect(acted.ok).toBe(true);
+
+    for (const end of [ticked, ...(acted.ok ? [acted.state] : [])]) {
+      expect(end.endReason).toBe('timeout');
+      expect(end.winnerIds).toEqual(['p2']);
+      expect(end.players[0].remainingMs).toBe(0);
+    }
+  });
+
+  it('süre dolduğunda rakipte yalnızca şah varsa berabere sayar', () => {
+    const { time, mod, st, clockMs } = setup();
+    // Mavi'nin tüm taşları, Kırmızı'nın ise yalnızca şahı tahtada
+    const board = st.board.map((p) => (p && p.seat === 1 && p.kind !== 'k' ? null : p));
+    time.now += clockMs + 1;
+
+    const end = mod.onTick!({ ...st, board }, 1000);
+    expect(end.isDraw).toBe(true);
+    expect(end.winnerIds).toEqual([]);
+  });
+
+  it('çekilme ve kalıcı ayrılmada geçen süreyi saatten düşer', () => {
+    const { time, mod, st, clockMs } = setup();
+    time.now += 7_000;
+
+    const resign = mod.handleAction(st, 'p2', { type: 'RESIGN' });
+    expect(resign.ok).toBe(true);
+    if (resign.ok) {
+      expect(resign.state.players[0].remainingMs).toBe(clockMs - 7_000);
+      expect(resign.state.players[1].remainingMs).toBe(clockMs);
+    }
+
+    const left = mod.onPlayerLeave!(st, 'p2', true);
+    expect(left.winnerIds).toEqual(['p1']);
+    expect(left.players[0].remainingMs).toBe(clockMs - 7_000);
+  });
 });

@@ -53,6 +53,8 @@ export interface TinySwordsChessGameState {
   moveCount: number;
   players: [ChessPlayerInternal, ChessPlayerInternal];
   turnStartedAtMs: number;
+  /** Üç kez tekrar kuralı için görülen pozisyonlar */
+  positionCounts: Record<string, number>;
   winnerIds: string[];
   isDraw: boolean;
   endReason: TinySwordsChessPublicState['endReason'];
@@ -77,6 +79,55 @@ export function createTinySwordsChessGame(
     return Math.max(0, p.remainingMs - elapsed);
   }
 
+  function positionKey(
+    board: Array<ChessPiece | null>,
+    seat: ChessSeat,
+    castling: ChessCastlingRights,
+    enPassantSq: number | null,
+  ): string {
+    // Geçerken alma karesi yalnızca gerçekten alınabiliyorsa pozisyonu değiştirir
+    const canEnPassant =
+      enPassantSq !== null &&
+      getLegalChessMoves(board, seat, castling, enPassantSq).some(
+        (m) => m.to === enPassantSq && board[m.from]?.kind === 'p',
+      );
+    const squares = board.map((p) => (p ? `${p.seat}${p.kind}` : '.')).join(',');
+    return `${squares}|${seat}|${JSON.stringify(castling)}|${canEnPassant ? enPassantSq : '-'}`;
+  }
+
+  /** Sıradaki oyuncunun geçen süresini saatinden düşer. */
+  function settledPlayers(
+    state: TinySwordsChessGameState,
+    now: number,
+  ): [ChessPlayerInternal, ChessPlayerInternal] {
+    return [
+      { ...state.players[0], remainingMs: liveRemainingMs(state, 0, now) },
+      { ...state.players[1], remainingMs: liveRemainingMs(state, 1, now) },
+    ];
+  }
+
+  function finishByTimeout(state: TinySwordsChessGameState): TinySwordsChessGameState {
+    const loser = state.currentSeat;
+    const opp = state.players[loser === 0 ? 1 : 0];
+    const players: [ChessPlayerInternal, ChessPlayerInternal] = [
+      { ...state.players[0] },
+      { ...state.players[1] },
+    ];
+    players[loser].remainingMs = 0;
+    const draw = !state.board.some((p) => p && p.seat === opp.seat && p.kind !== 'k');
+    return {
+      ...state,
+      phase: 'GAME_OVER',
+      players,
+      winnerIds: draw ? [] : [opp.id],
+      isDraw: draw,
+      endReason: 'timeout',
+      statusMessage: draw
+        ? 'Süre doldu, rakipte yalnızca şah var. Berabere!'
+        : `Süre doldu! ${opp.nickname} kazandı!`,
+    };
+  }
+
   return {
     id: TINY_SWORDS_CHESS_GAME_ID,
     name: 'Tiny Swords Satranç',
@@ -98,10 +149,12 @@ export function createTinySwordsChessGame(
       const clockMs = safeSettings.clockMinutes * 60_000;
       const p0 = players[0]!;
       const p1 = players[1]!;
+      const board = createInitialChessBoard();
       return {
         phase: 'PLAYING',
         settings: safeSettings,
-        board: createInitialChessBoard(),
+        board,
+        positionCounts: { [positionKey(board, 0, INITIAL_CHESS_CASTLING, null)]: 1 },
         currentSeat: 0,
         castling: INITIAL_CHESS_CASTLING,
         enPassantSq: null,
@@ -146,6 +199,10 @@ export function createTinySwordsChessGame(
       }
       const seat = seatIdx as ChessSeat;
       const now = nowFn();
+      // Süresi çoktan dolmuş bir oyun başka bir aksiyonla sonuçlandırılmaz
+      if (liveRemainingMs(state, state.currentSeat, now) <= 0) {
+        return { ok: true, state: finishByTimeout(state) };
+      }
 
       if (action.type === 'RESIGN') {
         const opp = state.players[seat === 0 ? 1 : 0];
@@ -155,6 +212,7 @@ export function createTinySwordsChessGame(
           state: {
             ...state,
             phase: 'GAME_OVER',
+            players: settledPlayers(state, now),
             winnerIds: [opp.id],
             isDraw: false,
             endReason: 'resign',
@@ -172,20 +230,6 @@ export function createTinySwordsChessGame(
       }
 
       const rem = liveRemainingMs(state, seat, now);
-      if (rem <= 0) {
-        const opp = state.players[seat === 0 ? 1 : 0];
-        return {
-          ok: true,
-          state: {
-            ...state,
-            phase: 'GAME_OVER',
-            winnerIds: [opp.id],
-            isDraw: false,
-            endReason: 'timeout',
-            statusMessage: `Süre doldu! ${opp.nickname} kazandı!`,
-          },
-        };
-      }
 
       const res = applyChessMove({
         board: state.board,
@@ -241,10 +285,23 @@ export function createTinySwordsChessGame(
         statusMessage = 'Yetersiz taş veya 50 hamle kuralı — Berabere!';
       }
 
+      // Piyon hamlesi ve alma geri döndürülemez: geçmiş pozisyonlar sıfırlanır
+      const positionCounts: Record<string, number> =
+        res.halfMoveClock === 0 ? {} : { ...state.positionCounts };
+      const key = positionKey(res.board, res.nextSeat, res.castling, res.enPassantSq);
+      positionCounts[key] = (positionCounts[key] ?? 0) + 1;
+      if (phase === 'PLAYING' && positionCounts[key]! >= 3) {
+        phase = 'GAME_OVER';
+        isDraw = true;
+        endReason = 'draw_rule';
+        statusMessage = 'Aynı pozisyon üç kez tekrarlandı. Berabere!';
+      }
+
       return {
         ok: true,
         state: {
           ...state,
+          positionCounts,
           phase,
           board: res.board,
           currentSeat: res.nextSeat,
@@ -289,24 +346,8 @@ export function createTinySwordsChessGame(
 
     onTick(state) {
       if (state.phase !== 'PLAYING') return state;
-      const now = nowFn();
-      const rem = liveRemainingMs(state, state.currentSeat, now);
-      if (rem > 0) return state;
-      const opp = state.players[state.currentSeat === 0 ? 1 : 0];
-      const nextPlayers: [ChessPlayerInternal, ChessPlayerInternal] = [
-        { ...state.players[0] },
-        { ...state.players[1] },
-      ];
-      nextPlayers[state.currentSeat].remainingMs = 0;
-      return {
-        ...state,
-        phase: 'GAME_OVER',
-        players: nextPlayers,
-        winnerIds: [opp.id],
-        isDraw: false,
-        endReason: 'timeout',
-        statusMessage: `Süre doldu! ${opp.nickname} kazandı!`,
-      };
+      if (liveRemainingMs(state, state.currentSeat, nowFn()) > 0) return state;
+      return finishByTimeout(state);
     },
 
     onPlayerLeave(state, playerId, permanent = false) {
@@ -318,11 +359,12 @@ export function createTinySwordsChessGame(
         idx === 1 ? { ...state.players[1], isConnected: false } : state.players[1],
       ];
       if (permanent) {
+        const settled = settledPlayers({ ...state, players: nextPlayers }, nowFn());
         const opp = nextPlayers[idx === 0 ? 1 : 0];
         return {
           ...state,
           phase: 'GAME_OVER',
-          players: nextPlayers,
+          players: settled,
           winnerIds: [opp.id],
           isDraw: false,
           endReason: 'disconnect',
